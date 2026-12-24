@@ -58,13 +58,29 @@ fn same_seed_same_rock() {
 
 #[test]
 fn a_quarter_turn_of_the_stage_changes_nothing_between_crossed_polars() {
-    let section = cut(&Rock::builtin("quartzite").unwrap(), 80, 8.0, 2);
     // Without defocus: relief follows the polarizer, interference colours do not.
     let view = |stage| View { defocus_um: 0.0, ..ideal(Mode::Xpl, stage) };
-    let (a, b) = (section.linear_image(&view(25.0)), section.linear_image(&view(115.0)));
+    let pair = |rock: &Rock| {
+        let section = cut(rock, 80, 8.0, 2);
+        (section.linear_image(&view(25.0)), section.linear_image(&view(115.0)))
+    };
+    let quartz = Rock::from_yaml(
+        "name: q\nmatrix: { size_um: 330, suture_um: 26 }\nphases:\n\
+         - { mineral: quartz, fraction: 1.0, undulose_deg: 7 }\n",
+    );
+    let (a, b) = pair(&quartz.unwrap());
     let worst =
         a.iter().flatten().zip(b.iter().flatten()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
-    assert!(worst < 0.02, "{worst}");
+    assert!(worst < 0.002, "{worst}");
+    // Steep edges of mica still lose a little light, equally in every colour.
+    let (a, b) = pair(&Rock::builtin("quartzite").unwrap());
+    for (a, b) in a.iter().zip(&b) {
+        for (i, j) in [(0, 1), (1, 2)] {
+            let tint = (a[i] * b[j] - a[j] * b[i]).abs();
+            assert!(tint < 1e-3, "{a:?} {b:?}");
+        }
+        assert!((a[1] - b[1]).abs() < 0.05, "{a:?} {b:?}");
+    }
 }
 
 #[test]

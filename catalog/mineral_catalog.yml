@@ -167,7 +167,7 @@ minerals:
     pleochroism: { X: "pale green to pale brown", Y: "pale brown, yellow-green, violet", Z: "pale green to violet", absorption: "weak, Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.92, 0.86], Y: [0.91, 0.9, 0.82], Z: [0.89, 0.92, 0.85], quality: estimate }
+    thin_section_color: { X: [0.9, 0.91, 0.87], Y: [0.9, 0.885, 0.84], Z: [0.88, 0.9, 0.86], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   epidote:
     category: metamorphic

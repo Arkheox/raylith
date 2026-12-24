@@ -306,3 +306,23 @@ def test_glass_is_brown_and_black_between_crossed_polars():
     plain, crossed = (section.image(m, camera=False).mean((0, 1)) for m in ("ppl", "xpl"))
     assert 30 < plain[2] < plain[1] < plain[0] < 200
     assert crossed.max() < 3
+
+
+def test_breaks_cross_the_grains_and_only_darken():
+    text = "{{ name: r, matrix: {{ size_um: 600 }}, breaks: {}, phases: [{{ mineral: olivine, fraction: 1 }}] }}"
+    whole, broken = (
+        raylith.Rock.from_yaml(text.format(b)).cut(250, 250, pixel_um=6, seed=4)
+        for b in (0, 0.9)
+    )
+    assert (whole.grain_map() == broken.grain_map()).all()
+    a, b = (s.image("ppl", camera=False).astype(float).mean(2) for s in (whole, broken))
+    dark = b < 0.7 * a
+    assert 0.02 < dark.mean() < 0.5
+    # Inside the grains too, not only along their edges.
+    labels = whole.grain_map()
+    inner = (labels[2:-2, 2:-2] == labels[4:, 2:-2]) & (
+        labels[2:-2, 2:-2] == labels[2:-2, 4:]
+    )
+    assert dark[2:-2, 2:-2][inner].mean() > 0.01
+    with pytest.raises(ValueError):
+        raylith.Rock.from_yaml(text.format(1.5))

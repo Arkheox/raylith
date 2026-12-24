@@ -4,6 +4,7 @@ use std::cell::RefCell;
 
 use rayon::prelude::*;
 
+use crate::breaks::dashes;
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::rock::{
@@ -58,7 +59,7 @@ pub struct ThinSection {
     pub(crate) top: Vec<u32>,
     pub(crate) top_material: Vec<u16>,
     /// How far the contacts between grains are opened, and stained, 0..1.
-    pub(crate) contacts: [f64; 2],
+    pub(crate) contacts: [f64; 3],
 }
 
 struct Column {
@@ -116,7 +117,7 @@ impl ThinSection {
             dirt: Vec::with_capacity(count),
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
-            contacts: [rock.cracking, rock.weathering],
+            contacts: [rock.cracking, rock.breaks, rock.weathering],
         };
         section.first.push(0);
         let own = section.block.grains.len() as u32;
@@ -320,7 +321,10 @@ fn trace(
             let share = (top - bottom) / thickness;
             let cracks = cracks(grain, material, middle, top - bottom, step_um) * share;
             let cloud = cloudiness(material, grain, middle) * share;
-            for (d, tint) in dirt.iter_mut().zip([1.25, 0.95, 0.75]) {
+            // Feldspar clouds are brown, the haze of pyroxene is nearly grey.
+            let pyroxene = matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
+            let tints = if pyroxene { [1.06, 1.0, 0.92] } else { [1.35, 1.0, 0.75] };
+            for (d, tint) in dirt.iter_mut().zip(tints) {
                 *d += cracks + cloud * tint;
             }
             if let Some(flake) = secondary_mica(material, grain, middle, top - bottom) {
@@ -384,6 +388,12 @@ fn trace(
         let stain = solid * rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
             *d += stain * tint;
+        }
+    }
+    if let Some(breaks) = &block.breaks {
+        let dark = solid * breaks.darkness(u, v, step_um);
+        for (d, tint) in dirt.iter_mut().zip([1.25, 1.0, 0.85]) {
+            *d += dark * tint;
         }
     }
     if rock.cracking > 0.0 {
@@ -481,7 +491,7 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     let gain = contrast * (real_width / width).sqrt();
     let mut density = 0.0;
     let olivine = material.phase.mineral == "olivine";
-    let broken = olivine || matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
+    let broken = matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
 
     for (c, cleavage) in crystal.cleavages.iter().enumerate() {
         let normal = apply(&grain.rotation, cleavage.normal);
@@ -498,7 +508,6 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
         let s = if wide {
             s + 0.03 * grain.size_um * noise(q.map(|v| v / (0.45 * grain.size_um)), seed ^ 8)
                 + 5.0 * noise(q.map(|v| v / 45.0), seed ^ 10)
-                + if olivine { 26.0 * noise(q.map(|v| v / 130.0), seed ^ 12) } else { 0.0 }
         } else {
             s
         };
@@ -556,7 +565,20 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             density += strength * gain * overlap * uneven.max(0.0);
         }
     }
+    if let Some(r) = material.phase.replaced.as_ref().filter(|r| olivine && r.cracks_um > 0.0) {
+        // Serpentine leaves strings of tiny magnetites in the middle of its veins.
+        let distance = material.fracture(grain, q).0;
+        let grit = noise(p.map(|v| v / 4.5), grain.seed ^ 0xD8);
+        density += 2.6 * smoothstep(0.8 * r.cracks_um, 0.2, distance) * smoothstep(0.05, 0.3, grit);
+    }
     if olivine {
+        // Fine flat inclusions and openings lie along (010).
+        let pole = apply(&grain.rotation, [0.0, 1.0, 0.0]);
+        let flat = pole[0].hypot(pole[1]);
+        if flat > 0.4 {
+            let trace = [-pole[1] / flat, pole[0] / flat];
+            density += dashes(p[0], p[1], trace, step_um, grain.seed ^ 0xDA);
+        }
         // A few long breaks cross the whole crystal, over the fine net.
         let scale = (0.42 * grain.size_um).max(60.0);
         let (distance, normal, name) = material.network(grain, q, scale, 0.10, grain.seed ^ 0xF5);
@@ -658,7 +680,17 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     if a <= 0.0 {
         return 0.0;
     }
-    let patch = fractal(p.map(|v| v / 70.0), 3, grain.seed ^ 0xC1);
+    let q = grain.to_crystal(p);
+    // Clouds in feldspar, long streaks along c in pyroxene.
+    let streaked = matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
+    let patch = if streaked {
+        0.35 * fractal(p.map(|v| v / 420.0), 2, grain.seed ^ 0xC1)
+            + 1.1 * fractal([q[0] / 30.0, q[1] / 45.0, q[2] / 900.0], 3, 0xC3)
+    } else {
+        fractal(p.map(|v| v / 130.0), 5, grain.seed ^ 0xC1)
+    };
+    // Some crystals are far more altered than their neighbours.
+    let a = if streaked { a } else { a * (0.3 + 1.6 * unit(hash(grain.seed ^ 0xC6)).powi(2)) };
     let dust = fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2);
     // Dust gathers along the many cracks of pyroxenes.
     let a = if material.optics.is_some_and(|o| o.principal_indices(589.3)[1] > 1.6) {
@@ -666,7 +698,7 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     } else {
         a
     };
-    a * 0.55 * smoothstep(-0.45, 0.6, patch) * (0.55 + 0.9 * dust).max(0.0)
+    a * 0.55 * smoothstep(-0.45, 0.6, patch) * (0.4 + 1.5 * dust).max(0.0)
 }
 
 /// Fine brown products that darken a fragment of rock: a little in most, a lot in some.
@@ -686,7 +718,15 @@ fn secondary_mica(material: &Material, grain: &Grain, p: Vec3, depth: f64) -> Op
     let patch = fractal(p.map(|v| v / 60.0), 3, grain.seed ^ 0xC1);
     let h = {
         let warped: Vec3 =
-            std::array::from_fn(|k| p[k] / 7.0 + 0.5 * noise(p.map(|v| v / 4.0), k as u64));
+            // Flakes follow the cleavages: long along one direction here, another there.
+            {
+                let q = grain.to_crystal(p);
+                let first = noise(p.map(|v| v / 45.0), grain.seed ^ 0xC7) > 0.0;
+                let size = if first { [15.0, 3.5, 6.0] } else { [3.0, 6.0, 9.0] };
+                std::array::from_fn(|k| {
+                    q[k] / size[k] + 0.35 * noise(p.map(|v| v / 5.0), k as u64)
+                })
+            };
         hash_cell(warped.map(|v| v.floor() as i64), grain.seed ^ 0x5E)
     };
     if unit(h) > a * 0.7 * smoothstep(0.0, 0.7, patch) {

@@ -315,7 +315,8 @@ impl ThinSection {
             .map(|m| m.optics.map_or(1.54, |o| o.principal_indices(589.3)[1]) as f32)
             .collect();
         index.push(1.54);
-        let [opened, stained] = self.contacts;
+        let [cracked, broken, stained] = self.contacts;
+        let opened = cracked.max(broken);
         let seed = self.options.seed ^ 0xED6E;
         let mut filling: Vec<bool> = self
             .block
@@ -329,7 +330,9 @@ impl ThinSection {
         // A closed contact thinner than a sample darkens it in proportion.
         let thin = (2.5 / (reach as f64 * self.step_um)).min(1.0) as f32;
         // Against resin they are wider: the edge is chipped and beveled.
-        let wide = ((5.0 + 5.0 * self.contacts[0]) / self.step_um).round().max(1.0) as usize;
+        let wide = ((5.0 + 5.0 * self.contacts[0].max(self.contacts[1])) / self.step_um)
+            .round()
+            .max(1.0) as usize;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
@@ -370,8 +373,13 @@ impl ThinSection {
                         let x = (at % self.columns) as f64 * self.step_um;
                         let y = (at / self.columns) as f64 * self.step_um;
                         let patch = fractal([x / 170.0, y / 170.0, 0.5], 2, seed);
-                        let open = 3.6 * opened * smoothstep(-0.45, 0.15, patch);
-                        let stain = 0.8 * stained * smoothstep(-0.05, 0.45, -patch);
+                        let open = 3.6
+                            * opened
+                            * smoothstep(-0.45 - 0.5 * broken, 0.15 - 0.3 * broken, patch);
+                        // Iron oxides come in grains.
+                        let grit = noise([x / 11.0, y / 11.0, 0.5], seed ^ 3);
+                        let stain = 1.1 * stained * smoothstep(-0.15, 0.35, -patch);
+                        let stain = stain * (0.5 + 1.6 * grit).max(0.0);
                         contact = [0.75, 1.0, 1.3].map(|t| (-(open + stain * t)).exp() as f32);
                     }
                 }

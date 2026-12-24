@@ -14,12 +14,12 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 - [x] **B** Plagioclase twins are too even. Real ones mix wide and thin lamellae, stop inside the
       crystal, and cross a second set (pericline).
 - [ ] **B** Olivine lacks its serpentine veins with magnetite, and its iddingsite rims.
-      Serpentine (lizardite) now fills the cracks. Magnetite along them and iddingsite are missing.
+      Serpentine (lizardite) and strings of magnetite are in. Iddingsite is missing.
 - [x] **C** Myrmekite forms continuous fringes; it should be isolated bulbs.
-- [ ] **B** Perthite lenses in potassic feldspar are too large, too numerous and too alike.
+- [x] **B** Perthite lenses in potassic feldspar are too large, too numerous and too alike.
 - [x] **B** Biotite is too often a neat rectangle, without bent or altered sheets.
-- [ ] **C** White mica flakes in plagioclase are all alike and spread like confetti.
-- [ ] **B** `gabbro` augite looks mottled and too yellow in plane-polarized light; the real one is greyer,
+- [x] **C** White mica flakes in plagioclase are all alike and spread like confetti.
+- [x] **B** `gabbro` augite looks mottled and too yellow in plane-polarized light; the real one is greyer,
       with long streaks.
 
 ## 2. Grains and shapes (`rock.rs`)
@@ -75,11 +75,11 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 - [ ] **A** The blind test with petrographers has not been run. The kit is ready: `examples/blind_test.py`.
 - [ ] **B** Eight real sections are compared. No real model yet for `basalt`, `marble`, `mica_schist`,
       `quartzite` and `sandstone`.
-- [ ] **A** `granite`: quartz lacks the dark cracks around it, and brown alteration should gather in patches.
-      Fine edges are fewer between crossed polars, still about 1.5 times too many.
-- [ ] **B** `dunite`: olivine cracks are still too even and too curved; the real ones are straighter, finer,
-      gather in bundles and cross grain limits. The vein is too smooth.
-- [ ] **B** `muscovite_schist`: mica ends are too bristly, and sheets too straight.
+- [ ] **A** `granite`: quartz lacks the dark cracks around it. Brown alteration now gathers in patches and
+      along contacts, but stays paler than in the real section.
+- [x] **B** `dunite`: olivine cracks were too even and too curved; the real ones are straight, gather in
+      bundles and cross grain limits (`breaks` in a recipe). Real veins also branch; ours do not.
+- [ ] **B** `muscovite_schist`: sheets are now shorter and thinner at their ends, but many still end bluntly.
 - [ ] **B** Find a polished ore photograph with a free licence.
 
 Measured with `python examples/compare.py`. Tones: mean gap out of 255, 0 is perfect. Edges and grains:
@@ -87,14 +87,14 @@ simulated over real, 1 is perfect. One pair of views each, so read them as hints
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL |
 |---|---|---|---|---|---|---|
-| `charnockite` | 11.5 | 9.9 | 2.39 | 0.98 | 0.87 | 0.55 |
-| `dunite` | 6.1 | 17.6 | 1.27 | 1.51 | 0.42 | 0.77 |
-| `foliated_gabbro` | 4.7 | 5.5 | 0.97 | 1.37 | 0.57 | 0.39 |
-| `gabbro` | 4.7 | 8.7 | 1.90 | 1.43 | 0.52 | 0.72 |
-| `granite` | 6.4 | 18.0 | 1.27 | 1.51 | 1.95 | 1.36 |
-| `muscovite_schist` | 2.4 | 9.5 | 1.61 | 0.89 | 0.36 | 0.93 |
-| `sand` | 7.0 | 16.9 | 1.42 | 1.17 | 0.77 | 0.47 |
-| `tholeiitic_basalt` | 8.5 | 5.4 | 1.06 | 1.17 | 1.00 | 1.00 |
+| `charnockite` | 11.7 | 6.9 | 2.61 | 1.11 | 0.77 | 0.78 |
+| `dunite` | 7.5 | 18.4 | 1.13 | 1.14 | 0.58 | 0.62 |
+| `foliated_gabbro` | 4.4 | 5.6 | 0.97 | 1.37 | 0.57 | 0.39 |
+| `gabbro` | 3.9 | 11.7 | 2.10 | 1.27 | 0.56 | 0.89 |
+| `granite` | 6.7 | 14.1 | 1.91 | 1.78 | 2.37 | 0.78 |
+| `muscovite_schist` | 2.5 | 10.7 | 1.66 | 0.98 | 0.27 | 0.83 |
+| `sand` | 7.4 | 16.8 | 1.41 | 1.16 | 0.77 | 0.47 |
+| `tholeiitic_basalt` | 7.9 | 5.3 | 1.08 | 1.16 | 0.93 | 1.00 |
 
 ## 7. Speed
 
@@ -102,7 +102,7 @@ simulated over real, 1 is perfect. One pair of views each, so read them as hints
 
 ## Order of work
 
-1. `dunite`: straight cracks in bundles that cross the grains.
-2. `gabbro`: streaked grey augite, less rectangular plagioclase.
-3. `granite`: dark cracks around quartz.
-4. The blind test.
+1. The blind test: only it can tell which defects matter.
+2. `granite`: dark cracks around quartz.
+3. `gabbro`: plagioclase that shares irregular boundaries.
+4. Real photographs for the five rocks without a model.

@@ -2,6 +2,7 @@
 //!
 //! Frame: light travels along +z, the polarizer is along x (east-west), the analyzer along y.
 
+pub mod breaks;
 pub mod catalog;
 pub mod cie;
 pub mod color;

@@ -329,16 +329,6 @@ pub fn crystal(mineral: &str) -> Crystal {
             cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
         }
     }
-    if mineral == "olivine" {
-        // No good cleavage, but long curved breaks that run in a few directions.
-        for (normal, spacing_um, quality, width_um) in [
-            (Y, 75.0, 0.6, 2.2),
-            ([0.8, 0.3, 0.5], 95.0, 0.62, 2.6),
-            ([-0.5, 0.35, 0.8], 120.0, 0.66, 3.2),
-        ] {
-            cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
-        }
-    }
     let (fracture_spacing, fracture_width_um) = match mineral {
         "augite" | "orthopyroxene" => (0.13, 2.2),
         "olivine" => (0.15, 2.0),
