@@ -432,6 +432,7 @@ async function start() {
   });
 
   const rock = DATA.rock.replaceAll("_", " ");
+  if (DATA.single) $("hint").textContent = T.hint.split(",").slice(0, 2).join(",");
   $("title").textContent = rock[0].toUpperCase() + rock.slice(1);
   document.title = `${$("title").textContent} – Raylith`;
   $("size").textContent = [0, 1, 2].map((a) => number((DATA.high[a] - DATA.low[a]) / 1000, 2)).join(" × ") + " mm";
