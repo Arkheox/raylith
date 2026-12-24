@@ -16,11 +16,9 @@ from PIL.PngImagePlugin import PngInfo
 
 from ._raylith import RaylithError
 
-NUMBERED = ("grain", "particle")
+NUMBERED = ("grain", "particle", "pore")
 #: Minerals that are not matter: code 0 unless `output.labels` says otherwise.
 VOIDS = ("pore", "air")
-#: Grains smaller than this many pixels are left out of the COCO file.
-MIN_PIXELS = 16
 
 
 def ranks(numbers: np.ndarray) -> np.ndarray:
@@ -40,7 +38,7 @@ def _need(module: str, extra: str) -> Any:
 # ---- single files
 
 
-def save_image(path: Path, image: np.ndarray, note: str = "") -> None:
+def save_image(path: Path, image: np.ndarray, note: str = "", quality: int = 95) -> None:
     """8 or 16-bit colours, in the format of the name: .jpg (8 bits only), .png or .tif. A PNG can carry
     a `note`, read again by `PIL.Image.open(path).info["raylith"]`."""
     if path.suffix == ".tif":
@@ -54,7 +52,7 @@ def save_image(path: Path, image: np.ndarray, note: str = "") -> None:
             info.add_itxt("raylith", note)
         Image.fromarray(image).save(path, pnginfo=info)
     else:
-        Image.fromarray(image).save(path, quality=95)
+        Image.fromarray(image).save(path, quality=quality)
 
 
 def _save_png16(path: Path, image: np.ndarray, note: str) -> None:
@@ -136,7 +134,7 @@ class Folder:
         files: dict[str, Any] = {"images": [], "maps": {}}
         for k, image in enumerate(sample.images, start=1):
             path, name = self._place("images", f"{sample.name}_{k}.{self.output['image']}")
-            save_image(path, image)
+            save_image(path, image, quality=self.output["quality"])
             files["images"].append(name)
         for kind, values in sample.maps.items():
             path, files["maps"][kind] = self._place(kind, f"{sample.name}.{map_kind(kind)}")
@@ -271,11 +269,11 @@ def _rle(mask: np.ndarray) -> dict[str, Any]:
     return {"size": list(mask.shape), "counts": counts}
 
 
-def _instances(grains: np.ndarray, minerals: np.ndarray) -> Iterator[dict[str, Any]]:
+def _instances(grains: np.ndarray, minerals: np.ndarray, least_px: int) -> Iterator[dict[str, Any]]:
     # A grain eaten by another mineral gives one instance for each of the two.
     pairs = grains.astype(np.int64) * 256 + minerals
     for pair, area in zip(*np.unique(pairs, return_counts=True)):
-        if area < MIN_PIXELS or pair < 256:  # too small, or a pore
+        if area < least_px or pair < 256:  # too small, or a pore
             continue
         inside = pairs == pair
         rows, columns = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
@@ -289,7 +287,9 @@ def _instances(grains: np.ndarray, minerals: np.ndarray) -> Iterator[dict[str, A
         }
 
 
-def write_coco(out: Path, store: Any, samples: list[dict[str, Any]], labels: dict[str, int]) -> None:
+def write_coco(out: Path, store: Any, samples: list[dict[str, Any]], labels: dict[str, int],
+               least_px: int = 16) -> None:
+    """Grains of fewer than `least_px` pixels are left out."""
     book: dict[str, list] = {
         "images": [],
         "annotations": [],
@@ -303,7 +303,7 @@ def write_coco(out: Path, store: Any, samples: list[dict[str, Any]], labels: dic
         # Views are aligned: the first one stands for all. In HDF5 and Zarr they share one array.
         first = sample["images"][0] if isinstance(sample["images"], list) else sample["images"]
         book["images"].append({"id": i, "file_name": first, "width": width, "height": height})
-        for instance in _instances(grains, minerals):
+        for instance in _instances(grains, minerals, least_px):
             instance |= {"id": len(book["annotations"]) + 1, "image_id": i}
             book["annotations"].append(instance)
     (out / "coco.json").write_text(json.dumps(book), encoding="utf-8")

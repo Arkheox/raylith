@@ -58,3 +58,15 @@ def test_grain_scale_follows_magnification(section):
     double = np.repeat(np.repeat(image, 2, axis=0), 2, axis=1)
     ratio = photo.grain_scale(double) / photo.grain_scale(image)
     assert 1.6 < ratio < 2.4
+
+
+def test_every_option_counts(section):
+    image, other = section.image("xpl"), raylith.Rock("quartzite").cut(160, 160, pixel_um=6, seed=4).image("xpl")
+    usual = photo.compare(image, other)
+    for option, value, name in [("trim", 0.2, "tones"), ("edge_threshold", 40, "edges"), ("grain_level", 0.6, "grains"),
+                                ("scales_px", (20, 4), "spectrum"), ("rings", 8, "spectrum"), ("directions", 5, "colors")]:
+        assert photo.compare(image, other, **{option: value})[name] != usual[name]
+    assert photo.softness(image, far_px=6) != photo.softness(image) != photo.softness(image, quantile=0.9)
+    assert photo.fit_camera(section, other, "xpl", contrasts=[1.3])["camera"].contrast == pytest.approx(1.3)
+    with pytest.raises(raylith.RaylithError):
+        photo.compare(image, other, trim=0.5)

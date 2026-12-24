@@ -111,6 +111,8 @@ settings! {
         fade: f64,
         length_um: f64,
         dark: f64,
+        place: [f64; 2],
+        least_light: f64,
     }
     reflected: Reflected {
         absorption_per_um: f64,
@@ -130,6 +132,7 @@ settings! {
         glow_um: f64,
         glow_color: [f64; 3],
         glow_color_dark: [f64; 3],
+        glow_dark_limit: f64,
     }
     contact: Contact {
         closed_um: f64,
@@ -149,6 +152,7 @@ settings! {
         grit_gain: f64,
         line_um: f64,
         broken: [f64; 2],
+        grit_level: f64,
     }
     tint: Tint {
         fragments: [f64; 3],
@@ -227,6 +231,9 @@ settings! {
         dash_width_um: [f64; 2],
         dash_strength: f64,
         dash_patch_limits: [f64; 2],
+        magnetite_core_um: f64,
+        dash_taper: f64,
+        break_width_range: [f64; 2],
     }
     strain: Strain {
         wave_size: f64,
@@ -303,6 +310,7 @@ settings! {
         grid_gain: f64,
         grid_bend: f64,
         grid_rate: f64,
+        crack_width: f64,
     }
     halo: Halo {
         darkening: f64,
@@ -319,6 +327,8 @@ settings! {
         fray_um: f64,
         frill: f64,
         fray: f64,
+        curl_limit: f64,
+        thin_edge: f64,
     }
     shape: Shape {
         lobes: f64,
@@ -345,6 +355,7 @@ settings! {
         jog_um: [f64; 2],
         jog_small: f64,
         jog_slant: f64,
+        jog_place: f64,
     }
     cluster: Cluster {
         gap: [f64; 2],
@@ -477,6 +488,7 @@ settings! {
         darkest: f64,
         per_cell: [usize; 3],
         net_levels: [[f64; 2]; 2],
+        least_open: f64,
     }
     seam: Seam {
         swell_um: f64,
@@ -499,6 +511,7 @@ settings! {
         strength: [f64; 2],
         levels: [[f64; 2]; 2],
         powder: f64,
+        least_knot: f64,
     }
     stain: Stain {
         bend: f64,

@@ -786,33 +786,27 @@ impl PyThinSection {
     /// (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
     /// neighbors (grains that it touches), cut (touches the edge of the image). phi1_deg, phi_deg,
     /// phi2_deg (mean orientation of its crystal, Euler angles as in `orientation_map`; NaN for a mineral
-    /// that has replaced another and for glass).
+    /// that has replaced another and for glass). left_px, top_px, right_px, bottom_px: first and last column
+    /// and row that it holds.
     #[pyo3(signature = (particles=false))]
     fn grains<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyDict>> {
-        let g = py.detach(|| self.section.grains(particles));
-        let out = PyDict::new(py);
-        out.set_item("grain", PyArray1::from_vec(py, g.grain))?;
-        out.set_item("mineral", py.import("numpy")?.call_method1("array", (g.mineral, "U"))?)?;
-        out.set_item("matrix", PyArray1::from_vec(py, g.matrix))?;
-        out.set_item("area_px", PyArray1::from_vec(py, g.area_px))?;
-        for (name, values) in [
-            ("area_um2", g.area_um2),
-            ("diameter_um", g.diameter_um),
-            ("perimeter_um", g.perimeter_um),
-            ("x_um", g.x_um),
-            ("y_um", g.y_um),
-            ("aspect", g.aspect),
-            ("direction_deg", g.direction_deg),
-            ("circularity", g.circularity),
-            ("solidity", g.solidity),
-            ("phi1_deg", g.phi1_deg),
-            ("phi_deg", g.phi_deg),
-            ("phi2_deg", g.phi2_deg),
-        ] {
-            out.set_item(name, PyArray1::from_vec(py, values))?;
+        columns(py, py.detach(|| self.section.grains(particles)))
+    }
+
+    /// Number of the pore of each pixel, (height, width) uint32: from 1, 0 in the grains. Bubbles count as
+    /// pores; pixels that touch by a side belong to the same one.
+    fn pore_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
+        self.map(py, |s| s.pore_map())
+    }
+
+    /// Measurements of every pore, as in `grains`, by number in `pore_map`. `raylith.measure.pores` sums
+    /// them up.
+    fn pores<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let out = columns(py, py.detach(|| self.section.pores()))?;
+        out.set_item("pore", out.get_item("grain")?)?;
+        for name in ["grain", "mineral", "matrix", "neighbors", "phi1_deg", "phi_deg", "phi2_deg"] {
+            out.del_item(name)?;
         }
-        out.set_item("neighbors", PyArray1::from_vec(py, g.neighbors))?;
-        out.set_item("cut", PyArray1::from_vec(py, g.cut))?;
         Ok(out)
     }
 
@@ -908,7 +902,8 @@ impl PyThinSection {
     /// grain, mineral (before alteration), matrix, volume_um3, diameter_um (ball of the same volume),
     /// length_um, breadth_um, thickness_um (axes of the ellipsoid that spreads the same way),
     /// seen_diameter_um (disc of the same area as its cut), in_slide (share of its volume that the
-    /// slide holds). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
+    /// slide holds), per_mm3 (grains of the rock that this one stands for, in each cubic millimetre: large
+    /// ones are met more often, so they stand for fewer). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
     /// unknown.
     #[pyo3(signature = (particles=false))]
     fn true_grains<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyDict>> {
@@ -925,6 +920,7 @@ impl PyThinSection {
             ("thickness_um", g.thickness_um),
             ("seen_diameter_um", g.seen_diameter_um),
             ("in_slide", g.in_slide),
+            ("per_mm3", g.per_mm3),
         ] {
             out.set_item(name, PyArray1::from_vec(py, values))?;
         }
@@ -1095,6 +1091,38 @@ fn michel_levy(
             .collect()
     });
     Ok(PyBytes::new(py, &row.repeat(height)))
+}
+
+/// One array per column of a table of grains.
+fn columns(py: Python<'_>, g: raylith_core::measure::Grains) -> PyResult<Bound<'_, PyDict>> {
+    let out = PyDict::new(py);
+    out.set_item("grain", PyArray1::from_vec(py, g.grain))?;
+    out.set_item("mineral", py.import("numpy")?.call_method1("array", (g.mineral, "U"))?)?;
+    out.set_item("matrix", PyArray1::from_vec(py, g.matrix))?;
+    out.set_item("area_px", PyArray1::from_vec(py, g.area_px))?;
+    for (name, values) in [
+        ("area_um2", g.area_um2),
+        ("diameter_um", g.diameter_um),
+        ("perimeter_um", g.perimeter_um),
+        ("x_um", g.x_um),
+        ("y_um", g.y_um),
+        ("aspect", g.aspect),
+        ("direction_deg", g.direction_deg),
+        ("circularity", g.circularity),
+        ("solidity", g.solidity),
+        ("phi1_deg", g.phi1_deg),
+        ("phi_deg", g.phi_deg),
+        ("phi2_deg", g.phi2_deg),
+    ] {
+        out.set_item(name, PyArray1::from_vec(py, values))?;
+    }
+    out.set_item("neighbors", PyArray1::from_vec(py, g.neighbors))?;
+    out.set_item("cut", PyArray1::from_vec(py, g.cut))?;
+    for (k, name) in ["left_px", "top_px", "right_px", "bottom_px"].into_iter().enumerate() {
+        let side: Vec<u32> = g.box_px.iter().map(|b| b[k]).collect();
+        out.set_item(name, PyArray1::from_vec(py, side))?;
+    }
+    Ok(out)
 }
 
 #[pymodule]

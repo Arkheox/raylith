@@ -275,7 +275,16 @@ class ThinSection:
         (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
         neighbors (grains that it touches), cut (touches the edge of the image). phi1_deg, phi_deg,
         phi2_deg (mean orientation of its crystal, Euler angles as in `orientation_map`; NaN for a mineral
-        that has replaced another and for glass).
+        that has replaced another and for glass). left_px, top_px, right_px, bottom_px: first and last column
+        and row that it holds.
+        """
+    def pore_map(self) -> npt.NDArray[np.uint32]:
+        """Number of the pore of each pixel, (height, width) uint32: from 1, 0 in the grains. Bubbles count as
+        pores; pixels that touch by a side belong to the same one.
+        """
+    def pores(self) -> dict[str, npt.NDArray[Any]]:
+        """Measurements of every pore, as in `grains`, by number in `pore_map`. `raylith.measure.pores` sums
+        them up.
         """
     def stats(self, particles: bool = False) -> dict[str, Any]:
         """Summary of the section. Shares are parts of its area.
@@ -330,7 +339,8 @@ class ThinSection:
         grain, mineral (before alteration), matrix, volume_um3, diameter_um (ball of the same volume),
         length_um, breadth_um, thickness_um (axes of the ellipsoid that spreads the same way),
         seen_diameter_um (disc of the same area as its cut), in_slide (share of its volume that the
-        slide holds). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
+        slide holds), per_mm3 (grains of the rock that this one stands for, in each cubic millimetre: large
+        ones are met more often, so they stand for fewer). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
         unknown.
         """
     def true_stats(self, particles: bool = False) -> dict[str, Any]:

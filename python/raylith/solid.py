@@ -37,11 +37,11 @@ def _packed(values: np.ndarray) -> str:
     return base64.b64encode(zlib.compress(little.tobytes(), 6)).decode()
 
 
-def _picture(image: np.ndarray, side: int) -> str:
+def _picture(image: np.ndarray, side: int, quality: int) -> str:
     picture = Image.fromarray(image)
     picture.thumbnail((side, side), Image.Resampling.LANCZOS)
     data = io.BytesIO()
-    picture.save(data, "JPEG", quality=90)
+    picture.save(data, "JPEG", quality=quality)
     return base64.b64encode(data.getvalue()).decode()
 
 
@@ -162,12 +162,13 @@ def save_solid(
     camera: Camera | None = None,
     colors: dict[str, str] | None = None,
     picture_px: int = 1400,
+    picture_quality: int = 90,
 ) -> None:
     """Writes the rock around a section in three dimensions, or one whole `grain`, by its number in
     `particle_map`. The name chooses the format: .html, a page to look at, where the slide lies where
     the saw has cut; .glb for Blender and most 3D software; .vtp for ParaView, with the number and the
     mineral of each grain. See `ThinSection.solid` for the other values; `camera` and
-    `picture_px`, the longest side of the pictures of the slide, are for the page. `colors` changes those of some
+    `picture_px`, the longest side of the pictures of the slide, and their JPEG `picture_quality` are for the page. `colors` changes those of some
     minerals: `{"quartz": "#c9ccd1"}`; the usual ones are in `raylith.solid.COLORS`."""
     colors = colors or {}
     for name, color in colors.items():
@@ -224,8 +225,8 @@ def save_solid(
         "sides": _packed(solid["sides"]),
         "seen": _packed(seen),
         "seen_size": [seen.shape[1], seen.shape[0]],
-        "xpl": _picture(section.image("xpl", camera=camera), picture_px),
-        "ppl": _picture(section.image("ppl", camera=camera), picture_px),
+        "xpl": _picture(section.image("xpl", camera=camera), picture_px, picture_quality),
+        "ppl": _picture(section.image("ppl", camera=camera), picture_px, picture_quality),
     }
     page = (Path(__file__).parent / "solid.html").read_text(encoding="utf-8")
     text = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")

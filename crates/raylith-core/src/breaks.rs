@@ -138,8 +138,8 @@ impl Breaks {
             // Oxides stain both sides a little.
             let halo = set.breaks.halo * (-distance / (set.breaks.halo_width * width)).exp();
             let strength = set.breaks.strength[0] + set.breaks.strength[1] * unit(hash(name ^ 11));
-            cracked += strength * (set.breaks.core * core * open.max(0.1));
-            density += strength * (set.breaks.core * core * open.max(0.1) + halo);
+            cracked += strength * (set.breaks.core * core * open.max(set.breaks.least_open));
+            density += strength * (set.breaks.core * core * open.max(set.breaks.least_open) + halo);
         });
         // Between them, a fine net of short breaks, longer in the main direction, and brown dust.
         let crowd = self.amount * self.crowd(x, y);
@@ -228,7 +228,7 @@ pub fn dashes(set: &Settings, x: f64, y: f64, along: [f64; 2], step_um: f64, see
             let half = set.flaw.dash_half_um[0] + set.flaw.dash_half_um[1] * draw(4) * draw(4);
             let width = set.flaw.dash_width_um[0] + set.flaw.dash_width_um[1] * draw(5);
             let seen = f64::max(width, step_um);
-            let end = smoothstep(half, 0.6 * half, (u - cu).abs());
+            let end = smoothstep(half, set.flaw.dash_taper * half, (u - cu).abs());
             let core = (1.5 - 2.0 * (v - cv).abs() / seen).clamp(0.0, 1.0);
             density += set.flaw.dash_strength * end * core * width / seen;
         }

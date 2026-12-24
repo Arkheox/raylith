@@ -19,7 +19,10 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 4 s for `gabbro` and
       `lithic_sandstone`, 6.5 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
 - [ ] **B** A user guide: every setting of a recipe, with an image of its effect.
-- [ ] **C** A published schema of the recipes, so that editors can check them while typing.
+- [ ] **B** A published JSON Schema of the recipes and simulations, made from the engine: editors and AI agents can check a
+      file while writing it. With it, errors as data (`place`, `reason`, `given`, `hint`) beside the sentence, in Python and
+      with `--json` on the command line. No second set of rules in Python (Pydantic): the engine stays the only judge.
+- [ ] **C** Only the first error of a file is told; the others appear once it is corrected.
 
 ## 3. Asked by the specification, not done
 
@@ -40,12 +43,18 @@ What only a simulator can know comes first. To do once the rest is stable.
 Measurements:
 
 - [ ] **B** Triple junctions and their angles: equilibrium. Map and histogram of the misorientation at each contact.
-- [ ] **B** Contacts seen against contacts expected at random: which minerals attract or avoid each other.
-- [ ] **B** Crystal size distribution (number against size), for cooling histories.
-- [ ] **B** Pores: sizes, shapes, connected share. Roundness and sphericity of sand grains.
-- [ ] **B** Point counting as a petrographer does it, with its error for a given number of points.
+- [ ] **B** Roundness and sphericity of sand grains.
 - [ ] **C** Cracks inside grains, through several, or along contacts; share of broken grains.
 - [ ] **C** Name of the rock from its shares (QAPF, Folk).
+
+Limits of `raylith.measure`:
+
+- [ ] **B** `size_distribution` from the cuts takes grains for balls: laths and sheets need the shape corrections of Higgins
+      (2000). Few grains of a small class make its density very uncertain, and no error is given.
+- [ ] **B** Pores are connected in the plane of the section only; the rock is known above and below, but not used here.
+- [ ] **B** `contacts` gives no uncertainty: with few grains, a ratio far from 1 can be chance. Rare minerals above all.
+- [ ] **C** `point_count` tells the error of the count, not how well one section stands for the rock.
+- [ ] **C** Numbers of `per_mm3` take each grain for the box around it: right within a few per cent for grains smaller than the image.
 
 Limits of the orientation of crystals:
 
@@ -78,8 +87,8 @@ Maps, each aligned with the images:
 - [ ] **B** Limits of the maps inside the grains: contacts that are opened or stained are in no map; haloes around zircon
       and holes of polishing neither; codes are read at the centre of the pixel, so that thin lamellae need small pixels.
 - [ ] **C** Shares of twinned, altered and replaced area for each mineral, in `stats()`.
-- [ ] **B** Numbers still in the code (rule 1 of `CONTRIBUTING.md`): those of `raylith.photo`; the usual fractures of a
-      mineral whose entry gives none; small jitters of the textures.
+- [ ] **C** Still in the code (rule 1 of `CONTRIBUTING.md`): number of octaves of the noises, profile that smooths thin lines at the
+      size of a sample, margins of the searches. They act on how a result is computed, hardly on the result.
 - [ ] **B** Number of each crack, as for grains; contacts by pair of minerals.
 - [ ] **B** Direction and dip of the optic axis, easier to learn than Euler angles.
 - [ ] **C** Linear light before the camera, and the whole spectrum of each pixel, for hyperspectral work.

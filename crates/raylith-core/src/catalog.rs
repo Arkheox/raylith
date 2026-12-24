@@ -99,6 +99,14 @@ struct Reflectance {
     r2: Option<Vec<f64>>,
 }
 
+/// What a mineral can take from the usual one.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Usual {
+    #[serde(rename = "crystal")]
+    _crystal: CrystalEntry,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct Entry {
     optical_class: OpticalClass,
@@ -117,6 +125,15 @@ struct Entry {
     /// When it is not the most symmetrical of the system.
     laue_class: Option<Laue>,
 }
+
+/// Entry that gives what the others do not say.
+const USUAL: &str = "usual";
+
+/// The one shipped with Raylith, for the catalogues that have none.
+static SHIPPED_USUAL: LazyLock<Value> = LazyLock::new(|| {
+    let file: File = yaml_serde::from_str(DEFAULT).expect("the shipped catalogue is valid");
+    file.minerals.get(USUAL).expect("shipped").clone()
+});
 
 #[derive(Clone, Debug)]
 pub struct Catalog {
@@ -177,10 +194,21 @@ impl Catalog {
 
     fn read(source: Mapping) -> Result<Self, CatalogError> {
         let mut minerals = BTreeMap::new();
+        let mut usual = SHIPPED_USUAL.clone();
+        if let Some(own) = source.get(USUAL) {
+            overlay(&mut usual, own);
+        }
         for (name, value) in &source {
             let name = name.as_str().unwrap_or_default();
-            let entry: Entry = yaml_serde::from_value(value.clone())
-                .map_err(|e| CatalogError::Invalid(name.into(), e))?;
+            if name == USUAL {
+                yaml_serde::from_value::<Usual>(usual.clone())
+                    .map_err(|e| CatalogError::Invalid(name.into(), e))?;
+                continue;
+            }
+            let mut whole = usual.clone();
+            overlay(&mut whole, value);
+            let entry: Entry =
+                yaml_serde::from_value(whole).map_err(|e| CatalogError::Invalid(name.into(), e))?;
             entry.check(name)?;
             minerals.insert(name.to_owned(), entry);
         }

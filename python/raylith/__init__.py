@@ -1,4 +1,5 @@
 """Raylith: artificial thin sections computed from the physics of light."""
+from . import measure
 from ._raylith import (
     Camera,
     Catalog,
@@ -24,6 +25,7 @@ __all__ = [
     "Simulation",
     "ThinSection",
     "__version__",
+    "measure",
     "michel_levy",
     "minerals",
     "rocks",

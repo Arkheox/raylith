@@ -68,6 +68,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
 | `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
+| `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
 | `solid(grain=None, depth_um=None, points=128)` | surfaces of the rock around the slide, or of one whole grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
@@ -80,7 +81,7 @@ Grains are numbered from 1; 0 is a pore or a bubble. `particles=True` counts eac
 **`grains()`**: `grain` (number in the map), `mineral`, `matrix`, `area_px`, `area_um2`, `diameter_um` (disc of the
 same area), `perimeter_um`, `x_um`, `y_um`, `aspect`, `direction_deg` (0 to 180), `circularity` (4 pi area /
 perimeter^2), `solidity` (area / convex hull), `neighbors`, `cut` (touches the edge of the image), `phi1_deg`, `phi_deg`,
-`phi2_deg` (mean orientation of the crystal, as in `orientation_map()`).
+`phi2_deg` (mean orientation of the crystal, as in `orientation_map()`), `left_px`, `top_px`, `right_px`, `bottom_px`.
 Perimeters are counted along four directions (Crofton), so that the steps of the pixels do not lengthen them.
 
 **`stats()`**:
@@ -104,7 +105,7 @@ The limits are settings: `measure.crack_level`, `measure.least_aspect`.
 
 **`true_grains()`**: what no microscope can tell. `grain`, `mineral`, `matrix`, `volume_um3`, `diameter_um` (ball of the
 same volume), `length_um`, `breadth_um`, `thickness_um`, `seen_diameter_um` (its cut), `in_slide` (share of its volume
-that the slide holds). NaN for the matrix, the veins, and the grains inside fragments.
+that the slide holds), `per_mm3` (grains of the rock that this one stands for). NaN for the matrix, the veins, and the grains inside fragments.
 
 **`true_stats()`**: `minerals`, by name, with two entries, and `all_diameter_um`.
 
@@ -113,14 +114,28 @@ that the slide holds). NaN for the matrix, the veins, and the grains inside frag
 | `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
 | `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
 
-`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None, colors=None, picture_px=1400)` writes the rock in three
+`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None, colors=None, picture_px=1400,
+picture_quality=90)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
+
+**`raylith.measure`**: each measure beside what is really there.
+
+| Function | Gives |
+|---|---|
+| `size_distribution(section, mineral=None, real=False, correction="spheres", edges_um=None, per_decade=5, least_grains=2, particles=False)` | crystals of each size by volume, from the cuts (Saltykov) or from the real sizes, and the line of Marsh (1988) |
+| `pores(section, least_px=1)` | share, sizes, shapes, part that joins two sides of the image |
+| `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give |
+| `point_count(section, points=300, of="mineral", pattern="grid", seed=0, deviations=2.0, trials=200)` | shares by point counting, the error usually quoted, and the real one |
+
+They give plain numbers and lists. In a simulation: `output: { measures: { point_count: { points: 500 }, pores: } }`, written
+in `manifest.jsonl`. On the command line: `--measure pores 'point_count={points: 500}'`, one JSON file each.
 
 `Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
 instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
 `raylith.photo.compare(image, photo)` measures realism: distances between tones, luminance and colours
 (Wasserstein), between Fourier spectra (decibels), and ratios of edges and grain scale.
+Every limit they use is an argument.
 `frechet_distance` and `kernel_distance` compare two sets of images from the features of any network
 (FID and KID with those of Inception); Raylith ships no network.
 
@@ -135,7 +150,8 @@ for sample in simulation:              # or feeds a model without writing anythi
 
 ### Also
 
-- Errors are `raylith.RaylithError`, a `ValueError`, with the place in the file: `phases[2].mineral`.
+- Errors are `raylith.RaylithError`, a `ValueError`, with the place in the file: `phases[2].mineral`. Files are checked in
+  full before anything is computed: names, kinds of values, and limits, both ends of each `between` included.
 - Types are published, so that editors complete names and show units.
 - `raylith.set_threads(4)` limits the processor cores used.
 
@@ -260,9 +276,12 @@ output:
   format: folder           # or hdf5, zarr: everything in one file
   image: jpg               # or png, tif
   bits: 8                  # or 16, not with jpg
-  maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, purity, thickness,
+  maps: [mineral, grain]   # also particle, pore, structure, boundary, outline, distance, purity, thickness,
                            # birefringence, retardation, extinction, slow, orientation, composition, twin,
                            # intergrowth, cleavage, crack, inclusion, alteration
+  measures: {}             # see raylith.measure
+  quality: 95              # of the jpg images
+  coco_least_px: 16        # smaller grains are left out of coco.json
   stats: true              # summary in manifest.jsonl, one table of grains per section
   table: csv               # or parquet, with pip install "raylith[parquet]"
   coco: true
@@ -287,7 +306,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 386 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 399 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

@@ -111,15 +111,29 @@ def test_intergrowths_are_told_apart():
     ("dunite", "contact.broken", [0.0, 0.0]), ("marble", "twin.strain_place", 0.1),
     ("dunite", "flaw.dash_patch_limits", [-1.0, -0.5]), ("coarse", "cleavage.calm_limits", [0.6, 0.9]),
     ("mica_schist", "measure.edge_blur_px", 0.6),
+    ("muscovite_schist", "mica.curl_limit", 0.2), ("muscovite_schist", "mica.thin_edge", 0.6),
+    ("dunite", "vein.jog_place", 0.1),
+    ("dunite", "replacement.crack_width", 1.5), ("dunite", "breaks.least_open", 1.5),
+    ("dunite", "flaw.magnetite_core_um", 2.0), ("olivine", "flaw.dash_taper", 0.1),
+    ("basalt", "flaw.break_width_range", [2.0, 2.0]), ("granite", "seam.least_knot", 1.5),
+    ("dunite", "contact.grit_level", 2.0), ("sulfide_ore", "scratch.place", [0.4, 0.1]),
+    ("sulfide_ore", "scratch.least_light", 0.99), ("sulfide_ore", "reflected.glow_dark_limit", 0.9),
 ])
 def test_settings_have_an_effect(rock, setting, value):
     if rock == "shear":
         recipe = raylith.Rock("marble").replace(damage={"shear": {"spacing_um": 300, "crushing": 1}, "cracks": 0.5})
+    elif rock == "olivine":
+        recipe = raylith.Rock("dunite")
     elif rock == "coarse":
         recipe = raylith.Rock("gabbro")
     else:
         recipe = raylith.Rock(rock)
     group, name = setting.split(".")
+    if rock == "sulfide_ore":
+        before, after = (r.cut(180, 180, pixel_um=3, seed=3, supersample=1).image("rl", camera=None)
+                         for r in (recipe, recipe.replace(settings={group: {name: value}})))
+        assert not np.array_equal(before, after)
+        return
     # Coarse rocks need a wide view, and the vein of the dunite must be in it.
     pixel_um = {"sand": 20, "dunite": 15, "coarse": 15, "lithic_sandstone": 12, "charnockite": 12}.get(rock, 5)
     before, after = (r.cut(180, 180, pixel_um=pixel_um, seed=3, supersample=1)
@@ -130,3 +144,13 @@ def test_settings_have_an_effect(rock, setting, value):
     else:
         assert not np.array_equal(before.image("ppl", 0, camera=None), after.image("ppl", 0, camera=None)) \
             or not np.array_equal(before.image("xpl", 30, camera=None), after.image("xpl", 30, camera=None))
+
+
+def test_what_a_mineral_does_not_say_comes_from_the_usual_one():
+    # Calcite does not give the width of its fractures.
+    recipe = raylith.Rock("marble").replace(minerals={"usual": {"crystal": {"fracture_width_um": 6.0}}})
+    before, after = (r.cut(150, 150, pixel_um=4, seed=3).crack_map() for r in (raylith.Rock("marble"), recipe))
+    assert after.sum() > 1.5 * before.sum()
+    assert "usual" not in raylith.minerals()
+    with pytest.raises(raylith.RaylithError, match="usual"):
+        raylith.Rock("marble").replace(minerals={"usual": {"crystal": {"fracture": 1}}}).cut(10, 10)

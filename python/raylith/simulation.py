@@ -6,13 +6,14 @@ import json
 import os
 import random
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
+from . import measure
 from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
 DEFAULTS: dict[str, Any] = {
@@ -33,6 +34,9 @@ DEFAULTS: dict[str, Any] = {
         "stats": False,
         "table": "csv",
         "coco": False,
+        "coco_least_px": 16,
+        "quality": 95,
+        "measures": {},
         "labels": {},
     },
 }
@@ -61,6 +65,8 @@ class Sample:
     stats: dict[str, Any]
     #: Everything needed to compute it again.
     settings: dict[str, Any]
+    #: Results of `output.measures`, by name. See `raylith.measure`.
+    measures: dict[str, Any] = field(default_factory=dict)
 
 
 def _names(place: str, given: Any, known) -> None:
@@ -95,6 +101,30 @@ def _draw(value: Any, place: str, key: str) -> Any:
     return value
 
 
+def _end(value: Any, end: int, place: str) -> Any:
+    """The smallest or largest value that a file allows."""
+    if isinstance(value, dict) and "between" in value:
+        _draw(value, place, "")
+        return value["between"][end]
+    if isinstance(value, dict):
+        return {k: _end(v, end, f"{place}.{k}") for k, v in value.items()}
+    return [_end(v, end, f"{place}[{i}]") for i, v in enumerate(value)] if isinstance(value, list) else value
+
+
+def _told(place: str, function, **values: Any) -> Any:
+    """Calls the engine; its errors say where the wrong value is."""
+    try:
+        return function(**values)
+    except RaylithError as e:
+        raise RaylithError(f"{place}: {e}") from None
+    except (TypeError, ValueError, OverflowError) as e:
+        # The engine notes which argument it was reading.
+        notes = " ".join(getattr(e, "__notes__", []))
+        name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), None)
+        given = f", got {values[name]!r}" if name else ""
+        raise RaylithError(f"{place}{f'.{name}' if name else ''}: {e}{given}") from None
+
+
 class Simulation:
     """Rocks, cuts, views and outputs, for one section or a million.
 
@@ -112,8 +142,7 @@ class Simulation:
         _names("camera", self.data["camera"], CAMERA)
         self._check()
         self.rocks = self._read_rocks(Path(folder))
-        # A first draw finds the mistakes that depend on values.
-        self._settings(0)
+        self._try()
         self.labels = self._read_labels()
 
     @classmethod
@@ -168,7 +197,9 @@ class Simulation:
         grains = section.grains()
         # Every grain of the map has a row, so that the ranks are the same.
         grains["grain"] = ranks(grains["grain"])
-        return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s)
+        return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s,
+                      {name: measure.run(section, name, options)
+                       for name, options in self.data["output"]["measures"].items()})
 
     def run(self, out: str | os.PathLike[str], progress=None) -> None:
         """Writes every sample in the folder `out`; run again, it goes on where it stopped.
@@ -197,13 +228,16 @@ class Simulation:
                     entry = {**sample.settings, "raylith": __version__, **store.write(sample)}
                     if output["stats"]:
                         entry["stats"] = sample.stats
+                    if sample.measures:
+                        entry["measures"] = sample.measures
                     book.write(json.dumps(entry) + "\n")
                     book.flush()
                 if progress:
                     progress(i + 1, len(self))
             if output["coco"]:
                 lines = manifest.read_text(encoding="utf-8").splitlines()
-                write_coco(out, store, [json.loads(line) for line in lines], self.labels)
+                write_coco(out, store, [json.loads(line) for line in lines], self.labels,
+                           output["coco_least_px"])
 
     # ---- checks
 
@@ -228,11 +262,49 @@ class Simulation:
                 raise RaylithError(
                     f"output.{name} must be {' or '.join(map(repr, known))}, got {output[name]!r}")
         STORES[output["format"]].check(output)  # tells now what is missing, not after the first sample
+        for name in ("stats", "coco"):
+            if not isinstance(output[name], bool):
+                raise RaylithError(f"output.{name} must be true or false, got {output[name]!r}")
+        if not isinstance(output["maps"], list):
+            raise RaylithError(f"output.maps must be a list, such as [mineral, grain], got {output['maps']!r}")
+        if not isinstance(output["labels"], dict):
+            raise RaylithError(f"output.labels must hold names and codes, got {output['labels']!r}")
+        if not isinstance(d["vary"], (int, float)) or isinstance(d["vary"], bool):
+            raise RaylithError(f"vary must be a number, got {d['vary']!r}")
         for name in output["maps"]:
             if name not in MAPS:
                 raise RaylithError(f"output.maps: {name!r} is not one of {', '.join(MAPS)}")
+        if not isinstance(output["measures"], dict):
+            raise RaylithError("output.measures must hold names and options, such as { point_count: { points: 500 } }")
+        for name, options in output["measures"].items():
+            measure.check(name, options, "output.measures")
+        for name, low, high in (("quality", 1, 100), ("coco_least_px", 1, 10**9)):
+            if not isinstance(output[name], int) or not low <= output[name] <= high:
+                raise RaylithError(f"output.{name} must be a whole number from {low} to {high}, got {output[name]!r}")
         if output["coco"] and not {"mineral", "grain"} <= set(output["maps"]):
             raise RaylithError("output.coco needs the maps 'mineral' and 'grain'")
+
+    def _try(self) -> None:
+        """Cuts and lights a single pixel with the smallest and with the largest values asked, so that every wrong one is
+        told now, by the engine itself, and not after the first samples."""
+        for end in (0, 1):
+            cut = _end(self.data["cut"], end, "cut")
+            for name in cut:
+                whole = name in WHOLE
+                if not isinstance(cut[name], int if whole else (int, float)) or isinstance(cut[name], bool):
+                    raise RaylithError(
+                        f"cut.{name} must be a {'whole ' if whole else ''}number, got {self.data['cut'][name]!r}")
+                if name in ("width", "height") and cut[name] < 1:
+                    raise RaylithError(f"cut.{name} must be at least 1, got {cut[name]}")
+            for rock in self.rocks.values():
+                section = _told("cut", rock.vary(self.data["vary"], 0).cut, **{**cut, "width": 1, "height": 1})
+            camera = _told("camera", Camera, **_end(self.data["camera"], end, "camera"))
+            for i, view in enumerate(self.data["views"]):
+                view = _end(view, end, f"views[{i}]")
+                angles = view.pop("stage_deg", 0.0)
+                for angle in angles if isinstance(angles, list) else [angles]:
+                    _told(f"views[{i}]", section.image, **view, stage_deg=angle, camera=camera)
+        self._settings(0)
 
     def _read_rocks(self, folder: Path) -> dict[str, Rock]:
         found: dict[str, Rock] = {}

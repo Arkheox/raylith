@@ -49,3 +49,6 @@ The keys are explained in `crates/raylith-core/src/crystal.rs`.
 - Cleavage of olivine and calcite.
 
 Handbook sheets are copyrighted: cite them, never commit them.
+
+The entry `usual` is not a mineral: it gives what the others do not say, such as how fractured a crystal is. It can be
+changed like any entry, in a catalogue or under `minerals:` in a recipe.

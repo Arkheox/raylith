@@ -8,7 +8,7 @@ import yaml
 CATALOG = yaml.safe_load(
     (Path(__file__).parents[1] / "catalog" / "mineral_catalog.yml").read_text(encoding="utf-8")
 )
-MINERALS = CATALOG["minerals"]
+MINERALS = {name: m for name, m in CATALOG["minerals"].items() if name != "usual"}
 
 
 def biaxial_records():

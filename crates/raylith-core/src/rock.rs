@@ -406,7 +406,9 @@ impl Material {
         let curl = (self.crystal.mottling_deg > 0.0).then(|| {
             let pole = self.crystal.faces[0].0;
             let u = normalize(cross([0.0, 1.0, 0.0], pole));
-            let height = set.mica.curl * size_um * rng.normal().clamp(-2.0, 2.0);
+            let height = set.mica.curl
+                * size_um
+                * rng.normal().clamp(-set.mica.curl_limit, set.mica.curl_limit);
             Curl {
                 frame: [pole, u, cross(pole, u)],
                 height,
@@ -552,8 +554,11 @@ impl Material {
         };
         let anhedral = phase.habit == Habit::Anhedral;
         let lobes = if anhedral { 1.8 * self.lobes() * size } else { 0.0 };
-        let curl =
-            if self.crystal.mottling_deg > 0.0 { 2.0 * self.set.mica.curl * size } else { 0.0 };
+        let curl = if self.crystal.mottling_deg > 0.0 {
+            self.set.mica.curl_limit * self.set.mica.curl * size
+        } else {
+            0.0
+        };
         reach + (3.0 * phase.shape.roughness_um).max(lobes) + curl
     }
 
@@ -573,7 +578,7 @@ impl Material {
             // Most sheets wedge out to a thin edge, a few end squarely.
             let r = q[0].hypot(q[1]) / set.mica.wedge_radius;
             let blunt = 1.0 + set.mica.wedge_blunt * unit(hash(seed ^ 0x1E45)).powi(2);
-            q[2] /= (1.0 - r.powf(blunt)).max(0.06);
+            q[2] /= (1.0 - r.powf(blunt)).max(set.mica.thin_edge);
         }
         q
     }
@@ -1659,7 +1664,7 @@ impl Block {
                 let (i, f) = (t.floor() as i64, t - t.floor());
                 let draw = |i: i64, m: i64| unit(hash_cell([i, m, 9], grain.seed ^ k));
                 let (start, long) = (
-                    0.6 * draw(i, 1),
+                    set.vein.jog_place * draw(i, 1),
                     set.vein.jog_length[0] + set.vein.jog_length[1] * draw(i, 2),
                 );
                 let step = ((f - start) / long).clamp(0.0, 1.0);
@@ -1837,7 +1842,8 @@ impl Block {
             r.edge_um * present * (set.replacement.edge[0] + set.replacement.edge[1] * wave),
         );
         if !eaten && r.cracks_um > 0.0 {
-            let width = r.cracks_um * (0.5 + set.replacement.crack_uneven * wave);
+            let width =
+                r.cracks_um * (set.replacement.crack_width + set.replacement.crack_uneven * wave);
             eaten = width > 0.0
                 && match &self.breaks {
                     Some(b) => present > 0.5 && b.beside(p[0], p[1], width),

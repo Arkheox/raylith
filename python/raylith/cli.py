@@ -18,6 +18,7 @@ from ._raylith import (
     minerals,
     rocks,
 )
+from . import measure
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .simulation import MAPS, Simulation
 from .solid import save_solid
@@ -103,6 +104,12 @@ def _render(a: argparse.Namespace) -> None:
         save_table(path, table)
         print(path)
         _print_stats(section.stats())
+    for asked in a.measure:
+        name, _, options = asked.partition("=")
+        path = out / f"{rock.name}_{name}.json"
+        path.write_text(json.dumps(measure.run(section, name, _parse(options) if options else {}), indent=1) + "\n",
+                        encoding="utf-8")
+        print(path)
     for kind in () if a.solid is None else a.solid or ("html",):
         path = out / f"{rock.name}_solid.{kind}"
         save_solid(path, section, camera=None if a.ideal else Camera(seed=a.seed))
@@ -180,6 +187,9 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
     c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")
+    c.add_argument("--measure", nargs="+", default=[], metavar="NAME[=OPTIONS]",
+                   help=f"writes a measure as JSON: {', '.join(measure.MEASURES)}. Options are those of Python, as in "
+                        "'point_count={points: 500}'")
     c.add_argument("--solid", nargs="*", choices=("html", "glb", "vtp"), metavar="FORMAT",
                    help="the rock around the slide in three dimensions: html (a page to look at), glb (Blender), "
                         "vtp (ParaView)")

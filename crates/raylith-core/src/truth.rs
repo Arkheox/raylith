@@ -31,8 +31,9 @@ pub struct TrueGrains {
     pub seen_diameter_um: Vec<f64>,
     /// Share of its volume that the slide holds.
     pub in_slide: Vec<f64>,
-    /// How many such grains the rock holds for each one in the slide, up to a common factor.
-    weight: Vec<f64>,
+    /// Such grains in each cubic millimetre of rock, told by this one: large ones are met more often, so each
+    /// stands for fewer.
+    pub per_mm3: Vec<f64>,
     cut: Vec<bool>,
 }
 
@@ -154,9 +155,11 @@ impl ThinSection {
             out.seen_diameter_um.push((4.0 * seen.pixels as f64 / PI).sqrt() * pixel);
             let share = held[rank] * self.step_um * self.step_um / volume;
             out.in_slide.push(if share.is_nan() { share } else { share.min(1.0) });
-            out.weight.push(body.map_or(f64::NAN, |b| {
-                let box_um = [size[0], size[1], self.options.thickness_um];
-                1.0 / (0..3).map(|k| box_um[k] + b.extent_um[k]).product::<f64>()
+            out.per_mm3.push(body.map_or(f64::NAN, |b| {
+                // A map shows a grain where it fills most of the thickness: as many as a plane would cut,
+                // whatever the thickness of the slide.
+                let [x, y, z] = b.extent_um;
+                1e9 / ((size[0] + x) * (size[1] + y) * z)
             }));
             out.cut.push(seen.cut);
         }
@@ -168,7 +171,7 @@ impl ThinSection {
         let table = self.true_grains(particles)?;
         let diameters = |inside: &dyn Fn(usize) -> bool| {
             let rows: Vec<usize> = (0..table.grain.len())
-                .filter(|&k| !table.matrix[k] && table.weight[k].is_finite() && inside(k))
+                .filter(|&k| !table.matrix[k] && table.per_mm3[k].is_finite() && inside(k))
                 .collect();
             let mean = |values: &[f64], weight: &dyn Fn(usize) -> f64| {
                 let total: f64 = rows.iter().map(|&k| weight(k)).sum();
@@ -176,7 +179,7 @@ impl ThinSection {
                 (total > 0.0).then(|| sum / total)
             };
             let whole = |k: usize| f64::from(u8::from(!table.cut[k]));
-            let rock = mean(&table.diameter_um, &|k| table.weight[k]);
+            let rock = mean(&table.diameter_um, &|k| table.per_mm3[k]);
             let found = rock.map(|rock| Diameters {
                 seen: mean(&table.seen_diameter_um, &whole),
                 met: mean(&table.diameter_um, &whole),

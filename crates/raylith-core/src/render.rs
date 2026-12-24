@@ -421,7 +421,8 @@ impl ThinSection {
                                 set.contact.stain_limits[1],
                                 -patch,
                             );
-                        let stain = stain * (0.5 + set.contact.grit_gain * grit).max(0.0);
+                        let stain = stain
+                            * (set.contact.grit_level + set.contact.grit_gain * grit).max(0.0);
                         contact = set.tint.contacts.map(|t| (-(open + stain * t)).exp() as f32);
                     }
                 }
@@ -522,6 +523,7 @@ impl ThinSection {
         let stage = view.stage_deg.to_radians();
         let vibration = [stage.cos(), -stage.sin(), 0.0];
         let seed = self.options.seed ^ 0x9175;
+        let glow_dark = set.reflected.glow_dark_limit as f32;
         let mount = ((set.mount.index - 1.0) / (set.mount.index + 1.0)).powi(2) as f32;
         (0..self.top.len())
             .into_par_iter()
@@ -598,7 +600,7 @@ impl ThinSection {
                 } else {
                     0.0
                 };
-                let inner = if across[0] > 0.1 {
+                let inner = if across[0] > glow_dark {
                     set.reflected.glow_color.map(|v| v as f32)
                 } else {
                     set.reflected.glow_color_dark.map(|v| v as f32)
@@ -631,7 +633,10 @@ fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
         let (across, along) = (c * x + s * y, c * y - s * x);
         let line = (across / set.scratch.spacing_um).floor();
         let own = hash_cell([line as i64, k as i64, 3], seed);
-        let away = (across - (line + 0.1 + 0.8 * unit(own)) * set.scratch.spacing_um).abs();
+        let away = (across
+            - (line + set.scratch.place[0] + set.scratch.place[1] * unit(own))
+                * set.scratch.spacing_um)
+            .abs();
         if away < width {
             let present = smoothstep(
                 0.0,
@@ -642,7 +647,7 @@ fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
                 set.scratch.dark * present * (1.0 - away / width) * (set.scratch.width_um / width);
         }
     }
-    (1.0 - dark).max(0.5) as f32
+    (1.0 - dark).max(set.scratch.least_light) as f32
 }
 
 /// Colours too vivid for sRGB move towards grey until they fit, as in a photograph. Clipping each

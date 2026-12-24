@@ -170,12 +170,8 @@ struct Cleavages {
     on: Planes,
     spacing_um: f64,
     quality: f64,
-    #[serde(default = "clean")]
-    width_um: f64,
-}
-
-fn clean() -> f64 {
-    0.7
+    /// `cleavage_width_um` of the mineral unless given.
+    width_um: Option<f64>,
 }
 
 /// Two of the optical axes X, Y, Z; the third is perpendicular to both.
@@ -226,11 +222,12 @@ pub(crate) struct CrystalEntry {
     cleavages: Vec<Cleavages>,
     twins: Twinning,
     twin_pole: Option<Vec3>,
-    fractures: Option<f64>,
-    fracture_spacing: Option<f64>,
-    fracture_width_um: Option<f64>,
+    fractures: f64,
+    fracture_spacing: f64,
+    fracture_width_um: f64,
+    cleavage_width_um: f64,
     exsolution: Option<ExsolutionEntry>,
-    undulose_deg: Option<f64>,
+    undulose_deg: f64,
     mottling_deg: f64,
     fluid_inclusions: f64,
     dashes: Option<Direction>,
@@ -358,23 +355,23 @@ impl CrystalEntry {
         if self.faces.iter().any(|f| !positive(f.distance)) {
             return Err("crystal.faces: distance must be more than 0");
         }
-        if self
-            .cleavages
-            .iter()
-            .any(|c| !positive(c.spacing_um) || !positive(c.width_um) || !share(c.quality))
-        {
+        if self.cleavages.iter().any(|c| {
+            !positive(c.spacing_um) || c.width_um.is_some_and(|w| !positive(w)) || !share(c.quality)
+        }) {
             return Err("crystal.cleavages: spacing_um and width_um must be more than 0, and \
                         quality between 0 and 1");
         }
-        if !share(self.fractures.unwrap_or(0.0)) || !share(self.fluid_inclusions) {
+        if !share(self.fractures) || !share(self.fluid_inclusions) {
             return Err("crystal: fractures and fluid_inclusions must be between 0 and 1");
         }
-        if [self.fracture_spacing, self.fracture_width_um]
+        if [self.fracture_spacing, self.fracture_width_um, self.cleavage_width_um]
             .into_iter()
-            .flatten()
             .any(|v| !positive(v))
         {
-            return Err("crystal: fracture_spacing and fracture_width_um must be more than 0");
+            return Err(
+                "crystal: fracture_spacing, fracture_width_um and cleavage_width_um must be more \
+                        than 0",
+            );
         }
         if self.twins == Twinning::Strain && self.twin_pole.is_none() {
             return Err("crystal.twins: 'strain' needs a twin_pole");
@@ -412,7 +409,7 @@ impl CrystalEntry {
                 normal,
                 spacing_um: c.spacing_um,
                 quality: c.quality,
-                width_um: c.width_um,
+                width_um: c.width_um.unwrap_or(self.cleavage_width_um),
             })
         });
         Crystal {
@@ -420,9 +417,9 @@ impl CrystalEntry {
             cleavages: cleavages.collect(),
             twinning: self.twins,
             twin_pole: self.twin_pole.unwrap_or([0.0, 0.0, 1.0]),
-            fractures: self.fractures.unwrap_or(0.12),
-            fracture_spacing: self.fracture_spacing.unwrap_or(0.17),
-            fracture_width_um: self.fracture_width_um.unwrap_or(1.0),
+            fractures: self.fractures,
+            fracture_spacing: self.fracture_spacing,
+            fracture_width_um: self.fracture_width_um,
             exsolution: self.exsolution.as_ref().map(|e| Exsolution {
                 mineral: e.mineral.clone(),
                 composition: e.composition,
@@ -431,7 +428,7 @@ impl CrystalEntry {
                 length_um: e.length_um,
                 share: e.share,
             }),
-            undulose_deg: self.undulose_deg.unwrap_or(0.6),
+            undulose_deg: self.undulose_deg,
             mottling_deg: self.mottling_deg,
             fluid_inclusions: self.fluid_inclusions,
             dashes: self.dashes.map(|d| d.vector(beta_deg)),

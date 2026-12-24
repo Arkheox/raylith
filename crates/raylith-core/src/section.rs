@@ -915,7 +915,11 @@ fn cracks(
         let distance = material.fracture(grain, q).0;
         let grit = noise(p.map(|v| v / set.flaw.magnetite_um), grain.seed ^ 0xD8);
         let strings = set.flaw.magnetite
-            * smoothstep(set.flaw.magnetite_reach * r.cracks_um, 0.2, distance)
+            * smoothstep(
+                set.flaw.magnetite_reach * r.cracks_um,
+                set.flaw.magnetite_core_um,
+                distance,
+            )
             * smoothstep(set.flaw.magnetite_limits[0], set.flaw.magnetite_limits[1], grit);
         density += strings;
         inclusions += strings;
@@ -937,7 +941,9 @@ fn cracks(
         let (distance, normal, name) =
             material.network(grain, q, scale, set.flaw.break_bend, grain.seed ^ 0xF5);
         if unit(name) < set.flaw.break_chance * crystal.fractures {
-            let wide = f64::max(set.flaw.break_width_um, step_um) * (0.5 + unit(hash(name)));
+            let wide = f64::max(set.flaw.break_width_um, step_um)
+                * (set.flaw.break_width_range[0]
+                    + set.flaw.break_width_range[1] * unit(hash(name)));
             let long = set.flaw.break_strength
                 * contrast
                 * gap_overlap(distance, set.flaw.break_slope * normal[2], depth, wide);
@@ -1089,7 +1095,7 @@ fn seam(
         let core = (1.5 - 2.0 * gap * scale / seen).clamp(0.0, 1.0) * width / seen;
         // Cracks swell into dark knots.
         let knot = noise([p[0] / set.seam.knot_um, p[1] / set.seam.knot_um, p[2]], name);
-        let line = core * (set.seam.knot[0] + set.seam.knot[1] * knot).max(0.1);
+        let line = core * (set.seam.knot[0] + set.seam.knot[1] * knot).max(set.seam.least_knot);
         let spot = set.seam.spot
             * smoothstep(set.seam.spot_limits[0], set.seam.spot_limits[1], knot)
             * (1.0 - gap * scale / set.seam.spot_um).max(0.0);

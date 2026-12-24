@@ -10,6 +10,8 @@
    - A value taken out of the code keeps its default, so that images stay the same.
 2. **Limits are written down.** Each finished step adds what it does not do to `TODO.md`.
 3. **Each measure is tested** against an exact value, an independent calculation, or by taking the thing away.
-4. **Data have a source.** What is estimated says so.
-5. **Grains are formulas.** Meshes serve only to look at a rock or to export it (`docs/architecture.md`).
-6. **Same seed, same image**, whatever the number of processors.
+4. **One judge.** Inputs are checked by the engine, before computing, with a sentence that says where, what and how to
+   mend it. The same rule is never written twice.
+5. **Data have a source.** What is estimated says so.
+6. **Grains are formulas.** Meshes serve only to look at a rock or to export it (`docs/architecture.md`).
+7. **Same seed, same image**, whatever the number of processors.

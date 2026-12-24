@@ -14,6 +14,14 @@ sources:
   spec: "Project specification v2.0 (December 2026), tables 3-5"
   derived: "Computed from the other values of the entry"
 minerals:
+  # Not a mineral: what the others are when their entry does not say. Estimates tuned by eye.
+  usual:
+    crystal:
+      fractures: 0.12
+      fracture_spacing: 0.17  # in grain sizes
+      fracture_width_um: 1.0
+      cleavage_width_um: 0.7
+      undulose_deg: 0.6
   quartz:
     category: essential
     crystal_system: trigonal

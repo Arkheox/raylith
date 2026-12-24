@@ -44,6 +44,8 @@ pub struct Grains {
     pub neighbors: Vec<u32>,
     /// Cut by the edge of the image: its real size is unknown.
     pub cut: Vec<bool>,
+    /// First column and row, last column and row of its pixels.
+    pub box_px: Vec<[u32; 4]>,
     /// Mean orientation of its crystal, twins left out: Euler angles as in the orientation map. NaN for a
     /// mineral that has replaced another, for glass and for whole fragments.
     pub phi1_deg: Vec<f64>,
@@ -117,6 +119,9 @@ pub struct Stats {
 
 /// What a pixel belongs to: number of the grain in the map, rank of its material.
 type Key = (u32, u16);
+
+/// Rank of material of the labels that are pores, each with its own number.
+const PORES: u16 = u16::MAX;
 
 struct Labels {
     keys: Vec<Key>,
@@ -228,6 +233,36 @@ fn fabric(directions_deg: &[f64]) -> Option<Fabric> {
         strength: f64::hypot(s, c) / directions_deg.len() as f64,
         grains: directions_deg.len(),
     })
+}
+
+/// Numbers the patches of pixels that touch by a side, from 1 in the order of the rows.
+fn connected(inside: &[bool], width: usize) -> Vec<u32> {
+    let mut out = vec![0u32; inside.len()];
+    let (mut count, mut todo) = (0, Vec::new());
+    for first in 0..inside.len() {
+        if !inside[first] || out[first] > 0 {
+            continue;
+        }
+        count += 1;
+        out[first] = count;
+        todo.push(first);
+        while let Some(at) = todo.pop() {
+            let column = at % width;
+            let around = [
+                (column > 0).then(|| at - 1),
+                (column + 1 < width).then_some(at + 1),
+                at.checked_sub(width),
+                (at + width < inside.len()).then_some(at + width),
+            ];
+            for next in around.into_iter().flatten() {
+                if inside[next] && out[next] == 0 {
+                    out[next] = count;
+                    todo.push(next);
+                }
+            }
+        }
+    }
+    out
 }
 
 impl ThinSection {
@@ -402,6 +437,23 @@ impl ThinSection {
         lattice::lattice(&crystal, &chosen, &touching, halfwidth_deg)
     }
 
+    /// Number of the pore of each pixel, pores and bubbles alike: from 1, 0 in the grains. Pixels that touch
+    /// by a side belong to the same pore.
+    pub fn pore_map(&self) -> Vec<u32> {
+        let labels = self.labels(false);
+        let empty: Vec<bool> = labels.of.iter().map(|&k| labels.keys[k as usize].0 == 0).collect();
+        connected(&empty, self.options.width_px)
+    }
+
+    /// Measurements of every pore, by number in the pore map, as for the grains.
+    pub fn pores(&self) -> Grains {
+        let of = self.pore_map();
+        let count = of.iter().copied().max().unwrap_or(0);
+        let labels = Labels { keys: (0..=count).map(|n| (n, PORES)).collect(), of };
+        let turns = vec![None; labels.keys.len()];
+        self.measure(&labels, &self.sums(&labels), &[], &turns)
+    }
+
     /// Measurements of every grain visible in the section, or of every particle.
     pub fn grains(&self, particles: bool) -> Grains {
         let labels = self.labels(particles);
@@ -442,8 +494,10 @@ impl ThinSection {
             around.sort_unstable();
             around.dedup();
             out.grain.push(labels.keys[k].0);
-            out.mineral.push(self.mineral_name(labels.keys[k]).to_owned());
-            out.matrix.push(self.is_matrix(labels.keys[k].0 - 1));
+            let is_pore = labels.keys[k].1 == PORES;
+            out.mineral
+                .push(if is_pore { "pore" } else { self.mineral_name(labels.keys[k]) }.to_owned());
+            out.matrix.push(!is_pore && self.is_matrix(labels.keys[k].0 - 1));
             out.area_px.push(s.count);
             out.area_um2.push(area);
             out.diameter_um.push((4.0 * area / PI).sqrt());
@@ -457,6 +511,9 @@ impl ThinSection {
             out.solidity.push(n / hull_area(&s.spans));
             out.neighbors.push(around.len() as u32);
             out.cut.push(s.cut);
+            let (left, right) =
+                s.spans.iter().fold((u32::MAX, 0), |(l, r), s| (l.min(s[1]), r.max(s[2])));
+            out.box_px.push([left, s.spans[0][0], right, s.spans[s.spans.len() - 1][0]]);
             let angles = turns[k].map_or([f64::NAN; 3], |m| euler_deg(&m).map(f64::from));
             out.phi1_deg.push(angles[0]);
             out.phi_deg.push(angles[1]);
@@ -561,6 +618,14 @@ impl ThinSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn patches_touch_by_their_sides() {
+        let inside = [1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1].map(|v| v == 1);
+        assert_eq!(connected(&inside, 4), [1, 1, 0, 2, 0, 0, 3, 0, 4, 0, 0, 5]);
+        let ring = [1, 1, 1, 1, 0, 1, 1, 1, 1].map(|v| v == 1);
+        assert_eq!(connected(&ring, 3), [1, 1, 1, 1, 0, 1, 1, 1, 1]);
+    }
 
     #[test]
     fn hulls_have_their_exact_area() {

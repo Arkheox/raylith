@@ -72,6 +72,8 @@ scratch:
   fade: { value: 0.3, min: 0.001, about: "Noise level where a scratch is full." }
   length_um: { value: 900.0, min: 0.001, about: "Length of their stretches." }
   dark: { value: 0.22, min: 0, about: "Their darkness." }
+  place: { value: [0.1, 0.8], min: 0, max: 1, about: "Where a scratch can lie in its spacing: start, random part." }
+  least_light: { value: 0.5, min: 0, max: 1, about: "Light kept where scratches cross." }
 
 reflected:
   about: "Polished surface in reflected light."
@@ -92,6 +94,7 @@ reflected:
   glow_um: { value: 24.0, min: 0.001, about: "Size of the internal reflections." }
   glow_color: { value: [0.1, 0.045, 0.012], min: 0, about: "Their colour in ores: red, green, blue." }
   glow_color_dark: { value: [0.02, 0.02, 0.02], min: 0, about: "Their colour in minerals that reflect little." }
+  glow_dark_limit: { value: 0.1, min: 0, max: 1, about: "Reflectance below which a mineral counts as one that reflects little." }
 
 contact:
   about: "Contacts between grains."
@@ -112,6 +115,7 @@ contact:
   grit_gain: { value: 1.6, min: 0, about: "How much grains show in the stain." }
   line_um: { value: 2.0, min: 0.01, about: "Width of the line drawn between two grains." }
   broken: { value: [0.5, 0.3], about: "How much a broken rock lowers the two limits from which a contact opens." }
+  grit_level: { value: 0.5, min: 0, about: "Darkness of the stain between the grains of iron oxide." }
 
 tint:
   about: "Tints of the dark materials: weight of each colour in the absorption."
@@ -196,6 +200,9 @@ flaw:
   dash_width_um: { value: [0.8, 1.5], min: 0.001, about: "Width: fixed part, random part." }
   dash_strength: { value: 1.6, min: 0, about: "Darkness." }
   dash_patch_limits: { value: [-0.1, 0.5], about: "Limits of the patches where the flat inclusions gather." }
+  magnetite_core_um: { value: 0.2, min: 0, about: "Half width of the middle, where magnetites are the darkest." }
+  dash_taper: { value: 0.6, min: 0, max: 0.99, about: "Part of the half length after which a dash fades." }
+  break_width_range: { value: [0.5, 1.0], min: 0, about: "Width of a long break: fixed part, random part." }
 
 strain:
   about: "Undulose extinction."
@@ -278,6 +285,7 @@ replacement:
   grid_gain: { value: 0.4, min: 0, about: "How much wider rims have larger crystals." }
   grid_bend: { value: 0.45, min: 0, about: "Irregularity of these crystals." }
   grid_rate: { value: 1.7, min: 0, about: "Number of irregularities." }
+  crack_width: { value: 0.5, min: 0, about: "Mean width along the cracks, over the one asked." }
 
 halo:
   about: "Dark halos around zircon in biotite."
@@ -296,6 +304,8 @@ mica:
   fray_um: { value: 45.0, min: 0.001, about: "Size of the broader notches." }
   frill: { value: 1.2, min: 0, max: 3, about: "Strength of the frayed ends." }
   fray: { value: 1.6, min: 0, max: 3, about: "Strength of the notches." }
+  curl_limit: { value: 2.0, min: 0, max: 6, about: "Strongest bow, in standard deviations." }
+  thin_edge: { value: 0.06, min: 0.001, max: 1, about: "Thickness at which a sheet that wedges out ends, over that of its middle." }
 
 shape:
   about: "Outline of the grains."
@@ -324,6 +334,7 @@ vein:
   jog_um: { value: [1100.0, 210.0], min: 0.001, about: "Distance between jogs: large, small." }
   jog_small: { value: 0.16, min: 0, about: "Height of the small jogs over the large ones." }
   jog_slant: { value: 0.4, about: "Slope of the jogs of a vein through the slide." }
+  jog_place: { value: 0.6, min: 0, max: 1, about: "Part of the distance between jogs where one can start." }
 
 cluster:
   about: "Grains that grow together."
@@ -466,6 +477,7 @@ breaks:
   darkest: { value: 4.0, min: 0, about: "Largest optical density." }
   per_cell: { value: [3, 6, 5], min: 0, max: 30, about: "Breaks drawn in each cell of the grid, for each size." }
   net_levels: { value: [[150.0, 0.75], [62.0, 0.5]], min: 0.001, about: "Sizes of the fine net: distance between its lines (um), share that is open." }
+  least_open: { value: 0.1, min: 0, about: "Opening of the most closed places." }
 
 seam:
   about: "Crushed contacts."
@@ -489,6 +501,7 @@ seam:
   strength: { value: [0.7, 3.0], min: 0, about: "Darkness: fixed part, part that grows with the amount." }
   levels: { value: [[95.0, 0.8], [40.0, 0.55]], min: 0.001, about: "Sizes of cracks: distance between them (um), share that is open." }
   powder: { value: 0.5, min: 0.0, about: "Darkness of the rock powder in the crushed contacts." }
+  least_knot: { value: 0.1, min: 0, about: "Darkness of the palest places along a crack." }
 
 stain:
   about: "Weathering stains."
