@@ -39,7 +39,7 @@ section.grain_map()    # exact grain of every pixel
 section.particle_map() # same, each fragment of rock counted as one particle
 ```
 
-Twelve rocks are included: `raylith.rocks()`. Write your own as a short recipe:
+Fifteen rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -97,7 +97,7 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 ## Real or simulated
 
 Real photographs are kept apart in [`references/`](references/README.md), with their authors and licences.
-What still differs from them is listed in [`TODO.md`](TODO.md).
+What is still missing is listed in [`TODO.md`](TODO.md).
 
 ```bash
 python examples/compare.py      # side by side, with the camera fitted to each photograph, and measured gaps
