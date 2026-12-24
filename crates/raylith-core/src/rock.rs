@@ -148,6 +148,25 @@ impl Rock {
         Self::from_yaml(text)
     }
 
+    /// Same rock type, different sample: proportions, sizes and alteration drift by about `amount`
+    /// (0.2 = 20 %).
+    pub fn vary(&self, amount: f64, seed: u64) -> Self {
+        let mut rng = Rng::new(seed ^ 0x7A21);
+        let mut drift = || (amount * rng.normal().clamp(-2.0, 2.0)).exp();
+        let mut rock = self.clone();
+        rock.matrix.size_um *= drift();
+        rock.matrix.suture_um *= drift();
+        for p in &mut rock.phases {
+            p.fraction *= drift();
+            p.size_um *= drift();
+            p.alteration = (p.alteration * drift().powi(2)).min(1.0);
+            p.undulose_deg = p.undulose_deg.map(|u| u * drift());
+        }
+        let total: f64 = rock.phases.iter().map(|p| p.fraction).sum();
+        rock.phases.iter_mut().for_each(|p| p.fraction /= total);
+        rock
+    }
+
     fn check(&self) -> Result<(), RockError> {
         let fail = |m: String| Err(RockError::Recipe(m));
         let total: f64 = self.phases.iter().map(|p| p.fraction).sum();

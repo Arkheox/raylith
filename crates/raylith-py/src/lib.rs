@@ -129,6 +129,16 @@ impl PyRock {
         &self.0.name
     }
 
+    /// Another sample of the same rock type: proportions, sizes and alteration drift by about
+    /// `amount` (0.2 = 20 %).
+    #[pyo3(signature = (amount=0.2, seed=0))]
+    fn vary(&self, amount: f64, seed: u64) -> PyResult<Self> {
+        if !(0.0..=1.0).contains(&amount) {
+            return Err(PyValueError::new_err("amount must be between 0 and 1"));
+        }
+        Ok(Self(self.0.vary(amount, seed)))
+    }
+
     /// Builds the grains and cuts a thin section.
     #[pyo3(signature = (width=1000, height=1000, *, pixel_um=2.0, seed=0, thickness_um=30.0,
                         supersample=2, catalog=None))]
@@ -282,7 +292,7 @@ fn michel_levy(
 }
 
 #[pymodule]
-fn raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_class::<PyCatalog>()?;
     m.add_class::<PyRock>()?;

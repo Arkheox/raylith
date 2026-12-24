@@ -45,6 +45,17 @@ phases:                      # from the first to crystallize to the last
 """)
 ```
 
+## Make a dataset
+
+```bash
+python -m raylith.dataset out --rocks granite gabbro --count 100 --coco
+```
+
+Each sample is a new rock with its own proportions and grain sizes: one plane-polarized image, seven
+images between crossed polars at 0 to 90 degrees, and exact masks of minerals and grains, all
+pixel-aligned. The same seed always gives the same files.
+`--supersample 1` is faster, with harder edges.
+
 ## Gallery
 
 | | |
@@ -71,7 +82,7 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
 1. Single-crystal optics: done
 2. Whole rocks and thin sections: done, realism still improving
-3. Dataset export for machine learning
+3. Dataset export for machine learning: images, masks and COCO done, HDF5 and Zarr to come
 4. Conoscopy, reflected-light detail, finer rock textures, blind test with petrographers
 
 ## Tests

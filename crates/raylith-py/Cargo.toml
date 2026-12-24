@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [lib]
-name = "raylith"
+name = "_raylith"
 crate-type = ["cdylib"]
 
 [dependencies]
