@@ -29,9 +29,6 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 3. Asked by the specification, not done
 
 - [ ] **C** Interference figures among the views of a simulation.
-- [ ] **B** Mylonite: `quartz_mylonite` lacks ribbons of quartz, mica that bends around the feldspars, and a photograph
-      to compare with.
-- [ ] **C** Chiastolite cross in andalusite, crossed twins of staurolite.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
 - [ ] **C** Numerical aperture of the lens.
@@ -94,7 +91,9 @@ Maps, each aligned with the images:
 
 ## 5. Realism: minerals and grains
 
-- [ ] **B** Olivine lacks its iddingsite rims; the mineral is not in the catalogue.
+- [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
+- [ ] **C** Crossed twins of staurolite. The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
+- [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
 - [ ] **B** `gabbro`: some plagioclase laths still end squarely. Neighbouring pyroxenes are smaller than the real
       ones and vary too much in colour between crossed polars.
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
@@ -110,7 +109,6 @@ Maps, each aligned with the images:
 ## 6. Realism: light and camera
 
 - [ ] **B** Thickness is set by hand for each photograph; it should be fitted like the camera.
-- [ ] **C** Air bubbles lack their bright centre.
 - [ ] **C** Scratches show in reflected light only.
 
 ## Where we stand

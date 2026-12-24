@@ -289,6 +289,9 @@ pub struct Inside {
     pub myrmekite: f64,
     /// Holes torn out by polishing, seen in reflected light, 0..1.
     pub pits: f64,
+    /// Dark dust along the edges of the prism, as wide as this share of the crystal, 0..1: the cross of chiastolite.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cross: Option<f64>,
 }
 
 /// Where the grains sit and how they turn.
@@ -852,6 +855,7 @@ impl Phase {
             ("inside.exsolution", self.inside.exsolution),
             ("inside.myrmekite", Some(self.inside.myrmekite)),
             ("inside.pits", Some(self.inside.pits)),
+            ("inside.cross", self.inside.cross),
             ("placement.alignment", Some(self.placement.alignment)),
             ("placement.clustering", Some(self.placement.clustering)),
         ];

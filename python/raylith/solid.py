@@ -24,7 +24,7 @@ COLORS = {
     "augite": "#3f4f38", "orthopyroxene": "#6b5638", "olivine": "#93a53c", "garnet": "#8e2333",
     "epidote": "#8fa23a", "chlorite": "#4d7455", "penninite": "#4f7a62", "lizardite": "#5f8f6c", "antigorite": "#4c7f5e",
     "kyanite": "#6f95c4", "sillimanite": "#d8d4c4", "andalusite": "#c69a94", "staurolite": "#7a4a2b",
-    "tourmaline": "#1f2430", "apatite": "#8fc0ae", "zircon": "#b5714a", "pyrite": "#cdb35a",
+    "iddingsite": "#9a4a1c", "tourmaline": "#1f2430", "apatite": "#8fc0ae", "zircon": "#b5714a", "pyrite": "#cdb35a",
     "chalcopyrite": "#c99a3a", "bornite": "#8a5a7a", "tennantite": "#7d8287", "magnetite": "#33363b",
     "ilmenite": "#3d3a40", "galena": "#8d95a0", "sphalerite": "#7a5230", "glass": "#4a4038",
 }

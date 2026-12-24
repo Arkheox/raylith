@@ -37,7 +37,7 @@ phases:                      # from the first to crystallize to the last
 | `composition` | `An25`, `Fo85`, `En70`, 0.25, or `{ mean, spread, zoning }`: from grain to grain, from core to rim. Only for solid solutions |
 | `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
 | `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
-| `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light |
+| `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light; `cross` 0 to 1, width of the dark cross of chiastolite (andalusite, 0.15) |
 | `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` cuts the whole rock |
 | `lattice` | families of crystals turned alike, see below |
 
@@ -53,6 +53,9 @@ and biotite of 500 um mostly eaten by chlorite:
   size_um: 500
   alteration: { clouding: 0.4, replaced: { by: chlorite, edge_um: 120, cracks_um: 40, share: 1 } }
 ```
+
+Olivine of a lava, reddened: `alteration: { replaced: { by: iddingsite, edge_um: 45, cracks_um: 12 } }`. In a mantle rock, take
+`lizardite` (serpentine) instead.
 
 A sandstone with 20 % of pores: grains `rounded`, then `{ mineral: pore, fraction: 0.2 }` and the cement
 `{ mineral: calcite, fraction: rest }`: both fill the space between the grains.

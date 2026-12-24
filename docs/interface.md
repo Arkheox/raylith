@@ -341,7 +341,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 400 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 404 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

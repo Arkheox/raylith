@@ -213,6 +213,10 @@ settings! {
         limits: [f64; 2],
     }
     flaw: Flaw {
+        cross: f64,
+        cross_um: f64,
+        cross_widening: f64,
+        cross_limits: [f64; 2],
         magnetite_um: f64,
         magnetite: f64,
         magnetite_reach: f64,

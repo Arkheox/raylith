@@ -663,6 +663,24 @@ minerals:
       fractures: 0.0
       undulose_deg: 1.5
       mottling_deg: 3.0
+  iddingsite:
+    category: metamorphic
+    optical_class: uniaxial
+    optical_sign: "-"
+    # Not a mineral: smectite and iron oxides that replace olivine in lavas, all turned alike. Its indices and colours change from
+    # one rock to the next, so that the sheets give none: these are estimates.
+    indices: { omega: 1.755, epsilon: 1.710 }
+    indices_source: { omega: estimate, epsilon: estimate }
+    cleavage:
+      - { plane: [0, 0, 1], quality: good }
+    thin_section_color: { X: [0.80, 0.50, 0.20], Y: [0.62, 0.27, 0.08], Z: [0.62, 0.27, 0.08], quality: estimate }
+    todo: [measured_indices, spectral_absorption]
+    crystal:
+      faces: [{ on: c, distance: 0.13 }, { on: { hexagon: c }, distance: 0.55 }]
+      cleavages: [{ on: c, spacing_um: 9, quality: 0.6 }]
+      fractures: 0.0
+      undulose_deg: 6.0
+      mottling_deg: 3.0
   penninite:
     category: metamorphic
     crystal_system: monoclinic

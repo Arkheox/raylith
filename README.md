@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 400 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 404 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -186,7 +186,7 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
 ## What is simulated
 
-- **32 minerals** with sourced optical data ([catalogue](catalog/README.md)).
+- **33 minerals** with sourced optical data ([catalogue](catalog/README.md)).
 - **Light**: birefringence, extinction, pleochroism, dispersion with its anomalous colours, accessory plate and quartz wedge,
   reflected light, and the stage that turns as a moving picture.
 - **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,

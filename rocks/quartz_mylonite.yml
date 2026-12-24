@@ -10,6 +10,13 @@ phases:
       shape: { size_spread: 0.5, stretch: [1.0, 0.75, 0.9] }, alteration: { clouding: 0.3 } }
   - { mineral: muscovite, fraction: 0.05, habit: crystal, size_um: 210,
       shape: { size_spread: 0.6, stretch: [1.4, 1.4, 0.5], roughness_um: 6 }, placement: { alignment: 0.9 } }
+  - mineral: quartz                      # ribbons: large grains drawn out in the foliation, bent rather than recrystallised
+    fraction: 0.2
+    habit: rounded
+    size_um: 1300
+    shape: { size_spread: 0.5, stretch: [1.0, 0.09, 0.45], roughness_um: 9, alignment: 0.985 }
+    inside: { undulose_deg: 9 }
+    lattice: [{ axis: c, along: side, then: { axis: a, along: lineation }, spread_deg: 14 }]
   - mineral: quartz
     fraction: rest
     inside: { undulose_deg: 5 }

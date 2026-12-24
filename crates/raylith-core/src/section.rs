@@ -935,6 +935,26 @@ fn cracks(
             inclusions += flat;
         }
     }
+    if let Some(cross) = material.phase.inside.cross.filter(|c| *c > 0.0) {
+        // Dust pushed ahead by the growing faces gathers where two of them meet, and in the core.
+        let size = material.phase.shape.stretch.map(|s| s * grain.size_um);
+        let (mut near, mut next) = (0.0f64, 0.0f64);
+        for (normal, distance) in crystal.faces.iter().filter(|f| f.0[2].abs() < 0.5) {
+            let reach = (0..3).map(|k| normal[k] * q[k] / size[k]).sum::<f64>() / distance;
+            if reach > near {
+                (near, next) = (reach, near);
+            } else {
+                next = next.max(reach);
+            }
+        }
+        let dust = fractal(q.map(|v| v / set.flaw.cross_um), 2, grain.seed ^ 0xDC);
+        let wide = cross * (1.0 + set.flaw.cross_widening * near);
+        let arm = set.flaw.cross
+            * (1.0 - smoothstep(0.5 * wide, wide, near - next))
+            * smoothstep(set.flaw.cross_limits[0], set.flaw.cross_limits[1], dust);
+        density += arm;
+        inclusions += arm;
+    }
     if crystal.long_breaks {
         // A few long breaks cross the whole crystal, over the fine net.
         let scale = (set.flaw.break_size * grain.size_um).max(set.flaw.break_min_um);

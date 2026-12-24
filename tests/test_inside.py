@@ -154,3 +154,40 @@ def test_what_a_mineral_does_not_say_comes_from_the_usual_one():
     assert "usual" not in raylith.minerals()
     with pytest.raises(raylith.RaylithError, match="usual"):
         raylith.Rock("marble").replace(minerals={"usual": {"crystal": {"fracture": 1}}}).cut(10, 10)
+
+
+def test_chiastolite_has_its_cross():
+    def cut(cross):
+        rock = raylith.Rock.from_dict({"version": 1, "name": "x", "mosaic": {"size_um": 60}, "phases": [
+            {"mineral": "andalusite", "fraction": 0.3, "habit": "crystal", "size_um": 900, "inside": {"cross": cross},
+             "lattice": [{"axis": "c", "along": "side", "spread_deg": 1}]}, {"mineral": "quartz", "fraction": "rest"}]})
+        return rock.cut(200, 200, pixel_um=8, seed=1, supersample=1)
+    plain, crossed = cut(0), cut(0.15)
+    np.testing.assert_array_equal(plain.grain_map(), crossed.grain_map())
+    added = crossed.inclusion_map() - plain.inclusion_map()
+    inside = crossed.mineral_map() == crossed.minerals.index("andalusite")
+    # Outside, only where a crystal passes under the edge of its neighbour.
+    alone = ~inside & (crossed.purity_map() > 0.999)
+    assert added[alone].max() < 0.05 and (added[~inside] > 0.05).mean() < 0.03
+    assert 0.1 < (added[inside] > 0.05).mean() < 0.5
+    # On the crystals, seen along c, the dust lies towards the corners: the middle of each side stays clear.
+    grains = crossed.grains()
+    k = max((k for k in range(len(grains["grain"])) if grains["mineral"][k] == "andalusite" and not grains["cut"][k]),
+            key=lambda k: grains["area_px"][k])
+    mask = crossed.grain_map() == grains["grain"][k]
+    y, x = np.nonzero(mask)
+    reach = np.hypot(x - x.mean(), y - y.mean())
+    far = reach > 0.85 * reach.max()
+    near_side = (reach > 0.5 * reach.max()) & ~far
+    assert (added[y, x][far] > 0.05).mean() > 1.5 * (added[y, x][near_side] > 0.05).mean()
+
+
+def test_iddingsite_reddens_olivine():
+    rock = raylith.Rock.from_dict({"version": 1, "name": "x", "mosaic": {"size_um": 300}, "phases": [
+        {"mineral": "olivine", "fraction": "rest", "composition": "Fo80",
+         "alteration": {"replaced": {"by": "iddingsite", "edge_um": 60}}}]})
+    s = rock.cut(150, 150, pixel_um=5, seed=1, supersample=1)
+    red = s.intergrowth_map() == 3
+    image = s.image("ppl", camera=None).astype(float)
+    assert 0.2 < red.mean() < 0.95
+    assert (image[red, 0] / image[red, 2]).mean() > 2 > 1.3 > (image[~red, 0] / image[~red, 2]).mean()
