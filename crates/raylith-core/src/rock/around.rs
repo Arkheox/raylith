@@ -300,10 +300,11 @@ impl<'a> Around<'a> {
         let size = |t: f64| phase.size_um * (phase.shape.size_spread * t).exp();
         // Same law of sizes as in the slide, each weighed by what the box holds for one crystal met.
         const CLASSES: usize = 256;
+        let limit = block.set.shape.size_limit;
         let mut total = 0.0;
         let classes: Vec<(f64, f64)> = (0..CLASSES)
             .map(|c| {
-                let t = 5.0 * (c as f64 + 0.5) / CLASSES as f64 - 2.5;
+                let t = 2.0 * limit * (c as f64 + 0.5) / CLASSES as f64 - limit;
                 total += (-0.5 * t * t).exp() * ratio(material.radius(size(t)));
                 (total, t)
             })
@@ -311,7 +312,7 @@ impl<'a> Around<'a> {
         for _ in 0..(wanted + rng.uniform()) as usize {
             let pick = rng.uniform() * total;
             let t = classes[classes.partition_point(|c| c.0 < pick).min(CLASSES - 1)].1;
-            let size = size(t + 5.0 * (rng.uniform() - 0.5) / CLASSES as f64);
+            let size = size(t + 2.0 * limit * (rng.uniform() - 0.5) / CLASSES as f64);
             let radius = material.radius(size);
             // As in the slide, no crystal starts inside another.
             for _ in 0..50 {

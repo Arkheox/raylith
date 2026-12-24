@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 373 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 386 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -98,6 +98,7 @@ Everything is known exactly, for each pixel and each grain:
 ```python
 section.birefringence_map()    # also thickness, retardation, extinction, slow, orientation
 section.structure_map()        # pores, grains, matrix, cracks; also outline, boundary, distance
+section.twin_map()             # inside the grains: also intergrowth, composition, cleavage, crack, inclusion, alteration
 section.stats()                # shares, grain sizes and sorting, preferred orientation, contacts
 pandas.DataFrame(section.grains())   # size, perimeter, shape, direction and neighbours of every grain
 ```

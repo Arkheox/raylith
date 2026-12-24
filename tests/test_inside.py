@@ -1,0 +1,132 @@
+"""The maps of what lies inside the grains, checked by taking each thing away from the rock."""
+import numpy as np
+import pytest
+
+import raylith
+
+IDEAL = {"camera": None, "defocus_um": 0, "bits": 16}
+
+
+def green(section):
+    """Light that goes through, in the green band."""
+    v = section.image("ppl", **IDEAL)[..., 1] / 65535
+    return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+
+
+def without(rock, mineral=None, **crystal):
+    recipe = raylith.Rock(rock).to_dict()
+    if mineral:
+        recipe["minerals"] = {mineral: {"crystal": crystal}}
+        return recipe
+    recipe["damage"]["weathering"] = 0
+    for phase in recipe["phases"]:
+        alteration = phase.setdefault("alteration", {})
+        alteration["sericite"] = alteration.get("sericite", alteration.get("clouding", 0))
+        alteration["clouding"] = 0
+    return recipe
+
+
+@pytest.mark.parametrize(("rock", "name", "change"), [
+    ("marble", "cleavage", {"mineral": "calcite", "cleavages": []}),
+    ("marble", "crack", {"mineral": "calcite", "fractures": 0}),
+    ("granite", "inclusion", {"mineral": "quartz", "fluid_inclusions": 0}),
+    ("dunite", "inclusion", {"mineral": "olivine", "dashes": None}),
+    ("granite", "alteration", {}),
+])
+def test_each_map_tells_how_much_darker_the_image_is(rock, name, change):
+    recipes = raylith.Rock(rock).to_dict(), without(rock, **change)
+    full, bare = (raylith.Rock.from_dict(r).cut(200, 200, pixel_um=2, seed=3, supersample=1) for r in recipes)
+    assert np.array_equal(full.grain_map(), bare.grain_map())
+    light, more = green(full), green(bare)
+    # Weathering stains the contacts too, which the maps leave out.
+    seen = (light > 0.02) & (full.distance_map() > 40)
+    gained = getattr(full, f"{name}_map")() - getattr(bare, f"{name}_map")()
+    assert gained.min() >= 0 and gained.max() > 0.1 and seen.sum() > 1000
+    assert np.abs(np.log(more[seen] / light[seen]) - gained[seen]).max() < 0.01
+
+
+def test_densities_are_means_over_the_pixel():
+    fine = raylith.Rock("marble").cut(120, 120, pixel_um=2, seed=1, supersample=1).cleavage_map()
+    coarse = raylith.Rock("marble").cut(40, 40, pixel_um=6, seed=1, supersample=3).cleavage_map()
+    np.testing.assert_allclose(coarse, fine.reshape(40, 3, 40, 3).mean((1, 3)), atol=1e-5)
+
+
+def test_composition_sets_the_birefringence():
+    phase = {"mineral": "plagioclase", "fraction": 1, "inside": {"undulose_deg": 0},
+             "composition": {"mean": 0.5, "spread": 0.1, "zoning": 0.3}}
+    rock = {"name": "zoned", "mosaic": {"size_um": 300}, "phases": [phase]}
+    s = raylith.Rock.from_dict(rock).cut(120, 120, pixel_um=8, seed=2, supersample=1)
+    found, seen, twins = s.composition_map(), s.birefringence_map(), s.twin_map()
+    assert np.isfinite(found).all() and found.min() < 0.4 and found.max() > 0.6
+    # In one twin of one grain, only composition changes the crystal: one value each.
+    grain = np.bincount(s.grain_map().ravel()).argmax()
+    here = (s.grain_map() == grain) & (twins == 0)
+    assert len(np.unique(found[here])) > 10
+    for value in np.unique(found[here]):
+        assert np.ptp(seen[here & (found == value)]) < 1e-6
+    assert np.ptp(seen[here]) > 1e-5
+    # Without zoning nor spread, the recipe gives the value everywhere.
+    phase["composition"] = "An35"
+    flat = raylith.Rock.from_dict(rock).cut(40, 40, pixel_um=8, seed=2)
+    assert np.allclose(flat.composition_map(), 0.35)
+    assert np.isnan(raylith.Rock("marble").cut(30, 30, pixel_um=8).composition_map()).all()
+
+
+def test_twins_turn_the_crystal():
+    s = raylith.Rock("marble").cut(200, 200, pixel_um=4, seed=3)
+    twins = s.twin_map()
+    assert set(np.unique(twins)) == {0, 1}
+    calcite = s.minerals.index("calcite")
+    assert (s.mineral_map()[twins == 1] == calcite).all()
+    # Two orientations in a grain, and one for each twin.
+    grain = np.bincount(s.grain_map()[twins == 1]).argmax()
+    here = s.grain_map() == grain
+    angles = s.orientation_map()
+    spread = [np.ptp(np.cos(np.radians(angles[here & (twins == t)][:, 1]))) for t in (0, 1)]
+    assert max(spread) < 0.01
+    first, second = (np.median(angles[here & (twins == t)], axis=0) for t in (0, 1))
+    assert abs(first - second).max() > 5
+
+
+def test_intergrowths_are_told_apart():
+    found = set()
+    for name in ("charnockite", "gabbro"):
+        s = raylith.Rock(name).cut(300, 300, pixel_um=4, seed=2)
+        codes, minerals = s.intergrowth_map(), np.array(s.minerals)[s.mineral_map()]
+        found |= set(np.unique(codes))
+        assert set(minerals[codes == 2]) <= {"plagioclase"}
+        assert set(minerals[codes == 4]) <= {"plagioclase", "orthoclase", "microcline"}
+        replacing = {p["alteration"]["replaced"]["by"] for p in s.rock.to_dict()["phases"]
+                     if p.get("alteration", {}).get("replaced")}
+        assert set(minerals[codes == 3]) <= replacing
+        assert np.isnan(s.composition_map()[(codes == 1) | (codes == 2)]).all()
+    assert found == {0, 1, 2, 3, 4}
+
+
+@pytest.mark.parametrize(("rock", "setting", "value"), [
+    ("sand", "shape.size_limit", 0.5), ("sand", "shape.clearance", 1.0),
+    ("lithic_sandstone", "shape.chip_corner", 3), ("charnockite", "shape.domain_bend", 1.5),
+    ("dunite", "vein.jog_slant", 3.0), ("mica_schist", "fold.drift_height", 1.5),
+    ("shear", "shear.ragged", 2.0), ("granite", "seam.powder", 3.0),
+    ("dunite", "contact.broken", [0.0, 0.0]), ("marble", "twin.strain_place", 0.1),
+    ("dunite", "flaw.dash_patch_limits", [-1.0, -0.5]), ("coarse", "cleavage.calm_limits", [0.6, 0.9]),
+    ("mica_schist", "measure.edge_blur_px", 0.6),
+])
+def test_settings_have_an_effect(rock, setting, value):
+    if rock == "shear":
+        recipe = raylith.Rock("marble").replace(damage={"shear": {"spacing_um": 300, "crushing": 1}, "cracks": 0.5})
+    elif rock == "coarse":
+        recipe = raylith.Rock("gabbro")
+    else:
+        recipe = raylith.Rock(rock)
+    group, name = setting.split(".")
+    # Coarse rocks need a wide view, and the vein of the dunite must be in it.
+    pixel_um = {"sand": 20, "dunite": 15, "coarse": 15, "lithic_sandstone": 12, "charnockite": 12}.get(rock, 5)
+    before, after = (r.cut(180, 180, pixel_um=pixel_um, seed=3, supersample=1)
+                     for r in (recipe, recipe.replace(settings={group: {name: value}})))
+    if group == "measure":
+        assert before.stats()["all"]["layering"] != after.stats()["all"]["layering"]
+        assert np.array_equal(before.image("ppl"), after.image("ppl"))
+    else:
+        assert not np.array_equal(before.image("ppl", 0, camera=None), after.image("ppl", 0, camera=None)) \
+            or not np.array_equal(before.image("xpl", 30, camera=None), after.image("xpl", 30, camera=None))

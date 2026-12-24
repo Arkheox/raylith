@@ -39,10 +39,10 @@ static CHIP: LazyLock<[Vec3; CHIP_SIDES]> = LazyLock::new(|| {
     })
 });
 /// Values of [`Hit::twin`] for material of another mineral inside a grain.
-const LAMELLA: u8 = 8;
-const WORM: u8 = 9;
+pub(crate) const LAMELLA: u8 = 8;
+pub(crate) const WORM: u8 = 9;
 /// First of the `RIMS` orientations of the mineral that replaces the edges of a grain.
-const RIM: u8 = 16;
+pub(crate) const RIM: u8 = 16;
 const RIMS: usize = 6;
 
 /// Everything the grains of one phase share.
@@ -64,7 +64,8 @@ pub struct Material {
     seed: u64,
     /// Rock that the grains are pieces of.
     inside: Option<Box<Block>>,
-    composition: Option<(f64, [f64; 2])>,
+    /// Default, and limits.
+    pub(crate) composition: Option<(f64, [f64; 2])>,
     /// Shortest distance from the centre to a face, for a unit-size grain.
     closest_face: f64,
     set: Arc<Settings>,
@@ -432,18 +433,35 @@ impl Material {
         }
     }
 
+    fn is_zoned(&self, grain: &Grain) -> bool {
+        self.phase.composition.zoning != 0.0 && grain.mean.is_some()
+    }
+
+    fn composition_at(&self, grain: &Grain, zone: f64) -> Option<f64> {
+        let (mean, (_, [low, high])) = grain.mean.zip(self.composition)?;
+        let t = if self.is_zoned(grain) { 0.5 - zone } else { 0.0 };
+        Some((mean + self.phase.composition.zoning * t).clamp(low, high))
+    }
+
+    /// Composition met at a hit, as the light sees it: by steps, like the optical states. None for a
+    /// fixed composition, and in lamellae and myrmekite.
+    pub(crate) fn composition(&self, grain: &Grain, hit: &Hit) -> Option<f64> {
+        if hit.twin >= LAMELLA {
+            return None;
+        }
+        let last = (self.set.precision.zones - 1) as f64;
+        self.composition_at(grain, (hit.zone.clamp(0.0, 1.0) * last).round() / last)
+    }
+
     /// Optical states of a grain: `set.precision.zones` compositions times 4 twins, or fewer when
     /// nothing varies. None for an opaque mineral.
     fn states(&self, grain: &Grain) -> Vec<State> {
         let Some(default_optics) = self.optics else { return Vec::new() };
         let last = self.set.precision.zones - 1;
-        let zoned = self.phase.composition.zoning != 0.0 && grain.mean.is_some();
+        let zoned = self.is_zoned(grain);
         let mut states = Vec::new();
         for zone in 0..if zoned { last + 1 } else { 1 } {
-            let composition = grain.mean.zip(self.composition).map(|(mean, (_, [low, high]))| {
-                let t = if zoned { 0.5 - zone as f64 / last as f64 } else { 0.0 };
-                (mean + self.phase.composition.zoning * t).clamp(low, high)
-            });
+            let composition = self.composition_at(grain, zone as f64 / last as f64);
             let optics = composition
                 .and_then(|c| self.catalog.transparent(&self.phase.mineral, Some(c)).ok())
                 .unwrap_or(default_optics);
@@ -482,7 +500,10 @@ impl Material {
         let warped: Vec3 = std::array::from_fn(|k| {
             let bend = noise(center.map(|c| c / domain), 0xD0 + k as u64);
             // Offset: the corner of the block must not be the corner of a domain.
-            center[k] / domain + 0.5 * bend + 0.2 + 0.6 * unit(hash(self.seed ^ k as u64))
+            center[k] / domain
+                + set.shape.domain_bend * bend
+                + 0.2
+                + 0.6 * unit(hash(self.seed ^ k as u64))
         });
         let cell = [warped[0].floor() as i64, warped[1].floor() as i64, 0];
         let shared = self.free_orientation(&mut Rng::new(hash_cell(cell, self.seed)));
@@ -644,14 +665,15 @@ impl Material {
         if self.phase.habit == Habit::Angular {
             // A ball cut by planes spread around it, each at its own distance. A norm rather than
             // the largest value blunts the corners.
-            let blunt = |v: f64| v.max(0.0).powi(20);
+            let corner = set.shape.chip_corner;
+            let blunt = |v: f64| v.max(0.0).powi(corner as i32);
             let q = [q[0], q[1] * self.chip_thin(1, seed), q[2] * self.chip_thin(2, seed)];
             let ball = blunt(2.0 * dot(q, q).sqrt());
             let mut sides = 0.0;
             for (k, n) in CHIP.iter().enumerate() {
                 sides += blunt(dot(*n, q) / self.chip_side(k as u64, seed));
             }
-            return (ball + sides).powf(0.05);
+            return (ball + sides).powf(1.0 / corner as f64);
         }
         let q = self.lens(q, seed);
         self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / d))
@@ -787,7 +809,7 @@ impl Grain {
                 let s = dot(q, crystal.twin_pole) / (set.twin.strain_spacing * self.lamella_um);
                 let k = s.floor();
                 let h = hash_cell([k as i64, 1, 1], self.seed);
-                let place = 0.8 * unit(h);
+                let place = set.twin.strain_place * unit(h);
                 u8::from(
                     unit(hash(h)) < set.twin.strain_present
                         && s - k > place
@@ -1196,7 +1218,8 @@ impl Block {
             .collect();
         while taken < target && misses < 20_000 {
             let spread = phase.shape.size_spread;
-            let size = phase.size_um * (spread * rng.normal().clamp(-2.5, 2.5)).exp();
+            let limit = self.set.shape.size_limit;
+            let size = phase.size_um * (spread * rng.normal().clamp(-limit, limit)).exp();
             let material = &self.materials[m];
             let radius = material.radius(size);
             let mut center = [
@@ -1264,7 +1287,8 @@ impl Block {
             let z = rng.range(0.0, self.thickness_um);
             let p = [grain.center[0] + r * cos, grain.center[1] + r * sin, z];
             // A little beyond the outline, so that some resin remains between the grains.
-            let beyond: Vec3 = [p[0] + 0.12 * r * cos, p[1] + 0.12 * r * sin, z];
+            let gap = self.set.shape.clearance * r;
+            let beyond: Vec3 = [p[0] + gap * cos, p[1] + gap * sin, z];
             self.inside(grain, radius, p, &Cell::new(None)).is_some()
                 && (self.shape_at(p).is_some() || self.shape_at(beyond).is_some())
         })
@@ -1631,7 +1655,7 @@ impl Block {
             // A vein opens along earlier breaks: straight stretches joined by sharp jogs.
             let q = grain.to_crystal(p);
             let jog = |scale: f64, k: u64| {
-                let t = q[0] / scale + 0.4 * q[2] / scale;
+                let t = q[0] / scale + set.vein.jog_slant * q[2] / scale;
                 let (i, f) = (t.floor() as i64, t - t.floor());
                 let draw = |i: i64, m: i64| unit(hash_cell([i, m, 9], grain.seed ^ k));
                 let (start, long) = (

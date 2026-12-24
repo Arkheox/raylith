@@ -40,7 +40,8 @@ VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "def
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
-        "retardation", "extinction", "slow", "orientation")
+        "retardation", "extinction", "slow", "orientation", "composition", "twin", "intergrowth", "cleavage",
+        "crack", "inclusion", "alteration")
 
 
 @dataclass(frozen=True)

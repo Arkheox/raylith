@@ -5,6 +5,7 @@ import base64
 import io
 import json
 import os
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -30,26 +31,24 @@ COLORS = {
 #: For a fragment of rock, or a mineral of the user's own.
 OTHER = ["#8c8276", "#a5907a", "#76868c", "#9a8aa0", "#8a9a78", "#b09a6a"]
 
-#: Longest side of the pictures in the page.
-SIDE = 1400
-
 
 def _packed(values: np.ndarray) -> str:
     little = values.astype(values.dtype.newbyteorder("<"))
     return base64.b64encode(zlib.compress(little.tobytes(), 6)).decode()
 
 
-def _picture(image: np.ndarray) -> str:
+def _picture(image: np.ndarray, side: int) -> str:
     picture = Image.fromarray(image)
-    picture.thumbnail((SIDE, SIDE), Image.Resampling.LANCZOS)
+    picture.thumbnail((side, side), Image.Resampling.LANCZOS)
     data = io.BytesIO()
     picture.save(data, "JPEG", quality=90)
     return base64.b64encode(data.getvalue()).decode()
 
 
-def _colors(minerals: list[str]) -> list[str]:
-    others = [name for name in minerals if name not in COLORS]
-    return [COLORS.get(m) or OTHER[others.index(m) % len(OTHER)] for m in minerals]
+def _colors(minerals: list[str], chosen: dict[str, str]) -> list[str]:
+    known = {**COLORS, **chosen}
+    others = [name for name in minerals if name not in known]
+    return [known.get(m) or OTHER[others.index(m) % len(OTHER)] for m in minerals]
 
 
 def _closed(solid: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
@@ -64,7 +63,7 @@ def _closed(solid: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
     return faces[order], labels[order]
 
 
-def _glb(solid: dict[str, Any], name: str) -> bytes:
+def _glb(solid: dict[str, Any], name: str, colors: dict[str, str]) -> bytes:
     """Binary glTF: one object for each grain, one material for each mineral. A unit is a millimetre."""
     faces, labels = _closed(solid)
     names = solid["mineral"].tolist()
@@ -114,7 +113,7 @@ def _glb(solid: dict[str, Any], name: str) -> bytes:
         "buffers": [{"byteLength": len(data)}],
         "materials": [{"name": m, "pbrMetallicRoughness": {
             "baseColorFactor": linear(c), "metallicFactor": 0, "roughnessFactor": 0.7}}
-            for m, c in zip(minerals, _colors(minerals))],
+            for m, c in zip(minerals, _colors(minerals, colors))],
     }, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     size = 28 + len(text) + len(data)
@@ -122,7 +121,7 @@ def _glb(solid: dict[str, Any], name: str) -> bytes:
             + struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
-def _vtp(solid: dict[str, Any], _: str) -> bytes:
+def _vtp(solid: dict[str, Any]) -> bytes:
     """VTK polygons, in micrometres and in the frame of the section. Each face knows its grain and its
     mineral, whose codes are listed at the top of the file."""
     faces, labels = _closed(solid)
@@ -161,17 +160,27 @@ def save_solid(
     depth_um: float | None = None,
     points: int = 128,
     camera: Camera | None = None,
+    colors: dict[str, str] | None = None,
+    picture_px: int = 1400,
 ) -> None:
     """Writes the rock around a section in three dimensions, or one whole `grain`, by its number in
     `particle_map`. The name chooses the format: .html, a page to look at, where the slide lies where
     the saw has cut; .glb for Blender and most 3D software; .vtp for ParaView, with the number and the
-    mineral of each grain. See `ThinSection.solid` for the other values; `camera` is for the page."""
+    mineral of each grain. See `ThinSection.solid` for the other values; `camera` and
+    `picture_px`, the longest side of the pictures of the slide, are for the page. `colors` changes those of some
+    minerals: `{"quartz": "#c9ccd1"}`; the usual ones are in `raylith.solid.COLORS`."""
+    colors = colors or {}
+    for name, color in colors.items():
+        if not re.fullmatch("#[0-9a-fA-F]{6}", str(color)):
+            raise RaylithError(f"colors: {name}: {color!r} is not a colour such as '#c9ccd1'")
+    if picture_px < 1:
+        raise RaylithError("picture_px must be at least 1")
     path = Path(path)
     if path.suffix not in (".html", ".glb", ".vtp"):
         raise RaylithError(f"{path.name}: the name must end with .html, .glb or .vtp")
     solid = section.solid(grain, depth_um=depth_um, points=points)
     if path.suffix != ".html":
-        path.write_bytes((_glb if path.suffix == ".glb" else _vtp)(solid, section.rock.name))
+        path.write_bytes(_glb(solid, section.rock.name, colors) if path.suffix == ".glb" else _vtp(solid))
         return
     places, labels = solid["points"], solid["grain"]
     low, high = places.min(0), places.max(0)
@@ -180,7 +189,7 @@ def save_solid(
     # Label of each pixel of the slide, to paint the cut and to know what is clicked.
     numbers = section.particle_map()
     height, width = numbers.shape
-    skip = max(1, -(-max(height, width) // SIDE))
+    skip = max(1, -(-max(height, width) // picture_px))
     ranks = np.zeros(max(int(numbers.max()), int(labels.max())) + 1, np.uint32)
     ranks[labels] = np.arange(1, len(labels) + 1)
     seen = ranks[numbers[skip // 2 :: skip, skip // 2 :: skip]]
@@ -207,7 +216,7 @@ def save_solid(
         "width": width * section.pixel_um,
         "height": height * section.pixel_um,
         "thickness": section.thickness_um,
-        "minerals": [list(pair) for pair in zip(minerals, _colors(minerals))],
+        "minerals": [list(pair) for pair in zip(minerals, _colors(minerals, colors))],
         "grains": [[int(n), minerals.index(m), told(int(n))]
                    for n, m in zip(labels, solid["mineral"].tolist())],
         "points": _packed(steps),
@@ -215,8 +224,8 @@ def save_solid(
         "sides": _packed(solid["sides"]),
         "seen": _packed(seen),
         "seen_size": [seen.shape[1], seen.shape[0]],
-        "xpl": _picture(section.image("xpl", camera=camera)),
-        "ppl": _picture(section.image("ppl", camera=camera)),
+        "xpl": _picture(section.image("xpl", camera=camera), picture_px),
+        "ppl": _picture(section.image("ppl", camera=camera), picture_px),
     }
     page = (Path(__file__).parent / "solid.html").read_text(encoding="utf-8")
     text = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")

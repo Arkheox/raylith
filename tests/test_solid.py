@@ -176,3 +176,15 @@ def test_mistakes_are_told():
         raylith.save_solid("rock.obj", section)
     with pytest.raises(raylith.RaylithError, match="too many"):
         cut("basalt").solid(depth_um=100_000)
+
+
+def test_colours_and_pictures_can_be_chosen(tmp_path):
+    section = cut("marble", pixels=60)
+    options = {"points": 20, "colors": {"calcite": "#123456"}}
+    raylith.save_solid(tmp_path / "a.html", section, picture_px=30, **options)
+    raylith.save_solid(tmp_path / "b.html", section, **options)
+    small, large = ((tmp_path / f"{n}.html").read_text() for n in "ab")
+    assert "#123456" in small and len(small) < len(large)
+    for wrong in ({"colors": {"calcite": "white"}}, {"picture_px": 0}):
+        with pytest.raises(raylith.RaylithError):
+            raylith.save_solid(tmp_path / "a.html", section, **wrong)

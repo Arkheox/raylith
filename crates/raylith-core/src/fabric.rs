@@ -41,11 +41,11 @@ const SIDE: usize = 2 * REACH + 1;
 
 /// Slope along x and y given by each place of the window: derivative of a Gaussian, scaled so that a
 /// straight edge gives its own length.
-fn slopes() -> [[f64; 2]; SIDE * SIDE] {
+fn slopes(blur_px: f64) -> [[f64; 2]; SIDE * SIDE] {
     let place = |k: usize| k as f64 - REACH as f64;
     let weight = |k: usize| {
         let (x, y) = (place(k % SIDE), place(k / SIDE));
-        (-(x * x + y * y) / (2.0 * 1.2 * 1.2)).exp()
+        (-(x * x + y * y) / (2.0 * blur_px * blur_px)).exp()
     };
     let total: f64 = (0..SIDE * SIDE).map(|k| place(k % SIDE).powi(2) * weight(k)).sum();
     std::array::from_fn(|k| [place(k % SIDE), place(k / SIDE)].map(|v| v * weight(k) / total))
@@ -56,10 +56,11 @@ fn slopes() -> [[f64; 2]; SIDE * SIDE] {
 pub(crate) fn roses(
     labels: &[u32],
     width: usize,
+    blur_px: f64,
     classes: usize,
     class: impl Fn(u32) -> Option<usize> + Sync,
 ) -> Vec<Rose> {
-    let slopes = slopes();
+    let slopes = slopes(blur_px);
     let height = labels.len() / width;
     let row = |j: usize| {
         let mut out = vec![[0.0; 180]; classes];
@@ -203,11 +204,16 @@ fn length(mask: &[bool], width: usize) -> f64 {
     0.948 * straight + 1.343 * slanted
 }
 
-pub(crate) fn fractures(mut mask: Vec<bool>, width: usize, pixel_um: f64) -> Option<Fractures> {
+pub(crate) fn fractures(
+    mut mask: Vec<bool>,
+    width: usize,
+    pixel_um: f64,
+    blur_px: f64,
+) -> Option<Fractures> {
     let total = mask.len() as f64;
     let area = mask.iter().filter(|v| **v).count() as f64;
     let zones: Vec<u32> = mask.iter().map(|&v| v.into()).collect();
-    let rose = roses(&zones, width, 1, |l| (l == 1).then_some(0))[0];
+    let rose = roses(&zones, width, blur_px, 1, |l| (l == 1).then_some(0))[0];
     let sum: f64 = rose.iter().sum();
     thin(&mut mask, width);
     let length = length(&mask, width);
@@ -243,7 +249,7 @@ mod tests {
     fn layers_are_found_in_any_direction() {
         for direction in [0.0, 17.0, 45.0, 101.0, 160.0] {
             let labels = bands(direction, 8.0, 12.0);
-            let rose = roses(&labels, 300, 1, |l| (l == 1).then_some(0))[0];
+            let rose = roses(&labels, 300, 1.2, 1, |l| (l == 1).then_some(0))[0];
             let found = layering(&rose, 9e4, 2.0, 3.0).unwrap_or(Layering {
                 // Perfect layers along the pixels: nothing is met along them.
                 direction_deg: direction,
@@ -266,7 +272,7 @@ mod tests {
                 u32::from(x.hypot(y) < 17.0)
             })
             .collect();
-        let rose = roses(&labels, 300, 1, |l| (l == 1).then_some(0))[0];
+        let rose = roses(&labels, 300, 1.2, 1, |l| (l == 1).then_some(0))[0];
         let found = layering(&rose, 9e4, 2.0, 1.0).unwrap();
         assert!(found.anisotropy < 1.05, "{found:?}");
         assert!(
@@ -279,7 +285,7 @@ mod tests {
         for direction in [0.0, 23.0, 45.0, 120.0] {
             for wide in [1.5, 4.0] {
                 let mask = bands(direction, wide, 60.0 - wide).iter().map(|&v| v == 1).collect();
-                let found = fractures(mask, 300, 2.0).unwrap();
+                let found = fractures(mask, 300, 2.0, 1.2).unwrap();
                 // One crack every 60 pixels of 2 um.
                 assert!((found.length_mm_per_mm2 / (1e3 / 120.0) - 1.0).abs() < 0.12, "{found:?}");
                 assert!((found.width_um / (2.0 * wide) - 1.0).abs() < 0.45, "{wide} {found:?}");
@@ -288,6 +294,6 @@ mod tests {
                 assert!((found.rose.iter().sum::<f64>() - 1.0).abs() < 1e-9);
             }
         }
-        assert!(fractures(vec![false; 100], 10, 1.0).is_none());
+        assert!(fractures(vec![false; 100], 10, 1.0, 1.2).is_none());
     }
 }

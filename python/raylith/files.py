@@ -77,7 +77,7 @@ def _save_png16(path: Path, image: np.ndarray, note: str) -> None:
 
 def map_kind(name: str) -> str:
     """Whole numbers fit in a PNG; measures need NumPy files."""
-    return "png" if name in ("mineral", "structure", "boundary", "outline", *NUMBERED) else "npy"
+    return "png" if name in ("mineral", "structure", "boundary", "outline", "twin", "intergrowth", *NUMBERED) else "npy"
 
 
 def save_map(path: Path, name: str, values: np.ndarray) -> None:

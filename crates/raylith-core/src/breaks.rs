@@ -219,7 +219,10 @@ pub fn dashes(set: &Settings, x: f64, y: f64, along: [f64; 2], step_um: f64, see
             let cv = (cell[1] as f64 + draw(2)) * short;
             let zone =
                 noise([cu / set.flaw.dash_patch_um, cv / set.flaw.dash_patch_um, 0.5], seed ^ 5);
-            if draw(3) > set.flaw.dash_chance * smoothstep(-0.1, 0.5, zone) {
+            if draw(3)
+                > set.flaw.dash_chance
+                    * smoothstep(set.flaw.dash_patch_limits[0], set.flaw.dash_patch_limits[1], zone)
+            {
                 continue;
             }
             let half = set.flaw.dash_half_um[0] + set.flaw.dash_half_um[1] * draw(4) * draw(4);

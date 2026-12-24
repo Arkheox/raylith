@@ -217,6 +217,35 @@ class ThinSection:
     def distance_map(self) -> npt.NDArray[np.float32]:
         """Distance in micrometres to the nearest contact between grains. Infinite when there is none;
         the edge of the image is not a contact."""
+    def twin_map(self) -> npt.NDArray[np.uint8]:
+        """Twins, (height, width) uint8: 0 the crystal itself, 1 and 2 its two families of twins, 3 both at once.
+        Plagioclase: 1 albite and pericline, 2 Carlsbad. Always 0 in minerals without twins."""
+
+    def intergrowth_map(self) -> npt.NDArray[np.uint8]:
+        """Other minerals grown inside the grains, (height, width) uint8: 0 none, 1 lamellae that separated on
+        cooling (perthite, augite in orthopyroxene), 2 quartz of myrmekite, 3 replaced by the mineral of
+        `mineral_map`, 4 small flakes of white mica in altered feldspar."""
+
+    def composition_map(self) -> npt.NDArray[np.float32]:
+        """Composition of solid solutions with its zoning, (height, width) float32: molar fraction as in a
+        recipe, 0.35 for An35 or 0.9 for Fo90. NaN in the other minerals, in lamellae and in myrmekite."""
+
+    def cleavage_map(self) -> npt.NDArray[np.float32]:
+        """Cleavages, (height, width) float32: optical density that they add in green light, 0 without any. A
+        mask is `cleavage_map() > 0.05`; fainter lines hardly show."""
+
+    def crack_map(self) -> npt.NDArray[np.float32]:
+        """Fractures of the crystals and of the rock, (height, width) float32, as in `cleavage_map`.
+        Contacts opened between two grains are left out."""
+
+    def inclusion_map(self) -> npt.NDArray[np.float32]:
+        """Bubbles, fine flat inclusions and strings of magnetite, (height, width) float32, as in
+        `cleavage_map`. Crystals included in larger ones are grains, in `grain_map`."""
+
+    def alteration_map(self) -> npt.NDArray[np.float32]:
+        """Clouds in altered crystals and brown stains, (height, width) float32, as in `cleavage_map`. New
+        minerals are in `intergrowth_map`. Stains on the contacts themselves are left out."""
+
     def purity_map(self) -> npt.NDArray[np.float32]:
         """Share of the matter behind each pixel that belongs to its grain in `grain_map`, 0 to 1, (height,
         width) float32. Where it is low, no single answer is right: a contact crosses the pixel, or

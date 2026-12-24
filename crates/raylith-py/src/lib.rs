@@ -707,6 +707,49 @@ impl PyThinSection {
         self.map(py, |s| s.distance_map())
     }
 
+    /// Twins, (height, width) uint8: 0 the crystal itself, 1 and 2 its two families of twins, 3 both at once.
+    /// Plagioclase: 1 albite and pericline, 2 Carlsbad. Always 0 in minerals without twins.
+    fn twin_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
+        self.map(py, |s| s.twin_map())
+    }
+
+    /// Other minerals grown inside the grains, (height, width) uint8: 0 none, 1 lamellae that separated on
+    /// cooling (perthite, augite in orthopyroxene), 2 quartz of myrmekite, 3 replaced by the mineral of
+    /// `mineral_map`, 4 small flakes of white mica in altered feldspar.
+    fn intergrowth_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
+        self.map(py, |s| s.intergrowth_map())
+    }
+
+    /// Composition of solid solutions with its zoning, (height, width) float32: molar fraction as in a
+    /// recipe, 0.35 for An35 or 0.9 for Fo90. NaN in the other minerals, in lamellae and in myrmekite.
+    fn composition_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.composition_map())
+    }
+
+    /// Cleavages, (height, width) float32: optical density that they add in green light, 0 without any. A
+    /// mask is `cleavage_map() > 0.05`; fainter lines hardly show.
+    fn cleavage_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.cleavage_map())
+    }
+
+    /// Fractures of the crystals and of the rock, (height, width) float32, as in `cleavage_map`.
+    /// Contacts opened between two grains are left out.
+    fn crack_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.crack_map())
+    }
+
+    /// Bubbles, fine flat inclusions and strings of magnetite, (height, width) float32, as in
+    /// `cleavage_map`. Crystals included in larger ones are grains, in `grain_map`.
+    fn inclusion_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.inclusion_map())
+    }
+
+    /// Clouds in altered crystals and brown stains, (height, width) float32, as in `cleavage_map`. New
+    /// minerals are in `intergrowth_map`. Stains on the contacts themselves are left out.
+    fn alteration_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.alteration_map())
+    }
+
     /// Share of the matter behind each pixel that belongs to its grain in `grain_map`, 0 to 1, (height,
     /// width) float32. Where it is low, no single answer is right: a contact crosses the pixel, or
     /// slopes under it. Finer with a larger `supersample`.

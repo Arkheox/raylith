@@ -505,9 +505,10 @@ impl ThinSection {
         };
         let (width, pixel_um) = (self.options.width_px, self.options.pixel_um);
         let kinds: Vec<u32> = labels.of.iter().map(kind).collect();
-        let edges = roses(&kinds, width, names.len(), |k| Some(k as usize));
+        let blur_px = self.block.set.measure.edge_blur_px;
+        let edges = roses(&kinds, width, blur_px, names.len(), |k| Some(k as usize));
         // Both sides of each contact are seen.
-        let contact: Rose = roses(&labels.of, width, 1, |_| Some(0))[0].map(|l| 0.5 * l);
+        let contact: Rose = roses(&labels.of, width, blur_px, 1, |_| Some(0))[0].map(|l| 0.5 * l);
         let layers = layering(&contact, total, 1.0, pixel_um);
         let mut minerals: Vec<(String, Group)> = shares
             .into_iter()
@@ -548,6 +549,7 @@ impl ThinSection {
                 structure.iter().map(|&c| c == crate::maps::CRACK).collect(),
                 width,
                 pixel_um,
+                blur_px,
             ),
             neighbors: (!whole.is_empty()).then(|| whole.iter().sum::<f64>() / whole.len() as f64),
             contacts_mm_per_mm2: 1e3 * length / (total * self.options.pixel_um.powi(2)),

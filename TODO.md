@@ -75,8 +75,11 @@ At the very end, once the rest is done:
 
 Maps, each aligned with the images:
 
-- [ ] **B** Composition (An, Fo...), with its zoning.
-- [ ] **B** Twins, cleavages, alteration, inclusions: one map each. The engine knows them already.
+- [ ] **B** Limits of the maps inside the grains: contacts that are opened or stained are in no map; haloes around zircon
+      and holes of polishing neither; codes are read at the centre of the pixel, so that thin lamellae need small pixels.
+- [ ] **C** Shares of twinned, altered and replaced area for each mineral, in `stats()`.
+- [ ] **B** Numbers still in the code (rule 1 of `CONTRIBUTING.md`): those of `raylith.photo`; the usual fractures of a
+      mineral whose entry gives none; small jitters of the textures.
 - [ ] **B** Number of each crack, as for grains; contacts by pair of minerals.
 - [ ] **B** Direction and dip of the optic axis, easier to learn than Euler angles.
 - [ ] **C** Linear light before the camera, and the whole spectrum of each pixel, for hyperspectral work.

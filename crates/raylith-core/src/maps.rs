@@ -8,7 +8,8 @@ use rayon::prelude::*;
 use crate::math::{mul, rotation, Mat3};
 use crate::optics::{Orientation, Transparent};
 use crate::recipe::Habit;
-use crate::section::{Layer, ThinSection, NOT_A_GRAIN};
+use crate::rock::{LAMELLA, RIM, WORM};
+use crate::section::{Inside, Layer, ThinSection, NOT_A_GRAIN};
 
 /// Below this, a crystal section is dark at every angle.
 const NO_BIREFRINGENCE: f32 = 1e-7;
@@ -18,6 +19,12 @@ pub const PORES: u8 = 0;
 pub const GRAIN: u8 = 1;
 pub const MATRIX: u8 = 2;
 pub const CRACK: u8 = 3;
+
+/// Codes of [`ThinSection::intergrowth_map`].
+pub const LAMELLAE: u8 = 1;
+pub const MYRMEKITE: u8 = 2;
+pub const REPLACED: u8 = 3;
+pub const WHITE_MICA: u8 = 4;
 
 /// `Rz(phi1) * Rx(phi) * Rz(phi2)` in degrees, see [`crate::Orientation::from_euler_deg`].
 pub(crate) fn euler_deg(m: &Mat3) -> [f32; 3] {
@@ -131,6 +138,78 @@ impl ThinSection {
             .with_min_len(1024)
             .map(|(at, code)| if code != PORES && cracked(at) { CRACK } else { code })
             .collect()
+    }
+
+    /// Twin that each point belongs to: 0 the crystal itself, 1 and 2 its two families of twins, 3 both at
+    /// once. Always 0 in minerals without twins.
+    pub fn twin_map(&self) -> Vec<u8> {
+        self.per_pixel(|main, _| main.map_or(0, |l| if l.twin < LAMELLA { l.twin } else { 0 }))
+    }
+
+    /// Other minerals grown inside the grains: 0 none, [`LAMELLAE`] that separated on cooling,
+    /// quartz of [`MYRMEKITE`], [`REPLACED`] by the mineral of the mineral map, small flakes of
+    /// [`WHITE_MICA`] in altered feldspar.
+    pub fn intergrowth_map(&self) -> Vec<u8> {
+        self.per_pixel(|main, layers| {
+            let Some(main) = main else { return 0 };
+            // A flake comes just before the grain that holds it.
+            let flaked =
+                || layers.windows(2).any(|l| l[0].grain == NOT_A_GRAIN && l[1].grain == main.grain);
+            match main.twin {
+                RIM.. => REPLACED,
+                WORM => MYRMEKITE,
+                LAMELLA => LAMELLAE,
+                _ if flaked() => WHITE_MICA,
+                _ => 0,
+            }
+        })
+    }
+
+    /// Composition of a solid solution, as a recipe writes it: molar fraction of anorthite, of
+    /// forsterite... NaN in minerals of fixed composition, and in lamellae and myrmekite.
+    pub fn composition_map(&self) -> Vec<f32> {
+        self.per_pixel(|main, _| main.map_or(f32::NAN, |l| l.composition))
+    }
+
+    /// Mean over the samples of each pixel.
+    fn averaged(&self, value: impl Fn(usize) -> f32 + Sync) -> Vec<f32> {
+        let (width, ss) = (self.options.width_px, self.options.supersample);
+        (0..width * self.options.height_px)
+            .into_par_iter()
+            .with_min_len(1024)
+            .map(|at| {
+                let first = (at / width * self.columns + at % width) * ss;
+                let rows = (0..ss).map(|j| first + j * self.columns);
+                let sum: f32 = rows.flat_map(|row| row..row + ss).map(&value).sum();
+                sum / (ss * ss) as f32
+            })
+            .collect()
+    }
+
+    fn inside_of(&self, part: impl Fn(&Inside) -> f32 + Sync) -> Vec<f32> {
+        self.averaged(|sample| part(&self.inside[sample]))
+    }
+
+    /// Cleavages, as the optical density that they add in green light: 0 without any.
+    pub fn cleavage_map(&self) -> Vec<f32> {
+        self.inside_of(|i| i.cleavage)
+    }
+
+    /// Fractures of the crystals and of the rock, in the same way. Contacts opened between two grains
+    /// are not among them.
+    pub fn crack_map(&self) -> Vec<f32> {
+        self.averaged(|sample| self.cracked[sample])
+    }
+
+    /// Bubbles, fine flat inclusions and strings of magnetite, in the same way.
+    pub fn inclusion_map(&self) -> Vec<f32> {
+        self.inside_of(|i| i.inclusions)
+    }
+
+    /// Clouds in altered crystals and brown stains, in the same way. Stains on the contacts themselves are
+    /// not among them.
+    pub fn alteration_map(&self) -> Vec<f32> {
+        self.inside_of(|i| i.alteration)
     }
 
     /// Orientation of the crystal: Euler angles that take its frame (x along a*, y along b, z along c)

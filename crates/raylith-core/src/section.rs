@@ -40,6 +40,8 @@ pub struct Layer {
     pub angle: f32,
     /// Turn of the crystal about the light path that `angle` includes, radians.
     pub bend: f32,
+    /// Molar fraction that the recipe gives (An, Fo, En...); NaN when it is fixed.
+    pub composition: f32,
     pub n_slow: f32,
     pub n_fast: f32,
     /// Optical densities (natural log, intensity) in the blue, green and red bands.
@@ -61,6 +63,8 @@ pub struct ThinSection {
     pub(crate) dirt: Vec<[f32; 3]>,
     /// Part of it that comes from cracks: their optical density.
     pub(crate) cracked: Vec<f32>,
+    /// Other parts of it.
+    pub(crate) inside: Vec<Inside>,
     /// See [`crate::recipe::Mosaic::matrix`].
     pub(crate) matrix: bool,
     fold: Option<Fold>,
@@ -72,10 +76,21 @@ pub struct ThinSection {
     pub(crate) contacts: [f64; 3],
 }
 
+/// Optical densities of what is seen inside the grains, green light, over the whole thickness.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Inside {
+    pub cleavage: f32,
+    /// Bubbles, fine flat inclusions, strings of magnetite.
+    pub inclusions: f32,
+    /// Clouds in the crystals, and stains.
+    pub alteration: f32,
+}
+
 struct Column {
     layers: Vec<Layer>,
     dirt: [f32; 3],
     cracked: f32,
+    inside: Inside,
     top: u32,
     top_material: u16,
 }
@@ -134,6 +149,7 @@ impl ThinSection {
             layers: Vec::new(),
             dirt: Vec::with_capacity(count),
             cracked: Vec::with_capacity(count),
+            inside: Vec::with_capacity(count),
             matrix: rock.mosaic.matrix,
             fold: rock.foliation.fold,
             phases: rock.phases.len(),
@@ -148,6 +164,7 @@ impl ThinSection {
             section.first.push(section.layers.len() as u32);
             section.dirt.push(column.dirt);
             section.cracked.push(column.cracked);
+            section.inside.push(column.inside);
             section.top.push(column.top);
             section.top_material.push(column.top_material);
         }
@@ -401,7 +418,12 @@ pub(crate) struct Folding<'a> {
 impl<'a> Folding<'a> {
     fn new(fold: Option<Fold>, seed: u64, set: &'a Settings) -> Self {
         let fold = fold.unwrap_or(Fold { wavelength_um: 1.0, amplitude_um: 0.0 });
-        Self { fold, reach: 1.8 * fold.amplitude_um, seed: seed ^ 0xF01D, set }
+        Self {
+            fold,
+            reach: (1.3 + set.fold.drift_height) * fold.amplitude_um,
+            seed: seed ^ 0xF01D,
+            set,
+        }
     }
 
     pub(crate) fn reach(&self) -> f64 {
@@ -415,7 +437,7 @@ impl<'a> Folding<'a> {
         let wave = (std::f64::consts::TAU * (x / l + set.fold.drift * drift)).sin();
         let small =
             set.fold.small_share * noise([set.fold.small_rate * x / l, y / l, 0.5], self.seed ^ 1);
-        self.fold.amplitude_um * (wave * (1.0 + 0.5 * drift) + small)
+        self.fold.amplitude_um * (wave * (1.0 + set.fold.drift_height * drift) + small)
     }
 
     /// Position before folding, and rotation of the crystals in degrees.
@@ -489,6 +511,7 @@ fn trace(
     let mut layers: Vec<Layer> = Vec::with_capacity(2);
     let mut dirt = [0.0f64; 3];
     let mut cracked = 0.0;
+    let (mut cleavage, mut inclusions, mut alteration) = (0.0, 0.0, 0.0);
 
     // `run` holds the consecutive layers of one grain: its twins share cracks and strain.
     let mut finish = |run: &[(Spot, f64, f64)]| {
@@ -510,6 +533,7 @@ fn trace(
             for (d, tint) in dirt.iter_mut().zip(set.tint.fragments) {
                 *d += cloud * tint;
             }
+            alteration += cloud * set.tint.fragments[1];
         }
         let mut taken = 0.0;
         if ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
@@ -517,9 +541,11 @@ fn trace(
         }
         if material.optics.is_some() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             let share = (top - bottom) / thickness;
-            let (cracks, open) = cracks(set, grain, material, middle, top - bottom, step_um);
-            let cracks = cracks * share;
-            cracked += open * share;
+            let lines = cracks(set, grain, material, middle, top - bottom, step_um);
+            let cracks = lines.density * share;
+            cracked += lines.open * share;
+            cleavage += lines.cleavage * share;
+            inclusions += lines.inclusions * share;
             let cloud = cloudiness(set, material, grain, middle) * share;
             // Feldspar clouds are brown, the haze of pyroxene is nearly grey.
             let streaks = material.crystal.streaked_dust;
@@ -527,6 +553,7 @@ fn trace(
             for (d, tint) in dirt.iter_mut().zip(tints) {
                 *d += cracks + cloud * tint;
             }
+            alteration += cloud * tints[1];
             if let Some(flake) = secondary_mica(set, material, grain, middle, top - bottom) {
                 taken = f64::from(flake.thickness_um) / (top - bottom);
                 layers.push(flake);
@@ -537,6 +564,13 @@ fn trace(
         for (spot, z0, z1) in run {
             let mut layer = layer(set, grain, material, spot.hit, bend, (z1 - z0) * (1.0 - taken));
             layer.grain = number(spot);
+            let rank = usize::from(layer.material);
+            let composition = if rank == grain.material {
+                material.composition(grain, &spot.hit)
+            } else {
+                home.materials[rank].composition.map(|c| c.0)
+            };
+            layer.composition = composition.map_or(f32::NAN, |c| c as f32);
             if halo > 0.0 {
                 let darker = 1.0 + (set.halo.darkening as f32) * halo as f32;
                 layer.density_slow = layer.density_slow.map(|d| d * darker);
@@ -597,6 +631,7 @@ fn trace(
         for (d, tint) in dirt.iter_mut().zip(set.tint.stains) {
             *d += stain * tint;
         }
+        alteration += stain * set.tint.stains[1];
     }
     if let Some(breaks) = &block.breaks {
         let (dark, open) = breaks.darkness(u, v, step_um);
@@ -624,6 +659,11 @@ fn trace(
         layers,
         dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32),
         cracked: cracked as f32,
+        inside: Inside {
+            cleavage: cleavage as f32,
+            inclusions: inclusions as f32,
+            alteration: alteration as f32,
+        },
         top: number(&hit),
         top_material,
     }
@@ -670,6 +710,7 @@ fn layer(
             twin: hit.twin,
             angle: 0.0,
             bend: bend.to_radians() as f32,
+            composition: f32::NAN,
             n_slow: set.mount.index as f32,
             n_fast: set.mount.index as f32,
             density_slow: density,
@@ -684,6 +725,7 @@ fn layer(
         twin: hit.twin,
         angle: state.angle + bend.to_radians() as f32,
         bend: bend.to_radians() as f32,
+        composition: f32::NAN,
         n_slow: state.n_slow,
         n_fast: state.n_fast,
         density_slow: density(state.absorption_slow),
@@ -703,6 +745,17 @@ fn gap_overlap(s: f64, slope: f64, depth: f64, width: f64) -> f64 {
     ((high - low) / (2.0 * half)).clamp(0.0, 1.0)
 }
 
+/// Optical densities of the lines and dots that cross a crystal.
+#[derive(Default)]
+struct Lines {
+    /// All together.
+    density: f64,
+    /// Fractures.
+    open: f64,
+    cleavage: f64,
+    inclusions: f64,
+}
+
 /// Light lost in cleavages, fractures and trails of fluid inclusions, as an optical density.
 fn cracks(
     set: &Settings,
@@ -711,7 +764,7 @@ fn cracks(
     p: Vec3,
     depth: f64,
     step_um: f64,
-) -> (f64, f64) {
+) -> Lines {
     let crystal = &material.crystal;
     let q = grain.to_crystal(p);
     let optics = material.optics.expect("transparent");
@@ -783,7 +836,10 @@ fn cracks(
             spacing / step_um,
         );
         if wide && resolved < 1.0 {
-            let shade = set.cleavage.wide_chance * smoothstep(0.5, -0.1, calm) * width / spacing;
+            let shade = set.cleavage.wide_chance
+                * smoothstep(set.cleavage.calm_limits[1], set.cleavage.calm_limits[0], calm)
+                * width
+                / spacing;
             density += (1.0 - resolved) * set.cleavage.blend * gain * shade;
         }
         let first = ((s - half) / spacing).floor() as i64 - 1;
@@ -821,6 +877,8 @@ fn cracks(
         }
     }
 
+    let cleavage = density;
+    let mut inclusions = 0.0;
     if crystal.fractures > 0.0 {
         let (distance, normal, name) = material.fracture(grain, q);
         let slope = normal[2];
@@ -856,9 +914,11 @@ fn cracks(
         // Serpentine leaves strings of tiny magnetites in the middle of its veins.
         let distance = material.fracture(grain, q).0;
         let grit = noise(p.map(|v| v / set.flaw.magnetite_um), grain.seed ^ 0xD8);
-        density += set.flaw.magnetite
+        let strings = set.flaw.magnetite
             * smoothstep(set.flaw.magnetite_reach * r.cracks_um, 0.2, distance)
             * smoothstep(set.flaw.magnetite_limits[0], set.flaw.magnetite_limits[1], grit);
+        density += strings;
+        inclusions += strings;
     }
     if let Some(plane) = crystal.dashes {
         // Fine flat inclusions and openings lie along one plane.
@@ -866,7 +926,9 @@ fn cracks(
         let flat = pole[0].hypot(pole[1]);
         if flat > set.flaw.dash_tilt {
             let trace = [-pole[1] / flat, pole[0] / flat];
-            density += dashes(set, p[0], p[1], trace, step_um, grain.seed ^ 0xDA);
+            let flat = dashes(set, p[0], p[1], trace, step_um, grain.seed ^ 0xDA);
+            density += flat;
+            inclusions += flat;
         }
     }
     if crystal.long_breaks {
@@ -893,13 +955,15 @@ fn cracks(
             let near = gap_overlap(distance, slope, depth, set.fluid.width_um);
             if near > 0.0 {
                 let dots = noise(q.map(|v| v / set.fluid.bubble_um), grain.seed ^ 0xD0);
-                density += set.fluid.strength
+                let bubbles = set.fluid.strength
                     * near.sqrt()
                     * smoothstep(set.fluid.limits[0], set.fluid.limits[1], dots);
+                density += bubbles;
+                inclusions += bubbles;
             }
         }
     }
-    (density, open)
+    Lines { density, open, cleavage, inclusions }
 }
 
 /// 0 outside the sheared bands, 1 in their middle.
@@ -919,8 +983,8 @@ fn band(set: &Settings, shear: Shear, x: f64, y: f64, seed: u64) -> f64 {
         2,
         seed ^ 0x5EA3,
     );
-    let ragged =
-        0.5 * fractal([x / set.shear.ragged_um, y / set.shear.ragged_um, 0.5], 3, seed ^ 0x5EA5);
+    let ragged = set.shear.ragged
+        * fractal([x / set.shear.ragged_um, y / set.shear.ragged_um, 0.5], 3, seed ^ 0x5EA5);
     smoothstep(set.shear.limits[0], set.shear.limits[1], ridge + set.shear.swell * swell + ragged)
 }
 
@@ -1034,7 +1098,8 @@ fn seam(
     }
     // Rock powder between the cracks.
     let powder = noise([p[0] / set.seam.powder_um, p[1] / set.seam.powder_um, p[2]], seed ^ 9);
-    density += 0.5 * smoothstep(set.seam.powder_limits[0], set.seam.powder_limits[1], powder)
+    density += set.seam.powder
+        * smoothstep(set.seam.powder_limits[0], set.seam.powder_limits[1], powder)
         + set.seam.veil;
     let k = inside * (set.seam.strength[0] + set.seam.strength[1] * amount);
     [(density - 0.5 * warm) * k, density * k, (density + warm) * k]
@@ -1185,6 +1250,7 @@ fn secondary_mica(
         material: u16::MAX,
         twin: 0,
         bend: 0.0,
+        composition: f32::NAN,
         thickness_um: thickness as f32,
         angle: (unit(hash(h ^ 1)) * std::f64::consts::PI) as f32,
         n_slow: set.sericite.index as f32,

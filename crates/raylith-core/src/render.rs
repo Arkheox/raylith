@@ -403,8 +403,8 @@ impl ThinSection {
                         let open = set.contact.open
                             * opened
                             * smoothstep(
-                                set.contact.open_limits[0] - 0.5 * broken,
-                                set.contact.open_limits[1] - 0.3 * broken,
+                                set.contact.open_limits[0] - set.contact.broken[0] * broken,
+                                set.contact.open_limits[1] - set.contact.broken[1] * broken,
                                 patch,
                             );
                         // Iron oxides come in grains.
@@ -679,6 +679,7 @@ mod tests {
                 grain: 0,
                 material: 0,
                 twin: 0,
+                composition: f32::NAN,
                 bend: 0.0,
                 thickness_um,
                 angle: s.slow_angle as f32,

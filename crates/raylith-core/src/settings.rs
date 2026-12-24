@@ -148,6 +148,7 @@ settings! {
         stain_limits: [f64; 2],
         grit_gain: f64,
         line_um: f64,
+        broken: [f64; 2],
     }
     tint: Tint {
         fragments: [f64; 3],
@@ -185,6 +186,7 @@ settings! {
         open_limits: [f64; 2],
         open_level: f64,
         strength: [f64; 2],
+        calm_limits: [f64; 2],
     }
     fracture: Fracture {
         upright_limits: [f64; 2],
@@ -224,6 +226,7 @@ settings! {
         dash_half_um: [f64; 2],
         dash_width_um: [f64; 2],
         dash_strength: f64,
+        dash_patch_limits: [f64; 2],
     }
     strain: Strain {
         wave_size: f64,
@@ -267,6 +270,7 @@ settings! {
         carlsbad_chance: [f64; 2],
         pericline_chance: f64,
         pericline_plane: [f64; 2],
+        strain_place: f64,
     }
     exsolution: Exsolution {
         width: [f64; 2],
@@ -329,6 +333,10 @@ settings! {
         side_size: f64,
         side_smooth: f64,
         side_limits: [f64; 2],
+        size_limit: f64,
+        clearance: f64,
+        chip_corner: usize,
+        domain_bend: f64,
     }
     vein: Vein {
         jog_length: [f64; 2],
@@ -336,6 +344,7 @@ settings! {
         fine_scale_um: f64,
         jog_um: [f64; 2],
         jog_small: f64,
+        jog_slant: f64,
     }
     cluster: Cluster {
         gap: [f64; 2],
@@ -400,6 +409,7 @@ settings! {
         drift: f64,
         small_share: f64,
         small_rate: f64,
+        drift_height: f64,
     }
     shear: Shear {
         crushed_share: f64,
@@ -416,6 +426,7 @@ settings! {
         splinter_shift_um: f64,
         splinter_turn_deg: f64,
         splinter_edge_um: f64,
+        ragged: f64,
     }
     cracks: Cracks {
         width_um: f64,
@@ -487,6 +498,7 @@ settings! {
         veil: f64,
         strength: [f64; 2],
         levels: [[f64; 2]; 2],
+        powder: f64,
     }
     stain: Stain {
         bend: f64,
@@ -509,6 +521,7 @@ settings! {
         crack_level: f64,
         least_aspect: f64,
         texture_halfwidth_deg: f64,
+        edge_blur_px: f64,
     }
     solid: Solid {
         points: usize,

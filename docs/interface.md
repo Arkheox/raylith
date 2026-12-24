@@ -59,6 +59,10 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
 | `purity_map()` | share of each pixel that belongs to its grain: low where the truth itself is uncertain |
+| `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both |
+| `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica |
+| `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
+| `cleavage_map()`, `crack_map()`, `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
 | `minerals`, `pixel_um`, `thickness_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
@@ -109,7 +113,7 @@ that the slide holds). NaN for the matrix, the veins, and the grains inside frag
 | `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
 | `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
 
-`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None)` writes the rock in three
+`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None, colors=None, picture_px=1400)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
 
 `Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
@@ -257,7 +261,8 @@ output:
   image: jpg               # or png, tif
   bits: 8                  # or 16, not with jpg
   maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, purity, thickness,
-                           # birefringence, retardation, extinction, slow, orientation
+                           # birefringence, retardation, extinction, slow, orientation, composition, twin,
+                           # intergrowth, cleavage, crack, inclusion, alteration
   stats: true              # summary in manifest.jsonl, one table of grains per section
   table: csv               # or parquet, with pip install "raylith[parquet]"
   coco: true
@@ -282,7 +287,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 373 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 386 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

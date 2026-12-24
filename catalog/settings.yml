@@ -111,6 +111,7 @@ contact:
   stain_limits: { value: [-0.15, 0.35], about: "Noise levels of clean and stained contacts." }
   grit_gain: { value: 1.6, min: 0, about: "How much grains show in the stain." }
   line_um: { value: 2.0, min: 0.01, about: "Width of the line drawn between two grains." }
+  broken: { value: [0.5, 0.3], about: "How much a broken rock lowers the two limits from which a contact opens." }
 
 tint:
   about: "Tints of the dark materials: weight of each colour in the absorption."
@@ -151,6 +152,7 @@ cleavage:
   open_limits: { value: [-0.05, 0.12], about: "Noise levels where a crack starts and is open." }
   open_level: { value: 0.55, about: "Quality needed for an unbroken line." }
   strength: { value: [0.4, 0.6], min: 0, about: "Darkness of each crack: fixed part, random part." }
+  calm_limits: { value: [-0.1, 0.5], about: "From the parts that have all their wide cracks to the calmest ones, without any." }
 
 fracture:
   about: "Look of the fractures of a grain."
@@ -193,6 +195,7 @@ flaw:
   dash_half_um: { value: [4.0, 13.0], min: 0.001, max: 23, about: "Half length: fixed part, random part." }
   dash_width_um: { value: [0.8, 1.5], min: 0.001, about: "Width: fixed part, random part." }
   dash_strength: { value: 1.6, min: 0, about: "Darkness." }
+  dash_patch_limits: { value: [-0.1, 0.5], about: "Limits of the patches where the flat inclusions gather." }
 
 strain:
   about: "Undulose extinction."
@@ -238,6 +241,7 @@ twin:
   carlsbad_chance: { value: [0.5, 0.5], min: 0, max: 1, about: "Share of the crystals with a Carlsbad twin: plagioclase, orthoclase." }
   pericline_chance: { value: 0.3, min: 0, max: 1, about: "Share of the plagioclases with pericline twins." }
   pericline_plane: { value: [0.28, 0.96], min: 0, about: "Pole of the pericline lamellae, along a* and c." }
+  strain_place: { value: 0.8, min: 0.0, max: 1.0, about: "Part of the spacing where a strain twin can lie." }
 
 exsolution:
   about: "Exsolved lamellae."
@@ -307,6 +311,10 @@ shape:
   side_size: { value: 0.6, min: 0.001, about: "Length of the smooth and rough sides, in grain sizes." }
   side_smooth: { value: 0.4, min: 0, about: "Roughness left on the smooth sides." }
   side_limits: { value: [-0.35, 0.4], about: "Noise levels of smooth and rough sides." }
+  size_limit: { value: 2.5, min: 0.1, max: 6.0, about: "Largest departure from the usual size, in standard deviations." }
+  clearance: { value: 0.12, min: 0.0, max: 2.0, about: "Gap kept around loose grains, for a size of 1." }
+  chip_corner: { value: 20, min: 2, max: 200, about: "Sharpness of the corners of angular fragments: higher is sharper." }
+  domain_bend: { value: 0.5, min: 0.0, max: 2.0, about: "How uneven the outlines of the domains of one orientation are." }
 
 vein:
   about: "Walls of the veins."
@@ -315,6 +323,7 @@ vein:
   fine_scale_um: { value: 45.0, min: 0.001, about: "Its size." }
   jog_um: { value: [1100.0, 210.0], min: 0.001, about: "Distance between jogs: large, small." }
   jog_small: { value: 0.16, min: 0, about: "Height of the small jogs over the large ones." }
+  jog_slant: { value: 0.4, about: "Slope of the jogs of a vein through the slide." }
 
 cluster:
   about: "Grains that grow together."
@@ -386,6 +395,7 @@ fold:
   drift: { value: 0.6, min: 0, about: "Irregularity of the folds." }
   small_share: { value: 0.25, min: 0, max: 1, about: "Height of the small folds, over that of the large ones." }
   small_rate: { value: 3.0, min: 0, about: "Number of small folds in a large one." }
+  drift_height: { value: 0.5, min: 0.0, max: 2.0, about: "How much the height of the folds changes from place to place." }
 
 shear:
   about: "Crushed bands."
@@ -403,6 +413,7 @@ shear:
   splinter_shift_um: { value: 90.0, min: 0.001, about: "How far splinters moved." }
   splinter_turn_deg: { value: 70.0, min: 0, about: "How far they turned." }
   splinter_edge_um: { value: 5.0, min: 0.001, about: "Width of their dark edges." }
+  ragged: { value: 0.5, min: 0.0, about: "Unevenness of the edges of the crushed bands." }
 
 cracks:
   about: "Open cracks of the whole rock."
@@ -477,6 +488,7 @@ seam:
   veil: { value: 0.05, min: 0, about: "Even grey in the seam." }
   strength: { value: [0.7, 3.0], min: 0, about: "Darkness: fixed part, part that grows with the amount." }
   levels: { value: [[95.0, 0.8], [40.0, 0.55]], min: 0.001, about: "Sizes of cracks: distance between them (um), share that is open." }
+  powder: { value: 0.5, min: 0.0, about: "Darkness of the rock powder in the crushed contacts." }
 
 stain:
   about: "Weathering stains."
@@ -501,6 +513,7 @@ measure:
   crack_level: { value: 0.4, min: 0, about: "Optical density above which a pixel counts as a crack." }
   least_aspect: { value: 1.2, min: 1, about: "Length over width from which a grain has a direction." }
   texture_halfwidth_deg: { value: 10.0, min: 2.0, max: 30.0, about: "Smoothing of the pole figures and of the J index: angle where the density of one crystal falls to one half." }
+  edge_blur_px: { value: 1.2, min: 0.5, max: 2.0, about: "Width of the window that reads the direction of the edges, for the layering and the fractures." }
 
 solid:
   about: "The rock in three dimensions, around the slide. They do not change the images."

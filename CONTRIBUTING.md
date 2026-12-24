@@ -1,0 +1,15 @@
+# Rules of the project
+
+1. **Nothing hidden.** A researcher must be able to see and change every number that shapes a result.
+   - What describes a rock goes in its recipe, what describes a mineral in `catalog/mineral_catalog.yml`, what drives
+     the engine in `catalog/settings.yml`, with a name, a unit, limits and a meaning. What concerns one call is an
+     argument of the function.
+   - Python, the command line and the YAML files give access to the same things, under the same names.
+   - Only these may stay in the code: laws and constants of physics and geometry, published formulas (with their
+     source), and numerical safeguards that do not change a result.
+   - A value taken out of the code keeps its default, so that images stay the same.
+2. **Limits are written down.** Each finished step adds what it does not do to `TODO.md`.
+3. **Each measure is tested** against an exact value, an independent calculation, or by taking the thing away.
+4. **Data have a source.** What is estimated says so.
+5. **Grains are formulas.** Meshes serve only to look at a rock or to export it (`docs/architecture.md`).
+6. **Same seed, same image**, whatever the number of processors.
