@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import raylith
+from raylith import RaylithError, Rock
 
 
 def quartz(lattice, **more):
@@ -108,3 +109,65 @@ def test_shipped_mylonite():
     c = measured(section)["axes"]["c"]
     assert c["point"] > 0.25 and c["plunge_deg"] > 65
     assert measured(section)["j_index"] > 1.5
+
+
+@pytest.mark.parametrize("name", sorted(raylith.fabrics()))
+def test_named_fabrics_place_the_axes_where_they_say(name):
+    fabric = raylith.fabrics()[name]
+    rock = Rock.from_dict({"version": 1, "name": "x", "mosaic": {"size_um": 40}, "foliation": {"tilt_deg": 0}, "phases": [
+        {"mineral": fabric["mineral"], "fraction": "rest", "lattice": name}]})
+    assert [f["along"] for f in rock.to_dict()["phases"][0]["lattice"]] == [f["along"] for f in fabric["lattice"]]
+    section = rock.cut(60, 60, pixel_um=20, seed=1)
+    family = fabric["lattice"][0]
+    marks = {"lineation": (1, 0, 0), "pole": (0, 1, 0), "side": (0, 0, 1)}
+    figure = section.pole_figure(fabric["mineral"], family["axis"], size_px=101)
+    place = marks[family["along"]] if isinstance(family["along"], str) else family["along"]
+    if family.get("angle_deg"):  # a girdle leaves the direction empty
+        assert figure[50, 50] > 1.5 and figure[50, 95] < 0.3
+        return
+    # Equal area: the light along the middle, x to the right, y down.
+    x, y, z = np.array(place) / np.linalg.norm(place) * (-1 if place[2] > 0 else 1)
+    reach = 50 * 0.97 / np.sqrt(1 + abs(z))
+    assert figure[round(50 + y * reach), round(50 + x * reach)] > 3
+
+
+def test_unknown_fabric_gives_the_nearest():
+    with pytest.raises(RaylithError, match="unknown fabric 'olivine_aa'.*olivine_a"):
+        quartz("olivine_aa")
+
+
+def test_planes_and_rows_by_their_indices():
+    section = quartz([{"axis": {"row": [0, 0, 1]}, "along": "lineation", "spread_deg": 0}])
+    same = [section.pole_figure("quartz", axis) for axis in ("c", {"plane": [0, 0, 3]}, {"row": [0, 0, 1]})]
+    np.testing.assert_array_equal(same[0], same[1])
+    np.testing.assert_array_equal(same[0], same[2])
+    # A rhomb of quartz: 51.8 degrees from the base.
+    ring = quartz([{"axis": {"plane": [1, 0, 1]}, "along": "side", "spread_deg": 0}])
+    c = ring.optic_axis_map()[..., 1]
+    assert np.nanmedian(c) == pytest.approx(90 - 51.79, abs=0.3)
+
+
+def test_m_index_goes_from_random_to_a_single_crystal():
+    assert measured(quartz([]))["m_index"] < 0.1
+    assert measured(quartz([{"axis": "c", "along": "side", "then": {"axis": "a", "along": "lineation"},
+                             "spread_deg": 0.1}]))["m_index"] > 0.95
+
+
+def test_a_shape_turns_apart_from_its_crystal():
+    def cut(shape):
+        rock = Rock.from_dict({"version": 1, "name": "x", "mosaic": {"size_um": 80}, "foliation": {"tilt_deg": 0}, "phases": [
+            {"mineral": "quartz", "fraction": 0.3, "habit": "rounded", "size_um": 200,
+             "shape": {"stretch": [1, 0.35, 0.8], "size_spread": 0.1, **shape}},
+            {"mineral": "calcite", "fraction": "rest"}]})
+        return rock.cut(300, 300, pixel_um=8, seed=4)
+    free, flat = cut({}), cut({"alignment": 0.95})
+    fabric = flat.stats()["minerals"]["quartz"]["fabric"]
+    assert fabric["strength"] > 0.7 and min(fabric["direction_deg"], 180 - fabric["direction_deg"]) < 8
+    assert free.stats()["minerals"]["quartz"]["fabric"]["strength"] < 0.35
+    # The crystals stay at random, and no hole nor overlap appears.
+    assert flat.stats()["minerals"]["quartz"]["lattice"]["axes"]["c"]["point"] < 0.3
+    assert flat.check()["holes"] == 0
+    with pytest.raises(RaylithError, match="turns with its faces"):
+        Rock.from_dict({"version": 1, "name": "x", "mosaic": {"size_um": 80}, "phases": [
+            {"mineral": "olivine", "fraction": 0.3, "habit": "crystal", "size_um": 99, "shape": {"alignment": 1}},
+            {"mineral": "calcite", "fraction": "rest"}]})

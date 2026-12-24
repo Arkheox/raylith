@@ -15,3 +15,10 @@
 5. **Data have a source.** What is estimated says so.
 6. **Grains are formulas.** Meshes serve only to look at a rock or to export it (`docs/architecture.md`).
 7. **Same seed, same image**, whatever the number of processors.
+
+## From a change to a release
+
+1. Work goes to `dev`. The checks run on the developer's machine; GitHub runs nothing.
+2. Once the founder has approved `dev`, it is pushed to `second`, where GitHub runs all the tests and builds the packages.
+3. If everything passes, `second` is merged into `main`, and the release is made from there. If not, the mend goes to
+   `dev` first.

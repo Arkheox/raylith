@@ -10,6 +10,7 @@ Every number carries its origin:
 | `hom_interpolated` | Straight line between two published ends |
 | `ghosh1999` | Measured dispersion formula (quartz, calcite) |
 | `spec` | Value from the project specification, checked to lie inside the Handbook range |
+| `textbook` | Usual value of textbooks, not read from a sheet (cells of quartz, calcite and olivine) |
 | `derived` | Computed from the other values of the entry |
 | `quality: estimate` | Not a measurement; to be replaced |
 
@@ -38,13 +39,16 @@ The olivine values were read through search extracts of the sheets, all others f
 optical axes, faces, cleavages, twins, fractures, strain. A mineral without it gets a plain crystal without cleavage.
 The keys are explained in `crates/raylith-core/src/crystal.rs`.
 
+`cell` gives the unit cell (a, b, c in angstroms, then the angles). `fabrics.yml` holds the published orientations of crystals.
+
 `settings.yml` holds the settings of the engine, which belong to no mineral.
 
 **Known gaps**
 
 - Spectral absorption: colours are described in words only. Biotite has a rough estimate from the specification.
 - Optical orientation of plagioclase, needed for twin extinction angles; partial for microcline, epidote and kyanite.
-- Dispersion of the indices, except quartz and calcite. The anomalous colours of chlorite depend on it.
+- Dispersion of the indices, except quartz and calcite. `penninite`, the chlorite with "Berlin blue"
+  colours, has a dispersion set to give them: an estimate, not a measurement.
 - Iron-rich orthopyroxene (below En70): the ferrosilite sheet prints a negative sign that its own highest indices contradict.
 - Cleavage of olivine and calcite.
 

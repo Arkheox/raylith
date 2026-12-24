@@ -54,7 +54,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 
 | Call | Gives |
 |---|---|
-| `image(mode, stage_deg=0, plate_nm=None, analyzer_offset_deg=0, exposure=None, defocus_um=5.5, camera=Camera(), bits=8)` | a view; `mode` is `"ppl"`, `"xpl"` or `"rl"`; `camera=None` is the ideal image |
+| `image(mode, stage_deg=0, plate_nm=None, analyzer_offset_deg=0, exposure=None, defocus_um=5.5, camera=Camera(), bits=8)` | a view; `mode` is `"ppl"`, `"xpl"` or `"rl"`; `camera=None` is the ideal image; `plate_nm=[0, 1600]` is a quartz wedge that grows from left to right |
 | `mineral_map()`, `grain_map()`, `particle_map()` | what lies at each pixel |
 | `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
@@ -95,7 +95,7 @@ Perimeters are counted along four directions (Crofton), so that the steps of the
 | `diameter_um` | `mean`, `std`, `d10`, `d50`, `d90`; the same by area, `area_d10`...; `sorting` of Folk and Ward in phi |
 | `fabric` | main direction, `strength` from 0 (none) to 1 (all parallel), number of long grains |
 | `layering` | how the edges line up (ASTM E1268), for bands and foliation: `direction_deg`, `anisotropy` (1 without layers), `orientation` (0 to 1), `spacing_um` |
-| `lattice` | how the crystals are turned: `j_index` (1 when random), `misorientation` between neighbours and between all pairs, `axes` a, b, c with `eigenvalues`, `point`, `girdle`, `random` and where they gather |
+| `lattice` | how the crystals are turned: `j_index` (1 when random), `m_index` (Skemer: 0 when random, 1 for one crystal), `misorientation` between neighbours and between all pairs, `axes` a, b, c with `eigenvalues`, `point`, `girdle`, `random` and where they gather |
 | `fractures` | `length_mm_per_mm2`, `width_um`, `direction_deg`, `strength`, `rose` by steps of 10 degrees |
 | `pores`, `matrix`, `cracks` | shares in `structure_map()` |
 | `neighbors` | mean number of neighbours |
@@ -120,6 +120,13 @@ that the slide holds), `per_mm3` (grains of the rock that this one stands for). 
 `raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None, colors=None, picture_px=1400,
 picture_quality=90)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
+
+`raylith.save_turn(path, section, mode="xpl", step_deg=5, turn_deg=360, frame_ms=80, turn_image=True, camera=Camera(), quality=85,
+**view)` films the turning stage as `.gif`, `.webp` or `.png`.
+
+`raylith.save_ebsd(path, section, every=1, catalog=None)` writes the crystals as a `.ctf` file for MTEX and the programs of EBSD;
+`raylith.read_ebsd(path, phase, most=1000)` turns a real one into the `euler_deg` of a recipe. In these files, angles are given
+with y up and positions with y down, as Oxford Instruments does: load them in MTEX with `'convertEuler2SpatialReferenceFrame'`.
 
 **`raylith.measure`**: each measure beside what is really there.
 
@@ -174,6 +181,9 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith show granite` | prints a recipe, a mineral or the `settings`; `> my_rock.yml` gives a starting point |
 | `raylith check my_rock.yml` | checks a rock or simulation file without computing |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
+| `raylith render granite --turn --conoscopy 300 200 --ebsd` | the turning stage as a film, an interference figure, the crystals for MTEX |
+| `raylith ebsd measured.ctf Quartz` | orientations of a real rock, as the `lattice` of a recipe |
+| `raylith list fabrics`, `raylith show olivine_a` | published orientations of crystals |
 | `raylith run training.yml --out dataset` | a whole simulation; run again to continue after a stop |
 | `raylith schema rock`, `raylith schema simulation` | JSON Schema of the files, made from the engine, for editors and programs |
 | `raylith skill`, `raylith skill --to FOLDER` | guide for AI agents: printed, or installed |
@@ -241,16 +251,19 @@ phases:
 | an axis along a direction of the rock | `{ axis: c, along: lineation, spread_deg: 15, share: 0.6 }` |
 | in the plane across it (girdle), or on a cone | `{ axis: c, along: lineation, angle_deg: 90 }` |
 | two axes, the whole crystal being set | `{ axis: a, along: lineation, then: { axis: b, along: pole } }` |
+| a published fabric, by name (`raylith list fabrics`) | `lattice: olivine_a`, without a list |
 | orientations measured on a real rock (EBSD) | `{ euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5 }` |
 
-- `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]` with x along a*, y along b and z along c, or an angle such as
-  `{ from_c_to_a_deg: 30 }`.
+- `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]` with x along a*, y along b and z along c, an angle such as
+  `{ from_c_to_a_deg: 30 }`, the pole of a plane `{ plane: [1, 0, 1] }` or a row `{ row: [1, 0, 0] }` by their indices (h, k, l; u, v, w).
 - `along`: `lineation`, `pole` (across the foliation), `side` (in the foliation, across the lineation), or
   `[x, y, z]` along these three.
 - `spread_deg`: standard deviation of the turn about each direction (isotropic Gaussian on rotations).
 - `foliation: { tilt_deg, lineation_deg }` places the foliation in the image, then the lineation in the foliation: 0 in
   the image, 90 along the light. Euler angles are in this frame too.
 - Outside the mosaic, a grain turns with its faces and its `stretch`: the crystal and its shape go together.
+  For `rounded`, `angular` and `anhedral` grains, `shape: { alignment }` turns the outline on its own: 1 lays it flat in the
+  foliation, long side on the lineation, and leaves the crystal free.
 
 | Before | Now | Why |
 |---|---|---|

@@ -6,6 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 use raylith_core::catalog::overlay;
 use raylith_core::color::Illuminant;
+use raylith_core::lattice::FABRICS;
 use raylith_core::recipe::Source;
 use raylith_core::recipe::RECIPES;
 use raylith_core::rock::FRAGMENT;
@@ -518,7 +519,8 @@ impl PyThinSection {
     /// so that views at several stage angles overlap exactly.
     ///
     /// mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
-    /// camera: None gives the ideal optical image.
+    /// camera: None gives the ideal optical image. plate_nm: retardation of an accessory plate, 530 for the red
+    /// one; two values make a wedge, that grows from the left of the image to its right.
     #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, plate_nm=None, analyzer_offset_deg=0.0,
                         exposure=None, defocus_um=5.5, camera=Some(PyCamera(Camera::default())), bits=8),
            text_signature = "($self, mode='xpl', stage_deg=0.0, *, plate_nm=None, \
@@ -530,7 +532,7 @@ impl PyThinSection {
         py: Python<'py>,
         mode: &str,
         stage_deg: f64,
-        plate_nm: Option<f64>,
+        plate_nm: Option<&Bound<'py, PyAny>>,
         analyzer_offset_deg: f64,
         exposure: Option<f64>,
         defocus_um: f64,
@@ -545,12 +547,21 @@ impl PyThinSection {
             _ => return Err(wrong("mode must be 'ppl', 'xpl' or 'rl'")),
         };
         let finite = [stage_deg, analyzer_offset_deg, defocus_um].iter().all(|v| v.is_finite());
-        let positive = |v: Option<f64>| v.is_none_or(|v| v >= 0.0 && v.is_finite());
+        let positive = |v: f64| v >= 0.0 && v.is_finite();
+        let plate_nm = match plate_nm {
+            None => None,
+            Some(v) => {
+                let both = v.extract::<f64>().map(|v| [v; 2]).or_else(|_| v.extract::<[f64; 2]>());
+                Some(both.ok().filter(|v| v.iter().all(|v| positive(*v))).ok_or_else(|| {
+                    wrong("plate_nm must be zero or more, or two of them for a wedge, such as [0, 1600]")
+                })?)
+            }
+        };
         if !finite {
             return Err(wrong("stage_deg, analyzer_offset_deg and defocus_um must be finite"));
         }
-        if !positive(exposure) || !positive(plate_nm) {
-            return Err(wrong("exposure and plate_nm must be zero or more"));
+        if !exposure.is_none_or(positive) {
+            return Err(wrong("exposure must be zero or more"));
         }
         let camera = camera.map(|c| c.0);
         let view =
@@ -859,7 +870,7 @@ impl PyThinSection {
     /// layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
     /// orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
     /// grains across the layers.
-    /// lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random),
+    /// lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random), m_index (0 when random),
     /// misorientation (mean angle between `neighbors_deg` of the mineral and between all `pairs_deg`), and for each
     /// of the axes a, b, c that symmetry does not repeat: eigenvalues, point, girdle, random (shares of
     /// Vollmer), direction_deg and plunge_deg where they gather, pole_direction_deg and pole_plunge_deg where they
@@ -912,6 +923,13 @@ impl PyThinSection {
         if matches!(axis, Direction::Vector(v) if !v.iter().any(|x| *x != 0.0) || !v.iter().all(|x| x.is_finite()))
         {
             return Err(wrong("axis: [0, 0, 0] is not a direction"));
+        }
+        let mut of_mineral =
+            self.section.block.materials.iter().filter(|m| m.phase.mineral == mineral);
+        if of_mineral.any(|m| !m.crystal.direction(axis).iter().all(|x| x.is_finite())) {
+            return Err(wrong(format!(
+                "axis: [0, 0, 0] is no plane and no row, and '{mineral}' needs a cell in the catalogue for the others"
+            )));
         }
         if !(1..=8192).contains(&size_px) {
             return Err(wrong("size_px must be between 1 and 8192"));
@@ -1069,6 +1087,13 @@ fn minerals() -> Vec<&'static str> {
     Catalog::shared().names().collect()
 }
 
+/// Published orientations of crystals that a recipe can name.
+#[pyfunction]
+fn fabrics(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    let all: Value = yaml_serde::from_str(FABRICS).map_err(|e| wrong(e.to_string()))?;
+    to_python(py, &all)
+}
+
 /// Settings of the engine: name, value, limits and meaning of each, by group.
 #[pyfunction]
 fn settings(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
@@ -1179,6 +1204,7 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("RaylithError", m.py().get_type::<RaylithError>())?;
     m.add_function(wrap_pyfunction!(minerals, m)?)?;
     m.add_function(wrap_pyfunction!(settings, m)?)?;
+    m.add_function(wrap_pyfunction!(fabrics, m)?)?;
     m.add_function(wrap_pyfunction!(set_threads, m)?)?;
     m.add_function(wrap_pyfunction!(_parse, m)?)?;
     m.add_function(wrap_pyfunction!(_dump, m)?)?;

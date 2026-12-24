@@ -1,9 +1,10 @@
+# Runs on `second`, the last step before `main`, or by hand (Actions, test, Run workflow). Never on `dev`: see CONTRIBUTING.md.
 name: test
 
 on:
+  workflow_dispatch:
   push:
-    branches: [dev, main]
-  pull_request:
+    branches: [second]
 
 permissions:
   contents: read

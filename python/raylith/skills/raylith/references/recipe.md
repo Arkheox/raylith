@@ -33,7 +33,7 @@ phases:                      # from the first to crystallize to the last
 | `fraction` | share of the volume; one phase may say `rest` |
 | `habit` | `mosaic` fills what is left (default), `crystal` its own faces, `anhedral` lobed, `rounded` worn, `angular` broken |
 | `size_um` | longest dimension of a usual grain. Ignored for `mosaic`, whose size is that of the mosaic |
-| `shape` | `size_spread` of the logarithm of the size (0.3; 0.1 well sorted, 0.6 badly); `stretch: [1, 1, 1]` along a*, b, c; `roughness_um`; `lobes` depth of the embayments of `anhedral`, over the size |
+| `shape` | `size_spread` of the logarithm of the size (0.3; 0.1 well sorted, 0.6 badly); `stretch: [1, 1, 1]` along a*, b, c; `roughness_um`; `lobes` depth of the embayments of `anhedral`, over the size; `alignment` 0 to 1 lays the outline flat in the foliation whatever the crystal inside (`rounded`, `angular`, `anhedral`) |
 | `composition` | `An25`, `Fo85`, `En70`, 0.25, or `{ mean, spread, zoning }`: from grain to grain, from core to rim. Only for solid solutions |
 | `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
 | `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
@@ -67,7 +67,9 @@ lattice:
   - { euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5, share: 0.1 }            # measured by EBSD
 ```
 
+- Published fabrics have a name: `lattice: olivine_a`. `raylith list fabrics`, then `raylith show olivine_a`.
+- `raylith ebsd measured.ctf Quartz` writes the `euler_deg` family from a real EBSD file.
 - `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or `{ from_c_to_a_deg: 30 }`, `{ from_c_to_b_deg: 30 }`,
-  `{ from_a_to_b_deg: 30 }`.
+  `{ from_a_to_b_deg: 30 }`, `{ plane: [1, 0, 1] }` (its pole), `{ row: [1, 0, 0] }`.
 - `along`: `lineation`, `pole` (across the foliation), `side` (in the foliation, across the lineation), or `[x, y, z]`.
 - `spread_deg`: scatter (15). Crystals that no `share` takes are turned at random, or by `alignment`.

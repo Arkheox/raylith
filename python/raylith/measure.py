@@ -402,7 +402,7 @@ def misorientation(
 def lattice(section: ThinSection, mineral: str | None = None) -> dict[str, Any]:
     """How the crystals of each mineral are turned: the entry `lattice` of `stats`, by mineral.
 
-    `j_index` is 1 at random and grows as they line up; with fewer than some 50 `grains`, it is above 1 by chance alone.
+    `j_index` is 1 at random and grows as they line up; with fewer than some 50 `grains`, it is above 1 by chance alone. `m_index` goes from 0 at random to 1.
     `axes` tell which axis gathers, where, and how: `point`, `girdle` and `random` add up to 1. In a folded rock the crystals follow
     the fold, so that the section as a whole looks less lined up than each limb.
     """

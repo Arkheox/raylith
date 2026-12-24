@@ -28,15 +28,16 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 3. Asked by the specification, not done
 
-- [ ] **C** Video of the turning stage.
-- [ ] **C** Interference figures among the views of a simulation and in the command line.
-- [ ] **B** Anomalous colours of chlorite (Berlin blue): dispersion is known for quartz and calcite only.
+- [ ] **C** Interference figures among the views of a simulation.
 - [ ] **B** Mylonite: `quartz_mylonite` lacks ribbons of quartz, mica that bends around the feldspars, and a photograph
       to compare with.
 - [ ] **C** Chiastolite cross in andalusite, crossed twins of staurolite.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
-- [ ] **C** Quartz wedge, numerical aperture of the lens.
+- [ ] **C** Numerical aperture of the lens.
+- [ ] **C** Dispersion is measured for quartz and calcite only. That of `penninite` is set to give its blue, and the axes do not
+      turn with the wavelength (epidote, titanite).
+- [ ] **C** The quartz wedge grows from left to right only, and has no scale. Films in `.gif` have 256 colours.
 
 ## 4. More truth for researchers
 
@@ -62,13 +63,12 @@ Limits of `raylith.measure`:
 
 Limits of the orientation of crystals:
 
-- [ ] **B** Outside the mosaic, the shape of a grain turns with its crystal. A flattened quartz grain with a free lattice
-      needs both to be chosen apart.
 - [ ] **B** Neighbours are drawn one by one: no subgrains, and no more likeness between neighbours than chance gives.
-- [ ] **B** Files for MTEX (`.ctf`, `.ang`), and reading them as the `euler_deg` of a recipe. The frame of the image has y
-      down: the conversion must be checked against MTEX.
-- [ ] **B** Fabrics published for olivine (A to E), quartz and calcite, by name. Those of `quartz_mylonite` are estimates.
-- [ ] **C** Crystal planes by their Miller indices. M index (Skemer), beside the J index.
+- [ ] **B** `shape.alignment` is not for crystals with faces nor for sheets, and grains of the mosaic have `mosaic.flattening` only.
+- [ ] **B** `.ctf` files were checked by calculation, not in MTEX itself. The `.ang` files of EDAX are neither read nor written: their
+      frames change from one laboratory to the next. Lizardite (-31m) goes out under -3m, 30 degrees off for its two-fold axes.
+- [ ] **C** Scatter of the named fabrics is estimated, and nothing stops the use of a fabric of olivine for another mineral. Those of
+      `quartz_mylonite` are estimates.
 - [ ] **C** `alignment` spreads by a law of its own, with too many crystals close to the foliation; `lattice` is exact.
 - [ ] **C** Twins and minerals that replace others are left out of `lattice` and of the pole figures.
 - [ ] **C** The slide is always perpendicular to the foliation.

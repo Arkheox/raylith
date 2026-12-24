@@ -13,7 +13,7 @@ use yaml_serde::Mapping;
 
 use crate::catalog::{Catalog, CatalogError};
 use crate::crystal::Crystal;
-use crate::lattice::Preferred;
+use crate::lattice::{Preferred, NAMED};
 use crate::math::Rng;
 use crate::rock::{AIR, FRAGMENT, GLASS, PORE};
 use crate::settings::Settings;
@@ -110,11 +110,21 @@ pub struct Shape {
     pub roughness_um: f64,
     /// Depth of the embayments of anhedral grains, relative to their size.
     pub lobes: Option<f64>,
+    /// Turns the outline on its own, whatever the crystal inside: 0 at random, 1 with the short side across the
+    /// foliation and the long one along the lineation. For `rounded`, `angular` and `anhedral` grains.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<f64>,
 }
 
 impl Default for Shape {
     fn default() -> Self {
-        Self { size_spread: 0.3, stretch: [1.0; 3], roughness_um: 0.0, lobes: None }
+        Self {
+            size_spread: 0.3,
+            stretch: [1.0; 3],
+            roughness_um: 0.0,
+            lobes: None,
+            alignment: None,
+        }
     }
 }
 
@@ -327,8 +337,9 @@ pub struct Phase {
     pub inside: Inside,
     #[serde(default)]
     pub placement: Placement,
-    /// Families of crystals turned alike.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Families of crystals turned alike, or the name of a published fabric such as `olivine_a`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "families")]
+    #[schemars(schema_with = "families_schema")]
     pub lattice: Vec<Preferred>,
 }
 
@@ -365,6 +376,33 @@ fn fraction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error>
         }
     }
     deserializer.deserialize_any(Form)
+}
+
+/// A list of families, or the name of one that is published.
+fn families<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Preferred>, D::Error> {
+    struct Form;
+    impl<'de> Visitor<'de> for Form {
+        type Value = Vec<Preferred>;
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a list of families, or the name of a fabric such as olivine_a")
+        }
+        fn visit_str<E: de::Error>(self, name: &str) -> Result<Self::Value, E> {
+            NAMED.get(name).map(|n| n.lattice.clone()).ok_or_else(|| {
+                let names = NAMED.keys().map(String::as_str);
+                E::custom(format!("unknown fabric '{name}'{}", hint(name, names)))
+            })
+        }
+        fn visit_seq<A: de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            Vec::deserialize(de::value::SeqAccessDeserializer::new(seq))
+        }
+    }
+    deserializer.deserialize_any(Form)
+}
+
+fn families_schema(generator: &mut SchemaGenerator) -> Schema {
+    let list = generator.subschema_for::<Vec<Preferred>>();
+    let names: Vec<&str> = NAMED.keys().map(String::as_str).collect();
+    json_schema!({ "anyOf": [list, { "enum": names }] })
 }
 
 fn fraction_schema(_: &mut SchemaGenerator) -> Schema {
@@ -825,6 +863,17 @@ impl Phase {
             positive(&at("placement.domain_um"), size)?;
         }
         let crystal = catalog.crystal(&self.mineral).unwrap_or_else(|_| Crystal::default());
+        if let Some(alignment) = self.shape.alignment {
+            within(&at("shape.alignment"), alignment, 0.0, 1.0)?;
+            let own = matches!(self.habit, Habit::Rounded | Habit::Angular | Habit::Anhedral);
+            if !own || crystal.mottling_deg > 0.0 {
+                return fail(format!(
+                    "{} is for rounded, angular and anhedral grains: a crystal turns with its faces, by \
+                     placement.alignment or lattice",
+                    at("shape.alignment")
+                ));
+            }
+        }
         for (i, family) in self.lattice.iter().enumerate() {
             if let Err((field, problem)) = family.check(&crystal) {
                 return fail(format!("{}{field}{problem}", at(&format!("lattice[{i}]"))));

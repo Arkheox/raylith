@@ -12,7 +12,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `vary` | how far each section drifts from its recipe | 0.2 |
 | `settings` | settings of the engine for all the rocks | |
 | `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample` | 1000, 1000, 2, 30, 2 |
-| `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list | ppl, and xpl at 7 angles |
+| `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list; `plate_nm: [0, 1600]` is a quartz wedge | ppl, and xpl at 7 angles |
 | `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast` | |
 | `output` | see below | |
 

@@ -54,8 +54,9 @@ pub struct View {
     pub stage_deg: f64,
     /// Offset of the analyzer from the crossed position.
     pub analyzer_offset_deg: f64,
-    /// Retardation of an accessory plate at 45 degrees.
-    pub plate_nm: Option<f64>,
+    /// Retardation of an accessory plate at 45 degrees, at the left and at the right of the image: a wedge
+    /// when they differ.
+    pub plate_nm: Option<[f64; 2]>,
     /// Brightness multiplier. `None` takes a usual setting for the mode.
     pub exposure: Option<f64>,
     /// Distance to exact focus: makes relief and Becke lines visible.
@@ -128,6 +129,7 @@ impl<const N: usize> Spectrum<N> {
 }
 
 /// What the light goes through after the crystal.
+#[derive(Clone, Copy)]
 struct Analysis {
     stage: f32,
     crossed: bool,
@@ -323,8 +325,9 @@ impl ThinSection {
             stage: view.stage_deg.to_radians() as f32,
             crossed: view.mode == Mode::Xpl,
             analyzer: (-offset.sin() as f32, offset.cos() as f32),
-            plate_um: view.plate_nm.unwrap_or(0.0) as f32 * 1e-3,
+            plate_um: 0.0,
         };
+        let plate_um = view.plate_nm.unwrap_or([0.0; 2]).map(|r| r as f32 * 1e-3);
         let relief = self.relief(view);
         let mut index: Vec<f32> = self
             .block
@@ -357,6 +360,9 @@ impl ThinSection {
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
+                let across = ((at % self.columns) as f32 + 0.5) / self.columns as f32;
+                let plate_um = plate_um[0] + (plate_um[1] - plate_um[0]) * across;
+                let optics = Analysis { plate_um, ..optics };
                 let rgb = transmitted(self.layers_at(at), &ratios, &spectrum, &optics);
                 // Grain boundaries are never perfectly closed.
                 // The larger the index step, the darker the line.

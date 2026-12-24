@@ -1,0 +1,67 @@
+# Lattice-preferred orientations known by name, to write `lattice: olivine_a` in a recipe. The directions are those of the
+# publications; `spread_deg` is an estimate, about that of strongly deformed natural rocks. To change it, or to mix them
+# with crystals at random, copy the list of families instead of the name.
+#
+# lineation: direction of stretching. pole: across the foliation. side: in the foliation, across the lineation.
+olivine_a:
+  mineral: olivine
+  about: "[100] slip on (010): usual in the mantle, dry and hot."
+  source: "Jung and Karato (2001), Science 293, 1460-1463"
+  lattice: [{ axis: a, along: lineation, then: { axis: b, along: pole }, spread_deg: 20 }]
+olivine_b:
+  mineral: olivine
+  about: "[001] slip on (010): high stress and water; the fast axis lies across the flow."
+  source: "Jung and Karato (2001), Science 293, 1460-1463"
+  lattice: [{ axis: c, along: lineation, then: { axis: b, along: pole }, spread_deg: 20 }]
+olivine_c:
+  mineral: olivine
+  about: "[001] slip on (100): low stress and much water."
+  source: "Jung and Karato (2001), Science 293, 1460-1463"
+  lattice: [{ axis: c, along: lineation, then: { axis: a, along: pole }, spread_deg: 20 }]
+olivine_d:
+  mineral: olivine
+  about: "[100] slip on several planes: high stress, dry; b and c spread in a girdle across the lineation."
+  source: "Bystricky et al. (2000), Science 290, 1564-1567"
+  lattice: [{ axis: a, along: lineation, spread_deg: 20 }]
+olivine_e:
+  mineral: olivine
+  about: "[100] slip on (001): low stress, some water."
+  source: "Katayama et al. (2004), Geology 32, 1045-1048"
+  lattice: [{ axis: a, along: lineation, then: { axis: c, along: pole }, spread_deg: 20 }]
+quartz_basal:
+  mineral: quartz
+  about: "Slip along a on the base: low temperature; c axes near the pole of the foliation."
+  source: "Schmid and Casey (1986), AGU Geophysical Monograph 36, 263-286"
+  lattice: [{ axis: c, along: pole, then: { axis: a, along: lineation }, spread_deg: 18 }]
+quartz_rhomb:
+  mineral: quartz
+  about: "Slip along a on the rhombs: medium temperature; c axes between the pole and the side, both ways."
+  source: "Schmid and Casey (1986), AGU Geophysical Monograph 36, 263-286"
+  lattice:
+    - { axis: c, along: [0, 1, 1], then: { axis: a, along: lineation }, spread_deg: 16, share: 0.5 }
+    - { axis: c, along: [0, 1, -1], then: { axis: a, along: lineation }, spread_deg: 16, share: 0.5 }
+quartz_prism:
+  mineral: quartz
+  about: "Slip along a on the prisms: medium to high temperature; c axes across the lineation, in the foliation."
+  source: "Schmid and Casey (1986), AGU Geophysical Monograph 36, 263-286"
+  lattice: [{ axis: c, along: side, then: { axis: a, along: lineation }, spread_deg: 18 }]
+quartz_prism_c:
+  mineral: quartz
+  about: "Slip along c on the prisms: very high temperature, with water; c axes along the lineation."
+  source: "Mainprice et al. (1986), Journal of Structural Geology 8, 135-143"
+  lattice: [{ axis: c, along: lineation, spread_deg: 18 }]
+quartz_girdle:
+  mineral: quartz
+  about: "One girdle of c axes across the lineation, as in many mylonites."
+  source: "Schmid and Casey (1986), AGU Geophysical Monograph 36, 263-286"
+  lattice: [{ axis: c, along: lineation, angle_deg: 90, spread_deg: 12 }]
+calcite_c:
+  mineral: calcite
+  about: "c axes near the pole of the foliation: marbles sheared at low to medium temperature."
+  source: "usual in deformed marbles; spread estimated"
+  lattice: [{ axis: c, along: pole, spread_deg: 22 }]
+hornblende_lineation:
+  mineral: hornblende
+  about: "Prisms along the lineation, (100) in the foliation: amphibolites."
+  source: "usual in amphibolites; spread estimated"
+  lattice: [{ axis: c, along: lineation, then: { axis: a*, along: pole }, spread_deg: 18 }]

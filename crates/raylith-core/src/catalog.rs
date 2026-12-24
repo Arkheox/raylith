@@ -51,10 +51,25 @@ struct Indices {
     epsilon: Option<f64>,
 }
 
+/// How the indices change with the colour of light.
 #[derive(Clone, Debug, Deserialize)]
-struct Ghosh {
-    omega: [f64; 5],
-    epsilon: [f64; 5],
+#[serde(tag = "model", rename_all = "snake_case")]
+enum Spread {
+    Ghosh {
+        omega: [f64; 5],
+        epsilon: [f64; 5],
+    },
+    /// `B` of each index, in square micrometres.
+    Cauchy {
+        #[serde(default)]
+        omega: f64,
+        #[serde(default)]
+        epsilon: f64,
+        #[serde(default)]
+        alpha: f64,
+        #[serde(default)]
+        gamma: f64,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -114,7 +129,7 @@ struct Entry {
     #[serde(default)]
     indices: Indices,
     two_v_z: Option<f64>,
-    dispersion: Option<Ghosh>,
+    dispersion: Option<Spread>,
     solid_solution: Option<SolidSolution>,
     absorption_per_mm: Option<PerAxis<f64>>,
     thin_section_color: Option<PerAxis<[f64; 3]>>,
@@ -122,6 +137,7 @@ struct Entry {
     #[serde(default)]
     crystal: CrystalEntry,
     crystal_system: Option<System>,
+    cell: Option<[f64; 6]>,
     /// When it is not the most symmetrical of the system.
     laue_class: Option<Laue>,
 }
@@ -238,7 +254,9 @@ impl Catalog {
     pub fn crystal(&self, name: &str) -> Result<Crystal, CatalogError> {
         let entry = self.entry(name)?;
         let usual = entry.crystal_system.map_or(Laue::default(), System::laue);
-        Ok(entry.crystal.build(entry.laue_class.unwrap_or(usual)))
+        let mut crystal = entry.crystal.build(entry.laue_class.unwrap_or(usual));
+        crystal.cell = entry.cell;
+        Ok(crystal)
     }
 
     /// Whether the mineral transmits light in a thin section.
@@ -278,14 +296,26 @@ impl Catalog {
         let missing =
             || CatalogError::Entry { mineral: name.into(), problem: "missing refractive index" };
         let c = Dispersion::Constant;
+        let spread = |n: f64, b: f64| if b == 0.0 { c(n) } else { Dispersion::Cauchy(n, b) };
         let i = entry.indices;
         let indices = match entry.optical_class {
             OpticalClass::Opaque => return Err(CatalogError::Opaque(name.into())),
             OpticalClass::Isotropic => [c(entry.n.ok_or_else(missing)?); 3],
             OpticalClass::Uniaxial => {
                 let (o, e) = match &entry.dispersion {
-                    Some(d) => (Dispersion::Ghosh(d.omega), Dispersion::Ghosh(d.epsilon)),
-                    None => (c(i.omega.ok_or_else(missing)?), c(i.epsilon.ok_or_else(missing)?)),
+                    Some(Spread::Ghosh { omega, epsilon }) => {
+                        (Dispersion::Ghosh(*omega), Dispersion::Ghosh(*epsilon))
+                    }
+                    other => {
+                        let (o, e) = match other {
+                            Some(Spread::Cauchy { omega, epsilon, .. }) => (*omega, *epsilon),
+                            _ => (0.0, 0.0),
+                        };
+                        (
+                            spread(i.omega.ok_or_else(missing)?, o),
+                            spread(i.epsilon.ok_or_else(missing)?, e),
+                        )
+                    }
                 };
                 [o, o, e]
             }
@@ -298,7 +328,14 @@ impl Catalog {
                         entry.two_v_z.ok_or_else(missing)?,
                     ),
                 };
-                [c(alpha), c(beta_from_2v(alpha, gamma, two_v)), c(gamma)]
+                let (a, g) = match &entry.dispersion {
+                    Some(Spread::Cauchy { alpha, gamma, .. }) => (*alpha, *gamma),
+                    _ => (0.0, 0.0),
+                };
+                let beta = beta_from_2v(alpha, gamma, two_v);
+                // Beta follows its neighbours, so that the optic angle hardly changes.
+                let b = a + (g - a) * (beta - alpha) / (gamma - alpha).max(1e-9);
+                [spread(alpha, a), spread(beta, b), spread(gamma, g)]
             }
         };
         let absorption_per_mm = match (&entry.thin_section_color, &entry.absorption_per_mm) {

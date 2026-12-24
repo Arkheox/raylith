@@ -6,13 +6,16 @@
 
 use std::collections::BTreeMap;
 use std::f64::consts::{PI, SQRT_2, TAU};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::crystal::{Crystal, Direction};
-use crate::math::{apply, cross, dot, from_columns, mul, normalize, rotation, Mat3, Rng, Vec3};
+use crate::math::{
+    apply, cross, dot, from_columns, hash, mul, normalize, rotation, Mat3, Rng, Vec3,
+};
 use crate::optics::Orientation;
 
 /// A direction of the rock.
@@ -144,7 +147,11 @@ impl Preferred {
         if self.euler_deg.is_empty() {
             let laid = [self.axis.map(axis), self.along.map(Along::vector)];
             if laid.into_iter().flatten().any(unusable) {
-                return Err(("", ": [0, 0, 0] is not a direction"));
+                return Err((
+                    "",
+                    ": not a direction: it is [0, 0, 0], or a plane or a row of a mineral that has no cell in the \
+                     catalogue",
+                ));
             }
         } else if self.then.is_some() || self.angle_deg != 0.0 {
             return Err((".euler_deg", " cannot go with then or angle_deg"));
@@ -205,6 +212,22 @@ impl Preferred {
         mul(&scatter(rng, self.spread_deg.to_radians()), &laid)
     }
 }
+
+/// An orientation known by its name.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Named {
+    pub mineral: String,
+    pub about: String,
+    pub source: String,
+    pub lattice: Vec<Preferred>,
+}
+
+/// Text of the file that holds them.
+pub const FABRICS: &str = include_str!("../../../catalog/fabrics.yml");
+
+pub static NAMED: LazyLock<BTreeMap<String, Named>> =
+    LazyLock::new(|| yaml_serde::from_str(FABRICS).expect("the shipped fabrics are valid"));
 
 /// Orientation of a new crystal in the rock, or None when it belongs to no family.
 pub(crate) fn draw(families: &[Preferred], crystal: &Crystal, rng: &mut Rng) -> Option<Mat3> {
@@ -372,6 +395,9 @@ pub struct Lattice {
     /// Strength of the whole fabric (Bunge): 1 when random, whatever the number of grains. It depends on
     /// `measure.texture_halfwidth_deg`. None for a single grain.
     pub j_index: Option<f64>,
+    /// The same by the angles between all pairs of grains (Skemer et al., 2005): 0 when random, 1 for a single
+    /// crystal. Few grains raise it.
+    pub m_index: Option<f64>,
     pub misorientation: Option<Misorientation>,
     /// Axes a, b and c that symmetry does not repeat: only c for quartz, none for a cubic mineral.
     pub axes: BTreeMap<&'static str, AxisFabric>,
@@ -443,6 +469,32 @@ fn axis_fabric(axes: &[Vec3]) -> AxisFabric {
     }
 }
 
+/// Share of the angles between two random crystals in each class of one degree, by Laue class.
+fn random_angles(laue: Laue) -> [f64; 181] {
+    static KNOWN: Mutex<Vec<(Laue, [f64; 181])>> = Mutex::new(Vec::new());
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = known.iter().find(|k| k.0 == laue) {
+        return found.1;
+    }
+    const DRAWS: usize = 200_000;
+    let (same, still) = (laue.turns(), rotation([0.0, 0.0, 1.0], 0.0));
+    let counts = (0..DRAWS)
+        .into_par_iter()
+        .with_min_len(4096)
+        .fold(
+            || [0u32; 181],
+            |mut counts, k| {
+                let turn = Rng::new(hash(k as u64)).rotation();
+                counts[least_angle(&turn, &still, &same).to_degrees() as usize] += 1;
+                counts
+            },
+        )
+        .reduce(|| [0; 181], |a, b| std::array::from_fn(|k| a[k] + b[k]));
+    let out = counts.map(|n| f64::from(n) / DRAWS as f64);
+    known.push((laue, out));
+    out
+}
+
 /// `contacts`: ranks of two grains that touch, and length of their contact.
 pub(crate) fn lattice(
     crystal: &Crystal,
@@ -461,10 +513,11 @@ pub(crate) fn lattice(
     let least = |i: usize, j: usize| {
         alike[i].iter().map(|m| angle(m, &turns[j])).fold(f64::MAX, f64::min).to_degrees()
     };
-    let rows: Vec<(f64, f64)> = (0..turns.len())
+    let rows: Vec<(f64, f64, Vec<u8>)> = (0..turns.len())
         .into_par_iter()
         .map(|i| {
             let (mut total, mut angles) = (0.0, 0.0);
+            let mut classes = Vec::with_capacity(i);
             for other in &turns[..i] {
                 let mut smallest = f64::MAX;
                 for m in &alike[i] {
@@ -473,12 +526,19 @@ pub(crate) fn lattice(
                     smallest = smallest.min(angle);
                 }
                 angles += smallest.to_degrees();
+                classes.push(smallest.to_degrees() as u8);
             }
-            (total / same.len() as f64, angles)
+            (total / same.len() as f64, angles, classes)
         })
         .collect();
     let pairs = 0.5 * turns.len() as f64 * (turns.len() as f64 - 1.0);
     let (total, angles) = rows.iter().fold((0.0, 0.0), |s, r| (s.0 + r.0, s.1 + r.1));
+    let mut seen = [0.0; 181];
+    rows.iter().flat_map(|r| &r.2).for_each(|&k| seen[usize::from(k)] += 1.0 / pairs);
+    let m_index = (pairs > 0.0).then(|| {
+        let random = random_angles(crystal.laue);
+        0.5 * seen.iter().zip(random).map(|(a, b)| (a - b).abs()).sum::<f64>()
+    });
     let length: f64 = contacts.iter().map(|c| c.2).sum();
     let met: f64 = contacts.iter().map(|&(i, j, l)| l * least(i, j)).sum();
     let mut axes = BTreeMap::new();
@@ -492,6 +552,7 @@ pub(crate) fn lattice(
     Some(Lattice {
         grains: turns.len(),
         j_index: (pairs > 0.0).then(|| total / pairs),
+        m_index,
         misorientation: (pairs > 0.0).then(|| Misorientation {
             neighbors_deg: (length > 0.0).then(|| met / length),
             pairs_deg: angles / pairs,

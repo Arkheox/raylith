@@ -20,12 +20,15 @@ pub enum Dispersion {
     Constant(f64),
     /// `n^2 = 1 + A + B L^2/(L^2 - C) + D L^2/(L^2 - E)`, with L in micrometres.
     Ghosh([f64; 5]),
+    /// Index at 589.3 nm, and `B` of `n = n_589 + B (1/L^2 - 1/0.5893^2)`, with L in micrometres (Cauchy).
+    Cauchy(f64, f64),
 }
 
 impl Dispersion {
     pub fn index(&self, wavelength_nm: f64) -> f64 {
         match *self {
             Self::Constant(n) => n,
+            Self::Cauchy(n, b) => n + b * ((wavelength_nm * 1e-3).powi(-2) - 0.5893f64.powi(-2)),
             Self::Ghosh([a, b, c, d, e]) => {
                 let l2 = (wavelength_nm * 1e-3).powi(2);
                 (1.0 + a + b * l2 / (l2 - c) + d * l2 / (l2 - e)).sqrt()

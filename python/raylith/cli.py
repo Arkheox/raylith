@@ -16,15 +16,18 @@ from ._raylith import (
     _dump,
     _parse,
     _source,
+    fabrics,
     minerals,
     rocks,
 )
 from . import measure
+from .ebsd import read_ebsd, save_ebsd
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .schema import schema
 from .simulation import MAPS, Simulation
 from .skill import SKILL, skill_text
 from .solid import save_solid
+from .turn import save_turn
 
 
 def _rock(name: str) -> Rock:
@@ -45,13 +48,16 @@ def _change(text: str) -> dict:
 
 
 def _list(a: argparse.Namespace) -> None:
-    print("\n".join(rocks() if a.what == "rocks" else minerals()))
+    names = {"rocks": rocks, "minerals": minerals, "fabrics": lambda: list(fabrics())}
+    print("\n".join(names[a.what]()))
 
 
 def _show(a: argparse.Namespace) -> None:
     text = _source(a.name)
     if text is None and a.name in minerals():
         text = _dump({a.name: Catalog().entry(a.name)})
+    if text is None and a.name in fabrics():
+        text = _dump({a.name: fabrics()[a.name]})
     if text is None:
         text = _rock(a.name).to_yaml()  # its complete form, or a message with the closest name
     print(text, end="" if text.endswith("\n") else "\n")
@@ -79,13 +85,16 @@ def _render(a: argparse.Namespace) -> None:
         rock = rock.vary(a.vary, a.seed)
     cut = {name: getattr(a, name) for name in
            ("width", "height", "pixel_um", "seed", "thickness_um", "supersample")}
+    if a.plate_nm is not None and len(a.plate_nm) > 2:
+        raise RaylithError("--plate-nm takes one value, or two for a wedge")
+    plate_nm = a.plate_nm[0] if a.plate_nm and len(a.plate_nm) == 1 else a.plate_nm
     section = rock.cut(**cut)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     recipe = rock.to_dict()
     for mode in a.mode:
         for angle in a.stage_deg:
-            view = {"mode": mode, "stage_deg": angle, "plate_nm": a.plate_nm,
+            view = {"mode": mode, "stage_deg": angle, "plate_nm": plate_nm,
                     "exposure": a.exposure, "defocus_um": a.defocus_um}
             camera = None if a.ideal else Camera(seed=a.seed)
             # The picture carries what is needed to make it again.
@@ -96,6 +105,22 @@ def _render(a: argparse.Namespace) -> None:
             path = out / f"{rock.name}_{mode}_{angle:g}.png"
             save_image(path, section.image(**view, camera=camera, bits=a.bits), note)
             print(path)
+    for kind in () if a.turn is None else a.turn or ("gif",):
+        for mode in a.mode:
+            path = out / f"{rock.name}_{mode}_turn.{kind}"
+            save_turn(path, section, mode, step_deg=a.turn_step_deg, turn_image=not isinstance(plate_nm, list),
+                      plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
+                      camera=None if a.ideal else Camera(seed=a.seed))
+            print(path)
+    for column, row in a.conoscopy:
+        for angle in a.stage_deg:
+            path = out / f"{rock.name}_figure_{column}_{row}_{angle:g}.png"
+            save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits), "")
+            print(path)
+    if a.ebsd:
+        path = out / f"{rock.name}.ctf"
+        save_ebsd(path, section)
+        print(path)
     for name in a.maps:
         values = getattr(section, f"{name}_map")()
         path = out / f"{rock.name}_{name}.{map_kind(name)}"
@@ -181,6 +206,13 @@ def _run(a: argparse.Namespace) -> None:
     simulation.run(a.out, progress)
 
 
+def _ebsd(a: argparse.Namespace) -> None:
+    phase = int(a.phase) if a.phase.isdigit() else a.phase
+    angles = read_ebsd(a.file, phase, most=a.most)
+    rows = ",\n        ".join(str(row) for row in angles)
+    print(f"lattice:\n  - spread_deg: {a.spread_deg:g}\n    euler_deg: [\n        {rows}]")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="raylith", description="Artificial thin sections of rocks, computed from the physics of light."
@@ -193,11 +225,11 @@ def _parser() -> argparse.ArgumentParser:
         new.set_defaults(function=function)
         return new
 
-    c = command("list", _list, "Names of the rocks or minerals available.")
-    c.add_argument("what", choices=("rocks", "minerals"))
+    c = command("list", _list, "Names of the rocks, minerals or published orientations of crystals available.")
+    c.add_argument("what", choices=("rocks", "minerals", "fabrics"))
 
     c = command("show", _show, "Prints a recipe, a mineral, or the settings of the engine.")
-    c.add_argument("name", help="a rock, a mineral, a recipe file, or 'settings'")
+    c.add_argument("name", help="a rock, a mineral, a fabric, a recipe file, or 'settings'")
 
     c = command("check", _check, "Checks rock or simulation files without computing images.")
     c.add_argument("files", nargs="+", metavar="FILE")
@@ -214,11 +246,18 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--supersample", type=int, default=2)
     c.add_argument("--seed", type=int, default=0)
     c.add_argument("--vary", type=float, default=0.0, help="another sample of the same rock type: 0.2 drifts by 20 %%")
-    c.add_argument("--plate-nm", type=float)
+    c.add_argument("--plate-nm", type=float, nargs="+", metavar="NM",
+                   help="accessory plate: 530 for the red one; two values for a wedge, from left to right")
     c.add_argument("--exposure", type=float)
     c.add_argument("--defocus-um", type=float, default=5.5)
     c.add_argument("--bits", type=int, choices=(8, 16), default=8, help="levels of the images")
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
+    c.add_argument("--turn", nargs="*", choices=("gif", "webp", "png"), metavar="FORMAT",
+                   help="the stage that turns, as a moving picture: gif (default), webp or png")
+    c.add_argument("--turn-step-deg", type=float, default=5.0)
+    c.add_argument("--conoscopy", nargs=2, type=int, action="append", default=[], metavar=("COLUMN", "ROW"),
+                   help="interference figure of the crystal at a pixel; can be repeated")
+    c.add_argument("--ebsd", action="store_true", help="orientation of the crystals as a .ctf file, for MTEX")
     c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")
     c.add_argument("--measure", nargs="+", default=[], metavar="NAME[=OPTIONS]",
@@ -234,6 +273,12 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("file")
     c.add_argument("--out", required=True, help="folder of the results")
     c.add_argument("--count", type=int, help="number of samples, instead of the one in the file")
+
+    c = command("ebsd", _ebsd, "Turns orientations measured on a real rock (.ctf) into the `lattice` of a recipe.")
+    c.add_argument("file")
+    c.add_argument("phase", help="mineral, by its name or its number in the file")
+    c.add_argument("--most", type=int, default=1000, help="number of orientations kept")
+    c.add_argument("--spread-deg", type=float, default=3.0, help="scatter around each of them")
 
     c = command("schema", _schema, "Prints the JSON Schema of a kind of file, for editors and programs.")
     c.add_argument("kind", choices=("rock", "simulation"))

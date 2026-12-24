@@ -125,6 +125,8 @@ pub struct Grain {
     rims: Vec<(State, Mat3)>,
     /// Curvature of mica sheets.
     curl: Option<Curl>,
+    /// Crystal frame to that of the outline, when it is turned on its own.
+    outline: Option<Mat3>,
     /// Mean composition, for a solid solution.
     pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
@@ -417,7 +419,13 @@ impl Material {
                 seed,
             }
         });
+        let outline = self.phase.shape.alignment.map(|alignment| {
+            let turn = self.outline_turn(alignment, rng);
+            let back: Mat3 = std::array::from_fn(|i| std::array::from_fn(|j| turn[j][i]));
+            mul(&back, &rotation)
+        });
         Grain {
+            outline,
             rims,
             curl,
             material,
@@ -541,6 +549,25 @@ impl Material {
         mul(&rotation([0.0, 0.0, 1.0], self.tilt), &flat)
     }
 
+    /// Turn of an outline that ignores its crystal: short side on the pole of the foliation, long side on the lineation.
+    fn outline_turn(&self, alignment: f64, rng: &mut Rng) -> Mat3 {
+        if alignment <= 0.0 {
+            return rng.rotation();
+        }
+        let stretch = self.phase.shape.stretch;
+        let mut order = [0, 1, 2];
+        order.sort_by(|&a, &b| stretch[a].total_cmp(&stretch[b]));
+        let [short, _, long] = order;
+        let axis = |k: usize| -> Vec3 { std::array::from_fn(|i| f64::from(u8::from(i == k))) };
+        let (from_long, from_short) = (axis(long), axis(short));
+        let from = from_columns(from_long, from_short, cross(from_long, from_short));
+        let back: Mat3 = std::array::from_fn(|i| std::array::from_fn(|j| from[j][i]));
+        let wobble = (1.0 - alignment) * std::f64::consts::FRAC_PI_2 * rng.normal();
+        let flat = mul(&rotation(rng.direction(), wobble), &back);
+        let lineation = rotation([0.0, 1.0, 0.0], -self.lineation);
+        mul(&rotation([0.0, 0.0, 1.0], self.tilt), &mul(&lineation, &flat))
+    }
+
     fn lobes(&self) -> f64 {
         self.phase.shape.lobes.unwrap_or(self.set.shape.lobes)
     }
@@ -585,7 +612,8 @@ impl Material {
     }
 
     /// Quick test: true only if [`Self::beyond`] is more than `reach`. `p` is in the crystal frame.
-    fn surely_beyond(&self, p: Vec3, size_um: f64, reach: f64) -> bool {
+    fn surely_beyond(&self, p: Vec3, grain: &Grain, reach: f64) -> bool {
+        let (p, size_um) = (grain.to_outline(p), grain.size_um);
         let least = match self.phase.habit {
             // The bumps are noises, which stay within 1.23.
             Habit::Rounded => 1.0 / (1.0 + 1.25 * self.set.shape.bump.abs()),
@@ -598,9 +626,10 @@ impl Material {
     }
 
     /// Signed distance to the ideal surface, in micrometres: negative inside, never overestimated.
-    fn beyond(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
+    fn beyond(&self, p: Vec3, grain: &Grain) -> f64 {
+        let (p, size_um, seed) = (grain.to_outline(p), grain.size_um, grain.seed);
         if matches!(self.phase.habit, Habit::Rounded | Habit::Angular) {
-            return (self.depth(p, size_um, seed) - 1.0) * size_um * self.closest_face;
+            return (self.depth_in(p, size_um, seed) - 1.0) * size_um * self.closest_face;
         }
         let stretch = self.phase.shape.stretch;
         let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
@@ -657,7 +686,12 @@ impl Material {
     }
 
     /// Below 1 inside the ideal shape, growing from centre to rim. `p` is in the crystal frame.
-    fn depth(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
+    fn depth(&self, p: Vec3, grain: &Grain) -> f64 {
+        self.depth_in(grain.to_outline(p), grain.size_um, grain.seed)
+    }
+
+    /// The same in the frame of the outline.
+    fn depth_in(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
         let set = &*self.set;
         let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * self.phase.shape.stretch[k]));
         if self.phase.habit == Habit::Rounded {
@@ -687,6 +721,19 @@ impl Material {
 }
 
 impl Grain {
+    /// From the frame of the crystal to that of the outline.
+    fn to_outline(&self, p: Vec3) -> Vec3 {
+        self.outline.as_ref().map_or(p, |m| apply(m, p))
+    }
+
+    /// Frame of the outline to that of the microscope.
+    fn outline_rotation(&self) -> Mat3 {
+        self.outline.as_ref().map_or(self.rotation, |m| {
+            let back: Mat3 = std::array::from_fn(|i| std::array::from_fn(|j| m[j][i]));
+            mul(&self.rotation, &back)
+        })
+    }
+
     pub fn to_crystal(&self, p: Vec3) -> Vec3 {
         let mut q = apply_inverse(&self.rotation, sub(p, self.center));
         if let Some(curl) = &self.curl {
@@ -1462,8 +1509,9 @@ impl Block {
         let size = material.phase.shape.stretch.map(|s| s * grain.size_um);
         let shortest = size[0].min(size[1]).min(size[2]);
         let more = (Self::reach(material, grain.size_um).1 + self.lining_um) / shortest + 1e-6;
+        let turn = grain.outline_rotation();
         material.crystal.faces.iter().any(|(n, d)| {
-            let n = apply(&grain.rotation, std::array::from_fn(|k| n[k] / size[k]));
+            let n = apply(&turn, std::array::from_fn(|k| n[k] / size[k]));
             let spread = half * (n[0].abs() + n[1].abs()) + 0.5 * self.thickness_um * n[2].abs();
             dot(n, middle) - spread > d + more
         })
@@ -1495,7 +1543,7 @@ impl Block {
             size[1] /= material.chip_thin(1, grain.seed);
             size[2] /= material.chip_thin(2, grain.seed);
         }
-        let m = &grain.rotation;
+        let m = &grain.outline_rotation();
         let (dx, dy) = (x - c[0], y - c[1]);
         let start: Vec3 =
             std::array::from_fn(|k| (m[0][k] * dx + m[1][k] * dy - m[2][k] * c[2]) / size[k]);
@@ -1633,10 +1681,10 @@ impl Block {
         let q = grain.to_crystal(p);
         let ragged = material.crystal.mottling_deg > 0.0;
         let (rough, reach) = Self::reach(material, grain.size_um);
-        if material.surely_beyond(q, grain.size_um, reach) {
+        if material.surely_beyond(q, grain, reach) {
             return None;
         }
-        let beyond = material.beyond(q, grain.size_um, grain.seed);
+        let beyond = material.beyond(q, grain);
         if beyond > reach || (rough <= 0.0 && beyond >= 0.0) {
             return None;
         }
@@ -1647,7 +1695,7 @@ impl Block {
         let q = std::array::from_fn(|k| q[k] + shift[k]);
         let ragged_edge = if ragged { sheet_ends(set, q, rough, grain.seed) } else { [0.0; 3] };
         let q = std::array::from_fn(|k| q[k] + ragged_edge[k]);
-        let beyond = material.beyond(q, grain.size_um, grain.seed);
+        let beyond = material.beyond(q, grain);
         (beyond < 0.0).then_some(-beyond)
     }
 
@@ -1816,7 +1864,7 @@ impl Block {
                 let grain = &self.grains[shape.grain as usize];
                 let q = grain.to_crystal(p);
                 let q = n.outline.get().map_or(q, |o| std::array::from_fn(|k| q[k] + o[k]));
-                self.materials[grain.material].beyond(q, grain.size_um, grain.seed) < limit
+                self.materials[grain.material].beyond(q, grain) < limit
             })
     }
 
@@ -1865,9 +1913,7 @@ impl Block {
     /// Quartz worms, in plagioclase bordering potassic feldspar.
     fn is_myrmekite(&self, grain: &Grain, material: &Material, p: Vec3, q: Vec3) -> bool {
         let set = &*self.set;
-        let depth = (1.0 - material.depth(q, grain.size_um, grain.seed))
-            * grain.size_um
-            * material.closest_face;
+        let depth = (1.0 - material.depth(q, grain)) * grain.size_um * material.closest_face;
         let lobe = fractal(p.map(|v| v / set.myrmekite.patch_um), 2, grain.seed ^ 0xA1);
         // Separate bulbs rather than a fringe.
         if depth
@@ -1974,7 +2020,7 @@ impl Block {
         // Growth is uneven: thin oscillations over the core-to-rim trend.
         let zone = if material.phase.composition.zoning != 0.0 {
             let zone = if crystal.is_some() {
-                material.depth(q, grain.size_um, grain.seed)
+                material.depth(q, grain)
             } else {
                 let d = sub(p, grain.center);
                 dot(d, d).sqrt() / grain.size_um

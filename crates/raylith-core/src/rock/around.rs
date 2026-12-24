@@ -526,7 +526,7 @@ impl<'a> Around<'a> {
         if material.crystal.mottling_deg > 0.0 {
             return true;
         }
-        let beyond = material.beyond(grain.to_crystal(center), grain.size_um, grain.seed);
+        let beyond = material.beyond(grain.to_crystal(center), grain);
         beyond < radius + Block::reach(material, grain.size_um).1
     }
 

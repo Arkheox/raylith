@@ -1,12 +1,11 @@
 # Builds the packages and tests each one where it will be used. Nothing is published from here.
+# Runs on `second` or by hand, like `test`.
 name: wheels
 
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
-    branches: [dev]
-    paths: [.github/workflows/wheels.yml, pyproject.toml, Cargo.lock]
+    branches: [second]
 
 permissions:
   contents: read

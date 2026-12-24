@@ -150,7 +150,7 @@ class ThinSection:
         mode: Mode = "xpl",
         stage_deg: float = 0.0,
         *,
-        plate_nm: float | None = None,
+        plate_nm: float | Sequence[float] | None = None,
         analyzer_offset_deg: float = 0.0,
         exposure: float | None = None,
         defocus_um: float = 5.5,
@@ -306,7 +306,7 @@ class ThinSection:
         layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
         orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
         grains across the layers.
-        lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random),
+        lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random), m_index (0 when random),
         misorientation (mean angle between `neighbors_deg` of the mineral and between all `pairs_deg`), and for each
         of the axes a, b, c that symmetry does not repeat: eigenvalues, point, girdle, random (shares of
         Vollmer), direction_deg and plunge_deg where they gather, pole_direction_deg and pole_plunge_deg where they
@@ -385,6 +385,9 @@ def rocks() -> list[str]:
 
 def minerals() -> list[str]:
     """Names of the minerals of the catalogue."""
+
+def fabrics() -> dict[str, dict[str, Any]]:
+    """Published orientations of crystals that a recipe can name, `lattice: olivine_a`: mineral, meaning, source, families."""
 
 def settings() -> dict[str, dict[str, Any]]:
     """Settings of the engine: name, value, limits and meaning of each, by group."""

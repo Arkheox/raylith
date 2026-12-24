@@ -47,7 +47,7 @@ pub enum Axis {
     untagged,
     deny_unknown_fields,
     expecting = "a direction is a, a*, b, c, c*, [x, y, z], or an angle: from_c_to_a_deg, \
-                 from_c_to_b_deg or from_a_to_b_deg"
+                 from_c_to_b_deg or from_a_to_b_deg, plane: [h, k, l], row: [u, v, w]"
 )]
 pub enum Direction {
     Axis(Axis),
@@ -63,6 +63,25 @@ pub enum Direction {
     AtoB {
         from_a_to_b_deg: f64,
     },
+    /// Pole of a plane, by its Miller indices h, k, l.
+    Plane {
+        plane: Vec3,
+    },
+    /// A row of the lattice: u, v, w along a, b and c.
+    Row {
+        row: Vec3,
+    },
+}
+
+/// The axes a, b, c of a cell `[a, b, c, alpha, beta, gamma]` in the crystal frame: z along c, x along a*.
+fn cell_axes(cell: [f64; 6]) -> [Vec3; 3] {
+    let ((_, ca), (sb, cb), (_, cg)) = (deg(cell[3]), deg(cell[4]), deg(cell[5]));
+    // a has no part along y, b none along x: x is across b and c.
+    let y = (1.0 - ca * ca).sqrt();
+    let ay = (cg - ca * cb) / y;
+    let ax = (sb * sb - ay * ay).max(0.0).sqrt();
+    let scale = |v: Vec3, n: f64| v.map(|x| x * n);
+    [scale([ax, ay, cb], cell[0]), scale([0.0, y, ca], cell[1]), [0.0, 0.0, cell[2]]]
 }
 
 fn deg(angle: f64) -> (f64, f64) {
@@ -95,6 +114,8 @@ impl Direction {
                 let (s, c) = deg(from_a_to_b_deg);
                 [c, s, 0.0]
             }
+            // They need the cell: see [`Crystal::direction`].
+            Self::Plane { .. } | Self::Row { .. } => [f64::NAN; 3],
         }
     }
 }
@@ -294,6 +315,8 @@ pub struct Crystal {
     pub radioactive: bool,
     pub halos: bool,
     pub laue: Laue,
+    /// a, b, c in angstroms, then alpha, beta, gamma.
+    pub cell: Option<[f64; 6]>,
     beta_deg: f64,
     optics: Axes,
 }
@@ -352,6 +375,12 @@ impl CrystalEntry {
                     return Err("crystal.optics.turns: compositions must be in increasing order");
                 }
             }
+        }
+        let on = self.faces.iter().map(|f| f.on).chain(self.cleavages.iter().map(|c| c.on));
+        let poles = on.flat_map(|on| on.poles(beta)).chain(self.dashes.map(|d| d.vector(beta)));
+        let lamellae = self.exsolution.iter().map(|e| e.pole.vector(beta));
+        if poles.chain(lamellae).flatten().any(|v| !v.is_finite()) {
+            return Err("crystal: faces, cleavages, dashes and lamellae take no plane or row by its indices");
         }
         if self.faces.iter().any(|f| !positive(f.distance)) {
             return Err("crystal.faces: distance must be more than 0");
@@ -442,6 +471,7 @@ impl CrystalEntry {
             radioactive: self.radioactive,
             halos: self.halos,
             laue,
+            cell: None,
             beta_deg,
             optics: self.optics.clone(),
         }
@@ -453,7 +483,8 @@ impl CrystalEntry {
 }
 
 impl Crystal {
-    /// Unit vector of a direction, in the crystal frame.
+    /// Unit vector of a direction, in the crystal frame. Not a number for a plane or a row of a mineral whose cell is
+    /// unknown.
     pub fn direction(&self, direction: Direction) -> Vec3 {
         match direction {
             // Trigonal and hexagonal minerals have a at 120 degrees from b.
@@ -461,6 +492,17 @@ impl Crystal {
                 let (s, c) = deg(-30.0);
                 [c, s, 0.0]
             }
+            Direction::Plane { plane: [h, k, l] } => self.cell.map_or([f64::NAN; 3], |cell| {
+                let [a, b, c] = cell_axes(cell);
+                let across = [cross(b, c), cross(c, a), cross(a, b)];
+                normalize(std::array::from_fn(|i| {
+                    h * across[0][i] + k * across[1][i] + l * across[2][i]
+                }))
+            }),
+            Direction::Row { row: [u, v, w] } => self.cell.map_or([f64::NAN; 3], |cell| {
+                let [a, b, c] = cell_axes(cell);
+                normalize(std::array::from_fn(|i| u * a[i] + v * b[i] + w * c[i]))
+            }),
             _ => normalize(direction.vector(self.beta_deg)),
         }
     }

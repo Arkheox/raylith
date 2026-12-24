@@ -44,7 +44,8 @@ raylith render my_rock.yml --mode ppl xpl --stage-deg 0 45 --width 400 --height 
 | ore, sulfides, polished section | `sulfide_ore`, in reflected light: `--mode rl` |
 
 There is no fossil, no ooid, no glass shard, no clay fabric and no carbonate mud: say so instead of imitating them with
-something else. `raylith list minerals` gives the 31 minerals; `raylith show biotite` one of them.
+something else. `raylith list minerals` gives the 32 minerals; `raylith show biotite` one of them.
+`raylith list fabrics` gives the published orientations of crystals (olivine A to E, quartz, calcite).
 
 ## Usual changes
 

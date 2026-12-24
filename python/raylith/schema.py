@@ -69,7 +69,10 @@ def _simulation() -> dict[str, Any]:
             "mode": {"enum": ["ppl", "xpl", "rl"], "description":
                      "Plane-polarized light, crossed polars, or reflected light."},
             "stage_deg": {"anyOf": [angle, {"type": "array", "items": {"type": "number"}}]},
-            "plate_nm": {"anyOf": [_drawn("Accessory plate: 530 for the red tint."), {"type": "null"}]},
+            "plate_nm": {"anyOf": [
+                _drawn("Accessory plate: 530 for the red tint."), {"type": "null"},
+                {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2,
+                 "description": "A wedge, from the left of the image to its right."}]},
             "analyzer_offset_deg": _drawn("0 when the polars are exactly crossed."),
             "exposure": {"anyOf": [_drawn("Brightness."), {"type": "null"}]},
             "defocus_um": _drawn("Shows relief and Becke lines."),

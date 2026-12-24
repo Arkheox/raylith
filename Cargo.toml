@@ -11,3 +11,7 @@ repository = "https://github.com/Arkheox/raylith"
 
 [profile.release]
 lto = "thin"
+
+# The checks compute images: far quicker with an optimized engine, assertions kept.
+[profile.test]
+opt-level = 2
