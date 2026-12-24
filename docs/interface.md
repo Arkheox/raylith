@@ -63,6 +63,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `minerals`, `pixel_um`, `thickness_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
+| `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
 | `solid(grain=None, depth_um=None, points=128)` | surfaces of the rock around the slide, or of one whole grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
@@ -74,17 +75,19 @@ Grains are numbered from 1; 0 is a pore or a bubble. `particles=True` counts eac
 
 **`grains()`**: `grain` (number in the map), `mineral`, `matrix`, `area_px`, `area_um2`, `diameter_um` (disc of the
 same area), `perimeter_um`, `x_um`, `y_um`, `aspect`, `direction_deg` (0 to 180), `circularity` (4 pi area /
-perimeter^2), `solidity` (area / convex hull), `neighbors`, `cut` (touches the edge of the image).
+perimeter^2), `solidity` (area / convex hull), `neighbors`, `cut` (touches the edge of the image), `phi1_deg`, `phi_deg`,
+`phi2_deg` (mean orientation of the crystal, as in `orientation_map()`).
 Perimeters are counted along four directions (Crofton), so that the steps of the pixels do not lengthen them.
 
 **`stats()`**:
 
 | Name | Holds |
 |---|---|
-| `minerals`, by name, and `all` | `share` of the area, number of `grains`, how many are `whole`, `diameter_um`, `fabric`, `layering` |
+| `minerals`, by name, and `all` | `share` of the area, number of `grains`, how many are `whole`, `diameter_um`, `fabric`, `layering`, `lattice` |
 | `diameter_um` | `mean`, `std`, `d10`, `d50`, `d90`; the same by area, `area_d10`...; `sorting` of Folk and Ward in phi |
 | `fabric` | main direction, `strength` from 0 (none) to 1 (all parallel), number of long grains |
 | `layering` | how the edges line up (ASTM E1268), for bands and foliation: `direction_deg`, `anisotropy` (1 without layers), `orientation` (0 to 1), `spacing_um` |
+| `lattice` | how the crystals are turned: `j_index` (1 when random), `misorientation` between neighbours and between all pairs, `axes` a, b, c with `eigenvalues`, `point`, `girdle`, `random` and where they gather |
 | `fractures` | `length_mm_per_mm2`, `width_um`, `direction_deg`, `strength`, `rose` by steps of 10 degrees |
 | `pores`, `matrix`, `cracks` | shares in `structure_map()` |
 | `neighbors` | mean number of neighbours |
@@ -187,6 +190,27 @@ phases:
   - { mineral: quartz, fraction: rest }
 ```
 
+#### Orientation of the crystals
+
+`lattice`, in a phase, lists families of crystals turned alike. Shares may add up to less than 1: the others follow
+`placement: { alignment }`, or chance.
+
+| Family | Example |
+|---|---|
+| an axis along a direction of the rock | `{ axis: c, along: lineation, spread_deg: 15, share: 0.6 }` |
+| in the plane across it (girdle), or on a cone | `{ axis: c, along: lineation, angle_deg: 90 }` |
+| two axes, the whole crystal being set | `{ axis: a, along: lineation, then: { axis: b, along: pole } }` |
+| orientations measured on a real rock (EBSD) | `{ euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5 }` |
+
+- `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]` with x along a*, y along b and z along c, or an angle such as
+  `{ from_c_to_a_deg: 30 }`.
+- `along`: `lineation`, `pole` (across the foliation), `side` (in the foliation, across the lineation), or
+  `[x, y, z]` along these three.
+- `spread_deg`: standard deviation of the turn about each direction (isotropic Gaussian on rotations).
+- `foliation: { tilt_deg, lineation_deg }` places the foliation in the image, then the lineation in the foliation: 0 in
+  the image, 90 along the light. Euler angles are in this frame too.
+- Outside the mosaic, a grain turns with its faces and its `stretch`: the crystal and its shape go together.
+
 | Before | Now | Why |
 |---|---|---|
 | `matrix:` and `habit: matrix` | `mosaic:` and `habit: mosaic` | in a granite, a petrographer does not call the last quartz a matrix |
@@ -258,7 +282,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 372 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 373 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

@@ -8,6 +8,7 @@ pub mod cie;
 pub mod color;
 pub mod crystal;
 pub mod fabric;
+pub mod lattice;
 pub mod maps;
 pub mod math;
 pub mod measure;
@@ -22,7 +23,9 @@ pub mod settings;
 pub mod truth;
 
 pub use catalog::{Catalog, CatalogError};
+pub use crystal::Direction;
 pub use fabric::{Fractures, Layering};
+pub use lattice::{Lattice, Preferred};
 pub use measure::{Grains, Stats};
 pub use microscope::{Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};

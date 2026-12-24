@@ -23,6 +23,7 @@ been run yet.
 | Rock around | `rock/around.rs` | The crystals above, below and beside the slide |
 | Truth | `truth.rs` | Real sizes and shares, blocks in three dimensions |
 | Surfaces | `mesh.rs` | Surfaces between grains, to look at and to export |
+| Orientation | `lattice.rs` | How crystals are turned, pole figures, J index, symmetry |
 | Fabric | `fabric.rs` | Layers, foliation and cracks: directions and lengths |
 | Render | `render.rs` | Polarizers, spectrum, relief, camera |
 | Settings | `catalog/settings.yml`, `src/settings.rs` | Every tunable number of the engine |

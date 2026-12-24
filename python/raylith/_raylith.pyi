@@ -1,5 +1,6 @@
 """The engine, compiled from Rust."""
 import os
+from collections.abc import Sequence
 from typing import Any, Literal
 
 import numpy as np
@@ -243,7 +244,9 @@ class ThinSection:
         area_px, area_um2, diameter_um (disc of the same area), perimeter_um, x_um, y_um (centre),
         aspect (length over width), direction_deg (of the length, from x towards y), circularity
         (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
-        neighbors (grains that it touches), cut (touches the edge of the image).
+        neighbors (grains that it touches), cut (touches the edge of the image). phi1_deg, phi_deg,
+        phi2_deg (mean orientation of its crystal, Euler angles as in `orientation_map`; NaN for a mineral
+        that has replaced another and for glass).
         """
     def stats(self, particles: bool = False) -> dict[str, Any]:
         """Summary of the section. Shares are parts of its area.
@@ -257,6 +260,11 @@ class ThinSection:
         layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
         orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
         grains across the layers.
+        lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random),
+        misorientation (mean angle between `neighbors_deg` of the mineral and between all `pairs_deg`), and for each
+        of the axes a, b, c that symmetry does not repeat: eigenvalues, point, girdle, random (shares of
+        Vollmer), direction_deg and plunge_deg where they gather, pole_direction_deg and pole_plunge_deg where they
+        are the fewest. Directions go from x towards y, 0 to 360, for the end that goes down.
         fractures: cracks as lines, None without cracks: length_mm_per_mm2, width_um, direction_deg,
         strength (0 to 1) and rose, share of the length by steps of 10 degrees.
         pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
@@ -265,6 +273,25 @@ class ThinSection:
 
         Sizes are those of the section, as a petrographer measures them: a cut seldom passes through
         the middle of a grain, so they are smaller than the grains themselves.
+        """
+    def pole_figure(
+        self,
+        mineral: str,
+        axis: str | Sequence[float] | dict[str, float] = "c",
+        *,
+        size_px: int = 201,
+        by: Literal["grain", "area"] = "grain",
+        halfwidth_deg: float | None = None,
+        lower: bool = True,
+    ) -> npt.NDArray[np.float32]:
+        """Pole figure: density of an axis of the crystals of a mineral in every direction, in multiples of a random
+        fabric. (size_px, size_px) float32, NaN outside the disc.
+
+        The disc is an equal-area projection, with the directions of the image; the light path is at the
+        centre. `lower` shows the ends of the axes that go down, as geologists do; otherwise those that go up.
+        `axis` is a direction of the crystal, written as in a recipe: "a", "c*", [x, y, z]...
+        Each grain outside the matrix counts once, or by its area with
+        `by="area"`. `halfwidth_deg` smooths it, `measure.texture_halfwidth_deg` by default.
         """
     def true_grains(self, particles: bool = False) -> dict[str, npt.NDArray[Any]]:
         """Real size of every grain visible in the section, which no microscope can give: the rock is known

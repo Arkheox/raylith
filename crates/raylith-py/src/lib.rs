@@ -11,8 +11,8 @@ use raylith_core::recipe::RECIPES;
 use raylith_core::rock::FRAGMENT;
 use raylith_core::settings::DEFAULTS;
 use raylith_core::{
-    Analyzer, Camera, Catalog, CatalogError, CutOptions, Microscope, Mode, Orientation, Rock,
-    RockError, Section, ThinSection, View,
+    Analyzer, Camera, Catalog, CatalogError, CutOptions, Direction, Microscope, Mode, Orientation,
+    Rock, RockError, Section, ThinSection, View,
 };
 use rayon::prelude::*;
 use std::path::PathBuf;
@@ -741,7 +741,9 @@ impl PyThinSection {
     /// area_px, area_um2, diameter_um (disc of the same area), perimeter_um, x_um, y_um (centre),
     /// aspect (length over width), direction_deg (of the length, from x towards y), circularity
     /// (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
-    /// neighbors (grains that it touches), cut (touches the edge of the image).
+    /// neighbors (grains that it touches), cut (touches the edge of the image). phi1_deg, phi_deg,
+    /// phi2_deg (mean orientation of its crystal, Euler angles as in `orientation_map`; NaN for a mineral
+    /// that has replaced another and for glass).
     #[pyo3(signature = (particles=false))]
     fn grains<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyDict>> {
         let g = py.detach(|| self.section.grains(particles));
@@ -760,6 +762,9 @@ impl PyThinSection {
             ("direction_deg", g.direction_deg),
             ("circularity", g.circularity),
             ("solidity", g.solidity),
+            ("phi1_deg", g.phi1_deg),
+            ("phi_deg", g.phi_deg),
+            ("phi2_deg", g.phi2_deg),
         ] {
             out.set_item(name, PyArray1::from_vec(py, values))?;
         }
@@ -779,6 +784,11 @@ impl PyThinSection {
     /// layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
     /// orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
     /// grains across the layers.
+    /// lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random),
+    /// misorientation (mean angle between `neighbors_deg` of the mineral and between all `pairs_deg`), and for each
+    /// of the axes a, b, c that symmetry does not repeat: eigenvalues, point, girdle, random (shares of
+    /// Vollmer), direction_deg and plunge_deg where they gather, pole_direction_deg and pole_plunge_deg where they
+    /// are the fewest. Directions go from x towards y, 0 to 360, for the end that goes down.
     /// fractures: cracks as lines, None without cracks: length_mm_per_mm2, width_um, direction_deg,
     /// strength (0 to 1) and rose, share of the length by steps of 10 degrees.
     /// pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
@@ -795,6 +805,57 @@ impl PyThinSection {
         // Pairs keep the order.
         out.set_item("minerals", py.get_type::<PyDict>().call1((out.get_item("minerals")?,))?)?;
         Ok(out)
+    }
+
+    /// Pole figure: density of an axis of the crystals of a mineral in every direction, in multiples of a random
+    /// fabric. (size_px, size_px) float32, NaN outside the disc.
+    ///
+    /// The disc is an equal-area projection, with the directions of the image; the light path is at the
+    /// centre. `lower` shows the ends of the axes that go down, as geologists do; otherwise those that go up.
+    /// `axis` is a direction of the crystal, written as in a recipe: "a", "c*", [x, y, z]...
+    /// Each grain outside the matrix counts once, or by its area with
+    /// `by="area"`. `halfwidth_deg` smooths it, `measure.texture_halfwidth_deg` by default.
+    #[pyo3(signature = (mineral, axis=None, *, size_px=201, by="grain", halfwidth_deg=None, lower=true),
+           text_signature = "($self, mineral, axis='c', *, size_px=201, by='grain', halfwidth_deg=None, \
+                             lower=True)")]
+    #[allow(clippy::too_many_arguments)]
+    fn pole_figure<'py>(
+        &self,
+        py: Python<'py>,
+        mineral: &str,
+        axis: Option<&Bound<'py, PyAny>>,
+        size_px: usize,
+        by: &str,
+        halfwidth_deg: Option<f64>,
+        lower: bool,
+    ) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        let axis: Direction = match axis {
+            Some(axis) => yaml_serde::from_value(from_python(axis)?)
+                .map_err(|e| wrong(format!("axis: {e}")))?,
+            None => Direction::C,
+        };
+        if matches!(axis, Direction::Vector(v) if !v.iter().any(|x| *x != 0.0) || !v.iter().all(|x| x.is_finite()))
+        {
+            return Err(wrong("axis: [0, 0, 0] is not a direction"));
+        }
+        if !(1..=8192).contains(&size_px) {
+            return Err(wrong("size_px must be between 1 and 8192"));
+        }
+        if by != "grain" && by != "area" {
+            return Err(wrong("by must be 'grain' or 'area'"));
+        }
+        let halfwidth =
+            halfwidth_deg.unwrap_or(self.section.block.set.measure.texture_halfwidth_deg);
+        if !(2.0..=60.0).contains(&halfwidth) {
+            return Err(wrong("halfwidth_deg must be between 2 and 60"));
+        }
+        let figure = py.detach(|| {
+            self.section.pole_figure(mineral, axis, by == "area", halfwidth, size_px, lower)
+        });
+        let Some(figure) = figure else {
+            return Err(wrong(format!("no crystal of '{mineral}' in this section")));
+        };
+        PyArray1::from_vec(py, figure).reshape([size_px, size_px])
     }
 
     /// Real size of every grain visible in the section, which no microscope can give: the rock is known

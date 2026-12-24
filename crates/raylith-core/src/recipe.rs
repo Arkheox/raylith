@@ -9,6 +9,8 @@ use thiserror::Error;
 use yaml_serde::Mapping;
 
 use crate::catalog::{Catalog, CatalogError};
+use crate::crystal::Crystal;
+use crate::lattice::Preferred;
 use crate::math::Rng;
 use crate::rock::{AIR, FRAGMENT, GLASS, PORE};
 use crate::settings::Settings;
@@ -321,6 +323,9 @@ pub struct Phase {
     pub inside: Inside,
     #[serde(default)]
     pub placement: Placement,
+    /// Families of crystals turned alike.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lattice: Vec<Preferred>,
 }
 
 fn is_fragment(mineral: &str) -> bool {
@@ -397,6 +402,8 @@ pub struct Mosaic {
 pub struct Foliation {
     /// Slope of the foliation in the image.
     pub tilt_deg: f64,
+    /// From the plane of the image, 0, to the light path, 90: how far the lineation leaves the image.
+    pub lineation_deg: f64,
     pub fold: Option<Fold>,
 }
 
@@ -474,6 +481,7 @@ builtin!(
     "foliated_gabbro",
     "marble",
     "mica_schist",
+    "quartz_mylonite",
     "quartzite",
     "sand",
     "sandstone",
@@ -664,6 +672,7 @@ impl Rock {
             within(&at("damage.shear.crushing"), s.crushing, 0.0, 1.0)?;
         }
         finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg)?;
+        finite(&at("foliation.lineation_deg"), self.foliation.lineation_deg)?;
         if let Some(f) = self.foliation.fold {
             positive(&at("foliation.fold.wavelength_um"), f.wavelength_um)?;
             zero_or_more(&at("foliation.fold.amplitude_um"), f.amplitude_um)?;
@@ -702,6 +711,9 @@ impl Phase {
             if self.composition.mean.is_some() {
                 return fail(format!("{} works on minerals only", at("composition")));
             }
+            if !self.lattice.is_empty() {
+                return fail(format!("{} works on minerals only", at("lattice")));
+            }
         } else {
             known(catalog, &at("mineral"), &self.mineral)?;
             self.check_composition(catalog, &at("composition"))?;
@@ -734,6 +746,15 @@ impl Phase {
         zero_or_more(&at("inside.undulose_deg"), self.inside.undulose_deg.unwrap_or(0.0))?;
         if let Some(size) = self.placement.domain_um {
             positive(&at("placement.domain_um"), size)?;
+        }
+        let crystal = catalog.crystal(&self.mineral).unwrap_or_else(|_| Crystal::default());
+        for (i, family) in self.lattice.iter().enumerate() {
+            if let Err((field, problem)) = family.check(&crystal) {
+                return fail(format!("{}{field}{problem}", at(&format!("lattice[{i}]"))));
+            }
+        }
+        if self.lattice.iter().map(|f| f.share).sum::<f64>() > 1.0 + 1e-9 {
+            return fail(format!("{}: shares add up to more than 1", at("lattice")));
         }
         if let Some(r) = &self.alteration.replaced {
             known(catalog, &at("alteration.replaced.by"), &r.by)?;

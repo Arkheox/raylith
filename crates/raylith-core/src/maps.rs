@@ -8,7 +8,6 @@ use rayon::prelude::*;
 use crate::math::{mul, rotation, Mat3};
 use crate::optics::{Orientation, Transparent};
 use crate::recipe::Habit;
-use crate::rock::{AIR, GLASS, PORE};
 use crate::section::{Layer, ThinSection, NOT_A_GRAIN};
 
 /// Below this, a crystal section is dark at every angle.
@@ -21,7 +20,7 @@ pub const MATRIX: u8 = 2;
 pub const CRACK: u8 = 3;
 
 /// `Rz(phi1) * Rx(phi) * Rz(phi2)` in degrees, see [`crate::Orientation::from_euler_deg`].
-fn euler_deg(m: &Mat3) -> [f32; 3] {
+pub(crate) fn euler_deg(m: &Mat3) -> [f32; 3] {
     let tilt = m[2][2].clamp(-1.0, 1.0).acos();
     let (first, second) = if tilt.sin() < 1e-7 {
         (m[1][0].atan2(m[0][0]), 0.0)
@@ -141,8 +140,7 @@ impl ThinSection {
             let Some(l) = main else { return [f32::NAN; 3] };
             let grain = &self.block.grains[l.grain as usize];
             let materials = &self.block.materials;
-            let mineral = materials[usize::from(l.material)].phase.mineral.as_str();
-            if [PORE, AIR, GLASS].contains(&mineral) {
+            if !materials[usize::from(l.material)].is_crystal() {
                 return [f32::NAN; 3];
             }
             let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));

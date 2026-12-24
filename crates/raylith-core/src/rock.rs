@@ -9,6 +9,7 @@ use rayon::prelude::*;
 use crate::breaks::Breaks;
 use crate::catalog::Catalog;
 use crate::crystal::{Crystal, Exsolution, Twinning};
+use crate::lattice;
 use crate::math::*;
 use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
@@ -58,6 +59,8 @@ pub struct Material {
     /// Replacing mineral, and its rank among the materials.
     rim: Option<(usize, Option<(Transparent, Mat3)>)>,
     tilt: f64,
+    /// Angle of the lineation from the plane of the image, radians.
+    lineation: f64,
     seed: u64,
     /// Rock that the grains are pieces of.
     inside: Option<Box<Block>>,
@@ -247,6 +250,10 @@ impl Material {
         [PORE, AIR].contains(&self.phase.mineral.as_str())
     }
 
+    pub(crate) fn is_crystal(&self) -> bool {
+        ![PORE, AIR, GLASS, FRAGMENT].contains(&self.phase.mineral.as_str())
+    }
+
     fn new(phase: &Phase, catalog: &Arc<Catalog>, set: &Arc<Settings>) -> Result<Self, RockError> {
         let name = phase.mineral.as_str();
         let mut crystal = if [PORE, AIR, GLASS, FRAGMENT].contains(&name) {
@@ -290,6 +297,7 @@ impl Material {
                 worm: None,
                 rim: None,
                 tilt: 0.0,
+                lineation: 0.0,
                 seed: 0,
                 inside: None,
                 composition,
@@ -329,6 +337,7 @@ impl Material {
             worm,
             rim: None,
             tilt: 0.0,
+            lineation: 0.0,
             seed: 0,
             inside: None,
             reflectance: catalog.reflected_linear(name)?,
@@ -481,6 +490,10 @@ impl Material {
     }
 
     fn free_orientation(&self, rng: &mut Rng) -> Mat3 {
+        if let Some(m) = lattice::draw(&self.phase.lattice, &self.crystal, rng) {
+            let lineation = rotation([0.0, 1.0, 0.0], -self.lineation);
+            return mul(&rotation([0.0, 0.0, 1.0], self.tilt), &mul(&lineation, &m));
+        }
         if self.phase.placement.alignment <= 0.0 {
             return rng.rotation();
         }
@@ -903,6 +916,14 @@ fn sheet_ends(set: &Settings, q: Vec3, rough: f64, seed: u64) -> Vec3 {
 }
 
 impl Block {
+    /// Crystal of a mineral of the rock or of its fragments, as the catalogue describes it.
+    pub(crate) fn crystal(&self, mineral: &str) -> Option<Crystal> {
+        self.materials.iter().find_map(|m| match &m.inside {
+            Some(inside) => inside.crystal(mineral),
+            None => (m.is_crystal() && m.phase.mineral == mineral).then(|| m.crystal.clone()),
+        })
+    }
+
     pub fn new(
         rock: &Rock,
         catalog: &Catalog,
@@ -921,6 +942,7 @@ impl Block {
             .collect::<Result<Vec<_>, _>>()?;
         for m in 0..materials.len() {
             materials[m].tilt = rock.foliation.tilt_deg.to_radians();
+            materials[m].lineation = rock.foliation.lineation_deg.to_radians();
             materials[m].seed = hash(seed ^ 0xD0);
             let Some(r) = materials[m].phase.alteration.replaced.clone() else { continue };
             // The replacing mineral is a material of its own, never placed as grains.

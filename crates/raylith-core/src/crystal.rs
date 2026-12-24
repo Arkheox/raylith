@@ -3,9 +3,10 @@
 //!
 //! Crystal frame: z along c, y along b, x along a* (perpendicular to b and c).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::catalog::interpolate;
+use crate::lattice::Laue;
 use crate::math::{cross, dot, from_columns, mul, normalize, rotation, Mat3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -25,8 +26,8 @@ pub enum Twinning {
     Strain,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum Axis {
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub enum Axis {
     #[serde(rename = "a")]
     A,
     #[serde(rename = "a*")]
@@ -40,14 +41,14 @@ enum Axis {
 }
 
 /// A direction of the crystal.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(
     untagged,
     deny_unknown_fields,
     expecting = "a direction is a, a*, b, c, c*, [x, y, z], or an angle: from_c_to_a_deg, \
                  from_c_to_b_deg or from_a_to_b_deg"
 )]
-enum Direction {
+pub enum Direction {
     Axis(Axis),
     Vector(Vec3),
     /// Towards a, in the obtuse angle beta.
@@ -68,7 +69,11 @@ fn deg(angle: f64) -> (f64, f64) {
 }
 
 impl Direction {
-    fn vector(self, beta_deg: f64) -> Vec3 {
+    pub const A: Self = Self::Axis(Axis::A);
+    pub const B: Self = Self::Axis(Axis::B);
+    pub const C: Self = Self::Axis(Axis::C);
+
+    pub(crate) fn vector(self, beta_deg: f64) -> Vec3 {
         let (sb, cb) = deg(beta_deg);
         match self {
             Self::Axis(Axis::A) => [sb, 0.0, cb],
@@ -290,6 +295,7 @@ pub struct Crystal {
     /// Darkens the minerals around it that take halos.
     pub radioactive: bool,
     pub halos: bool,
+    pub laue: Laue,
     beta_deg: f64,
     optics: Axes,
 }
@@ -318,7 +324,7 @@ pub struct Exsolution {
 
 impl Default for Crystal {
     fn default() -> Self {
-        CrystalEntry::default().build()
+        CrystalEntry::default().build(Laue::default())
     }
 }
 
@@ -386,7 +392,7 @@ impl CrystalEntry {
         Ok(())
     }
 
-    pub(crate) fn build(&self) -> Crystal {
+    pub(crate) fn build(&self, laue: Laue) -> Crystal {
         let beta_deg = self.beta_deg.unwrap_or(90.0);
         let mut faces = Vec::new();
         let mut add = |pole: Vec3, distance: f64| {
@@ -437,6 +443,7 @@ impl CrystalEntry {
             grows_myrmekite: self.grows_myrmekite,
             radioactive: self.radioactive,
             halos: self.halos,
+            laue,
             beta_deg,
             optics: self.optics.clone(),
         }
@@ -448,6 +455,18 @@ impl CrystalEntry {
 }
 
 impl Crystal {
+    /// Unit vector of a direction, in the crystal frame.
+    pub fn direction(&self, direction: Direction) -> Vec3 {
+        match direction {
+            // Trigonal and hexagonal minerals have a at 120 degrees from b.
+            Direction::Axis(Axis::A) if self.laue.hexagonal_axes() => {
+                let (s, c) = deg(-30.0);
+                [c, s, 0.0]
+            }
+            _ => normalize(direction.vector(self.beta_deg)),
+        }
+    }
+
     /// Lattice of a twin: 0 is the crystal itself, 1 and 2 are half turns of it, 3 is both.
     pub fn twin(&self, lattice: &Mat3, twin: u8) -> Mat3 {
         let (a, b, c) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);

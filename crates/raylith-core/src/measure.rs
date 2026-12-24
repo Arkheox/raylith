@@ -9,7 +9,11 @@ use std::f64::consts::PI;
 use rayon::prelude::*;
 use serde::Serialize;
 
+use crate::crystal::Direction;
 use crate::fabric::{fractures, layering, roses, Fractures, Layering, Rose};
+use crate::lattice::{self, Lattice};
+use crate::maps::euler_deg;
+use crate::math::{mul, rotation, Mat3};
 use crate::section::ThinSection;
 
 /// One row per grain and mineral, in the order of the grain numbers. A grain eaten by another mineral
@@ -40,6 +44,11 @@ pub struct Grains {
     pub neighbors: Vec<u32>,
     /// Cut by the edge of the image: its real size is unknown.
     pub cut: Vec<bool>,
+    /// Mean orientation of its crystal, twins left out: Euler angles as in the orientation map. NaN for a
+    /// mineral that has replaced another, for glass and for whole fragments.
+    pub phi1_deg: Vec<f64>,
+    pub phi_deg: Vec<f64>,
+    pub phi2_deg: Vec<f64>,
 }
 
 /// Grain sizes: diameters of the discs of the same area, in micrometres.
@@ -71,7 +80,7 @@ pub struct Fabric {
     pub grains: usize,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Group {
     /// Share of the area of the section, matrix included.
     pub share: f64,
@@ -83,6 +92,8 @@ pub struct Group {
     pub fabric: Option<Fabric>,
     /// Measured on the edges, matrix included. None when no edge is seen.
     pub layering: Option<Layering>,
+    /// How its crystals are turned, matrix left out. None for all minerals together.
+    pub lattice: Option<Lattice>,
 }
 
 /// Summary of a section. All shares are parts of its area.
@@ -306,14 +317,96 @@ impl ThinSection {
         out
     }
 
+    /// Mean lattice of each label, bent and folded as the slide shows it.
+    fn turns(&self, labels: &Labels, particles: bool) -> Vec<Option<Mat3>> {
+        let seen: Vec<Option<(u32, f32)>> = self.per_pixel(|main, _| {
+            let l = main?;
+            let grain = &self.block.grains[l.grain as usize];
+            let own = usize::from(l.material) == grain.material;
+            let whole = particles && grain.parent.is_some();
+            (own && !whole && self.block.materials[grain.material].is_crystal())
+                .then_some((l.grain, l.bend))
+        });
+        let mut sums = vec![(u32::MAX, 0.0, 0.0); labels.keys.len()];
+        for (k, seen) in labels.of.iter().zip(seen) {
+            if let Some((grain, bend)) = seen {
+                let (sin, cos) = f64::from(bend).sin_cos();
+                let sum = &mut sums[*k as usize];
+                *sum = (grain, sum.1 + sin, sum.2 + cos);
+            }
+        }
+        let turn = |(grain, sin, cos): (u32, f64, f64)| {
+            let grain = self.block.grains.get(grain as usize)?;
+            Some(mul(&rotation([0.0, 0.0, 1.0], sin.atan2(cos)), &grain.rotation))
+        };
+        sums.into_iter().map(turn).collect()
+    }
+
+    /// Density of an axis of a mineral in every direction, on an equal-area disc of `size` by `size`:
+    /// multiples of a random fabric, NaN outside the disc. Each grain outside the matrix counts once, or by its
+    /// area. `lower` shows the ends of the axes that go down. None when no crystal of this mineral is seen.
+    pub fn pole_figure(
+        &self,
+        mineral: &str,
+        axis: Direction,
+        by_area: bool,
+        halfwidth_deg: f64,
+        size: usize,
+        lower: bool,
+    ) -> Option<Vec<f32>> {
+        let labels = self.labels(false);
+        let mut counts = vec![0u64; labels.keys.len()];
+        labels.of.iter().for_each(|&k| counts[k as usize] += 1);
+        let turns: Vec<(Mat3, f64)> = self
+            .turns(&labels, false)
+            .into_iter()
+            .enumerate()
+            .filter(|(k, _)| self.mineral_name(labels.keys[*k]) == mineral)
+            .filter(|(k, _)| labels.keys[*k].0 > 0 && !self.is_matrix(labels.keys[*k].0 - 1))
+            .filter_map(|(k, m)| Some((m?, if by_area { counts[k] as f64 } else { 1.0 })))
+            .collect();
+        let crystal = self.block.crystal(mineral).filter(|_| !turns.is_empty())?;
+        Some(lattice::pole_figure(&crystal, axis, &turns, halfwidth_deg, size, lower))
+    }
+
     fn mineral_name(&self, key: Key) -> &str {
         self.block.materials.get(usize::from(key.1)).map_or("", |m| m.name())
+    }
+
+    fn lattice_of(
+        &self,
+        mineral: &str,
+        labels: &Labels,
+        turns: &[Option<Mat3>],
+        contacts: &[((u32, u32), [u64; 2])],
+    ) -> Option<Lattice> {
+        let crystal = self.block.crystal(mineral)?;
+        // Rank of each label among the crystals of the mineral.
+        let mut rank = vec![None; turns.len()];
+        let mut chosen = Vec::new();
+        for (k, turn) in turns.iter().enumerate() {
+            let key = labels.keys[k];
+            let Some(turn) = turn.filter(|_| self.mineral_name(key) == mineral) else { continue };
+            if key.0 > 0 && !self.is_matrix(key.0 - 1) {
+                rank[k] = Some(chosen.len());
+                chosen.push(turn);
+            }
+        }
+        let touching: Vec<(usize, usize, f64)> = contacts
+            .iter()
+            .filter_map(|&((a, b), crossings)| {
+                Some((rank[a as usize]?, rank[b as usize]?, crofton(crossings, 1.0)))
+            })
+            .collect();
+        let halfwidth_deg = self.block.set.measure.texture_halfwidth_deg;
+        lattice::lattice(&crystal, &chosen, &touching, halfwidth_deg)
     }
 
     /// Measurements of every grain visible in the section, or of every particle.
     pub fn grains(&self, particles: bool) -> Grains {
         let labels = self.labels(particles);
-        self.measure(&labels, &self.sums(&labels), &self.contacts(&labels))
+        let turns = self.turns(&labels, particles);
+        self.measure(&labels, &self.sums(&labels), &self.contacts(&labels), &turns)
     }
 
     fn measure(
@@ -321,6 +414,7 @@ impl ThinSection {
         labels: &Labels,
         sums: &[Sums],
         contacts: &[((u32, u32), [u64; 2])],
+        turns: &[Option<Mat3>],
     ) -> Grains {
         let mut touching: Vec<Vec<u32>> = vec![Vec::new(); sums.len()];
         for &((a, b), crossings) in contacts {
@@ -363,6 +457,10 @@ impl ThinSection {
             out.solidity.push(n / hull_area(&s.spans));
             out.neighbors.push(around.len() as u32);
             out.cut.push(s.cut);
+            let angles = turns[k].map_or([f64::NAN; 3], |m| euler_deg(&m).map(f64::from));
+            out.phi1_deg.push(angles[0]);
+            out.phi_deg.push(angles[1]);
+            out.phi2_deg.push(angles[2]);
         }
         out
     }
@@ -371,7 +469,8 @@ impl ThinSection {
     pub fn stats(&self, particles: bool) -> Stats {
         let labels = self.labels(particles);
         let (sums, contacts) = (self.sums(&labels), self.contacts(&labels));
-        let table = self.measure(&labels, &sums, &contacts);
+        let turns = self.turns(&labels, particles);
+        let table = self.measure(&labels, &sums, &contacts, &turns);
         let total = labels.of.len() as f64;
         let least_aspect = self.block.set.measure.least_aspect;
         let group = |share: f64, inside: &dyn Fn(usize) -> bool, layering: Option<Layering>| {
@@ -388,6 +487,7 @@ impl ThinSection {
                 ),
                 fabric: fabric(&long.map(|&k| table.direction_deg[k]).collect::<Vec<_>>()),
                 layering,
+                lattice: None,
             }
         };
         let (mut shares, mut pores) = (BTreeMap::new(), 0.0);
@@ -415,7 +515,9 @@ impl ThinSection {
             .map(|((name, share), edges)| {
                 // Two edges are met for each layer.
                 let layers = layering(&edges, total, 2.0, pixel_um);
-                (name.to_owned(), group(share, &|k| table.mineral[k] == name, layers))
+                let mut group = group(share, &|k| table.mineral[k] == name, layers);
+                group.lattice = self.lattice_of(name, &labels, &turns, &contacts);
+                (name.to_owned(), group)
             })
             .collect();
         minerals.sort_by(|a, b| b.1.share.total_cmp(&a.1.share));

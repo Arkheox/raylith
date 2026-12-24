@@ -500,6 +500,7 @@ measure:
   about: "Limits used by the measurements and the structure map. They do not change the images."
   crack_level: { value: 0.4, min: 0, about: "Optical density above which a pixel counts as a crack." }
   least_aspect: { value: 1.2, min: 1, about: "Length over width from which a grain has a direction." }
+  texture_halfwidth_deg: { value: 10.0, min: 2.0, max: 30.0, about: "Smoothing of the pole figures and of the J index: angle where the density of one crystal falls to one half." }
 
 solid:
   about: "The rock in three dimensions, around the slide. They do not change the images."

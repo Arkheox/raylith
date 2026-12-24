@@ -9,6 +9,7 @@ use yaml_serde::{Mapping, Value};
 
 use crate::color::{decode_srgb, encode_srgb, wavelengths, Colorimeter, Illuminant};
 use crate::crystal::{Crystal, CrystalEntry};
+use crate::lattice::{Laue, System};
 use crate::optics::{beta_from_2v, Dispersion, Transparent};
 
 const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
@@ -112,6 +113,9 @@ struct Entry {
     reflectance: Option<Reflectance>,
     #[serde(default)]
     crystal: CrystalEntry,
+    crystal_system: Option<System>,
+    /// When it is not the most symmetrical of the system.
+    laue_class: Option<Laue>,
 }
 
 #[derive(Clone, Debug)]
@@ -204,7 +208,9 @@ impl Catalog {
 
     /// Faces, cleavages, twins and optical orientation of a mineral.
     pub fn crystal(&self, name: &str) -> Result<Crystal, CatalogError> {
-        Ok(self.entry(name)?.crystal.build())
+        let entry = self.entry(name)?;
+        let usual = entry.crystal_system.map_or(Laue::default(), System::laue);
+        Ok(entry.crystal.build(entry.laue_class.unwrap_or(usual)))
     }
 
     /// Whether the mineral transmits light in a thin section.

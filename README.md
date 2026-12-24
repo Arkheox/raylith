@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 372 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 373 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -110,6 +110,22 @@ raylith.save_solid("granite.html", section)                 # the rock in 3D, in
 raylith.save_solid("grain.glb", section, grain=12)          # one whole grain, for Blender; .vtp for ParaView
 ```
 
+In a deformed rock the crystals line up. A recipe chooses how, and the section measures it:
+
+```yaml
+- mineral: quartz
+  fraction: rest
+  lattice:
+    - { axis: c, along: side, spread_deg: 20, share: 0.55 }     # those left over are turned at random
+```
+
+```python
+section.pole_figure("quartz", "c")                         # times random, on an equal-area disc
+section.stats()["minerals"]["quartz"]["lattice"]           # J index, eigenvalues, misorientations
+```
+
+![The same grains, turned at random and then lined up](docs/images/orientation.jpg)
+
 Conoscopy shows the optic axes of any grain, or of a crystal of the catalogue:
 
 ```python
@@ -140,6 +156,7 @@ raylith render my_rock.yml --mode ppl xpl --stage-deg 0 45 --set settings.light.
 | ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
 | ![](docs/images/rocks/sand.jpg) Sand set in resin | ![](docs/images/rocks/muscovite_schist.jpg) Muscovite schist |
 | ![](docs/images/rocks/tholeiitic_basalt.jpg) Tholeiitic basalt | ![](docs/images/rocks/lithic_sandstone.jpg) Lithic sandstone |
+| ![](docs/images/rocks/quartz_mylonite.jpg) Quartz mylonite | |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 

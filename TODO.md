@@ -26,8 +26,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **C** Video of the turning stage.
 - [ ] **C** Interference figures among the views of a simulation and in the command line.
 - [ ] **B** Anomalous colours of chlorite (Berlin blue): dispersion is known for quartz and calcite only.
-- [ ] **B** Crystal orientations chosen by the user or drawn from a measured fabric; only `alignment` exists.
-- [ ] **B** Mylonite: large worn crystals between ribbons of quartz.
+- [ ] **B** Mylonite: `quartz_mylonite` lacks ribbons of quartz, mica that bends around the feldspars, and a photograph
+      to compare with.
 - [ ] **C** Chiastolite cross in andalusite, crossed twins of staurolite.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
@@ -39,9 +39,7 @@ What only a simulator can know comes first. To do once the rest is stable.
 
 Measurements:
 
-- [ ] **B** Crystal preferred orientation of each mineral: pole figures, eigenvalues of the c axes, J index. `fabric`
-      gives the shape of the grains, not their lattice.
-- [ ] **B** Misorientation between neighbours, triple junctions and their angles: recrystallisation and equilibrium.
+- [ ] **B** Triple junctions and their angles: equilibrium. Map and histogram of the misorientation at each contact.
 - [ ] **B** Contacts seen against contacts expected at random: which minerals attract or avoid each other.
 - [ ] **B** Crystal size distribution (number against size), for cooling histories.
 - [ ] **B** Pores: sizes, shapes, connected share. Roundness and sphericity of sand grains.
@@ -49,8 +47,23 @@ Measurements:
 - [ ] **C** Cracks inside grains, through several, or along contacts; share of broken grains.
 - [ ] **C** Name of the rock from its shares (QAPF, Folk).
 
+Limits of the orientation of crystals:
+
+- [ ] **B** Outside the mosaic, the shape of a grain turns with its crystal. A flattened quartz grain with a free lattice
+      needs both to be chosen apart.
+- [ ] **B** Neighbours are drawn one by one: no subgrains, and no more likeness between neighbours than chance gives.
+- [ ] **B** Files for MTEX (`.ctf`, `.ang`), and reading them as the `euler_deg` of a recipe. The frame of the image has y
+      down: the conversion must be checked against MTEX.
+- [ ] **B** Fabrics published for olivine (A to E), quartz and calcite, by name. Those of `quartz_mylonite` are estimates.
+- [ ] **C** Crystal planes by their Miller indices. M index (Skemer), beside the J index.
+- [ ] **C** `alignment` spreads by a law of its own, with too many crystals close to the foliation; `lattice` is exact.
+- [ ] **C** Twins and minerals that replace others are left out of `lattice` and of the pole figures.
+- [ ] **C** The slide is always perpendicular to the foliation.
+
 The rock in three dimensions:
 
+- [ ] **B** Fine matrix, cement and veins: no real size (the mosaic marked as a matrix is not measured, a vein has no known
+      end).
 - [ ] **B** Fragments of rock: real size of the grains inside, and their colours in the page.
 - [ ] **B** Clusters of crystals around the slide, as crowded as in it.
 - [ ] **C** Real sizes among the results of a simulation; several slides cut in one block.

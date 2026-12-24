@@ -5,6 +5,8 @@
 # its faces, cleavages, twins and flaws. Directions are a, a*, b, c, c* or [x, y, z] with x along a*, y along b and
 # z along c. `beta_deg` is published (hom); the optical axes are too unless marked as an estimate; prisms and poles
 # follow from the cell; distances, spacings, widths, qualities and densities are estimates tuned by eye.
+# `crystal_system` gives the symmetry of the measured orientations, that of its most symmetrical class unless
+# `laue_class` says otherwise.
 schema_version: 1
 sources:
   hom: "Anthony, Bideaux, Bladh & Nichols, Handbook of Mineralogy, Mineral Data Publishing (2001-2005), one sheet per mineral"
@@ -612,7 +614,8 @@ minerals:
       mottling_deg: 3.0
   lizardite:
     category: metamorphic
-    crystal_system: hexagonal
+    crystal_system: trigonal
+    laue_class: "-31m"
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.553, epsilon: 1.546 }
@@ -660,6 +663,7 @@ minerals:
   apatite:
     category: accessory
     crystal_system: hexagonal
+    laue_class: "6/m"
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.635, epsilon: 1.631 }
@@ -675,6 +679,7 @@ minerals:
   pyrite:
     category: ore
     crystal_system: cubic
+    laue_class: "m-3"
     optical_class: opaque
     reflected_color: "creamy white"
     # Percent, in air
@@ -737,6 +742,7 @@ minerals:
   ilmenite:
     category: ore
     crystal_system: trigonal
+    laue_class: "-3"
     optical_class: opaque
     reflected_color: "gray with brownish tint"
     # Percent, in air
