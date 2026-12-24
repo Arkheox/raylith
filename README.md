@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/raylith-tuile.svg">
+  <img alt="Raylith" src="docs/images/logo/raylith-logo.svg" height="120">
+</picture>
+
 # Raylith
 
 Artificial thin sections, computed from the physics of light.
