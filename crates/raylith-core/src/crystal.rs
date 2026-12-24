@@ -3,6 +3,7 @@
 //!
 //! Crystal frame: z along c, y along b, x along a* (perpendicular to b and c).
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::interpolate;
@@ -26,7 +27,7 @@ pub enum Twinning {
     Strain,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 pub enum Axis {
     #[serde(rename = "a")]
     A,
@@ -41,7 +42,7 @@ pub enum Axis {
 }
 
 /// A direction of the crystal.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(
     untagged,
     deny_unknown_fields,

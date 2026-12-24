@@ -39,7 +39,7 @@ section.grain_map()    # exact grain of every pixel
 section.particle_map() # same, each fragment of rock counted as one particle
 ```
 
-Fifteen rocks are included: `raylith.rocks()`. Write your own as a short recipe:
+Sixteen rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 399 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 400 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -99,7 +99,8 @@ Everything is known exactly, for each pixel and each grain:
 section.birefringence_map()    # also thickness, retardation, extinction, slow, orientation
 section.structure_map()        # pores, grains, matrix, cracks; also outline, boundary, distance
 section.twin_map()             # inside the grains: also intergrowth, composition, cleavage, crack, inclusion, alteration
-raylith.measure.point_count(section, 300)   # also size_distribution, pores, contacts
+raylith.measure.point_count(section, 300)   # also size_distribution, pores, contacts, junctions, roundness,
+                                            # lattice, misorientation, cracks, inside, rock_name
 section.stats()                # shares, grain sizes and sorting, preferred orientation, contacts
 pandas.DataFrame(section.grains())   # size, perimeter, shape, direction and neighbours of every grain
 ```
@@ -111,6 +112,10 @@ section.true_stats()["minerals"]["quartz"]["diameter_um"]   # seen in the slide,
 raylith.save_solid("granite.html", section)                 # the rock in 3D, in a page to turn and open
 raylith.save_solid("grain.glb", section, grain=12)          # one whole grain, for Blender; .vtp for ParaView
 ```
+
+Blue resin shows the pores, as in a laboratory: `--set 'settings.mount.absorption_per_mm=[2, 12, 60]'`.
+
+![The same sandstone in clear and in blue resin](docs/images/blue_resin.jpg)
 
 In a deformed rock the crystals line up. A recipe chooses how, and the section measures it:
 
@@ -146,6 +151,21 @@ raylith show granite > my_rock.yml       # a starting point; also a mineral, or 
 raylith check my_rock.yml                # finds mistakes without computing
 raylith render my_rock.yml --mode ppl xpl --stage-deg 0 45 --set settings.light.lamp=halogen
 ```
+
+## With an AI agent, or without
+
+Raylith needs no AI, no account and no network. If you work with an agent, it can use Raylith for you:
+
+- **A guide that it reads** (a skill): `raylith skill --to ~/.claude/skills`, or the skills folder of your agent. Without an agent, paste
+  what `raylith skill` prints in any free chat, ask for the rock that you want, and run the file that it writes.
+- **Tools that it calls** (an MCP server), for applications that show images in the conversation:
+  `pip install "raylith[mcp]"`, then declare it:
+
+```json
+{ "mcpServers": { "raylith": { "command": "raylith", "args": ["mcp", "--folder", "/path/to/my/images"] } } }
+```
+
+It runs on your computer and writes in that folder only. Models that run locally can use it too, if their application knows MCP.
 
 ## Gallery
 
@@ -194,7 +214,7 @@ python examples/blind_test.py   # shuffled real and simulated views, to submit t
 
 1. Single-crystal optics: done
 2. Whole rocks and thin sections: done, realism still improving
-3. Dataset export for machine learning: images, masks and COCO done, HDF5 and Zarr to come
+3. Dataset export for machine learning: images, masks, COCO, HDF5 and Zarr done
 4. Conoscopy, reflected-light detail, finer rock textures, blind test with petrographers
 
 ## Tests

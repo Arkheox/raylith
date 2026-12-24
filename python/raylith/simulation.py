@@ -5,6 +5,7 @@ import difflib
 import json
 import os
 import random
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,8 +45,8 @@ VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "def
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
-        "retardation", "extinction", "slow", "orientation", "composition", "twin", "intergrowth", "cleavage",
-        "crack", "inclusion", "alteration")
+        "retardation", "extinction", "slow", "optic_axis", "orientation", "misorientation", "composition", "twin",
+        "intergrowth", "cleavage", "crack", "inclusion", "alteration")
 
 
 @dataclass(frozen=True)
@@ -201,11 +202,13 @@ class Simulation:
                       {name: measure.run(section, name, options)
                        for name, options in self.data["output"]["measures"].items()})
 
-    def run(self, out: str | os.PathLike[str], progress=None) -> None:
+    def run(self, out: str | os.PathLike[str], progress=None, *, seconds: float | None = None) -> int:
         """Writes every sample in the folder `out`; run again, it goes on where it stopped.
 
-        `progress(done, count)` is called after each sample.
+        `progress(done, count)` is called after each sample. With `seconds`, it stops after that time, once at
+        least one sample is made. Gives the number of samples done: all of them when it is that of the simulation.
         """
+        start = time.monotonic()
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         self._claim(out)
@@ -222,8 +225,12 @@ class Simulation:
         output = self.data["output"]
         with STORES[output["format"]](out, output, self.labels) as store, \
                 open(manifest, "a", encoding="utf-8") as book:
+            made = 0
             for i in range(len(self)):
                 if self._settings(i)["name"] not in done:
+                    if made and seconds is not None and time.monotonic() - start > seconds:
+                        return i
+                    made += 1
                     sample = self[i]
                     entry = {**sample.settings, "raylith": __version__, **store.write(sample)}
                     if output["stats"]:
@@ -238,6 +245,7 @@ class Simulation:
                 lines = manifest.read_text(encoding="utf-8").splitlines()
                 write_coco(out, store, [json.loads(line) for line in lines], self.labels,
                            output["coco_least_px"])
+        return len(self)
 
     # ---- checks
 

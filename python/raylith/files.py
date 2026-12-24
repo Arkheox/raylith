@@ -16,7 +16,7 @@ from PIL.PngImagePlugin import PngInfo
 
 from ._raylith import RaylithError
 
-NUMBERED = ("grain", "particle", "pore")
+NUMBERED = ("grain", "particle", "pore", "fracture")
 #: Minerals that are not matter: code 0 unless `output.labels` says otherwise.
 VOIDS = ("pore", "air")
 

@@ -1,0 +1,32 @@
+# A simulation file, field by field
+
+Only `rocks` is needed. Any number of `cut`, `views` and `camera` can be `{ between: [low, high] }`: each section draws its
+own, and all its views share it. `raylith schema simulation` prints the same as a JSON Schema.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `version` | 1 | 1 |
+| `rocks` | names, recipe files (paths start from this file), or recipes written in place | |
+| `count` | number of sections, going through the rocks in turn | 10 |
+| `seed` | the same seed gives the same sections | 0 |
+| `vary` | how far each section drifts from its recipe | 0.2 |
+| `settings` | settings of the engine for all the rocks | |
+| `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample` | 1000, 1000, 2, 30, 2 |
+| `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list | ppl, and xpl at 7 angles |
+| `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast` | |
+| `output` | see below | |
+
+| `output` | Meaning | Default |
+|---|---|---|
+| `format` | `folder`, or one file: `hdf5`, `zarr` | folder |
+| `image`, `bits`, `quality` | `jpg`, `png` or `tif`; 8 or 16 bits (not jpg); quality of the jpg | jpg, 8, 95 |
+| `maps` | `mineral`, `grain`, `particle`, `pore`, `fracture`, `structure`, `boundary`, `outline`, `distance`, `purity`, `thickness`, `birefringence`, `retardation`, `extinction`, `slow`, `optic_axis`, `orientation`, `misorientation`, `composition`, `twin`, `intergrowth`, `cleavage`, `crack`, `inclusion`, `alteration` | mineral, grain |
+| `coco`, `coco_least_px` | instances for detection (needs `mineral` and `grain`); smaller grains left out | false, 16 |
+| `stats`, `table` | summary in the manifest and one table of grains per section, `csv` or `parquet` | false, csv |
+| `measures` | such as `{ point_count: { points: 500 }, pores: }`, in the manifest | |
+| `labels` | code of each mineral, 0 to 255: `{ quartz: 1, biotite: 2 }`. Every mineral of the rocks must be there | by name, from 1 |
+
+The folder holds `images/`, one folder for each map, `manifest.jsonl` (one line per section, with all that is needed to
+compute it again), `labels.json`, `simulation.yml` and `rocks/`. Maps of numbers are `.npy`; codes are `.png`.
+
+`hdf5`, `zarr`, `tif` and `parquet` need a package each: the message names it.

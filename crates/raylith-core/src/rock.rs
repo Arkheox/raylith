@@ -276,7 +276,8 @@ impl Material {
                 _ => crystal.faces.iter().map(|f| f.1).fold(f64::MAX, f64::min),
             };
         let filling = match name {
-            PORE | FRAGMENT => Some((set.mount.index, [0.0; 3])),
+            PORE => Some((set.mount.index, set.mount.absorption_per_mm)),
+            FRAGMENT => Some((set.mount.index, [0.0; 3])),
             AIR => Some((1.0, [0.0; 3])),
             GLASS => Some((set.glass.index, set.glass.absorption_per_mm)),
             _ => None,

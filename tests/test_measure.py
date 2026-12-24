@@ -79,7 +79,7 @@ def test_pores_are_numbered_and_measured():
             columns.min(), rows.min(), columns.max(), rows.max()]
     found = measure.pores(s)
     assert found["share"] == pytest.approx(s.stats()["pores"])
-    assert found["pores"] == len(pores["pore"]) and 0 < found["largest"] <= 1
+    assert found["pores"] == (pores["area_px"] >= 10).sum() and 0 < found["largest"] <= 1
     # A loose sand in resin: one pore goes from side to side.
     assert found["crossing_x"] == pytest.approx(found["largest"]) and found["crossing_y"] > 0.9
     assert measure.pores(s, least_px=50)["pores"] < found["pores"]
@@ -149,3 +149,121 @@ def test_files_and_the_command_line_give_the_same(tmp_path):
                      "--out", str(tmp_path), "--measure", "pores", "point_count={points: 50}"]) == 0
     s = raylith.Rock("granite").cut(60, 60, pixel_um=10)
     assert json.loads((tmp_path / "granite_point_count.json").read_text()) == measure.point_count(s, 50)
+
+
+def test_angles_of_a_triple_junction():
+    y, x = np.mgrid[0:61, 0:61] - 30.0
+    kinds = {"grain": np.array([1, 2, 3]), "mineral": np.array(["quartz", "quartz", "biotite"])}
+    for first, second in [(120, 120), (60, 150), (90, 180)]:
+        gaps = []
+        for turn in range(0, 360, 24):
+            angle = (np.degrees(np.arctan2(y + 0.2, x - 0.3)) - turn) % 360
+            image = np.where(angle < first, 1, np.where(angle < first + second, 2, 3))
+            s = SimpleNamespace(pixel_um=1.0, grain_map=lambda image=image: image, grains=lambda _: kinds)
+            found = measure.junctions(s)
+            assert found["found"] == found["junctions"] == 1 and sum(found["histogram"]) == 3
+            assert found["angle_deg"]["mean"] == pytest.approx(120)
+            biotite = next(g for g in found["by"] if g["mineral"] == "biotite")
+            assert biotite["others"] == ["quartz", "quartz"]
+            gaps.append(biotite["angle_deg"]["mean"] - (360 - first - second))
+        assert abs(np.mean(gaps)) < 1.5 and np.std(gaps) < 5
+    marble = measure.junctions(raylith.Rock("marble").cut(300, 300, pixel_um=5, seed=1))
+    assert 110 < marble["angle_deg"]["d50"] < 130 and marble["found"] >= marble["junctions"] > 10
+
+
+def test_roundness_of_known_outlines():
+    y, x = np.mgrid[0:130, 0:130] - 64.7
+
+    def square(corner):  # half side 40
+        away = np.maximum(np.abs(np.stack([x, y])) - 40 + corner, 0)
+        return np.hypot(*away) <= corner
+
+    for inside, round_, sphericity in [
+        (np.hypot(x, y) <= 50, 1, 1), (square(20), 0.5, None), (square(30), 0.75, None), (square(0.01), 0.13, 0.84),
+        (np.hypot(x, 2 * y) <= 60, 0.5, 0.71),
+    ]:
+        found = measure._rounded(inside, 0.15)
+        assert found[0] == pytest.approx(round_, abs=0.1)
+        assert sphericity is None or found[1] == pytest.approx(sphericity, abs=0.03)
+
+
+def test_worn_grains_are_rounder_than_broken_ones():
+    def sand(habit):
+        rock = {"name": habit, "mosaic": {"size_um": 100}, "phases": [
+            {"mineral": "quartz", "fraction": 0.3, "habit": habit, "size_um": 400, "placement": {"loose": True}},
+            {"mineral": "pore", "fraction": "rest", "habit": "mosaic"}]}
+        return measure.roundness(raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=5, seed=1, supersample=1), "quartz")
+    worn, broken = sand("rounded"), sand("angular")
+    assert min(worn["all"]["grains"], broken["all"]["grains"]) > 5 and set(worn["minerals"]) == {"quartz"}
+    assert worn["all"]["roundness"]["mean"] > broken["all"]["roundness"]["mean"] + 0.05
+
+
+def test_names_of_rocks():
+    def name(rock, scheme="qapf", pixel_um=10):
+        return measure.rock_name(raylith.Rock(rock).cut(250, 250, pixel_um=pixel_um, seed=1, supersample=1), scheme=scheme)
+
+    assert name("dunite")["name"] == "dunite" and name("gabbro")["name"] == "gabbro"
+    granite = name("granite")
+    assert granite["name"].endswith("granite")
+    assert sum(granite["shares"][k] for k in ("quartz", "alkali_feldspar", "plagioclase")) == pytest.approx(1)
+    assert name("basalt", "volcanic")["name"] == "basalt or andesite"
+    assert name("lithic_sandstone", "folk")["name"] == "litharenite"
+    assert name("marble", "folk")["name"] is None and name("marble")["name"] is None
+    # Corners of the diagrams.
+    for q, p, dark, an, volcanic, told in [
+        (0.3, 0.05, 0.05, 0.1, False, "alkali feldspar granite"), (0.3, 0.8, 0.1, 0.3, False, "granodiorite"),
+        (0.3, 0.95, 0.1, 0.3, False, "tonalite"), (0.1, 0.5, 0.1, 0.3, False, "quartz monzonite"),
+        (0.0, 0.8, 0.4, 0.6, False, "monzogabbro"), (0.0, 1.0, 0.4, 0.3, False, "diorite"),
+        (0.0, 1.0, 0.05, 0.6, False, "anorthosite"), (0.3, 0.7, 0.1, 0.3, True, "dacite"),
+        (0.1, 0.2, 0.1, 0.1, True, "quartz trachyte"), (0.95, 0, 0, 0, False, "quartzolite"),
+    ]:
+        assert measure._granitic(q, p, dark, an, volcanic) == told
+    for shares, told in [((0.7, 0.3, 0), "harzburgite"), ((0.7, 0, 0.3), "wehrlite"), ((0.6, 0.2, 0.2), "lherzolite"),
+                         ((0, 0.5, 0.5), "websterite"), ((0.2, 0, 0.8), "olivine clinopyroxenite")]:
+        assert measure._ultramafic(*shares) == told
+
+
+def test_misorientations_agree_everywhere():
+    s = raylith.Rock("quartz_mylonite").cut(200, 200, pixel_um=5, seed=2, supersample=1)
+    found = measure.misorientation(s)["quartz"]
+    lattice = measure.lattice(s, "quartz")["quartz"]
+    assert found["neighbors"]["mean"] == pytest.approx(lattice["misorientation"]["neighbors_deg"], rel=1e-6)
+    assert found["pairs"]["mean"] == pytest.approx(lattice["misorientation"]["pairs_deg"], rel=0.01)
+    assert sum(found["neighbors_share"]) == pytest.approx(1) and sum(found["pairs_share"]) == pytest.approx(1)
+    few = measure.misorientation(s, "quartz", most_pairs=2000)["quartz"]
+    assert few["pairs"]["mean"] == pytest.approx(found["pairs"]["mean"], rel=0.05)
+    with pytest.raises(raylith.RaylithError, match="gold"):
+        measure.misorientation(s, "gold")
+
+
+def test_cracks_one_by_one():
+    s = raylith.Rock("dunite").cut(200, 200, pixel_um=8, seed=1, supersample=1)
+    found = measure.cracks(s)
+    whole = s.stats()["fractures"]["length_mm_per_mm2"] * 1.6**2
+    assert found["all"]["length_mm"] == pytest.approx(whole, rel=0.1)
+    kinds = [found[k] for k in ("inside", "through", "along")]
+    assert sum(k["cracks"] for k in kinds) == found["all"]["cracks"] == s.fracture_map().max()
+    assert sum(k["share"] for k in kinds) == pytest.approx(1)
+    assert 0.5 < found["broken"]["olivine"]["share"] <= 1
+    assert measure.cracks(s, least_um=100)["all"]["cracks"] < found["all"]["cracks"]
+    none = measure.cracks(raylith.Rock("quartzite").replace(settings={"measure": {"crack_level": 100}})
+                          .cut(50, 50, pixel_um=8))
+    assert none["all"] == {"cracks": 0, "length_mm": 0, "share": 0, "length_um": None}
+
+
+def test_shares_of_what_crystals_hold():
+    s = raylith.Rock("granite").cut(150, 150, pixel_um=10, seed=1, supersample=1)
+    found, kinds = measure.inside(s), s.mineral_map()
+    twinned = (s.twin_map() > 0)[kinds == s.minerals.index("plagioclase")].mean()
+    assert found["plagioclase"]["twinned"] == pytest.approx(twinned) and found["quartz"]["twinned"] == 0
+    assert found["chlorite"]["replaced"] == 1
+
+
+def test_the_error_of_a_contact_covers_what_happens():
+    ratios, errors = [], []
+    for seed in range(10):
+        s = raylith.Rock("granite").cut(150, 150, pixel_um=20, seed=seed, supersample=1)
+        pair = measure.contacts(s)["quartz"]["plagioclase"]
+        ratios.append(pair["ratio"])
+        errors.append(pair["error"])
+    assert 0.7 < np.mean(errors) / np.std(ratios, ddof=1) < 4

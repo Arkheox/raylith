@@ -89,6 +89,7 @@ settings! {
     }
     mount: Mount {
         index: f64,
+        absorption_per_mm: [f64; 3],
     }
     resin: Resin {
         dust_size_um: f64,
@@ -608,6 +609,51 @@ fn check(place: &str, value: &Value, model: &Value, item: &Value) -> Result<(), 
         return Err(format!("{place} must be at most {max}, got {v}"));
     }
     Ok(())
+}
+
+/// JSON Schema of a value like `model`, with the limits of its entry.
+fn value_schema(model: &Value, item: &Value) -> serde_json::Value {
+    if let Some(list) = model.as_sequence() {
+        // The parts are alike.
+        let inside = list.first().map_or(serde_json::json!({}), |v| value_schema(v, item));
+        return serde_json::json!({
+            "type": "array", "items": inside, "minItems": list.len(), "maxItems": list.len()
+        });
+    }
+    if let Some(choices) = item.get("choices") {
+        return serde_json::json!({ "enum": choices });
+    }
+    let kind = if model.is_u64() || model.is_i64() { "integer" } else { "number" };
+    let mut out = serde_json::json!({ "type": kind });
+    for (ours, theirs) in [("min", "minimum"), ("max", "maximum")] {
+        if let Some(limit) = item.get(ours).and_then(Value::as_f64) {
+            out[theirs] = limit.into();
+        }
+    }
+    out
+}
+
+/// JSON Schema of `settings` in a recipe: names, meanings, limits and defaults.
+pub(crate) fn schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    let mut groups = serde_json::Map::new();
+    for (group, entries) in &SHIPPED.entries {
+        let entries = entries.as_mapping().expect("a group");
+        let mut inside = serde_json::Map::new();
+        for (name, item) in entries.iter().filter(|(name, _)| name.as_str() != Some("about")) {
+            let mut entry = value_schema(&item["value"], item);
+            entry["description"] = serde_json::json!(item["about"]);
+            entry["default"] = serde_json::json!(item["value"]);
+            inside.insert(text(name), entry);
+        }
+        let about = serde_json::json!(entries.get("about"));
+        groups.insert(
+            text(group),
+            serde_json::json!({
+                "type": "object", "description": about, "additionalProperties": false, "properties": inside
+            }),
+        );
+    }
+    schemars::json_schema!({ "type": "object", "additionalProperties": false, "properties": groups })
 }
 
 fn text(value: &Value) -> String {

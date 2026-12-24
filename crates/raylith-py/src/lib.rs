@@ -769,6 +769,44 @@ impl PyThinSection {
         self.map(py, |s| s.slow_map())
     }
 
+    /// Where the optic axis points in uniaxial crystals, and the acute bisectrix in biaxial ones, (height, width, 2)
+    /// float32: direction of the end that goes down, 0 to 360 degrees from x (right) towards y (down), then dip under
+    /// the plane of the slide, 0 to 90. NaN in resin, glass, opaque and isotropic crystals.
+    fn optic_axis_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray3<f32>>> {
+        let map = py.detach(|| self.section.optic_axis_map().into_flattened());
+        let o = self.section.options;
+        PyArray1::from_vec(py, map).reshape([o.height_px, o.width_px, 2])
+    }
+
+    /// Angle between the crystals on both sides of each contact between two grains of one mineral, (height, width)
+    /// float32: degrees, the smallest that symmetry allows, on the pixels of `boundary_map`; NaN elsewhere. Twins are
+    /// left aside. `raylith.measure.misorientation` sums it up.
+    fn misorientation_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.misorientation_map())
+    }
+
+    /// Number of the crack of each pixel, (height, width) uint32: from 1, 0 where `structure_map` shows none. Cracks
+    /// that touch, by a corner even, are one. `raylith.measure.cracks` sums them up.
+    fn fracture_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
+        self.map(py, |s| s.fracture_map())
+    }
+
+    fn _fractures<'py>(&self, py: Python<'py>) -> PyResult<(Bound<'py, PyArray2<u32>>, Vec<f64>)> {
+        let map = py.detach(|| self.section.fracture_map());
+        let lengths = py.detach(|| self.section.fracture_lengths(&map));
+        Ok((self.map(py, |_| map)?, lengths))
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn _misorientations(
+        &self,
+        py: Python<'_>,
+        mineral: &str,
+        most: usize,
+    ) -> Option<(Vec<[f64; 2]>, Vec<f64>)> {
+        py.detach(|| self.section.misorientations(mineral, most))
+    }
+
     /// What the rock is made of, (height, width) uint8: 0 pores and bubbles, 1 grains, 2 matrix or
     /// cement, 3 cracks. The matrix is the mosaic of the recipes that say `matrix: true`; cracks are
     /// fractures, not cleavages.
@@ -1071,6 +1109,13 @@ fn _source(name: &str) -> Option<&'static str> {
     RECIPES.iter().find(|r| r.0 == name).map(|r| r.1)
 }
 
+/// JSON Schema of a rock recipe.
+#[pyfunction]
+fn _rock_schema(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    let text = Rock::schema().as_value().to_string();
+    py.import("json")?.call_method1("loads", (text,))
+}
+
 /// Michel-Levy chart as RGB bytes, row by row: retardation grows to the right.
 #[pyfunction]
 #[pyo3(signature = (width, height, max_retardation_nm=2200.0))]
@@ -1138,6 +1183,7 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_parse, m)?)?;
     m.add_function(wrap_pyfunction!(_dump, m)?)?;
     m.add_function(wrap_pyfunction!(_source, m)?)?;
+    m.add_function(wrap_pyfunction!(_rock_schema, m)?)?;
     m.add_class::<PyThinSection>()?;
     m.add_function(wrap_pyfunction!(rocks, m)?)?;
     m.add_function(wrap_pyfunction!(michel_levy, m)?)

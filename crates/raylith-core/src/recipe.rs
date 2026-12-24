@@ -1,7 +1,10 @@
 //! Rock recipe: what a user writes, and the checks it goes through.
 
+use std::borrow::Cow;
+
 use std::fmt;
 
+use schemars::{json_schema, schema_for, JsonSchema, Schema, SchemaGenerator};
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
@@ -35,7 +38,7 @@ fn fail<T>(message: String) -> Result<T, RockError> {
     Err(RockError::Recipe(message))
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Habit {
     /// Fills the space left by the others, as interlocking grains.
@@ -96,7 +99,7 @@ impl Source {
 }
 
 /// Outline of the grains.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Shape {
     /// Spread of the logarithm of the size, 0..1.
@@ -220,7 +223,7 @@ impl<'de> Deserialize<'de> for Composition {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Twins {
     /// Typical width of the lamellae. By default it follows the grain size.
@@ -235,7 +238,7 @@ impl Default for Twins {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Alteration {
     /// Cloudiness and tiny secondary micas, 0..1.
@@ -247,7 +250,7 @@ pub struct Alteration {
 }
 
 /// Reaction rim or alteration.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Replacement {
     pub by: String,
@@ -263,7 +266,7 @@ pub struct Replacement {
 }
 
 /// What is seen inside a grain. `None` takes the usual value of the mineral.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Inside {
     /// Undulose extinction: how far the crystal is bent.
@@ -279,7 +282,7 @@ pub struct Inside {
 }
 
 /// Where the grains sit and how they turn.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Placement {
     /// 0 = random, 1 = all grains lie flat in the foliation.
@@ -294,7 +297,7 @@ pub struct Placement {
     pub vein: bool,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Phase {
     /// Left out when the grains are pieces of a rock.
@@ -305,6 +308,7 @@ pub struct Phase {
     pub rock: Option<Source>,
     /// Share of the rock volume, 0..1. One phase may say `rest`.
     #[serde(deserialize_with = "fraction")]
+    #[schemars(schema_with = "fraction_schema")]
     pub fraction: f64,
     #[serde(default)]
     pub habit: Habit,
@@ -363,6 +367,60 @@ fn fraction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error>
     deserializer.deserialize_any(Form)
 }
 
+fn fraction_schema(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "const": "rest" }] })
+}
+
+fn minerals_schema(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "type": "object", "additionalProperties": { "type": "object" } })
+}
+
+impl JsonSchema for Amount {
+    fn schema_name() -> Cow<'static, str> {
+        "Amount".into()
+    }
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "A molar share: 0.25, or a notation such as An25, Fo85 or En70.",
+            "anyOf": [
+                { "type": "number", "minimum": 0, "maximum": 1 },
+                { "type": "string", "pattern": r"^(An|Fo|En)[0-9.]+$" }
+            ]
+        })
+    }
+}
+
+impl JsonSchema for Composition {
+    fn schema_name() -> Cow<'static, str> {
+        "Composition".into()
+    }
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let amount = generator.subschema_for::<Amount>();
+        json_schema!({
+            "description": "Composition of a solid solution. A single amount is its mean.",
+            "anyOf": [amount, {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "mean": amount,
+                    "spread": { "type": "number", "description": "Grain-to-grain variation." },
+                    "zoning": { "type": "number", "description": "Difference between core and rim." }
+                }
+            }]
+        })
+    }
+}
+
+impl JsonSchema for Source {
+    fn schema_name() -> Cow<'static, str> {
+        "Source".into()
+    }
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let rock = generator.subschema_for::<Rock>();
+        json_schema!({ "anyOf": [{ "type": "string", "enum": RECIPES.iter().map(|r| r.0).collect::<Vec<_>>() }, rock] })
+    }
+}
+
 fn default_size() -> f64 {
     300.0
 }
@@ -377,7 +435,7 @@ fn version() -> u32 {
 }
 
 /// Interlocking grains that fill the space left by the others.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Mosaic {
     pub size_um: f64,
@@ -397,7 +455,7 @@ pub struct Mosaic {
 }
 
 /// What bends or tilts the whole rock.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Foliation {
     /// Slope of the foliation in the image.
@@ -408,7 +466,7 @@ pub struct Foliation {
 }
 
 /// Folds the whole rock after the grains have grown.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Fold {
     pub wavelength_um: f64,
@@ -416,7 +474,7 @@ pub struct Fold {
 }
 
 /// What cracked, crushed or stained the whole rock. Shares go from 0 to 1.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Damage {
     /// Brown-stained cracks crossing the grains and specks of dust.
@@ -431,7 +489,7 @@ pub struct Damage {
 }
 
 /// Bands where the rock is cracked and crushed.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Shear {
     /// Direction of the bands, counted like the angles of the image.
@@ -444,7 +502,7 @@ pub struct Shear {
 }
 
 /// Phases are listed from the first to crystallize to the last: the earlier keeps its shape.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Rock {
     #[serde(default = "version")]
@@ -458,9 +516,11 @@ pub struct Rock {
     pub phases: Vec<Phase>,
     /// Settings of the engine that differ from those shipped with Raylith.
     #[serde(default, skip_serializing_if = "Settings::is_default")]
+    #[schemars(schema_with = "crate::settings::schema")]
     pub settings: Settings,
     /// Entries of the catalogue changed or added for this rock.
     #[serde(default, skip_serializing_if = "Mapping::is_empty")]
+    #[schemars(schema_with = "minerals_schema")]
     pub minerals: Mapping,
 }
 
@@ -543,6 +603,12 @@ fn finite(place: &str, value: f64) -> Result<(), RockError> {
 }
 
 impl Rock {
+    /// JSON Schema of a recipe, made from the types that read it. The engine stays the judge: it also knows
+    /// limits that depend on several values.
+    pub fn schema() -> Schema {
+        schema_for!(Rock)
+    }
+
     /// Reads a recipe, in YAML or JSON, and checks it against the minerals shipped with Raylith.
     pub fn from_yaml(text: &str) -> Result<Self, RockError> {
         Self::read(text, Catalog::shared())
@@ -563,6 +629,11 @@ impl Rock {
 
     pub fn builtin(name: &str) -> Result<Self, RockError> {
         let Some((_, text)) = RECIPES.iter().find(|r| r.0 == name) else {
+            if [".yml", ".yaml", ".json"].iter().any(|end| name.ends_with(end)) {
+                return fail(format!(
+                    "'{name}' is a file: open it with Rock.open, this takes the name of an included rock"
+                ));
+            }
             return fail(format!(
                 "unknown rock '{name}'{}",
                 hint(name, RECIPES.iter().map(|r| r.0))
@@ -586,10 +657,16 @@ impl Rock {
             }
         }
         let given: f64 = self.phases.iter().map(|p| p.fraction).filter(|f| !f.is_nan()).sum();
+        let large = self.phases.iter().position(|p| p.fraction > 1.0);
         let mut open = self.phases.iter_mut().filter(|p| p.fraction.is_nan());
         if let Some(last) = open.next() {
             if open.next().is_some() {
                 return fail(format!("{place}phases: only one fraction can be 'rest'"));
+            }
+            if let Some(i) = large {
+                return fail(format!(
+                    "{place}phases[{i}].fraction is a share between 0 and 1, such as 0.2 for 20 %"
+                ));
             }
             if given >= 1.0 {
                 return fail(format!(

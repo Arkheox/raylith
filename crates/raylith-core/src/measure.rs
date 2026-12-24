@@ -10,10 +10,10 @@ use rayon::prelude::*;
 use serde::Serialize;
 
 use crate::crystal::Direction;
-use crate::fabric::{fractures, layering, roses, Fractures, Layering, Rose};
+use crate::fabric::{fractures, layering, lengths, roses, Fractures, Layering, Rose};
 use crate::lattice::{self, Lattice};
 use crate::maps::euler_deg;
-use crate::math::{mul, rotation, Mat3};
+use crate::math::{mul, rotation, Mat3, Rng};
 use crate::section::ThinSection;
 
 /// One row per grain and mineral, in the order of the grain numbers. A grain eaten by another mineral
@@ -235,8 +235,8 @@ fn fabric(directions_deg: &[f64]) -> Option<Fabric> {
     })
 }
 
-/// Numbers the patches of pixels that touch by a side, from 1 in the order of the rows.
-fn connected(inside: &[bool], width: usize) -> Vec<u32> {
+/// Numbers the patches of pixels that touch by a side, or by a corner too, from 1 in the order of the rows.
+fn connected(inside: &[bool], width: usize, corners: bool) -> Vec<u32> {
     let mut out = vec![0u32; inside.len()];
     let (mut count, mut todo) = (0, Vec::new());
     for first in 0..inside.len() {
@@ -248,14 +248,18 @@ fn connected(inside: &[bool], width: usize) -> Vec<u32> {
         todo.push(first);
         while let Some(at) = todo.pop() {
             let column = at % width;
-            let around = [
-                (column > 0).then(|| at - 1),
-                (column + 1 < width).then_some(at + 1),
-                at.checked_sub(width),
-                (at + width < inside.len()).then_some(at + width),
-            ];
-            for next in around.into_iter().flatten() {
-                if inside[next] && out[next] == 0 {
+            let (left, right) = (column > 0, column + 1 < width);
+            let row = |at: usize, whole: bool| {
+                [
+                    (left && whole).then(|| at.wrapping_sub(1)),
+                    Some(at),
+                    (right && whole).then_some(at + 1),
+                ]
+            };
+            let above = at.checked_sub(width).map(|a| row(a, corners));
+            let around = [above, Some(row(at, true)), Some(row(at + width, corners))];
+            for next in around.into_iter().flatten().flatten().flatten() {
+                if next < inside.len() && inside[next] && out[next] == 0 {
                     out[next] = count;
                     todo.push(next);
                 }
@@ -442,7 +446,7 @@ impl ThinSection {
     pub fn pore_map(&self) -> Vec<u32> {
         let labels = self.labels(false);
         let empty: Vec<bool> = labels.of.iter().map(|&k| labels.keys[k as usize].0 == 0).collect();
-        connected(&empty, self.options.width_px)
+        connected(&empty, self.options.width_px, false)
     }
 
     /// Measurements of every pore, by number in the pore map, as for the grains.
@@ -523,6 +527,54 @@ impl ThinSection {
     }
 
     /// Summary of the section; with `particles`, each fragment of rock counts as one grain.
+    /// Number of the crack of each pixel, from 1, 0 where there is none: those of the structure map. Cracks that
+    /// touch, by a corner even, are one.
+    pub fn fracture_map(&self) -> Vec<u32> {
+        let cracks: Vec<bool> =
+            self.structure_map().iter().map(|&c| c == crate::maps::CRACK).collect();
+        connected(&cracks, self.options.width_px, true)
+    }
+
+    /// Length of each crack along its middle, micrometres, by number in the map of the fractures.
+    pub fn fracture_lengths(&self, map: &[u32]) -> Vec<f64> {
+        let mut out = lengths(map, self.options.width_px);
+        out.iter_mut().for_each(|l| *l *= self.options.pixel_um);
+        out
+    }
+
+    /// Angles between the crystals of a mineral, degrees: length of contact and angle of each pair of neighbours,
+    /// then the angles of all pairs, or of `most` drawn among them. None when no crystal of it is seen.
+    pub fn misorientations(&self, mineral: &str, most: usize) -> Option<(Vec<[f64; 2]>, Vec<f64>)> {
+        let labels = self.labels(false);
+        let turns = self.turns(&labels, false);
+        let mine = |k: usize| {
+            let key = labels.keys[k];
+            let kept = key.0 > 0 && !self.is_matrix(key.0 - 1) && self.mineral_name(key) == mineral;
+            turns[k].as_ref().filter(|_| kept)
+        };
+        let same = self.block.crystal(mineral)?.laue.turns();
+        let all: Vec<&Mat3> = (0..turns.len()).filter_map(mine).collect();
+        let degrees = |a, b| lattice::least_angle(a, b, &same).to_degrees();
+        let near = self
+            .contacts(&labels)
+            .into_iter()
+            .filter_map(|((a, b), crossings)| {
+                let (a, b) = (mine(a as usize)?, mine(b as usize)?);
+                Some([crofton(crossings, self.options.pixel_um), degrees(a, b)])
+            })
+            .collect();
+        let n = all.len();
+        let pairs: Vec<(usize, usize)> = if n * n.saturating_sub(1) / 2 <= most {
+            (0..n).flat_map(|i| (0..i).map(move |j| (i, j))).collect()
+        } else {
+            let mut rng = Rng::new(self.options.seed);
+            let mut one = move || ((rng.uniform() * n as f64) as usize).min(n - 1);
+            let two = std::iter::repeat_with(|| (one(), one()));
+            two.filter(|(i, j)| i != j).take(most).collect()
+        };
+        (n > 0).then(|| (near, pairs.par_iter().map(|&(i, j)| degrees(all[i], all[j])).collect()))
+    }
+
     pub fn stats(&self, particles: bool) -> Stats {
         let labels = self.labels(particles);
         let (sums, contacts) = (self.sums(&labels), self.contacts(&labels));
@@ -622,9 +674,10 @@ mod tests {
     #[test]
     fn patches_touch_by_their_sides() {
         let inside = [1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1].map(|v| v == 1);
-        assert_eq!(connected(&inside, 4), [1, 1, 0, 2, 0, 0, 3, 0, 4, 0, 0, 5]);
+        assert_eq!(connected(&inside, 4, false), [1, 1, 0, 2, 0, 0, 3, 0, 4, 0, 0, 5]);
+        assert_eq!(connected(&inside, 4, true), [1, 1, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1]);
         let ring = [1, 1, 1, 1, 0, 1, 1, 1, 1].map(|v| v == 1);
-        assert_eq!(connected(&ring, 3), [1, 1, 1, 1, 0, 1, 1, 1, 1]);
+        assert_eq!(connected(&ring, 3, false), [1, 1, 1, 1, 0, 1, 1, 1, 1]);
     }
 
     #[test]

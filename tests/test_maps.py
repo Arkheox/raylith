@@ -315,3 +315,33 @@ def test_fragments_can_be_measured_whole():
     assert {"gabbro", "dark_lava"} & set(particles["mineral"]) and len(particles["grain"]) < len(grains["grain"])
     assert "gabbro" not in grains["mineral"]
     assert sum(m["share"] for m in s.stats(particles=True)["minerals"].values()) == pytest.approx(1)
+
+
+def test_optic_axes_and_misorientations():
+    s = raylith.Rock("quartzite").cut(120, 120, pixel_um=8, seed=1, supersample=1)
+    quartz = s.mineral_map() == s.minerals.index("quartz")
+    axis, turn = s.optic_axis_map(), np.radians(s.orientation_map())
+    assert axis.shape == (120, 120, 2) and np.nanmax(axis[..., 1]) <= 90
+    way, dip = np.radians(axis[..., 0]), np.radians(axis[..., 1])
+    seen = np.stack([np.cos(way) * np.cos(dip), np.sin(way) * np.cos(dip), -np.sin(dip)], -1)
+    c = np.stack([np.sin(turn[..., 0]) * np.sin(turn[..., 1]), -np.cos(turn[..., 0]) * np.sin(turn[..., 1]),
+                  np.cos(turn[..., 1])], -1)
+    assert np.abs((seen * c).sum(-1))[quartz].min() > 0.9999
+    # The more the axis lies in the slide, the stronger the birefringence.
+    assert np.corrcoef(s.birefringence_map()[quartz], np.cos(dip[quartz]) ** 2)[0, 1] > 0.999
+    angles, edge = s.misorientation_map(), s.boundary_map()
+    known = np.isfinite(angles)
+    assert not known[~edge].any() and known[edge].mean() > 0.5
+    assert 0 < np.nanmin(angles) and np.nanmax(angles) < 104.6  # the most that quartz allows
+    marble = raylith.Rock("marble").cut(60, 60, pixel_um=8, seed=1, supersample=1)
+    calcite = marble.mineral_map() == marble.minerals.index("calcite")
+    dip = np.radians(marble.optic_axis_map()[calcite][:, 1])
+    assert np.corrcoef(marble.birefringence_map()[calcite], np.cos(dip) ** 2)[0, 1] > 0.99
+
+
+def test_blue_resin_shows_the_pores():
+    rock = raylith.Rock("sandstone").replace(settings={"mount": {"absorption_per_mm": [2, 12, 60]}})
+    s = rock.cut(120, 120, pixel_um=8, seed=1)
+    image, pores = s.image("ppl", camera=None).astype(float), s.structure_map() == 0
+    blue = image[..., 2] - image[..., 0]
+    assert blue[pores].mean() > 80 and abs(blue[~pores].mean()) < 20

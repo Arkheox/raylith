@@ -9,7 +9,9 @@ from typing import Any, Literal, get_args, get_origin, get_type_hints
 import numpy as np
 
 from ._raylith import RaylithError, ThinSection
+from .files import VOIDS
 
+ALKALI = ("orthoclase", "microcline")
 STRUCTURES = ("pores", "grains", "matrix", "cracks")
 
 
@@ -110,17 +112,18 @@ def size_distribution(
             "per_mm3": found.tolist(), "per_mm4": density.tolist(), "fit": fit}
 
 
-def pores(section: ThinSection, *, least_px: int = 1) -> dict[str, Any]:
+def pores(section: ThinSection, *, least_px: int = 10) -> dict[str, Any]:
     """Sizes, shapes and connections of the pores, as the section shows them. `ThinSection.pores` has one row for each.
 
-    `share` of the area, number of `pores` of at least `least_px` pixels, how many are `whole` (away from the edge), and for
-    these `diameter_um`, `aspect`, `circularity` and `solidity` (mean, d10, d50, d90, every pore counting the same).
+    `share` of the area, all pores included. Then, for the pores of at least `least_px` pixels, since many are bits of one or
+    two pixels: their number `pores`, how many are `whole` (away from the edge), and for these `diameter_um`, `aspect`, `circularity` and `solidity` (mean, d10, d50, d90, every pore counting the same).
     `largest`: part of the pore area that belongs to the largest. `crossing_x`, `crossing_y`: part that belongs to pores
     that join two opposite sides of the image. In the rock, pores also meet above and below: they are more connected than
     any section shows.
     """
     table = section.pores()
     height, width = section.mineral_map().shape
+    share = float(table["area_px"].sum() / (width * height))
     kept = table["area_px"] >= least_px
     table = {name: values[kept] for name, values in table.items()}
     area, whole = table["area_px"].astype(float), ~table["cut"]
@@ -130,7 +133,7 @@ def pores(section: ThinSection, *, least_px: int = 1) -> dict[str, Any]:
         return float(area[which].sum() / total) if total else 0.0
 
     return {
-        "share": float(total / (width * height)),
+        "share": share,
         "pores": len(area),
         "whole": int(whole.sum()),
         **{name: _quantiles(table[name][whole]) for name in ("diameter_um", "aspect", "circularity", "solidity")},
@@ -142,13 +145,16 @@ def pores(section: ThinSection, *, least_px: int = 1) -> dict[str, Any]:
 
 def contacts(
     section: ThinSection, *, leave_out: Sequence[str] = (), particles: bool = False
-) -> dict[str, dict[str, dict[str, float]]]:
+) -> dict[str, dict[str, dict[str, float | None]]]:
     """Which minerals touch, against what chance would give: `contacts(section)["quartz"]["biotite"]`.
 
     `length_um` is what the section shows, `expected_um` what it would be if every side of a contact met any other side at
     random, each mineral keeping its own length of contacts. `ratio` of the two: above 1 they gather, below 1 they avoid
-    each other. A pair is written in both orders. `leave_out` ignores some minerals, such as "pore". A ratio that rests on a
-    few grains means little: look at the number of grains too.
+    each other. A pair is written in both orders. `leave_out` ignores some minerals, such as "pore".
+
+    `error` is the standard deviation to expect of the ratio from the draw of the grains (jackknife: each grain is left out
+    in turn), None with a single grain. It errs on the safe side: 1.1 to 2 times too large on
+    granites drawn many times. A ratio closer to 1 than two errors says nothing.
     """
     seen = section.stats(particles)["contacts_um"]
     unknown = set(leave_out) - set(section.minerals) - set(seen)
@@ -156,17 +162,46 @@ def contacts(
         raise RaylithError(f"leave_out: no '{sorted(unknown)[0]}' in this section")
     names = [name for name in seen if name not in leave_out]
     length = np.array([[seen[a].get(b, 0.0) for b in names] for a in names]).reshape(len(names), -1)
-    # Two sides for each contact: one of a mineral with itself gives it both.
-    sides = length.sum(1) + np.diag(length)
-    total = sides.sum()
-    out: dict[str, dict[str, dict[str, float]]] = {}
-    for i, a in enumerate(names):
-        for j, b in enumerate(names):
-            expected = sides[i] * sides[j] / total * (0.5 if i == j else 1.0) if total else 0.0
-            if expected > 0:
-                out.setdefault(a, {})[b] = {"length_um": float(length[i, j]), "expected_um": float(expected),
-                                            "ratio": float(length[i, j] / expected)}
-    return out
+
+    def ratios(length: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        # Two sides for each contact: one of a mineral with itself gives it both.
+        sides = length.sum(-1) + np.diagonal(length, axis1=-2, axis2=-1)
+        expected = sides[..., None] * sides[..., None, :] / np.maximum(sides.sum(-1), 1e-300)[..., None, None]
+        expected = expected * np.where(np.eye(len(names), dtype=bool), 0.5, 1.0)
+        return expected, np.divide(length, expected, out=np.zeros_like(length), where=expected > 0)
+
+    rank = {name: k for k, name in enumerate(names)}
+    kinds = np.array([rank.get(name, -1) for name in section.minerals])[section.mineral_map()]
+    numbers = section.particle_map() if particles else section.grain_map()
+    grains = np.unique(numbers, return_inverse=True)[1].reshape(numbers.shape)
+    if particles:  # a fragment has one kind, whatever its minerals
+        table = section.grains(True)
+        for number, name in zip(table["grain"].tolist(), table["mineral"].tolist()):
+            if name not in section.minerals:
+                kinds[numbers == number] = rank.get(name, -1)
+    # Sides of pixels between two grains, for the whole section and for each grain, written in both orders.
+    count, size = int(grains.max()) + 1, len(names)
+    of_grain = np.zeros((count, size, size))
+    whole = np.zeros((size, size))
+    for one, two in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])):
+        a, b, g, h = kinds[one], kinds[two], grains[one], grains[two]
+        met = ((g != h) | (a != b)) & (a >= 0) & (b >= 0)
+        a, b, g, h = a[met], b[met], g[met], h[met]
+        apart = a != b
+        for i, j, kept in ((a, b, slice(None)), (b, a, apart)):
+            np.add.at(whole, (i[kept], j[kept]), 1)
+            np.add.at(of_grain, (g[kept], i[kept], j[kept]), 1)
+            other = (g != h) & apart if kept is apart else g != h
+            np.add.at(of_grain, (h[other], i[other], j[other]), 1)
+    each = of_grain[of_grain.any((1, 2))]
+    n = len(each)
+    without = ratios(whole - each)[1]
+    error = np.sqrt((n - 1) / n * ((without - without.mean(0)) ** 2).sum(0)) if n > 1 else None
+    expected, ratio = ratios(length)
+    return {a: {b: {"length_um": float(length[i, j]), "expected_um": float(expected[i, j]), "ratio": float(ratio[i, j]),
+                    "error": None if error is None else float(error[i, j])}
+                for j, b in enumerate(names) if expected[i, j] > 0}
+            for i, a in enumerate(names) if (expected[i] > 0).any()}
 
 
 def point_count(
@@ -233,9 +268,424 @@ def point_count(
     }
 
 
+def _lines(numbers: np.ndarray, centre: tuple[int, int], reach: int) -> dict[tuple[int, int], np.ndarray] | None:
+    """Middles of the pixel sides between each pair of grains around a corner, from that corner, within `reach`."""
+    row, column = centre
+    part = numbers[row - reach:row + reach, column - reach:column + reach]
+    out: dict[tuple[int, int], list[np.ndarray]] = {}
+    for first, second, shift in ((part[:, :-1], part[:, 1:], (0.5, 1.0)), (part[:-1], part[1:], (1.0, 0.5))):
+        rows, columns = np.nonzero(first != second)
+        places = np.stack([columns + shift[1], rows + shift[0]], 1) - reach
+        near = (places**2).sum(1) <= reach**2
+        for place, a, b in zip(places[near], first[rows, columns][near], second[rows, columns][near]):
+            out.setdefault((min(a, b), max(a, b)), []).append(place)
+    return {pair: np.array(places) for pair, places in out.items()} if len(out) == 3 else None
+
+
+def junctions(
+    section: ThinSection, *, reach_um: float | None = None, least_points: int = 6, particles: bool = False
+) -> dict[str, Any]:
+    """Points where three grains meet, and the angles between their contacts, for the balance of a rock at high
+    temperature: 120 degrees between grains of one mineral, something else against another.
+
+    A straight line is laid on each of the three contacts within `reach_um` of the point (8 pixels by default), over at
+    least `least_points` sides of pixels. Points where a fourth grain comes nearer, or close to the edge, are left out.
+    `junctions` is the number of points measured, `found` that of all of them, `per_mm2` counts all. `angle_deg` sums up the
+    angles (mean, always 120, `std`, d10, d50, d90), and `histogram` counts them by steps of 10 degrees from 0 to 360. `by` has
+    one entry for each `mineral` and the two `others` in front of it, the most frequent first, with the same summary of
+    the angle inside that mineral.
+
+    A slide cuts contacts at a slant: angles that are all 120 in the rock spread around 120 in the section.
+    """
+    numbers = (section.particle_map() if particles else section.grain_map()).astype(np.int64)
+    height, width = numbers.shape
+    reach = 8 if reach_um is None else round(reach_um / section.pixel_um)
+    if reach < 3:
+        raise RaylithError(f"reach_um must be at least 3 pixels, {3 * section.pixel_um:g} um here")
+    table = section.grains(particles)
+    # The first name of each grain: one that is partly replaced has two.
+    kinds = dict(zip(table["grain"][::-1].tolist(), table["mineral"][::-1].tolist()))
+    around = np.stack([numbers[:-1, :-1], numbers[:-1, 1:], numbers[1:, :-1], numbers[1:, 1:]])
+    around.sort(0)
+    many = (np.diff(around, axis=0) > 0).sum(0) >= 2
+    found: dict[tuple[int, ...], list[tuple[int, int]]] = {}
+    for row, column in np.argwhere(many & (around[0] > 0)) + 1:
+        three = tuple(np.unique(around[:, row - 1, column - 1]).tolist())
+        places = found.setdefault(three, [])
+        # Neighbouring corners show the same point.
+        if all((row - r) ** 2 + (column - c) ** 2 > reach**2 for r, c in places):
+            places.append((int(row), int(column)))
+    angles: list[tuple[str, tuple[str, ...], float]] = []
+    measured = 0
+    for three, places in found.items():
+        for row, column in places:
+            if len(three) != 3 or not (reach <= row <= height - reach and reach <= column <= width - reach):
+                continue
+            lines = _lines(numbers, (row, column), reach)
+            if lines is None or min(map(len, lines.values())) < least_points:
+                continue
+            ways = []
+            for pair, points in lines.items():
+                middle = points.mean(0)
+                along = np.linalg.eigh((points - middle).T @ (points - middle))[1][:, 1]
+                along = along if along @ middle >= 0 else -along
+                ways.append((np.degrees(np.arctan2(along[1], along[0])) % 360, pair))
+            ways.sort()
+            measured += 1
+            for (a, first), (b, second) in zip(ways, ways[1:] + ways[:1]):
+                inside = (set(first) & set(second)).pop()
+                others = tuple(sorted(kinds.get(int(n), "") for n in set(three) - {inside}))
+                angles.append((kinds.get(int(inside), ""), others, float((b - a) % 360)))
+
+    def summary(values: list[float]) -> dict[str, float] | None:
+        out = _quantiles(np.array(values))
+        return out and {**out, "std": float(np.std(values))}
+
+    groups: dict[tuple[str, tuple[str, ...]], list[float]] = {}
+    for mineral, others, angle in angles:
+        groups.setdefault((mineral, others), []).append(angle)
+    everything = [a for _, _, a in angles]
+    total = sum(map(len, found.values()))
+    return {
+        "found": total,
+        "junctions": measured,
+        "per_mm2": total / (width * height * section.pixel_um**2) * 1e6,
+        "angle_deg": summary(everything),
+        "histogram": np.histogram(everything, np.arange(0, 361, 10))[0].tolist(),
+        "by": [{"mineral": mineral, "others": list(others), "junctions": len(values), "angle_deg": summary(values)}
+               for (mineral, others), values in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))],
+    }
+
+
+def misorientation(
+    section: ThinSection, mineral: str | None = None, *, step_deg: float = 5, low_deg: float = 15, most_pairs: int = 100_000
+) -> dict[str, Any]:
+    """Angles between the crystals of one mineral that touch, against those of all its crystals, by mineral.
+
+    The angle is the smallest turn that brings one crystal on the other, symmetry taken into account and twins left aside.
+    For each mineral with contacts of its own (or `mineral` alone): `contacts`, their `length_um`; `angle_deg` for
+    `neighbors`, weighted by the length, and for all `pairs` (at most `most_pairs`, drawn at random): mean, d10, d50, d90;
+    `low_share`, part of the length below `low_deg`, where one crystal is broken into subgrains; `histogram_deg`, limits of the
+    classes of `step_deg`, with the share of the `neighbors` and of the `pairs` in each. Neighbours more alike than pairs tell of
+    recrystallization or of clusters.
+    """
+    if step_deg <= 0 or most_pairs < 1:
+        raise RaylithError("step_deg must be above 0 and most_pairs at least 1")
+    if mineral is not None and mineral not in section.minerals:
+        raise RaylithError(f"no '{mineral}' in this section")
+    out = {}
+    for name in [mineral] if mineral else section.minerals:
+        found = section._misorientations(name, most_pairs)
+        if found is None or not found[0]:
+            continue
+        lengths, near = np.array(found[0]).T
+        pairs = np.array(found[1])
+        # The largest angle that a crystal allows is below 180.
+        edges = np.arange(0, max(near.max(), pairs.max(initial=0)) + step_deg, step_deg)
+        order = np.argsort(near)
+        middle = (np.cumsum(lengths[order]) - 0.5 * lengths[order]) / lengths.sum()
+        d10, d50, d90 = np.interp([0.1, 0.5, 0.9], middle, near[order])
+        out[name] = {
+            "contacts": len(near),
+            "length_um": float(lengths.sum()),
+            "low_share": float(lengths[near < low_deg].sum() / lengths.sum()),
+            "neighbors": {"mean": float(np.average(near, weights=lengths)), "d10": float(d10), "d50": float(d50),
+                          "d90": float(d90)},
+            "pairs": _quantiles(pairs),
+            "histogram_deg": edges.tolist(),
+            "neighbors_share": (np.histogram(near, edges, weights=lengths)[0] / lengths.sum()).tolist(),
+            "pairs_share": (np.histogram(pairs, edges)[0] / max(len(pairs), 1)).tolist(),
+        }
+    return out
+
+
+def lattice(section: ThinSection, mineral: str | None = None) -> dict[str, Any]:
+    """How the crystals of each mineral are turned: the entry `lattice` of `stats`, by mineral.
+
+    `j_index` is 1 at random and grows as they line up; with fewer than some 50 `grains`, it is above 1 by chance alone.
+    `axes` tell which axis gathers, where, and how: `point`, `girdle` and `random` add up to 1. In a folded rock the crystals follow
+    the fold, so that the section as a whole looks less lined up than each limb.
+    """
+    found = {name: s["lattice"] for name, s in section.stats()["minerals"].items() if s["lattice"]}
+    if mineral is not None and mineral not in found:
+        raise RaylithError(f"no crystal of '{mineral}' in this section")
+    return found if mineral is None else {mineral: found[mineral]}
+
+
+def cracks(section: ThinSection, *, near_um: float | None = None, least_um: float = 0.0) -> dict[str, Any]:
+    """Cracks one by one, and the grains that they break.
+
+    A crack is what `fracture_map` numbers; those that meet are one, so that a network counts once. Each is `along` the
+    contacts if at least half of it lies within `near_um` of one (1.5 pixels by default), else `through` several grains if two
+    or more hold a tenth of it each, else `inside` one grain. For each kind and for `all`: `cracks`, `length_mm`, `share` of the length,
+    `length_um` of one crack (mean, d10, d50, d90). Those shorter than `least_um` are left out. `broken`, by mineral: number of
+    `grains` outside the matrix, share of them with a crack, and share weighted by their area.
+    """
+    numbers, lengths_ = section._fractures()
+    lengths = np.array(lengths_)
+    grains = section.grain_map().astype(np.int64)
+    at = numbers > 0
+    label = numbers[at].astype(np.int64) - 1
+    count = len(lengths)
+    pixels = np.bincount(label, minlength=count)
+    # A dot has no length of its own once thinned.
+    lengths = np.maximum(lengths, np.sqrt(pixels) * section.pixel_um)
+    close = section.distance_map()[at] <= (1.5 * section.pixel_um if near_um is None else near_um)
+    along = np.bincount(label, close, minlength=count) >= 0.5 * pixels
+    held = np.unique(np.stack([label, grains[at]]), axis=1, return_counts=True)
+    much = (held[0][1] > 0) & (held[1] >= 0.1 * pixels[held[0][0]])
+    through = np.bincount(held[0][0][much], minlength=count) >= 2
+    kept = lengths >= least_um
+    kinds = {"all": kept, "inside": kept & ~along & ~through, "through": kept & ~along & through, "along": kept & along}
+    whole = lengths[kept].sum()
+    out: dict[str, Any] = {
+        kind: {"cracks": int(chosen.sum()), "length_mm": float(lengths[chosen].sum() / 1000),
+               "share": float(lengths[chosen].sum() / whole) if whole else 0.0, "length_um": _quantiles(lengths[chosen])}
+        for kind, chosen in kinds.items()}
+    table = section.grains()
+    broken = np.isin(table["grain"], np.unique(grains[at][kept[label]]))
+    out["broken"] = {}
+    for name in sorted(set(table["mineral"].tolist())):
+        mine = (table["mineral"] == name) & ~table["matrix"]
+        if mine.any():
+            area = table["area_um2"]
+            out["broken"][name] = {"grains": int(mine.sum()), "share": float(broken[mine].mean()),
+                                   "area_share": float(area[mine & broken].sum() / area[mine].sum())}
+    return out
+
+
+def inside(section: ThinSection, *, level: float = 0.05) -> dict[str, dict[str, float]]:
+    """What the crystals hold, by mineral, in shares of its area: `twinned`, `lamellae`, `myrmekite` and `replaced` (counted with
+    the mineral that has grown there), `mica` flakes, and where the density added by alteration, cleavages, cracks and
+    inclusions passes `level`: `altered`, `cleaved`, `cracked`, `included`."""
+    if level <= 0:
+        raise RaylithError("level must be above 0")
+    kinds, intergrowth = section.mineral_map(), section.intergrowth_map()
+    masks = {
+        "twinned": section.twin_map() > 0,
+        **{name: intergrowth == code for code, name in enumerate(("lamellae", "myrmekite", "replaced", "mica"), 1)},
+        "altered": section.alteration_map() > level, "cleaved": section.cleavage_map() > level,
+        "cracked": section.crack_map() > level, "included": section.inclusion_map() > level,
+    }
+    area = np.bincount(kinds.ravel(), minlength=len(section.minerals))
+    counts = {name: np.bincount(kinds[mask], minlength=len(area)) for name, mask in masks.items()}
+    return {mineral: {name: float(count[k] / area[k]) for name, count in counts.items()}
+            for k, mineral in enumerate(section.minerals) if area[k] and mineral not in VOIDS}
+
+
+def _granitic(q: float, p: float, dark: float, anorthite: float, volcanic: bool) -> str:
+    """Name in the upper half of the QAPF diagram (Streckeisen, 1976, 1979): shares of quartz and of plagioclase among feldspars."""
+    basic = "gabbro" if anorthite > 0.5 else "diorite"
+    if q > 0.6:
+        return "quartzolite" if q > 0.9 else "quartz-rich granitoid"
+    if volcanic:
+        if q > 0.2:
+            return "alkali feldspar rhyolite" if p < 0.1 else "rhyolite" if p < 0.65 else "dacite"
+        name = ("alkali feldspar trachyte" if p < 0.1 else "trachyte" if p < 0.35 else "latite" if p < 0.65 else
+                "basalt or andesite")
+        return name if q < 0.05 or p >= 0.65 else f"quartz {name}"
+    if q > 0.2:
+        return ("alkali feldspar granite" if p < 0.1 else "syenogranite" if p < 0.35 else "monzogranite" if p < 0.65 else
+                "granodiorite" if p < 0.9 else "tonalite")
+    if p >= 0.9 and dark < 0.1:
+        return "anorthosite" if q < 0.05 else "quartz anorthosite"
+    name = ("alkali feldspar syenite" if p < 0.1 else "syenite" if p < 0.35 else "monzonite" if p < 0.65 else
+            f"monzo{basic}" if p < 0.9 else basic)
+    return name if q < 0.05 else f"quartz {name}"
+
+
+def _ultramafic(olivine: float, ortho: float, clino: float) -> str:
+    """Name of a rock made of olivine and pyroxenes (Streckeisen, 1976)."""
+    if olivine > 0.9:
+        return "dunite"
+    if olivine > 0.4:
+        return "harzburgite" if clino < 0.05 else "wehrlite" if ortho < 0.05 else "lherzolite"
+    kind = ("orthopyroxenite" if ortho > 0.9 * (ortho + clino) else "clinopyroxenite" if clino > 0.9 * (ortho + clino) else
+            "websterite")
+    return kind if olivine < 0.05 else f"olivine {kind}"
+
+
+def rock_name(
+    section: ThinSection, *, scheme: Literal["qapf", "volcanic", "folk"] = "qapf", least_albite: float = 0.05,
+    least_share: float = 0.25,
+) -> dict[str, Any]:
+    """Name that the shares of the minerals give, by the usual diagrams. Which diagram fits is for you to say.
+
+    `qapf`: plutonic rocks (Streckeisen, 1976), with that of the ultramafic rocks above 90 % of dark minerals. `volcanic`: the
+    same for lavas (1979), crystals only. `folk`: sandstones, by quartz, feldspars and fragments of rock (1980), each
+    fragment being counted whole, matrix and cement left out; None when they fill less than `least_share` of the section. Plagioclase with less anorthite than `least_albite` counts as an alkali
+    feldspar, as do the lamellae of a perthite. The result holds the `name` (None when nothing counts) and the `shares` used.
+    It is the name of this section: a coarse rock needs several.
+    """
+    if scheme not in ("qapf", "volcanic", "folk"):
+        raise RaylithError(f"scheme must be 'qapf', 'volcanic' or 'folk', got {scheme!r}")
+    kinds = section.mineral_map()
+    masks = {name: kinds == code for code, name in enumerate(section.minerals) if name not in VOIDS}
+
+    def area(*names: str) -> float:
+        return float(sum(int(masks[n].sum()) for n in names if n in masks))
+
+    if scheme == "folk":
+        table = section.grains(particles=True)
+        kept = ~table["matrix"]
+        cement = {p["mineral"] for p in section.rock.to_dict()["phases"] if p.get("mineral") and p["habit"] == "mosaic"}
+        kept &= ~np.isin(table["mineral"], sorted(cement))
+        known = np.isin(table["mineral"], section.minerals)
+        mineral = {n: float(table["area_px"][kept & (table["mineral"] == n)].sum()) for n in section.minerals}
+        q = mineral.get("quartz", 0.0)
+        f = sum(mineral.get(n, 0.0) for n in ("plagioclase", *ALKALI))
+        r = float(table["area_px"][kept & ~known].sum())
+        total = q + f + r
+        if total <= least_share * kinds.size:
+            return {"name": None, "shares": {}}
+        q, f, r = q / total, f / total, r / total
+        if q >= 0.95:
+            name = "quartzarenite"
+        elif q >= 0.75:
+            name = "subarkose" if f >= r else "sublitharenite"
+        else:
+            name = ("arkose" if f > 3 * r else "lithic arkose" if f >= r else "feldspathic litharenite" if 3 * f > r else
+                    "litharenite")
+        return {"name": name, "shares": {"quartz": q, "feldspars": f, "fragments": r}}
+    whole = area(*masks)
+    if not whole:
+        return {"name": None, "shares": {}}
+    composition = section.composition_map()
+    plagioclase = masks.get("plagioclase", np.zeros(kinds.shape, bool))
+    albite = (plagioclase & (composition < least_albite)) | (plagioclase & (section.intergrowth_map() == 1))
+    p = float((plagioclase & ~albite).sum())
+    a = area(*ALKALI) + float(albite.sum())
+    q = area("quartz")
+    dark = 1 - (q + a + p + area("muscovite", "apatite")) / whole
+    shares = {"dark": dark}
+    if dark > 0.9:
+        olivine, ortho, clino = area("olivine", "lizardite", "antigorite"), area("orthopyroxene"), area("augite")
+        total = olivine + ortho + clino
+        if total < 0.5 * whole:
+            return {"name": None, "shares": shares}
+        shares |= {"olivine": olivine / total, "orthopyroxene": ortho / total, "clinopyroxene": clino / total}
+        return {"name": _ultramafic(olivine / total, ortho / total, clino / total), "shares": shares}
+    q, a, p = q / (q + a + p), a / (q + a + p), p / (q + a + p)
+    mean = composition[plagioclase & ~albite]
+    anorthite = float(np.nanmean(mean)) if np.isfinite(mean).any() else 0.0
+    shares |= {"quartz": q, "alkali_feldspar": a, "plagioclase": p, "anorthite": anorthite}
+    return {"name": _granitic(q, p / (a + p) if a + p else 0.0, dark, anorthite, scheme == "volcanic"), "shares": shares}
+
+
+def _outline(inside: np.ndarray) -> np.ndarray:
+    """Outer contour of a grain, clockwise in the image: middles of the sides of its pixels, as x + iy."""
+    padded = np.pad(inside, 1)
+    ways: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    # Sides with the grain on their right.
+    for (dy, dx), start, end in (((-1, 0), (0, 0), (0, 1)), ((0, 1), (0, 1), (1, 1)),
+                                 ((1, 0), (1, 1), (1, 0)), ((0, -1), (1, 0), (0, 0))):
+        rows, columns = np.nonzero(padded & ~np.roll(padded, (-dy, -dx), (0, 1)))
+        for y, x in zip(rows.tolist(), columns.tolist()):
+            ways.setdefault((y + start[0], x + start[1]), []).append((y + end[0], x + end[1]))
+    longest: list[tuple[int, int]] = []
+    while ways:
+        first = at = next(iter(ways))
+        loop, came = [], (0, 0)
+        while True:
+            # Where two pixels touch by a corner, the contour stays on its own side.
+            options = ways[at]
+            right = (at[0] + came[1], at[1] - came[0])
+            following = options.pop(options.index(right) if right in options else 0)
+            if not options:
+                del ways[at]
+            loop.append(at)
+            came, at = (following[0] - at[0], following[1] - at[1]), following
+            if at == first:
+                break
+        longest = max(longest, loop, key=len)
+    corners = np.array([x + 1j * y for y, x in longest])
+    return 0.5 * (corners + np.roll(corners, -1))
+
+
+def _round_circle(points: np.ndarray) -> float:
+    """Radius of the smallest circle around some points."""
+    centre, step = points.mean(), 1.0
+    for k in range(400):  # Badoiu and Clarkson (2003): goes to the farthest point by smaller and smaller steps
+        step = 1 / (k + 2)
+        centre += step * (points[np.abs(points - centre).argmax()] - centre)
+    return float(np.abs(points - centre).max())
+
+
+def _rounded(inside: np.ndarray, smoothing: float) -> tuple[float, float]:
+    outline = _outline(inside)
+    rows, columns = np.nonzero(inside)
+    pixels = columns + 1.5 + 1j * (rows + 1.5)
+    pixels = pixels[:: max(1, len(pixels) // 1500)]
+    inner = max(float(np.abs(part[:, None] - outline).min(1).max()) for part in np.array_split(pixels, 8))
+    # Even steps along the contour, then a Gaussian that wipes the steps of the pixels.
+    lengths = np.abs(np.diff(outline, append=outline[:1]))
+    at = np.concatenate([[0], np.cumsum(lengths)])
+    count = 256
+    even = np.linspace(0, at[-1], count, endpoint=False)
+    contour = np.interp(even, at, np.append(outline, outline[0]))
+    waves = np.fft.fftfreq(count, 1 / count) * 2 * np.pi
+    width = smoothing * inner / (at[-1] / count) / count
+    spectrum = np.fft.fft(contour) * np.exp(-0.5 * (waves * width) ** 2)
+    first, second = np.fft.ifft(1j * waves * spectrum), np.fft.ifft(-(waves**2) * spectrum)
+    bend = (first.conj() * second).imag / np.abs(first) ** 3
+    # Corners: tops of the curvature that bend more than the inner circle.
+    top = (bend >= np.roll(bend, 1)) & (bend > np.roll(bend, -1)) & (bend * inner > 1)
+    round_ = float(np.minimum(1 / (bend[top] * inner), 1).mean()) if top.any() else 1.0
+    return round_, min((inner / _round_circle(outline)) ** 0.5, 1.0)
+
+
+def roundness(
+    section: ThinSection,
+    mineral: str | None = None,
+    *,
+    least_px: int = 50,
+    smoothing: float = 0.15,
+    particles: bool = True,
+) -> dict[str, Any]:
+    """Roundness and sphericity of the outlines of the grains, for sands and sandstones.
+
+    `roundness` follows Wadell (1932): mean radius of the corners over that of the largest circle inside, 1 without corners.
+    `sphericity` is the square root of the largest circle inside over the smallest around (Riley, 1941): 1 for a disc.
+    Grains that touch the edge, belong to the matrix, or whose disc of equal area is less than `least_px` pixels wide are
+    left out. Contours are first smoothed over `smoothing` times the inner circle, to wipe the steps of the pixels: a
+    perfect corner then counts for about as much and not for 0. Below 50 pixels, the steps of the pixels are taken for
+    corners: use smaller pixels, not a smaller `least_px`. Compare only results with the same values.
+
+    `all`, and `minerals` by name, hold the number of `grains` and the two measures (mean, d10, d50, d90). With `particles`,
+    a fragment of rock counts as one grain.
+    """
+    if least_px < 10 or not 0.03 <= smoothing <= 0.5:
+        raise RaylithError("least_px must be at least 10, and smoothing between 0.03 and 0.5")
+    table = section.grains(particles)
+    numbers = section.particle_map() if particles else section.grain_map()
+    kept = ~table["cut"] & ~table["matrix"] & (table["area_px"] >= np.pi / 4 * least_px**2)
+    if mineral is not None:
+        if mineral not in table["mineral"]:
+            raise RaylithError(f"no grain of '{mineral}' in this section")
+        kept &= table["mineral"] == mineral
+    rows = []
+    done = set()
+    for k in np.flatnonzero(kept):
+        number = int(table["grain"][k])
+        if number in done:  # partly replaced: one outline for its two minerals
+            continue
+        done.add(number)
+        left, top, right, bottom = (int(table[f"{side}_px"][k]) for side in ("left", "top", "right", "bottom"))
+        rows.append((str(table["mineral"][k]), *_rounded(numbers[top:bottom + 1, left:right + 1] == number, smoothing)))
+
+    def summary(chosen: list[tuple[str, float, float]]) -> dict[str, Any]:
+        return {"grains": len(chosen), "roundness": _quantiles(np.array([r[1] for r in chosen])),
+                "sphericity": _quantiles(np.array([r[2] for r in chosen]))}
+
+    return {"all": summary(rows),
+            "minerals": {name: summary([r for r in rows if r[0] == name]) for name in sorted({r[0] for r in rows})}}
+
+
 #: Those that a simulation and the command line can ask for by name.
 MEASURES: dict[str, Callable[..., dict[str, Any]]] = {
     "size_distribution": size_distribution, "pores": pores, "contacts": contacts, "point_count": point_count,
+    "junctions": junctions, "lattice": lattice, "misorientation": misorientation,
+    "cracks": cracks, "inside": inside, "roundness": roundness, "rock_name": rock_name,
 }
 
 

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, SQRT_2, TAU};
 
 use rayon::prelude::*;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::crystal::{Crystal, Direction};
@@ -15,7 +16,7 @@ use crate::math::{apply, cross, dot, from_columns, mul, normalize, rotation, Mat
 use crate::optics::Orientation;
 
 /// A direction of the rock.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Mark {
     /// Direction of stretching, in the foliation.
@@ -26,7 +27,7 @@ pub enum Mark {
     Side,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(
     untagged,
     expecting = "a direction of the rock is lineation, pole, side, or [x, y, z] along these three"
@@ -49,7 +50,7 @@ impl Along {
 }
 
 /// A direction of the crystal laid along one of the rock.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Laid {
     pub axis: Direction,
@@ -58,7 +59,7 @@ pub struct Laid {
 
 /// A family of crystals of one phase that are turned alike. Either an axis and its place, or a list of
 /// measured orientations.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Preferred {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -329,6 +330,11 @@ impl Laue {
 fn angle(a: &Mat3, b: &Mat3) -> f64 {
     let trace: f64 = (0..3).map(|k| dot(a[k], b[k])).sum();
     (0.5 * (trace - 1.0)).clamp(-1.0, 1.0).acos()
+}
+
+/// The same angle, the smallest among the settings that symmetry makes alike.
+pub(crate) fn least_angle(a: &Mat3, b: &Mat3, same: &[Mat3]) -> f64 {
+    same.iter().map(|s| angle(&mul(a, s), b)).fold(f64::MAX, f64::min)
 }
 
 /// How the axes of a mineral gather. Shares of Vollmer (1990): `point` + `girdle` + `random` = 1.

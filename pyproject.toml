@@ -15,8 +15,9 @@ dependencies = ["numpy>=1.26", "pillow>=10"]
 raylith = "raylith.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "pyyaml", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
+dev = ["pytest", "jsonschema", "mcp>=2", "pyyaml", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
 hdf5 = ["h5py>=3.10"]
+mcp = ["mcp>=2"]
 parquet = ["pyarrow>=15"]
 tiff = ["tifffile>=2023.1"]
 zarr = ["zarr>=3"]

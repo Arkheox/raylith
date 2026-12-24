@@ -259,6 +259,14 @@ class ThinSection:
         """Direction of the slow vibration of the crystals, 0 to 180 degrees from x towards y, (height,
         width) float32. NaN where there is none.
         """
+    def optic_axis_map(self) -> npt.NDArray[np.float32]:
+        """Optic axis (acute bisectrix if biaxial), (height, width, 2): direction of its lower end, 0 to 360, and dip, degrees."""
+    def misorientation_map(self) -> npt.NDArray[np.float32]:
+        """Angle between the crystals at the contacts of one mineral with itself, degrees; NaN elsewhere."""
+    def fracture_map(self) -> npt.NDArray[np.uint32]:
+        """Number of the crack of each pixel, from 1; 0 where there is none."""
+    def _fractures(self) -> tuple[npt.NDArray[np.uint32], list[float]]: ...
+    def _misorientations(self, mineral: str, most: int) -> tuple[list[list[float]], list[float]] | None: ...
     def structure_map(self) -> npt.NDArray[np.uint8]:
         """What the rock is made of, (height, width) uint8: 0 pores and bubbles, 1 grains, 2 matrix or
         cement, 3 cracks. The matrix is the mosaic of the recipes that say `matrix: true`; cracks are
@@ -390,3 +398,4 @@ def michel_levy(width: int, height: int, max_retardation_nm: float = 2200.0) -> 
 def _parse(text: str) -> Any: ...
 def _dump(data: Any) -> str: ...
 def _source(name: str) -> str | None: ...
+def _rock_schema() -> dict[str, Any]: ...

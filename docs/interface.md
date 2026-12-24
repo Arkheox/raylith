@@ -64,6 +64,9 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
 | `cleavage_map()`, `crack_map()`, `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
+| `optic_axis_map()` | direction of the lower end of the optic axis (acute bisectrix if biaxial), 0 to 360, and its dip |
+| `misorientation_map()` | on the contacts of a mineral with itself, angle between the two crystals |
+| `fracture_map()` | number of the crack of each pixel |
 | `minerals`, `pixel_um`, `thickness_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
@@ -123,9 +126,17 @@ dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.
 | Function | Gives |
 |---|---|
 | `size_distribution(section, mineral=None, real=False, correction="spheres", edges_um=None, per_decade=5, least_grains=2, particles=False)` | crystals of each size by volume, from the cuts (Saltykov) or from the real sizes, and the line of Marsh (1988) |
-| `pores(section, least_px=1)` | share, sizes, shapes, part that joins two sides of the image |
-| `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give |
+| `pores(section, least_px=10)` | share, sizes, shapes, part that joins two sides of the image |
+| `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give, with its error |
 | `point_count(section, points=300, of="mineral", pattern="grid", seed=0, deviations=2.0, trials=200)` | shares by point counting, the error usually quoted, and the real one |
+
+| `junctions(section, reach_um=None, least_points=6, particles=False)` | points where three grains meet, angles between their contacts |
+| `lattice(section, mineral=None)` | how crystals are turned, as in `stats()` |
+| `misorientation(section, mineral=None, step_deg=5, low_deg=15, most_pairs=100000)` | angles between neighbours of one mineral, against all pairs |
+| `cracks(section, near_um=None, least_um=0)` | cracks inside one grain, through several, along contacts; share of broken grains |
+| `inside(section, level=0.05)` | shares of each mineral that are twinned, altered, cleaved, cracked, replaced... |
+| `roundness(section, mineral=None, least_px=50, smoothing=0.15, particles=True)` | roundness (Wadell) and sphericity (Riley) of the outlines |
+| `rock_name(section, scheme="qapf", least_albite=0.05, least_share=0.25)` | name by QAPF, its volcanic form, or Folk |
 
 They give plain numbers and lists. In a simulation: `output: { measures: { point_count: { points: 500 }, pores: } }`, written
 in `manifest.jsonl`. On the command line: `--measure pores 'point_count={points: 500}'`, one JSON file each.
@@ -164,9 +175,19 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith check my_rock.yml` | checks a rock or simulation file without computing |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
 | `raylith run training.yml --out dataset` | a whole simulation; run again to continue after a stop |
+| `raylith schema rock`, `raylith schema simulation` | JSON Schema of the files, made from the engine, for editors and programs |
+| `raylith skill`, `raylith skill --to FOLDER` | guide for AI agents: printed, or installed |
+| `raylith mcp --folder DIR` | server for AI applications, see below |
 
 Options have the names of the Python arguments: `pixel_um` becomes `--pixel-um`. Errors go to stderr with exit code 2
 for a wrong input and 1 for a failure.
+
+### AI agents
+
+`raylith mcp` speaks the Model Context Protocol on standard input and output (`pip install "raylith[mcp]"`). Seven tools:
+`guide`, `library`, `check`, `render` (which shows the images), `measure`, `simulate`, `export_3d`. Options: `--folder`, the only place
+read and written; `--most-pixels`, `--seconds`, `--preview-px`. A long simulation is made in several calls. The skill and the tools say the
+same as this page, in fewer words; a test checks that no field and no measure is forgotten. Nothing in Raylith needs them.
 
 ## Files
 
@@ -276,8 +297,8 @@ output:
   format: folder           # or hdf5, zarr: everything in one file
   image: jpg               # or png, tif
   bits: 8                  # or 16, not with jpg
-  maps: [mineral, grain]   # also particle, pore, structure, boundary, outline, distance, purity, thickness,
-                           # birefringence, retardation, extinction, slow, orientation, composition, twin,
+  maps: [mineral, grain]   # also particle, pore, fracture, structure, boundary, outline, distance, purity, thickness,
+                           # birefringence, retardation, extinction, slow, optic_axis, orientation, misorientation, composition, twin,
                            # intergrowth, cleavage, crack, inclusion, alteration
   measures: {}             # see raylith.measure
   quality: 95              # of the jpg images
@@ -306,7 +327,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 399 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 400 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

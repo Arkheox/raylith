@@ -187,21 +187,36 @@ fn thin(mask: &mut [bool], width: usize) {
     }
 }
 
+/// Length in pixels of each patch, once thinned to lines, by its number from 1.
+pub(crate) fn lengths(patches: &[u32], width: usize) -> Vec<f64> {
+    let mut mask: Vec<bool> = patches.iter().map(|&n| n > 0).collect();
+    thin(&mut mask, width);
+    let mut out = vec![0.0; patches.iter().max().map_or(0, |&n| n as usize)];
+    steps(&mask, width, |at, step| out[patches[at] as usize - 1] += step);
+    out
+}
+
 /// Length in pixels of lines one pixel wide.
 fn length(mask: &[bool], width: usize) -> f64 {
+    let mut sum = 0.0;
+    steps(mask, width, |_, step| sum += step);
+    sum
+}
+
+/// Part of the length that each pixel of a line adds.
+fn steps(mask: &[bool], width: usize, mut add: impl FnMut(usize, f64)) {
     let on = |i: usize, j: usize| i < width && mask.get(j * width + i).copied().unwrap_or(false);
-    let (mut straight, mut slanted) = (0.0, 0.0);
     for at in (0..mask.len()).filter(|&k| mask[k]) {
         let (i, j) = (at % width, at / width);
         let (right, below) = (on(i + 1, j), on(i, j + 1));
-        straight += f64::from(u8::from(right) + u8::from(below));
+        let straight = f64::from(u8::from(right) + u8::from(below));
         // A corner is already joined by its sides.
         let left = i > 0 && on(i - 1, j);
-        slanted += f64::from(u8::from(on(i + 1, j + 1) && !right && !below));
+        let mut slanted = f64::from(u8::from(on(i + 1, j + 1) && !right && !below));
         slanted += f64::from(u8::from(i > 0 && on(i - 1, j + 1) && !left && !below));
+        // Steps of a digital line are longer than the line (Kulpa 1977).
+        add(at, 0.948 * straight + 1.343 * slanted);
     }
-    // Steps of a digital line are longer than the line (Kulpa 1977).
-    0.948 * straight + 1.343 * slanted
 }
 
 pub(crate) fn fractures(

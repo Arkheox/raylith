@@ -1,0 +1,73 @@
+# A rock recipe, field by field
+
+YAML or JSON. Only `name`, `mosaic` and `phases` are needed. Lengths are in micrometres, angles in degrees, shares from 0
+to 1. `raylith schema rock` prints the same as a JSON Schema; `raylith show granite` gives a complete example.
+
+```yaml
+name: my_rock
+mosaic: { size_um: 300, suture_um: 20 }
+phases:                      # from the first to crystallize to the last
+  - { mineral: garnet, fraction: 0.1, habit: crystal, size_um: 800 }
+  - { mineral: quartz, fraction: rest }
+```
+
+## The whole rock
+
+| Field | Meaning |
+|---|---|
+| `version` | 1 |
+| `name` | used for the files |
+| `mosaic` | interlocking grains that fill the space left by the others: `size_um`; `size_spread` 0 even to 1 very uneven (0.3); `suture_um` waviness of the contacts; `flattening` width over height (1); `matrix: true` if it is a matrix or a cement, for the measures only |
+| `foliation` | `tilt_deg` slope in the image; `lineation_deg` 0 in the image, 90 along the light; `fold: { wavelength_um, amplitude_um }` |
+| `damage` | each from 0 to 1: `weathering` brown stains and dust; `cracks` dark open cracks; `breaks` long straight breaks through several grains; `crushed_contacts` seams of powder between grains; `shear: { angle_deg, spacing_um, crushing }` crushed bands |
+| `phases` | list, see below |
+| `settings` | settings of the engine that differ: `raylith show settings` |
+| `minerals` | entries of the catalogue to change or add: `raylith show biotite`. The entry `usual` is what minerals are when they do not say |
+
+## A phase
+
+| Field | Meaning |
+|---|---|
+| `mineral` | a name of `raylith list minerals`, or `pore`, `air` (bubble), `glass` |
+| `rock` | instead of `mineral`: each grain is a piece of this rock, by name or written in place |
+| `fraction` | share of the volume; one phase may say `rest` |
+| `habit` | `mosaic` fills what is left (default), `crystal` its own faces, `anhedral` lobed, `rounded` worn, `angular` broken |
+| `size_um` | longest dimension of a usual grain. Ignored for `mosaic`, whose size is that of the mosaic |
+| `shape` | `size_spread` of the logarithm of the size (0.3; 0.1 well sorted, 0.6 badly); `stretch: [1, 1, 1]` along a*, b, c; `roughness_um`; `lobes` depth of the embayments of `anhedral`, over the size |
+| `composition` | `An25`, `Fo85`, `En70`, 0.25, or `{ mean, spread, zoning }`: from grain to grain, from core to rim. Only for solid solutions |
+| `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
+| `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
+| `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light |
+| `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` cuts the whole rock |
+| `lattice` | families of crystals turned alike, see below |
+
+Crystals of the catalogue have their own proportions; `stretch` changes them. Biotite and muscovite are sheets already.
+
+A strongly altered granite, for instance: `damage: { weathering: 1 }`, feldspars with `alteration: { clouding: 1, sericite: 0.6 }`,
+and biotite of 500 um mostly eaten by chlorite:
+
+```yaml
+- mineral: biotite
+  fraction: 0.1
+  habit: crystal
+  size_um: 500
+  alteration: { clouding: 0.4, replaced: { by: chlorite, edge_um: 120, cracks_um: 40, share: 1 } }
+```
+
+A sandstone with 20 % of pores: grains `rounded`, then `{ mineral: pore, fraction: 0.2 }` and the cement
+`{ mineral: calcite, fraction: rest }`: both fill the space between the grains.
+
+## Crystals that line up
+
+```yaml
+lattice:
+  - { axis: c, along: side, spread_deg: 20, share: 0.55 }                      # point maximum
+  - { axis: c, along: lineation, angle_deg: 90, share: 0.2 }                   # girdle
+  - { axis: a, along: lineation, share: 0.1, then: { axis: b, along: pole } }              # the whole crystal is set
+  - { euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5, share: 0.1 }            # measured by EBSD
+```
+
+- `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or `{ from_c_to_a_deg: 30 }`, `{ from_c_to_b_deg: 30 }`,
+  `{ from_a_to_b_deg: 30 }`.
+- `along`: `lineation`, `pole` (across the foliation), `side` (in the foliation, across the lineation), or `[x, y, z]`.
+- `spread_deg`: scatter (15). Crystals that no `share` takes are turned at random, or by `alignment`.

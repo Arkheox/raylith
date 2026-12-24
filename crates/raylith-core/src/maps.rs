@@ -5,7 +5,8 @@
 
 use rayon::prelude::*;
 
-use crate::math::{mul, rotation, Mat3};
+use crate::lattice::least_angle;
+use crate::math::{apply, mul, rotation, Mat3};
 use crate::optics::{Orientation, Transparent};
 use crate::recipe::Habit;
 use crate::rock::{LAMELLA, RIM, WORM};
@@ -13,6 +14,9 @@ use crate::section::{Inside, Layer, ThinSection, NOT_A_GRAIN};
 
 /// Below this, a crystal section is dark at every angle.
 const NO_BIREFRINGENCE: f32 = 1e-7;
+
+/// Yellow light of sodium, for which optical constants are given.
+const SODIUM_NM: f64 = 589.3;
 
 /// Codes of [`ThinSection::structure_map`].
 pub const PORES: u8 = 0;
@@ -225,6 +229,88 @@ impl ThinSection {
             let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
             euler_deg(&mul(&bend, &grain.lattice(l.twin, &materials[grain.material].crystal)))
         })
+    }
+
+    /// Where the optic axis of a uniaxial crystal points, or the acute bisectrix of a biaxial one: direction of
+    /// the end that goes down, 0 to 360 degrees from x towards y, and dip under the plane of the slide, 0 to
+    /// 90. NaN in resin, glass, opaque and isotropic crystals.
+    pub fn optic_axis_map(&self) -> Vec<[f32; 2]> {
+        self.per_pixel(|main, _| {
+            let Some(l) = main.filter(|l| !self.is_opaque(l)) else { return [f32::NAN; 2] };
+            let material = &self.block.materials[usize::from(l.material)];
+            let grain = &self.block.grains[l.grain as usize];
+            let composition =
+                grain.mean.filter(|_| usize::from(l.material) == grain.material).map(|mean| {
+                    if l.composition.is_nan() {
+                        mean
+                    } else {
+                        f64::from(l.composition)
+                    }
+                });
+            let optics = match composition {
+                Some(_) => material.catalog.transparent(material.name(), composition).ok(),
+                None => material.optics,
+            };
+            let Some(optics) = optics else { return [f32::NAN; 2] };
+            // The axes from the slowest light to the fastest; for some minerals Z is not the slow one.
+            let square = optics.principal_indices(SODIUM_NM).map(|n| n.powi(-2));
+            let mut order = [0, 1, 2];
+            order.sort_by(|&a, &b| square[a].total_cmp(&square[b]));
+            let [slow, middle, fast] = order.map(|k| square[k]);
+            if !material.is_crystal() || fast - slow < 1e-9 {
+                return [f32::NAN; 2];
+            }
+            // The acute bisectrix is on the side of the larger step.
+            let k = order[if middle - slow >= fast - middle { 0 } else { 2 }];
+            let axes = material.crystal.optical_axes(composition);
+            let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+            let own = &self.block.materials[grain.material].crystal;
+            let turned = mul(&bend, &grain.lattice(l.twin, own));
+            let v = apply(&turned, [axes[0][k], axes[1][k], axes[2][k]]);
+            let down = if v[2] > 0.0 { v.map(|c| -c) } else { v };
+            let dip = (-down[2]).clamp(0.0, 1.0).asin().to_degrees();
+            [down[1].atan2(down[0]).to_degrees().rem_euclid(360.0) as f32, dip as f32]
+        })
+    }
+
+    /// Angle between the crystals on both sides of each contact between two grains of one mineral, the smallest
+    /// that symmetry allows, on the pixels of [`Self::boundary_map`]; NaN elsewhere. Twins are left aside.
+    pub fn misorientation_map(&self) -> Vec<f32> {
+        let materials = &self.block.materials;
+        let seen: Vec<Option<(u32, usize, Mat3)>> = self.per_pixel(|main, _| {
+            let l = main?;
+            let (grain, material) = (&self.block.grains[l.grain as usize], usize::from(l.material));
+            let own = material == grain.material;
+            let crystal = &materials[grain.material].crystal;
+            let turn = if own { grain.rotation } else { grain.lattice(l.twin, crystal) };
+            let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+            materials[material].is_crystal().then(|| (l.grain, material, mul(&bend, &turn)))
+        });
+        let turns: Vec<Vec<Mat3>> = materials.iter().map(|m| m.crystal.laue.turns()).collect();
+        let width = self.options.width_px;
+        (0..seen.len())
+            .into_par_iter()
+            .with_min_len(1024)
+            .map(|at| {
+                let Some((grain, material, own)) = &seen[at] else { return f32::NAN };
+                let around = [
+                    (at % width > 0).then(|| at - 1),
+                    (at % width + 1 < width).then_some(at + 1),
+                    at.checked_sub(width),
+                    Some(at + width),
+                ];
+                around
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|n| seen.get(n)?.as_ref())
+                    .find(|(g, m, _)| {
+                        g != grain && materials[*m].name() == materials[*material].name()
+                    })
+                    .map_or(f32::NAN, |(_, _, other)| {
+                        least_angle(own, other, &turns[*material]).to_degrees() as f32
+                    })
+            })
+            .collect()
     }
 
     /// Optics, optical axes and thickness of the crystal seen at a pixel; None when it is opaque or a

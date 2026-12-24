@@ -13,6 +13,7 @@ from ._raylith import (
     set_threads,
     settings,
 )
+from .schema import schema
 from .simulation import Sample, Simulation
 from .solid import save_solid
 
@@ -30,6 +31,7 @@ __all__ = [
     "minerals",
     "rocks",
     "save_solid",
+    "schema",
     "set_threads",
     "settings",
 ]

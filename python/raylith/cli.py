@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,7 +21,9 @@ from ._raylith import (
 )
 from . import measure
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
+from .schema import schema
 from .simulation import MAPS, Simulation
+from .skill import SKILL, skill_text
 from .solid import save_solid
 
 
@@ -33,6 +36,8 @@ def _change(text: str) -> dict:
     path, found, value = text.partition("=")
     if not found:
         raise RaylithError(f"--set needs NAME=VALUE, got '{text}'")
+    if path.partition("[")[0].partition(".")[0] == "phases":
+        raise RaylithError("--set cannot change phases: write the recipe with `raylith show ROCK > my_rock.yml` and edit it")
     change = _parse(value)
     for name in reversed(path.split(".")):
         change = {name: change}
@@ -64,6 +69,9 @@ def _check(a: argparse.Namespace) -> None:
 
 
 def _render(a: argparse.Namespace) -> None:
+    # Told before anything is computed.
+    measures = [(name, measure.check(name, _parse(options) if options else {}, "--measure"))
+                for name, _, options in (asked.partition("=") for asked in a.measure)]
     rock = _rock(a.rock)
     for change in a.set:
         rock = rock.replace(**_change(change))
@@ -94,7 +102,11 @@ def _render(a: argparse.Namespace) -> None:
         if name in NUMBERED:
             values = ranks(values)
         elif name == "mineral":
-            print("mineral:", ", ".join(f"{k} {m}" for k, m in enumerate(section.minerals)))
+            codes_path = out / f"{rock.name}_labels.json"
+            codes = {m: k for k, m in enumerate(section.minerals)}
+            codes_path.write_text(json.dumps(codes, indent=1) + "\n", encoding="utf-8")
+            print("mineral:", ", ".join(f"{k} {m}" for m, k in codes.items()))
+            print(codes_path)
         save_map(path, name, values)
         print(path)
     if a.stats:
@@ -104,10 +116,9 @@ def _render(a: argparse.Namespace) -> None:
         save_table(path, table)
         print(path)
         _print_stats(section.stats())
-    for asked in a.measure:
-        name, _, options = asked.partition("=")
+    for name, options in measures:
         path = out / f"{rock.name}_{name}.json"
-        path.write_text(json.dumps(measure.run(section, name, _parse(options) if options else {}), indent=1) + "\n",
+        path.write_text(json.dumps(measure.run(section, name, options), indent=1) + "\n",
                         encoding="utf-8")
         print(path)
     for kind in () if a.solid is None else a.solid or ("html",):
@@ -127,11 +138,34 @@ def _print_stats(stats: dict) -> None:
     if whole["diameter_um"]:
         print(f"sorting {whole['diameter_um']['sorting']:.2f} phi")
     if whole["fabric"]:
-        print(f"main direction {whole['fabric']['direction_deg']:.0f} degrees, "
+        print(f"shape of the grains: main direction {whole['fabric']['direction_deg']:.0f} degrees, "
               f"strength {whole['fabric']['strength']:.2f} (0 to 1)")
+    turned = ", ".join(f"{name} {s['lattice']['j_index']:.1f}" for name, s in stats["minerals"].items()
+                       if s["lattice"] and s["lattice"]["j_index"] is not None and s["lattice"]["grains"] >= 10)
+    if turned:
+        print(f"crystals turned alike (J index, 1 at random): {turned}")
     if stats["neighbors"] is not None:
         print(f"{stats['neighbors']:.1f} neighbours per grain")
     print(f"contacts {stats['contacts_mm_per_mm2']:.1f} mm per mm2")
+
+
+def _schema(a: argparse.Namespace) -> None:
+    print(json.dumps(schema(a.kind), indent=1))
+
+
+def _skill(a: argparse.Namespace) -> None:
+    if a.to is None:
+        print(skill_text("raylith"), end="")
+        return
+    place = Path(a.to) / SKILL.name
+    shutil.copytree(SKILL, place, dirs_exist_ok=True)
+    print(place)
+
+
+def _mcp(a: argparse.Namespace) -> None:
+    from .mcp import serve
+
+    serve(a.folder, most_pixels=a.most_pixels, seconds=a.seconds, preview_px=a.preview_px)
 
 
 def _run(a: argparse.Namespace) -> None:
@@ -200,6 +234,18 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("file")
     c.add_argument("--out", required=True, help="folder of the results")
     c.add_argument("--count", type=int, help="number of samples, instead of the one in the file")
+
+    c = command("schema", _schema, "Prints the JSON Schema of a kind of file, for editors and programs.")
+    c.add_argument("kind", choices=("rock", "simulation"))
+
+    c = command("skill", _skill, "Prints the guide for AI agents, or installs it.")
+    c.add_argument("--to", metavar="FOLDER", help="folder of the skills of the agent, such as ~/.claude/skills")
+
+    c = command("mcp", _mcp, "Lets an AI application use Raylith, by the Model Context Protocol (standard input and output).")
+    c.add_argument("--folder", default="raylith", help="the only place where files are read and written")
+    c.add_argument("--most-pixels", type=int, default=4_000_000, help="largest section, before supersampling")
+    c.add_argument("--seconds", type=float, default=45, help="longest time spent on a simulation by one call")
+    c.add_argument("--preview-px", type=int, default=900, help="longest side of the images shown to the agent")
     return parser
 
 
