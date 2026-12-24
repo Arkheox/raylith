@@ -1,6 +1,6 @@
-"""First images of Raylith: Michel-Levy chart and single crystals on a rotating stage.
+"""Michel-Levy chart and single crystals on a rotating stage.
 
-Usage: python examples/phase1.py [output_dir]
+Usage: python examples/single_crystal.py [output_dir]
 """
 import sys
 from pathlib import Path

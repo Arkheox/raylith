@@ -1,0 +1,9 @@
+# Fine-grained lava with olivine and zoned plagioclase phenocrysts.
+name: basalt
+matrix: { size_um: 45, size_spread: 0.5, suture_um: 3 }
+phases:
+  - { mineral: olivine, fraction: 0.06, habit: crystal, size_um: 520, size_spread: 0.4, roughness_um: 12, composition: 0.82, zoning: 0.12 }
+  - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 700, size_spread: 0.4, stretch: [1.6, 0.8, 1.0], roughness_um: 4, composition: 0.68, zoning: 0.2 }
+  - { mineral: magnetite, fraction: 0.05, habit: crystal, size_um: 26, size_spread: 0.4 }
+  - { mineral: plagioclase, fraction: 0.44, habit: crystal, size_um: 150, size_spread: 0.4, stretch: [2.6, 0.6, 0.8], roughness_um: 1, composition: 0.55, composition_spread: 0.04, alignment: 0.35 }
+  - { mineral: augite, fraction: 0.35 }

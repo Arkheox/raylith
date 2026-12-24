@@ -1,13 +1,22 @@
 //! Python module `raylith`.
 
+use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use raylith_core::color::Illuminant;
-use raylith_core::{Analyzer, Catalog, CatalogError, Microscope, Orientation, Section};
+use raylith_core::rock::RECIPES;
+use raylith_core::{
+    Analyzer, Camera, Catalog, CatalogError, CutOptions, Microscope, Mode, Orientation, Rock,
+    RockError, Section, ThinSection, View,
+};
 use rayon::prelude::*;
 
 fn invalid(e: CatalogError) -> PyErr {
+    PyValueError::new_err(e.to_string())
+}
+
+fn invalid_rock(e: RockError) -> PyErr {
     PyValueError::new_err(e.to_string())
 }
 
@@ -98,6 +107,158 @@ impl PyCatalog {
     }
 }
 
+/// A rock recipe: minerals, proportions, sizes and textures.
+#[pyclass(name = "Rock", frozen)]
+struct PyRock(Rock);
+
+#[pymethods]
+impl PyRock {
+    /// One of the recipes shipped with Raylith, see `raylith.rocks()`.
+    #[new]
+    fn new(name: &str) -> PyResult<Self> {
+        Rock::builtin(name).map(Self).map_err(invalid_rock)
+    }
+
+    #[staticmethod]
+    fn from_yaml(text: &str) -> PyResult<Self> {
+        Rock::from_yaml(text).map(Self).map_err(invalid_rock)
+    }
+
+    #[getter]
+    fn name(&self) -> &str {
+        &self.0.name
+    }
+
+    /// Builds the grains and cuts a thin section.
+    #[pyo3(signature = (width=1000, height=1000, *, pixel_um=2.0, seed=0, thickness_um=30.0,
+                        supersample=2, catalog=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn cut(
+        &self,
+        py: Python<'_>,
+        width: usize,
+        height: usize,
+        pixel_um: f64,
+        seed: u64,
+        thickness_um: f64,
+        supersample: usize,
+        catalog: Option<&PyCatalog>,
+    ) -> PyResult<PyThinSection> {
+        let builtin;
+        let catalog = match catalog {
+            Some(c) => &c.0,
+            None => {
+                builtin = Catalog::builtin();
+                &builtin
+            }
+        };
+        let options = CutOptions {
+            width_px: width,
+            height_px: height,
+            pixel_um,
+            thickness_um,
+            supersample,
+            seed,
+        };
+        py.detach(|| ThinSection::cut(&self.0, catalog, options))
+            .map(PyThinSection)
+            .map_err(invalid_rock)
+    }
+}
+
+/// A thin section on the stage of the microscope.
+#[pyclass(name = "ThinSection", frozen)]
+struct PyThinSection(ThinSection);
+
+#[pymethods]
+impl PyThinSection {
+    /// Image as a (height, width, 3) uint8 array. The image stays fixed while the polarizers turn,
+    /// so that views at several stage angles overlap exactly.
+    ///
+    /// mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
+    /// camera=False gives the ideal optical image.
+    #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, exposure=None, plate_nm=None,
+                        analyzer_offset_deg=0.0, defocus_um=5.5, camera=true, blur_um=0.7,
+                        noise=0.006, vignetting=0.12, camera_seed=0))]
+    #[allow(clippy::too_many_arguments)]
+    fn image<'py>(
+        &self,
+        py: Python<'py>,
+        mode: &str,
+        stage_deg: f64,
+        exposure: Option<f64>,
+        plate_nm: Option<f64>,
+        analyzer_offset_deg: f64,
+        defocus_um: f64,
+        camera: bool,
+        blur_um: f64,
+        noise: f64,
+        vignetting: f64,
+        camera_seed: u64,
+    ) -> PyResult<Bound<'py, PyArray3<u8>>> {
+        let mode = match mode {
+            "ppl" => Mode::Ppl,
+            "xpl" => Mode::Xpl,
+            "rl" => Mode::Rl,
+            _ => return Err(PyValueError::new_err("mode must be 'ppl', 'xpl' or 'rl'")),
+        };
+        if [blur_um, noise, exposure.unwrap_or(1.0)].iter().any(|v| !(*v >= 0.0 && v.is_finite())) {
+            return Err(PyValueError::new_err("blur, noise and exposure must be zero or more"));
+        }
+        let camera = camera.then_some(Camera {
+            blur_um,
+            noise,
+            vignetting,
+            seed: camera_seed,
+            ..Camera::default()
+        });
+        let view =
+            View { mode, stage_deg, analyzer_offset_deg, plate_nm, exposure, defocus_um, camera };
+        let bytes = py.detach(|| self.0.image(&view));
+        let o = self.0.options;
+        PyArray1::from_vec(py, bytes).reshape([o.height_px, o.width_px, 3])
+    }
+
+    /// Exact grain number of each pixel, (height, width) uint32.
+    fn grain_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
+        let map = py.detach(|| self.0.grain_map());
+        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+    }
+
+    /// Index in `minerals` of each pixel, (height, width) uint8.
+    fn mineral_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
+        let names = self.minerals();
+        let index: Vec<u8> = self
+            .0
+            .block
+            .materials
+            .iter()
+            .map(|m| names.iter().position(|n| *n == m.phase.mineral).unwrap_or(0) as u8)
+            .collect();
+        let map: Vec<u8> =
+            py.detach(|| self.0.mineral_map().iter().map(|&m| index[m as usize]).collect());
+        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+    }
+
+    /// Mineral names, in the order of the recipe and without repetition.
+    #[getter]
+    fn minerals(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for m in &self.0.block.materials {
+            if !names.contains(&m.phase.mineral) {
+                names.push(m.phase.mineral.clone());
+            }
+        }
+        names
+    }
+}
+
+/// Names of the rock recipes shipped with Raylith.
+#[pyfunction]
+fn rocks() -> Vec<&'static str> {
+    RECIPES.iter().map(|r| r.0).collect()
+}
+
 /// Michel-Levy chart as RGB bytes, row by row: retardation grows to the right.
 #[pyfunction]
 #[pyo3(signature = (width, height, max_retardation_nm=2200.0))]
@@ -124,5 +285,8 @@ fn michel_levy(
 fn raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_class::<PyCatalog>()?;
+    m.add_class::<PyRock>()?;
+    m.add_class::<PyThinSection>()?;
+    m.add_function(wrap_pyfunction!(rocks, m)?)?;
     m.add_function(wrap_pyfunction!(michel_levy, m)?)
 }

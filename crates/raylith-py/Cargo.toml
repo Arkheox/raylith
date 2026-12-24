@@ -13,6 +13,7 @@ name = "raylith"
 crate-type = ["cdylib"]
 
 [dependencies]
+numpy = "0.30"
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 raylith-core = { path = "../raylith-core" }
 rayon = "1.12"

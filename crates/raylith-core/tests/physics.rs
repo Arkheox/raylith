@@ -1,7 +1,7 @@
 //! Acceptance tests of phase 1: each compares the engine with a known law of optics.
 
 use raylith_core::color::Illuminant;
-use raylith_core::optics::beta_from_2v;
+use raylith_core::optics::{band_mix, beta_from_2v, Dispersion, Transparent};
 use raylith_core::{Analyzer, Catalog, Microscope, Orientation, Section};
 
 const CROSSED: Analyzer = Analyzer::Crossed { offset_deg: 0.0 };
@@ -112,14 +112,15 @@ fn michel_levy_sequence() {
 
 #[test]
 fn lambda_plate_turns_an_empty_field_red_and_open_field_is_white() {
-    let garnet = Catalog::builtin().transparent("garnet", None).unwrap();
+    let glass =
+        Transparent { indices: [Dispersion::Constant(1.52); 3], absorption_per_mm: [[0.0; 3]; 3] };
     let any = Orientation::from_euler_deg(0.0, 0.0, 0.0);
     let plate = Microscope::new(CROSSED, Some(530.0), Illuminant::D65);
-    let seen = plate.colors(&garnet, &any, 30.0, &[0.0])[0];
+    let seen = plate.colors(&glass, &any, 30.0, &[0.0])[0];
     for (a, b) in seen.iter().zip(plate.interference_color(530.0)) {
         close(*a, b, 1e-9);
     }
-    for v in microscope(Analyzer::Out).colors(&garnet, &any, 30.0, &[0.0])[0] {
+    for v in microscope(Analyzer::Out).colors(&glass, &any, 30.0, &[0.0])[0] {
         close(v, 1.0, 1e-9);
     }
 }
@@ -131,8 +132,11 @@ fn absorption_follows_beer_lambert() {
     let section = Section::new(&biotite, &Orientation::from_euler_deg(0.0, 90.0, 0.0), 589.3);
     let to_x = -section.slow_angle.to_degrees();
     let scope = microscope(Analyzer::Out);
-    close(scope.intensity(&section, 30.0, to_x, 589.3), (-55.0f64 * 0.03).exp(), 1e-9);
-    close(scope.intensity(&section, 30.0, to_x + 90.0, 589.3), (-8.0f64 * 0.03).exp(), 1e-9);
+    // The slow wave vibrates along Z, the fast one along X.
+    let [x, _, z] = biotite.absorption_per_mm.map(|mu| (-band_mix(mu, 589.3) * 0.03).exp());
+    close(scope.intensity(&section, 30.0, to_x, 589.3), z, 1e-9);
+    close(scope.intensity(&section, 30.0, to_x + 90.0, 589.3), x, 1e-9);
+    assert!(x > 4.0 * z, "biotite is strongly pleochroic");
 }
 
 #[test]

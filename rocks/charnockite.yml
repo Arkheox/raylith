@@ -1,0 +1,10 @@
+# Orthopyroxene granite of the deep crust.
+name: charnockite
+matrix: { size_um: 900, size_spread: 0.8, suture_um: 75 }
+phases:
+  - { mineral: apatite, fraction: 0.002, habit: crystal, size_um: 100 }
+  - { mineral: magnetite, fraction: 0.02, habit: crystal, size_um: 260, size_spread: 0.5, roughness_um: 24 }
+  - { mineral: orthopyroxene, fraction: 0.14, habit: crystal, size_um: 1100, size_spread: 0.4, roughness_um: 60, composition: 0.7, fractures: 0.9 }
+  - { mineral: plagioclase, fraction: 0.28, habit: crystal, size_um: 1400, size_spread: 0.4, roughness_um: 60, composition: 0.35, composition_spread: 0.02 }
+  - { mineral: quartz, fraction: 0.30, undulose_deg: 9 }
+  - { mineral: orthoclase, fraction: 0.258, alteration: 0.15 }

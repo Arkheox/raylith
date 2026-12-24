@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
+use crate::color::{decode_srgb, encode_srgb, wavelengths, Colorimeter, Illuminant};
 use crate::optics::{beta_from_2v, Dispersion, Transparent};
 
 const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
@@ -71,13 +71,13 @@ fn full_range() -> [f64; 2] {
 }
 
 #[derive(Debug, Deserialize)]
-struct Absorption {
+struct PerAxis<T> {
     #[serde(rename = "X")]
-    x: f64,
+    x: T,
     #[serde(rename = "Y")]
-    y: f64,
+    y: T,
     #[serde(rename = "Z")]
-    z: f64,
+    z: T,
 }
 
 #[derive(Debug, Deserialize)]
@@ -100,13 +100,20 @@ struct Entry {
     two_v_z: Option<f64>,
     dispersion: Option<Ghosh>,
     solid_solution: Option<SolidSolution>,
-    absorption_per_mm: Option<Absorption>,
+    absorption_per_mm: Option<PerAxis<f64>>,
+    thin_section_color: Option<PerAxis<[f64; 3]>>,
     reflectance: Option<Reflectance>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Catalog {
     minerals: BTreeMap<String, Entry>,
+}
+
+/// Blue, green and red absorption per mm giving an sRGB colour through 30 um.
+fn absorption_from_color(srgb: [f64; 3]) -> [f64; 3] {
+    let mu = srgb.map(|v| -decode_srgb(v.max(1e-3)).ln() / 0.03);
+    [mu[2], mu[1], mu[0]]
 }
 
 /// Piecewise-linear interpolation, extended in a straight line past both ends.
@@ -131,6 +138,16 @@ impl Catalog {
             entry.check(name)?;
         }
         Ok(catalog)
+    }
+
+    /// Whether the mineral transmits light in a thin section.
+    pub fn is_transparent(&self, name: &str) -> Result<bool, CatalogError> {
+        Ok(!matches!(self.entry(name)?.optical_class, OpticalClass::Opaque))
+    }
+
+    /// Default composition and allowed range of a solid solution.
+    pub fn composition_range(&self, name: &str) -> Result<Option<(f64, [f64; 2])>, CatalogError> {
+        Ok(self.entry(name)?.solid_solution.as_ref().map(|s| (s.default, s.range)))
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
@@ -178,19 +195,25 @@ impl Catalog {
                 [c(alpha), c(beta_from_2v(alpha, gamma, two_v)), c(gamma)]
             }
         };
-        let absorption_per_mm =
-            entry.absorption_per_mm.as_ref().map_or([0.0; 3], |a| [a.x, a.y, a.z]);
+        let absorption_per_mm = match (&entry.thin_section_color, &entry.absorption_per_mm) {
+            (Some(c), _) => [c.x, c.y, c.z].map(absorption_from_color),
+            (None, Some(a)) => [a.x, a.y, a.z].map(|mu| [mu; 3]),
+            (None, None) => [[0.0; 3]; 3],
+        };
         Ok(Transparent { indices, absorption_per_mm })
     }
 
     /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
-    /// A perfect mirror is white. Reflectance is held constant outside the measured range.
+    /// A perfect mirror is white.
     pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
-        let data = self
-            .entry(name)?
-            .reflectance
-            .as_ref()
-            .ok_or_else(|| CatalogError::NoReflectance(name.into()))?;
+        self.reflected_linear(name)?
+            .map(encode_srgb)
+            .ok_or_else(|| CatalogError::NoReflectance(name.into()))
+    }
+
+    /// Linear RGB reflectance, if measured. Held constant outside the measured range.
+    pub fn reflected_linear(&self, name: &str) -> Result<Option<[f64; 3]>, CatalogError> {
+        let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
         let curves: Vec<&Vec<f64>> = [&data.r, &data.r1, &data.r2].into_iter().flatten().collect();
         let points: Vec<(f64, f64)> = data
             .wavelength_nm
@@ -202,7 +225,7 @@ impl Catalog {
             .collect();
         let (first, last) = (points[0].0, points[points.len() - 1].0);
         let spectrum = wavelengths().map(|l| interpolate(&points, l.clamp(first, last)));
-        Ok(encode_srgb(Colorimeter::new(Illuminant::D65).linear_rgb(spectrum)))
+        Ok(Some(Colorimeter::new(Illuminant::D65).linear_rgb(spectrum)))
     }
 }
 

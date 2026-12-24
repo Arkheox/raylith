@@ -48,3 +48,47 @@ def test_errors_are_python_errors():
     ):
         with pytest.raises(ValueError):
             call()
+
+
+RECIPE = """
+name: test
+matrix: { size_um: 150, suture_um: 5 }
+phases:
+  - { mineral: garnet, fraction: 0.2, habit: crystal, size_um: 200 }
+  - { mineral: quartz, fraction: 0.8 }
+"""
+
+
+def test_section_images_and_masks_line_up():
+    section = raylith.Rock.from_yaml(RECIPE).cut(200, 120, pixel_um=5, seed=1)
+    image = section.image("xpl", 45)
+    minerals, grains = section.mineral_map(), section.grain_map()
+    assert image.shape == (120, 200, 3) and image.dtype == np.uint8
+    assert minerals.shape == grains.shape == (120, 200)
+    assert section.minerals == ["garnet", "quartz"]
+    garnet = minerals == 0
+    assert 0.1 < garnet.mean() < 0.3
+    # Garnet is dark between crossed polars; most of the quartz is not.
+    assert image[garnet].mean() < 0.4 * image[~garnet].mean()
+    # A grain is made of a single mineral.
+    for g in np.unique(grains):
+        assert len(np.unique(minerals[grains == g])) == 1
+
+
+def test_every_shipped_rock_can_be_cut():
+    for name in raylith.rocks():
+        section = raylith.Rock(name).cut(40, 40, pixel_um=20, seed=0, supersample=1)
+        for mode in ("ppl", "xpl", "rl"):
+            assert section.image(mode).std() > 0, (name, mode)
+
+
+def test_rock_errors_are_python_errors():
+    for call in (
+        lambda: raylith.Rock("cheese"),
+        lambda: raylith.Rock.from_yaml("name: x"),
+        lambda: raylith.Rock("granite").cut(0, 10),
+        lambda: raylith.Rock("granite").cut(10, 10, pixel_um=-1),
+        lambda: raylith.Rock("granite").cut(10, 10).image("uv"),
+    ):
+        with pytest.raises(ValueError):
+            call()

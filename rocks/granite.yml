@@ -1,0 +1,10 @@
+name: granite
+matrix: { size_um: 850, size_spread: 0.7, suture_um: 45 }
+phases:
+  - { mineral: zircon, fraction: 0.0008, habit: crystal, size_um: 65 }
+  - { mineral: apatite, fraction: 0.002, habit: crystal, size_um: 90 }
+  - { mineral: magnetite, fraction: 0.006, habit: crystal, size_um: 120, size_spread: 0.5, roughness_um: 6 }
+  - { mineral: biotite, fraction: 0.07, habit: crystal, size_um: 650, size_spread: 0.5, roughness_um: 14 }
+  - { mineral: plagioclase, fraction: 0.29, habit: crystal, size_um: 1250, size_spread: 0.4, roughness_um: 45, composition: 0.22, composition_spread: 0.03, zoning: 0.12, alteration: 0.22 }
+  - { mineral: quartz, fraction: 0.32, undulose_deg: 7 }
+  - { mineral: microcline, fraction: 0.3112, alteration: 0.3 }

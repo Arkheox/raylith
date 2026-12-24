@@ -5,9 +5,18 @@
 pub mod catalog;
 pub mod cie;
 pub mod color;
+pub mod crystal;
+pub mod math;
 pub mod microscope;
 pub mod optics;
+pub mod render;
+pub mod rock;
+pub mod section;
 
 pub use catalog::{Catalog, CatalogError};
 pub use microscope::{Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};
+
+pub use render::{Camera, Mode, View};
+pub use rock::{Rock, RockError};
+pub use section::{CutOptions, ThinSection};

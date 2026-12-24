@@ -131,6 +131,9 @@ minerals:
     pleochroism: { X: "gray-yellow to orange-brown", Y: "dark brown, green or red-brown", Z: "same as Y", absorption: "Y ~ Z >> X", source: hom }
     # Estimate only: scalar coefficients of the specification, per mm. Not a measurement.
     absorption_per_mm: { X: 8.0, Y: 42.0, Z: 55.0, source: spec, quality: estimate }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.93, 0.83, 0.58], Y: [0.47, 0.27, 0.12], Z: [0.42, 0.23, 0.1], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   muscovite:
     category: essential
@@ -162,6 +165,9 @@ minerals:
     cleavage_angle: 87
     twinning: ["(100)", "(001)"]
     pleochroism: { X: "pale green to pale brown", Y: "pale brown, yellow-green, violet", Z: "pale green to violet", absorption: "weak, Y > Z > X", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.9, 0.92, 0.86], Y: [0.91, 0.9, 0.82], Z: [0.89, 0.92, 0.85], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   epidote:
     category: metamorphic
@@ -178,6 +184,9 @@ minerals:
       - { plane: [0, 0, 1], quality: perfect }
       - { plane: [1, 0, 0], quality: imperfect }
     pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.97, 0.97, 0.88], Y: [0.93, 0.95, 0.68], Z: [0.88, 0.94, 0.72], quality: estimate }
     todo: [extinction_angle, spectral_absorption, spectral_dispersion]
   zircon:
     category: accessory
@@ -188,6 +197,9 @@ minerals:
     indices_source: { omega: spec, epsilon: spec }
     reported: { omega: [1.925, 1.961], epsilon: [1.98, 2.015] }
     pleochroism: { note: "very weak", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.95, 0.93, 0.89], Y: [0.95, 0.93, 0.89], Z: [0.95, 0.93, 0.89], quality: estimate }
     todo: [spectral_dispersion]
   tourmaline:
     category: accessory
@@ -199,6 +211,9 @@ minerals:
     reported: { omega: [1.66, 1.671], epsilon: [1.635, 1.65] }
     variety: schorl
     pleochroism: { O: "yellow-brown", E: "pale yellow, pale brown", absorption: "O > E, very strong", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.45, 0.38, 0.18], Y: [0.45, 0.38, 0.18], Z: [0.93, 0.89, 0.72], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   orthoclase:
     category: essential
@@ -250,6 +265,9 @@ minerals:
     cleavage_angle: 56
     twinning: ["(100)"]
     pleochroism: { X: "pale yellow", Y: "bluish green", Z: "dark green", absorption: "Z > Y > X", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.9, 0.9, 0.66], Y: [0.52, 0.66, 0.42], Z: [0.36, 0.52, 0.36], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   orthopyroxene:
     category: essential
@@ -285,6 +303,9 @@ minerals:
           reported: { alpha: [1.649, 1.667], beta: [1.653, 1.671], gamma: [1.657, 1.68], two_v_z: [55, 90] }
       unresolved:
         ferrosilite: { alpha: [1.755, 1.768], beta: [1.763, 1.77], gamma: [1.772, 1.788], two_v: [55, 90], printed_sign: "-", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.96, 0.89, 0.85], Y: [0.95, 0.93, 0.85], Z: [0.89, 0.94, 0.87], quality: estimate }
     todo: [fe_rich_side, spectral_absorption, spectral_dispersion]
   garnet:
     category: metamorphic
@@ -293,6 +314,9 @@ minerals:
     optical_class: isotropic
     n: 1.830
     n_source: hom
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.95, 0.84, 0.82], Y: [0.95, 0.84, 0.82], Z: [0.95, 0.84, 0.82], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   kyanite:
     category: metamorphic
@@ -343,6 +367,9 @@ minerals:
       - { plane: [1, 0, 0], quality: poor }
     # The Handbook allows both signs. The common negative one is kept, which moves beta.
     pleochroism: { note: weak, X: "reddish pink", Y: "greenish yellow", Z: "greenish yellow", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.97, 0.88, 0.87], Y: [0.96, 0.97, 0.92], Z: [0.96, 0.97, 0.92], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   staurolite:
     category: metamorphic
@@ -359,6 +386,9 @@ minerals:
       - { plane: [0, 1, 0], quality: distinct }
     twinning: ["(231) at 60 degrees", "(031) at 90 degrees"]
     pleochroism: { X: colorless, Y: "pale yellow", Z: "golden yellow", absorption: "Z > Y > X", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.98, 0.97, 0.9], Y: [0.97, 0.93, 0.72], Z: [0.95, 0.83, 0.45], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
   chlorite:
     category: metamorphic
@@ -375,6 +405,9 @@ minerals:
       - { plane: [0, 0, 1], quality: perfect }
     variety: clinochlore
     pleochroism: { X: "light yellow-green to light blue-green", Y: "light greenish yellow to light blue-green", Z: "same as Y", source: hom }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.9, 0.95, 0.8], Y: [0.72, 0.86, 0.68], Z: [0.72, 0.86, 0.68], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
   apatite:
     category: accessory
@@ -481,4 +514,7 @@ minerals:
       source: hom
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [19.6, 19.0, 18.3, 17.9, 17.5, 17.2, 16.9, 16.7, 16.5, 16.4, 16.3, 16.2, 16.1, 16.0, 15.9, 15.8]
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # colour words of the sheets, not measured.
+    thin_section_color: { X: [0.8, 0.62, 0.35], Y: [0.8, 0.62, 0.35], Z: [0.8, 0.62, 0.35], quality: estimate }
     todo: [spectral_absorption]

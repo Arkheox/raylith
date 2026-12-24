@@ -1,5 +1,18 @@
 //! Refractive indices of a crystal and their section by the wave plane.
 
+/// Values in the blue, green and red bands.
+pub type Bands = [f64; 3];
+
+/// Interpolates between band centres at 455, 545 and 610 nm.
+pub fn band_mix(bands: Bands, wavelength_nm: f64) -> f64 {
+    let [b, g, r] = bands;
+    if wavelength_nm < 545.0 {
+        b + (g - b) * ((wavelength_nm - 455.0) / 90.0).max(0.0)
+    } else {
+        g + (r - g) * ((wavelength_nm - 545.0) / 65.0).min(1.0)
+    }
+}
+
 /// Principal indices over wavelength.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dispersion {
@@ -26,8 +39,9 @@ impl Dispersion {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transparent {
     pub indices: [Dispersion; 3],
-    /// Intensity absorption coefficients, per millimetre. Zero when unknown.
-    pub absorption_per_mm: [f64; 3],
+    /// Intensity absorption coefficients per millimetre, for each axis in the blue, green and red
+    /// bands (see [`band_mix`]). Zero when unknown.
+    pub absorption_per_mm: [Bands; 3],
 }
 
 impl Transparent {
@@ -79,8 +93,8 @@ pub struct Section {
     pub n_slow: f64,
     /// Angle from x to the slow vibration direction, radians.
     pub slow_angle: f64,
-    pub absorption_fast_per_mm: f64,
-    pub absorption_slow_per_mm: f64,
+    pub absorption_fast_per_mm: Bands,
+    pub absorption_slow_per_mm: Bands,
 }
 
 impl Section {
@@ -93,10 +107,15 @@ impl Section {
         let half = (0.25 * (xx - yy).powi(2) + xy * xy).sqrt();
         // atan2 gives twice the angle of the large eigenvalue; the slow one is at 90 degrees.
         let slow_angle = 0.5 * (2.0 * xy).atan2(xx - yy) + std::f64::consts::FRAC_PI_2;
-        let (axx, ayy, axy) = orientation.in_plane(mineral.absorption_per_mm);
         let along = |angle: f64| {
             let (s, c) = angle.sin_cos();
-            axx * c * c + ayy * s * s + 2.0 * axy * s * c
+            // Squared direction cosines of the vibration on the principal axes.
+            let share: [f64; 3] = std::array::from_fn(|k| {
+                (orientation.0[0][k] * c + orientation.0[1][k] * s).powi(2)
+            });
+            std::array::from_fn(|band| {
+                (0..3).map(|k| share[k] * mineral.absorption_per_mm[k][band]).sum()
+            })
         };
         Self {
             n_fast: (mean + half).powf(-0.5),

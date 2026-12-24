@@ -1,0 +1,9 @@
+# Rounded quartz and feldspar grains, open pores, calcite cement.
+name: sandstone
+matrix: { size_um: 170, size_spread: 0.5, suture_um: 5 }
+phases:
+  - { mineral: quartz, fraction: 0.62, habit: rounded, size_um: 300, size_spread: 0.25, stretch: [1.0, 0.8, 1.15], roughness_um: 5 }
+  - { mineral: microcline, fraction: 0.08, habit: rounded, size_um: 290, size_spread: 0.25, roughness_um: 5, alteration: 0.5 }
+  - { mineral: plagioclase, fraction: 0.04, habit: rounded, size_um: 270, size_spread: 0.25, roughness_um: 5, composition: 0.2, alteration: 0.5 }
+  - { mineral: calcite, fraction: 0.14 }
+  - { mineral: pore, fraction: 0.12 }

@@ -1,0 +1,9 @@
+# Plagioclase laths enclosed in large pyroxenes.
+name: gabbro
+matrix: { size_um: 1300, size_spread: 0.5, suture_um: 30 }
+phases:
+  - { mineral: magnetite, fraction: 0.03, habit: crystal, size_um: 260, size_spread: 0.5, roughness_um: 20 }
+  - { mineral: olivine, fraction: 0.09, habit: crystal, size_um: 620, size_spread: 0.3, roughness_um: 28, composition: 0.75 }
+  - { mineral: plagioclase, fraction: 0.54, habit: crystal, size_um: 1150, size_spread: 0.4, stretch: [1.6, 0.8, 1.0], roughness_um: 10, composition: 0.62, composition_spread: 0.03, zoning: 0.08 }
+  - { mineral: augite, fraction: 0.28 }
+  - { mineral: orthopyroxene, fraction: 0.06, composition: 0.72 }

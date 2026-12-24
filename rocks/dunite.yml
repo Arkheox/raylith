@@ -1,0 +1,7 @@
+# Mantle rock made almost only of olivine.
+name: dunite
+matrix: { size_um: 620, size_spread: 0.6, suture_um: 24 }
+phases:
+  - { mineral: magnetite, fraction: 0.012, habit: crystal, size_um: 130, size_spread: 0.5, roughness_um: 5 }
+  - { mineral: orthopyroxene, fraction: 0.04, habit: crystal, size_um: 650, roughness_um: 30, composition: 0.9 }
+  - { mineral: olivine, fraction: 0.948, composition: 0.9, composition_spread: 0.01, undulose_deg: 3 }

@@ -5,20 +5,20 @@ use std::ops::{Add, Mul};
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
-use crate::optics::{Orientation, Section, Transparent};
+use crate::optics::{band_mix, Bands, Orientation, Section, Transparent};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Complex {
-    re: f64,
-    im: f64,
+pub(crate) struct Complex {
+    pub re: f64,
+    pub im: f64,
 }
 
 impl Complex {
-    fn polar(amplitude: f64, phase: f64) -> Self {
+    pub fn polar(amplitude: f64, phase: f64) -> Self {
         let (s, c) = phase.sin_cos();
         Self { re: amplitude * c, im: amplitude * s }
     }
-    fn norm_sqr(self) -> f64 {
+    pub fn norm_sqr(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
 }
@@ -45,7 +45,12 @@ impl Mul<f64> for Complex {
 }
 
 /// Jones vector (x, y) after a plate with transmissions `slow` and `fast`, slow axis at `angle`.
-fn through_plate(field: [Complex; 2], angle: f64, slow: Complex, fast: Complex) -> [Complex; 2] {
+pub(crate) fn through_plate(
+    field: [Complex; 2],
+    angle: f64,
+    slow: Complex,
+    fast: Complex,
+) -> [Complex; 2] {
     let (s, c) = angle.sin_cos();
     let along_slow = (field[0] * c + field[1] * s) * slow;
     let along_fast = (field[0] * -s + field[1] * c) * fast;
@@ -83,7 +88,9 @@ impl Microscope {
         wavelength_nm: f64,
     ) -> f64 {
         let tau = std::f64::consts::TAU;
-        let amplitude = |mu_per_mm: f64| (-0.5 * mu_per_mm * thickness_um * 1e-3).exp();
+        let amplitude = |mu_per_mm: Bands| {
+            (-0.5 * band_mix(mu_per_mm, wavelength_nm) * thickness_um * 1e-3).exp()
+        };
         let retardation_nm = section.birefringence() * thickness_um * 1e3;
         let input = [Complex { re: 1.0, im: 0.0 }, Complex { re: 0.0, im: 0.0 }];
         let mut field = through_plate(

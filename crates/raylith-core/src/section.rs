@@ -1,0 +1,383 @@
+//! Cutting a thin section: what the light meets under each point, from bottom to top.
+
+use rayon::prelude::*;
+
+use crate::catalog::Catalog;
+use crate::math::*;
+use crate::rock::{Block, Grain, Hit, Material, Rock, RockError, MOUNT_INDEX, PORE};
+
+/// Depth samples per point. Interfaces between two samples are then located by bisection.
+const DEPTHS: usize = 6;
+const NOT_A_GRAIN: u32 = u32::MAX;
+
+#[derive(Clone, Copy, Debug)]
+pub struct CutOptions {
+    pub width_px: usize,
+    pub height_px: usize,
+    pub pixel_um: f64,
+    pub thickness_um: f64,
+    /// Samples per pixel along each axis.
+    pub supersample: usize,
+    pub seed: u64,
+}
+
+/// One homogeneous layer crossed by the light.
+#[derive(Clone, Copy, Debug)]
+pub struct Layer {
+    /// `u32::MAX` for secondary minerals too small to be grains of their own.
+    pub grain: u32,
+    pub thickness_um: f32,
+    /// Slow vibration direction from x, radians.
+    pub angle: f32,
+    pub n_slow: f32,
+    pub n_fast: f32,
+    /// Optical densities (natural log, intensity) in the blue, green and red bands.
+    pub density_slow: [f32; 3],
+    pub density_fast: [f32; 3],
+}
+
+/// A cut section, ready to be observed any number of times.
+pub struct ThinSection {
+    pub options: CutOptions,
+    pub block: Block,
+    /// Sample grid: pixels times supersampling.
+    pub(crate) columns: usize,
+    pub(crate) rows: usize,
+    pub(crate) step_um: f64,
+    first: Vec<u32>,
+    layers: Vec<Layer>,
+    /// Fraction of light stopped by cracks and cloudiness.
+    pub(crate) dirt: Vec<[f32; 3]>,
+    /// Uppermost grain of each sample, for reflected light.
+    pub(crate) top: Vec<u32>,
+}
+
+struct Column {
+    layers: Vec<Layer>,
+    dirt: [f32; 3],
+    top: u32,
+}
+
+impl ThinSection {
+    pub fn cut(rock: &Rock, catalog: &Catalog, options: CutOptions) -> Result<Self, RockError> {
+        let fail = |m: &str| Err(RockError::Recipe(m.into()));
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        if options.width_px == 0 || options.height_px == 0 || options.supersample == 0 {
+            return fail("image size and supersample must be at least 1");
+        }
+        if !positive(options.pixel_um) || !positive(options.thickness_um) {
+            return fail("pixel_um and thickness_um must be positive");
+        }
+        let ss = options.supersample;
+        let (columns, rows) = (options.width_px * ss, options.height_px * ss);
+        if columns.saturating_mul(rows) > 400_000_000 {
+            return fail("image too large: cut several smaller sections");
+        }
+        let step_um = options.pixel_um / ss as f64;
+        let block = Block::new(
+            rock,
+            catalog,
+            columns as f64 * step_um,
+            rows as f64 * step_um,
+            options.thickness_um,
+            options.seed,
+        )?;
+        let traced: Vec<Vec<Column>> = (0..rows)
+            .into_par_iter()
+            .map(|j| {
+                (0..columns)
+                    .map(|i| {
+                        let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
+                        trace(&block, x, y, step_um, options.seed)
+                    })
+                    .collect()
+            })
+            .collect();
+        let count = columns * rows;
+        let mut section = Self {
+            options,
+            block,
+            columns,
+            rows,
+            step_um,
+            first: Vec::with_capacity(count + 1),
+            layers: Vec::new(),
+            dirt: Vec::with_capacity(count),
+            top: Vec::with_capacity(count),
+        };
+        section.first.push(0);
+        for column in traced.into_iter().flatten() {
+            section.layers.extend_from_slice(&column.layers);
+            section.first.push(section.layers.len() as u32);
+            section.dirt.push(column.dirt);
+            section.top.push(column.top);
+        }
+        Ok(section)
+    }
+
+    pub(crate) fn layers_at(&self, sample: usize) -> &[Layer] {
+        &self.layers[self.first[sample] as usize..self.first[sample + 1] as usize]
+    }
+
+    /// Exact grain number of each pixel: the grain filling most of the thickness at its centre.
+    pub fn grain_map(&self) -> Vec<u32> {
+        let ss = self.options.supersample;
+        (0..self.options.height_px)
+            .flat_map(|j| (0..self.options.width_px).map(move |i| (i, j)))
+            .map(|(i, j)| {
+                let layers = self.layers_at((j * ss + ss / 2) * self.columns + i * ss + ss / 2);
+                let amount = |g: u32| -> f32 {
+                    layers.iter().filter(|l| l.grain == g).map(|l| l.thickness_um).sum()
+                };
+                layers
+                    .iter()
+                    .filter(|l| l.grain != NOT_A_GRAIN)
+                    .max_by(|a, b| amount(a.grain).total_cmp(&amount(b.grain)))
+                    .map_or(NOT_A_GRAIN, |l| l.grain)
+            })
+            .collect()
+    }
+
+    /// Phase index (order of the recipe) of each pixel.
+    pub fn mineral_map(&self) -> Vec<u8> {
+        self.grain_map().iter().map(|&g| self.block.grains[g as usize].material as u8).collect()
+    }
+}
+
+/// The real thickness varies slightly from place to place.
+fn local_thickness(nominal: f64, x: f64, y: f64, seed: u64) -> f64 {
+    nominal * (1.0 + 0.03 * noise([x / 900.0, y / 900.0, 0.5], seed ^ 0x7417))
+}
+
+fn trace(block: &Block, x: f64, y: f64, step_um: f64, seed: u64) -> Column {
+    let nominal = block.thickness_um;
+    let thickness = local_thickness(nominal, x, y, seed);
+    let scale = nominal / thickness;
+    let nearby = block.crystals_near(x, y);
+    let at = |z: f64| block.locate_among(&nearby, [x, y, z * scale]);
+    let same = |a: &Hit, b: &Hit| a.grain == b.grain && a.twin == b.twin;
+    let mut layers: Vec<Layer> = Vec::with_capacity(2);
+    let mut dirt = [0.0f64; 3];
+
+    // `run` holds the consecutive layers of one grain: its twins share cracks and strain.
+    let mut finish = |run: &[(Hit, f64, f64)]| {
+        let (hit, bottom, _) = run[0];
+        let top = run[run.len() - 1].2;
+        let grain = &block.grains[hit.grain as usize];
+        let material = &block.materials[grain.material];
+        let middle = [x, y, 0.5 * (bottom + top)];
+        let mut taken = 0.0;
+        if !grain.is_opaque() && material.phase.mineral != PORE {
+            let share = (top - bottom) / thickness;
+            let cracks = cracks(grain, material, middle, top - bottom, step_um) * share;
+            let cloud = cloudiness(material, grain, middle) * share;
+            for (d, tint) in dirt.iter_mut().zip([0.75, 0.88, 1.15]) {
+                *d += cracks + cloud * tint;
+            }
+            if let Some(flake) = secondary_mica(material, grain, middle, top - bottom) {
+                taken = f64::from(flake.thickness_um) / (top - bottom);
+                layers.push(flake);
+            }
+        }
+        let bend = strain(grain, material, middle);
+        for (hit, z0, z1) in run {
+            layers.push(layer(grain, *hit, bend, (z1 - z0) * (1.0 - taken)));
+        }
+    };
+
+    let dz = thickness / DEPTHS as f64;
+    let mut hit = at(0.5 * dz);
+    let mut start = 0.0;
+    let mut run = Vec::with_capacity(4);
+    for k in 1..DEPTHS {
+        let z = (k as f64 + 0.5) * dz;
+        let next = at(z);
+        if same(&hit, &next) {
+            continue;
+        }
+        let (mut low, mut high) = (z - dz, z);
+        for _ in 0..5 {
+            let mid = 0.5 * (low + high);
+            if same(&hit, &at(mid)) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        run.push((hit, start, high));
+        if next.grain != hit.grain {
+            finish(&run);
+            run.clear();
+        }
+        (hit, start) = (next, high);
+    }
+    run.push((hit, start, thickness));
+    finish(&run);
+    Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: hit.grain }
+}
+
+/// Bend of the crystal lattice about the light path, in degrees.
+fn strain(grain: &Grain, material: &Material, p: Vec3) -> f64 {
+    let mut bend = 0.0;
+    let undulose = material.crystal.undulose_deg;
+    if undulose > 0.0 {
+        // Slow waves of misorientation, sharper in one direction (subgrains).
+        let q = grain.to_crystal(p);
+        let size = grain.size_um * 0.4;
+        let u = [q[0] / size, q[1] / size, q[2] / (size * 2.5)];
+        let wave = fractal(u, 2, grain.seed ^ 0xBE);
+        let amount = 0.4 + 1.2 * unit(hash(grain.seed ^ 0xAA));
+        bend += undulose * amount * (wave + 0.14 * (wave * 7.0).sin());
+    }
+    if material.crystal.mottling_deg > 0.0 {
+        bend += material.crystal.mottling_deg * fractal(p.map(|v| v / 6.0), 2, grain.seed ^ 0xB1);
+    }
+    bend
+}
+
+fn layer(grain: &Grain, hit: Hit, bend: f64, thickness: f64) -> Layer {
+    if grain.is_opaque() {
+        // Metallic minerals stop light within a fraction of a micrometre.
+        let density = [(thickness * 20.0) as f32; 3];
+        return Layer {
+            grain: hit.grain,
+            thickness_um: thickness as f32,
+            angle: 0.0,
+            n_slow: MOUNT_INDEX as f32,
+            n_fast: MOUNT_INDEX as f32,
+            density_slow: density,
+            density_fast: density,
+        };
+    }
+    let state = grain.state(hit.zone, hit.twin);
+    let density = |mu: [f32; 3]| mu.map(|m| m * thickness as f32 * 1e-3);
+    Layer {
+        grain: hit.grain,
+        thickness_um: thickness as f32,
+        angle: state.angle + bend.to_radians() as f32,
+        n_slow: state.n_slow,
+        n_fast: state.n_fast,
+        density_slow: density(state.absorption_slow),
+        density_fast: density(state.absorption_fast),
+    }
+}
+
+/// Share of the layer depth occupied by a slanted gap: `s` is the distance to its plane at mid
+/// depth, `slope` how fast that distance changes with depth.
+fn gap_overlap(s: f64, slope: f64, depth: f64, width: f64) -> f64 {
+    let half = 0.5 * slope.abs() * depth;
+    if half < 1e-6 {
+        return (1.0 - (s.abs() - 0.5 * width).max(0.0) / (0.5 * width)).clamp(0.0, 1.0);
+    }
+    let low = (s - half).max(-0.5 * width);
+    let high = (s + half).min(0.5 * width);
+    ((high - low) / (2.0 * half)).clamp(0.0, 1.0)
+}
+
+/// Light lost in cleavages, fractures and trails of fluid inclusions, as an optical density.
+fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64) -> f64 {
+    let crystal = &material.crystal;
+    let q = grain.to_crystal(p);
+    let optics = material.optics.expect("transparent");
+    let relief = (optics.principal_indices(589.3)[1] - MOUNT_INDEX).abs();
+    // A crack is only visible through the contrast between the crystal and what fills it.
+    let contrast = 0.55 + 9.0 * relief;
+    let real_width = 0.7;
+    let width = f64::max(real_width, step_um);
+    let gain = contrast * (real_width / width).sqrt();
+    let mut density = 0.0;
+
+    for (c, cleavage) in crystal.cleavages.iter().enumerate() {
+        let normal = apply(&grain.rotation, cleavage.normal);
+        let seed = grain.seed ^ (0x51 + c as u64);
+        let s = dot(q, cleavage.normal)
+            + 0.8 * noise(q.map(|v| v / (6.0 * cleavage.spacing_um)), seed ^ 2);
+        let half = 0.5 * normal[2].abs() * depth + 0.5 * width;
+        let spacing = cleavage.spacing_um;
+        let first = ((s - half) / spacing).floor() as i64 - 1;
+        let last = ((s + half) / spacing).floor() as i64;
+        for k in first..=last {
+            let h = hash_cell([k, 7, 7], seed);
+            let plane = (k as f64 + unit(h)) * spacing;
+            let overlap = gap_overlap(s - plane, normal[2], depth, width);
+            if overlap <= 0.0 {
+                continue;
+            }
+            // Cracks stop and start along their own plane.
+            let along = noise(q.map(|v| v / (5.0 * spacing.max(12.0)) + (k % 97) as f64 * 1.7), h);
+            let open = smoothstep(-0.05, 0.12, along + cleavage.quality - 0.55);
+            density += gain * overlap * open * (0.4 + 0.6 * unit(hash(h)));
+        }
+    }
+
+    let edge = |scale: f64, bend: f64, seed: u64| {
+        let warp: Vec3 = std::array::from_fn(|k| {
+            q[k] / scale + bend * fractal(q.map(|v| 2.2 * v / scale), 2, seed ^ (k as u64 + 1))
+        });
+        let (distance, normal, name) = nearest_edge(warp, seed);
+        (distance * scale, apply(&grain.rotation, normal)[2], name)
+    };
+    if crystal.fractures > 0.0 {
+        let scale = (grain.size_um * 0.17).clamp(25.0, 130.0);
+        let (distance, slope, name) = edge(scale, 0.16, grain.seed ^ 0xF1);
+        if unit(name) < crystal.fractures {
+            // Those lying flat in the section stay closed and invisible.
+            let upright = smoothstep(0.45, 0.8, (1.0 - slope * slope).max(0.0).sqrt());
+            let overlap = upright * gap_overlap(distance, 0.2 * slope, depth, 1.4 * width);
+            let uneven = 0.75 + 0.9 * noise(q.map(|v| v / 28.0), grain.seed ^ 0xF3);
+            let strength = 0.6 + 1.6 * unit(hash(name));
+            density += strength * gain * overlap * uneven.max(0.0);
+        }
+    }
+    if crystal.fluid_inclusions > 0.0 {
+        // Healed fractures: planes dotted with bubbles a micrometre or two across.
+        let scale = (grain.size_um * 0.5).clamp(60.0, 300.0);
+        let (distance, slope, name) = edge(scale, 0.12, grain.seed ^ 0xF7);
+        if unit(name) < crystal.fluid_inclusions {
+            let near = gap_overlap(distance, slope, depth, 7.0);
+            if near > 0.0 {
+                let dots = noise(q.map(|v| v / 2.6), grain.seed ^ 0xD0);
+                density += 0.9 * near.sqrt() * smoothstep(0.34, 0.55, dots);
+            }
+        }
+    }
+    density
+}
+
+/// Brownish dust that clouds altered feldspars, as an optical density.
+fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
+    let a = material.phase.alteration;
+    if a <= 0.0 {
+        return 0.0;
+    }
+    let patch = fractal(p.map(|v| v / 70.0), 3, grain.seed ^ 0xC1);
+    let dust = fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2);
+    a * 0.55 * smoothstep(-0.45, 0.6, patch) * (0.55 + 0.9 * dust).max(0.0)
+}
+
+/// Tiny flakes of white mica grown inside altered feldspar. Takes its thickness from the host.
+fn secondary_mica(material: &Material, grain: &Grain, p: Vec3, depth: f64) -> Option<Layer> {
+    let a = material.phase.alteration;
+    if a <= 0.0 || material.phase.mineral != "plagioclase" {
+        return None;
+    }
+    let patch = fractal(p.map(|v| v / 60.0), 3, grain.seed ^ 0xC1);
+    let h = {
+        let warped: Vec3 =
+            std::array::from_fn(|k| p[k] / 7.0 + 0.5 * noise(p.map(|v| v / 4.0), k as u64));
+        hash_cell(warped.map(|v| v.floor() as i64), grain.seed ^ 0x5E)
+    };
+    if unit(h) > a * 0.7 * smoothstep(0.0, 0.7, patch) {
+        return None;
+    }
+    let thickness = (depth * 0.35).min(2.0 + 8.0 * unit(hash(h)));
+    Some(Layer {
+        grain: NOT_A_GRAIN,
+        thickness_um: thickness as f32,
+        angle: (unit(hash(h ^ 1)) * std::f64::consts::PI) as f32,
+        n_slow: 1.575,
+        n_fast: (1.575 - 0.036 * unit(hash(h ^ 2)).sqrt()) as f32,
+        density_slow: [0.0; 3],
+        density_fast: [0.0; 3],
+    })
+}

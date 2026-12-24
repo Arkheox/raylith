@@ -50,6 +50,11 @@ impl Colorimeter {
         Self { weights }
     }
 
+    /// Linear RGB weight of each wavelength; every column sums to 1.
+    pub fn weights(&self) -> &[[f64; 3]] {
+        &self.weights
+    }
+
     /// Linear RGB of a spectrum sampled at [`wavelengths`]. Can leave 0..1 for saturated colours.
     pub fn linear_rgb(&self, spectrum: impl IntoIterator<Item = f64>) -> [f64; 3] {
         let mut rgb = [0.0; 3];
@@ -72,4 +77,12 @@ pub fn encode_srgb(linear: [f64; 3]) -> [f64; 3] {
             1.055 * v.powf(1.0 / 2.4) - 0.055
         }
     })
+}
+
+pub fn decode_srgb(v: f64) -> f64 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }

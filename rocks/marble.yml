@@ -1,0 +1,6 @@
+name: marble
+matrix: { size_um: 480, size_spread: 0.5, suture_um: 22 }
+phases:
+  - { mineral: quartz, fraction: 0.02, habit: rounded, size_um: 130, size_spread: 0.3 }
+  - { mineral: muscovite, fraction: 0.01, habit: crystal, size_um: 160, size_spread: 0.4 }
+  - { mineral: calcite, fraction: 0.97 }
