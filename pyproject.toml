@@ -17,7 +17,15 @@ raylith = "raylith.cli:main"
 [project.optional-dependencies]
 dev = ["pytest", "pyyaml"]
 
+[project.urls]
+Source = "https://github.com/Arkheox/raylith"
+
 [tool.maturin]
+# Read by the engine when it is compiled.
+include = [
+    { path = "catalog/*.yml", format = "sdist" },
+    { path = "rocks/*.yml", format = "sdist" },
+]
 manifest-path = "crates/raylith-py/Cargo.toml"
 module-name = "raylith._raylith"
 python-source = "python"
