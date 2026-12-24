@@ -3,7 +3,7 @@
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
-use crate::math::{fractal, noise, Rng};
+use crate::math::{apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
 use crate::optics::{band_mix, Transparent};
 use crate::rock::{AIR, MOUNT_INDEX, PORE};
 use crate::section::{Layer, ThinSection};
@@ -137,7 +137,6 @@ struct Analysis {
 fn transmitted(
     layers: &[Layer],
     ratios: &[[f32; BANDS]],
-    material_of: impl Fn(u32) -> usize,
     spectrum: &Spectrum,
     optics: &Analysis,
 ) -> [f32; 3] {
@@ -151,7 +150,7 @@ fn transmitted(
         let (s, c) = (l.angle + optics.stage).sin_cos();
         let path = (l.n_slow - l.n_fast) * l.thickness_um;
         let absorbing = l.density_slow != [0.0; 3] || l.density_fast != [0.0; 3];
-        let ratio = &ratios[material_of(l.grain)];
+        let ratio = &ratios[usize::from(l.material).min(ratios.len() - 1)];
         for b in 0..BANDS {
             let (ps, pc) = (path * ratio[b] * spectrum.wave[b]).sin_cos();
             let [xr, xi, yr, yi] = field[b];
@@ -260,7 +259,8 @@ impl ThinSection {
                         }
                         let mut rgb = into_gamut(v);
                         if let Some(c) = camera {
-                            rgb = rgb.map(|v| v.max(0.0).powf(c.contrast));
+                            // The brightest tones approach white without reaching it at once.
+                            rgb = rgb.map(|v| shoulder(v.max(0.0).powf(c.contrast)));
                         }
                         encode_srgb(rgb).map(|v| (v * 255.0).round() as u8)
                     })
@@ -272,7 +272,7 @@ impl ThinSection {
     /// Linear RGB per pixel, before exposure. An empty field in plane light is 1.
     pub fn linear_image(&self, view: &View) -> Vec<[f32; 3]> {
         let mut samples =
-            if view.mode == Mode::Rl { self.reflected() } else { self.transmitted(view) };
+            if view.mode == Mode::Rl { self.reflected(view) } else { self.transmitted(view) };
         let blur_um = view.camera.map_or(0.0, |c| c.blur_um);
         blur(&mut samples, self.columns, blur_um / self.step_um);
         let ss = self.options.supersample;
@@ -300,9 +300,6 @@ impl ThinSection {
         let mut ratios: Vec<[f32; BANDS]> =
             self.block.materials.iter().map(|m| spectrum.dispersion(m.optics.as_ref())).collect();
         ratios.push([1.0; BANDS]);
-        let other = ratios.len() - 1;
-        let material_of =
-            |g: u32| self.block.grains.get(g as usize).map_or(other, |grain| grain.material);
         let offset = view.analyzer_offset_deg.to_radians();
         let optics = Analysis {
             stage: view.stage_deg.to_radians() as f32,
@@ -327,31 +324,45 @@ impl ThinSection {
         filling.push(false);
         // Boundary lines are about 2 um wide.
         let reach = (2.0 / self.step_um).round().max(1.0) as usize;
+        // Against resin they are wider: the edge is chipped and beveled.
+        let wide = (5.0 / self.step_um).round().max(1.0) as usize;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
-                let rgb = transmitted(self.layers_at(at), &ratios, material_of, &spectrum, &optics);
+                let rgb = transmitted(self.layers_at(at), &ratios, &spectrum, &optics);
                 // Grain boundaries are never perfectly closed.
                 // The larger the index step, the darker the line.
                 let mut step = None;
                 for n in [at + reach, at + reach * self.columns] {
                     let Some(&g) = self.top.get(n) else { continue };
-                    if g != self.top[at] {
-                        let (a, b) = (material_of(g), material_of(self.top[at]));
+                    let (a, b) = (self.top_material[n].into(), self.top_material[at].into());
+                    if g != self.top[at] || a != b {
+                        let (a, b): (usize, usize) = (a, b);
                         if filling[a] && a == b {
                             continue;
                         }
                         // The edge of a grain set in resin chips and holds polishing powder.
-                        let chipped = if filling[a] != filling[b] { 0.17 } else { 0.0 };
+                        let chipped = if filling[a] != filling[b] { 0.24 } else { 0.0 };
                         let gap = (index[a] - index[b]).abs().max(chipped);
                         step = Some(step.unwrap_or(0.0f32).max(gap));
                     }
                 }
-                let kept = relief[at] * step.map_or(1.0, |gap| 0.88 - (2.6 * gap).min(0.45));
+                let edge = |n: usize| {
+                    let other = self.top_material.get(n).map(|&m| filling[usize::from(m)]);
+                    other.is_some_and(|f| f != filling[usize::from(self.top_material[at])])
+                };
+                if edge(at + wide) || edge(at + wide * self.columns) {
+                    step = Some(step.unwrap_or(0.0).max(0.12));
+                }
+                let kept = relief[at] * step.map_or(1.0, |gap| 0.88 - (2.6 * gap).min(0.6));
                 // Lenses and strain let a trace of light through crossed polars.
-                let leak = if optics.crossed && view.camera.is_some() { 0.0025 } else { 0.0 };
-                std::array::from_fn(|c| (rgb[c] + leak) * kept * (-self.dirt[at][c]).exp())
+                let leak = if optics.crossed && view.camera.is_some() {
+                    [0.0018, 0.0026, 0.0052]
+                } else {
+                    [0.0; 3]
+                };
+                std::array::from_fn(|c| (rgb[c] + leak[c]) * kept * (-self.dirt[at][c]).exp())
             })
             .collect()
     }
@@ -406,8 +417,8 @@ impl ThinSection {
             .collect()
     }
 
-    fn reflected(&self) -> Vec<[f32; 3]> {
-        let colors: Vec<[f32; 3]> = self
+    fn reflected(&self, view: &View) -> Vec<[f32; 3]> {
+        let colors: Vec<[[f32; 3]; 2]> = self
             .block
             .materials
             .iter()
@@ -416,19 +427,21 @@ impl ThinSection {
                     || {
                         // Fresnel, normal incidence in air.
                         let n = m.optics.map_or(1.5, |o| o.principal_indices(589.3)[1]);
-                        [(((n - 1.0) / (n + 1.0)).powi(2)) as f32; 3]
+                        [[(((n - 1.0) / (n + 1.0)).powi(2)) as f32; 3]; 2]
                     },
-                    |rgb| rgb.map(|v| v as f32),
+                    |pair| pair.map(|rgb| rgb.map(|v| v as f32)),
                 )
             })
             .collect();
+        let stage = view.stage_deg.to_radians();
+        let vibration = [stage.cos(), -stage.sin(), 0.0];
         let seed = self.options.seed ^ 0x9175;
         let mount = ((MOUNT_INDEX - 1.0) / (MOUNT_INDEX + 1.0)).powi(2) as f32;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
-                let material = self.block.grains[self.top[at] as usize].material;
+                let material = usize::from(self.top_material[at]);
                 let phase = &self.block.materials[material].phase;
                 let x = (at % self.columns) as f64 * self.step_um;
                 let y = (at / self.columns) as f64 * self.step_um;
@@ -449,18 +462,62 @@ impl ThinSection {
                 let reach = (torn / self.step_um).round().max(1.0) as usize;
                 let step = [at + reach, at + reach * self.columns]
                     .iter()
-                    .filter_map(|&n| self.top.get(n))
-                    .any(|&g| {
-                        let other = self.block.grains[g as usize].material;
-                        self.block.materials[other].phase.mineral != phase.mineral
+                    .filter_map(|&n| self.top_material.get(n))
+                    .any(|&other| {
+                        self.block.materials[usize::from(other)].phase.mineral != phase.mineral
                     });
                 let kept = if step { 0.12 } else { 1.0 };
                 // Cracks are black here, whatever lines them.
                 let open = (-7.0 * (self.dirt[at][1] - 0.12).max(0.0)).exp();
-                std::array::from_fn(|c| colors[material][c] * kept * open)
+                // Bireflectance: the colour follows the axis of the crystal.
+                let grain = &self.block.grains[self.top[at] as usize];
+                let along = apply_inverse(&grain.rotation, vibration)[2].powi(2) as f32;
+                let [across, axis] = colors[material];
+                let polish = scratches(x, y, self.step_um, seed) * open;
+                // Light that enters a translucent ore comes back coloured, from flaws inside.
+                let glow = if self.block.materials[material].optics.is_some() {
+                    smoothstep(0.42, 0.7, fractal([x / 24.0, y / 24.0, 0.5], 3, seed ^ 5)) as f32
+                } else {
+                    0.0
+                };
+                let inner = if across[0] > 0.1 { [0.10, 0.045, 0.012] } else { [0.02; 3] };
+                std::array::from_fn(|c| {
+                    let surface = across[c] + (axis[c] - across[c]) * along;
+                    (surface * polish + glow * inner[c]) * kept
+                })
             })
             .collect()
     }
+}
+
+/// Soft end of the tone curve.
+fn shoulder(v: f64) -> f64 {
+    const KNEE: f64 = 0.75;
+    if v < KNEE {
+        v
+    } else {
+        KNEE + (1.0 - KNEE) * (1.0 - (-(v - KNEE) / (1.0 - KNEE)).exp())
+    }
+}
+
+/// Fine lines left by polishing: long, straight, in a few directions. 1 on a clean surface.
+fn scratches(x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
+    const SPACING_UM: f64 = 260.0;
+    let width = f64::max(0.9, step_um);
+    let mut dark = 0.0;
+    for k in 0..4u64 {
+        let h = hash(seed ^ (0x5C0 + k));
+        let (s, c) = (std::f64::consts::PI * unit(h)).sin_cos();
+        let (across, along) = (c * x + s * y, c * y - s * x);
+        let line = (across / SPACING_UM).floor();
+        let own = hash_cell([line as i64, k as i64, 3], seed);
+        let away = (across - (line + 0.1 + 0.8 * unit(own)) * SPACING_UM).abs();
+        if away < width {
+            let present = smoothstep(0.0, 0.3, noise([along / 900.0, unit(own) * 99.0, 0.5], own));
+            dark += 0.22 * present * (1.0 - away / width) * (0.9 / width);
+        }
+    }
+    (1.0 - dark).max(0.5) as f32
 }
 
 /// Colours too vivid for sRGB move towards grey until they fit, as in a photograph. Clipping each
@@ -495,6 +552,7 @@ mod tests {
             let density = |mu: [f64; 3]| mu.map(|v| (v * 0.03) as f32);
             let layer = |thickness_um: f32| Layer {
                 grain: 0,
+                material: 0,
                 thickness_um,
                 angle: s.slow_angle as f32,
                 n_slow: s.n_slow as f32,
@@ -517,7 +575,7 @@ mod tests {
                     };
                     // Two halves of a crystal behave as the whole.
                     let layers = [layer(12.0), layer(18.0)];
-                    let fast = transmitted(&layers, &ratios, |_| 0, &spectrum, &optics);
+                    let fast = transmitted(&layers, &ratios, &spectrum, &optics);
                     let colorimeter = Colorimeter::new(Illuminant::D65);
                     let exact = colorimeter.linear_rgb(wavelengths().map(|l| {
                         let s = Section::new(&mineral, &orientation, l);

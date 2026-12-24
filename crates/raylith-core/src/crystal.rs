@@ -221,8 +221,10 @@ pub fn crystal(mineral: &str) -> Crystal {
             let angle = if mineral == "augite" { 46.4 } else { 45.9 };
             for n in prism(angle) {
                 both(&mut faces, n, 0.45);
-                cleave(n, 13.0, 0.6);
+                cleave(n, 13.0, 0.5);
             }
+            // Parting and very fine lamellae.
+            cleave(X, 9.0, 0.55);
             both(&mut faces, X, 0.42);
             both(&mut faces, Y, 0.42);
             both(&mut faces, c_star, 0.7);
@@ -315,9 +317,14 @@ pub fn crystal(mineral: &str) -> Crystal {
     if matches!(mineral, "augite" | "orthopyroxene") {
         // Pyroxenes split along a few straight families: the prism again, and across c.
         let [p, q] = prism(46.0);
-        for (normal, spacing_um, quality, width_um) in
-            [(p, 44.0, 0.66, 3.2), (q, 52.0, 0.6, 2.8), ([0.12, 0.10, 0.98], 60.0, 0.72, 4.0)]
-        {
+        let across = [0.12, 0.10, 0.98];
+        // Augite is mostly streaked by its parting; orthopyroxene is broken in small blocks.
+        let families = if mineral == "augite" {
+            [(X, 15.0, 0.78, 1.0), (p, 60.0, 0.5, 1.6), (across, 110.0, 0.7, 2.4)]
+        } else {
+            [(p, 21.0, 0.72, 2.3), (q, 30.0, 0.62, 2.0), (across, 32.0, 0.76, 2.8)]
+        };
+        for (normal, spacing_um, quality, width_um) in families {
             cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
         }
     }
@@ -333,8 +340,8 @@ pub fn crystal(mineral: &str) -> Crystal {
             mineral: "plagioclase",
             composition: Some(0.04),
             normal: [0.96, 0.0, 0.28],
-            width_um: 7.0,
-            length_um: 70.0,
+            width_um: 3.6,
+            length_um: 42.0,
             share: 0.0,
         }),
         "orthopyroxene" => Some(Exsolution {

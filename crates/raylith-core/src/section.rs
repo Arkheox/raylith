@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::rock::{
-    Block, Fold, Grain, Hit, Material, Near, Rock, RockError, AIR, MOUNT_INDEX, PORE,
+    Block, Fold, Grain, Hit, Material, Near, Rock, RockError, Shear, AIR, MOUNT_INDEX, PORE,
 };
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -30,6 +30,8 @@ pub struct CutOptions {
 pub struct Layer {
     /// `u32::MAX` for secondary minerals too small to be grains of their own.
     pub grain: u32,
+    /// Rank of the mineral among the materials of the block. `u16::MAX` for secondary minerals.
+    pub material: u16,
     pub thickness_um: f32,
     /// Slow vibration direction from x, radians.
     pub angle: f32,
@@ -54,12 +56,14 @@ pub struct ThinSection {
     pub(crate) dirt: Vec<[f32; 3]>,
     /// Uppermost grain of each sample, for reflected light.
     pub(crate) top: Vec<u32>,
+    pub(crate) top_material: Vec<u16>,
 }
 
 struct Column {
     layers: Vec<Layer>,
     dirt: [f32; 3],
     top: u32,
+    top_material: u16,
 }
 
 impl ThinSection {
@@ -109,6 +113,7 @@ impl ThinSection {
             layers: Vec::new(),
             dirt: Vec::with_capacity(count),
             top: Vec::with_capacity(count),
+            top_material: Vec::with_capacity(count),
         };
         section.first.push(0);
         let own = section.block.grains.len() as u32;
@@ -117,6 +122,7 @@ impl ThinSection {
             section.first.push(section.layers.len() as u32);
             section.dirt.push(column.dirt);
             section.top.push(column.top);
+            section.top_material.push(column.top_material);
         }
         section.adopt_fragments(own);
         Ok(section)
@@ -130,25 +136,27 @@ impl ThinSection {
         ids.par_sort_unstable();
         ids.dedup();
         let new = self.block.adopt(&ids);
-        let rename = |g: &mut u32| {
+        let rename = |g: &mut u32, m: &mut u16| {
             if inner(*g) {
-                *g = new[ids.binary_search(g).expect("listed")];
+                let (grain, shift) = new[ids.binary_search(g).expect("listed")];
+                (*g, *m) = (grain, *m + shift);
             }
         };
-        self.layers.par_iter_mut().for_each(|l| rename(&mut l.grain));
-        self.top.par_iter_mut().for_each(rename);
+        self.layers.par_iter_mut().for_each(|l| rename(&mut l.grain, &mut l.material));
+        let materials = self.top_material.par_iter_mut();
+        self.top.par_iter_mut().zip(materials).for_each(|(g, m)| rename(g, m));
     }
 
     pub(crate) fn layers_at(&self, sample: usize) -> &[Layer] {
         &self.layers[self.first[sample] as usize..self.first[sample + 1] as usize]
     }
 
-    /// Exact grain number of each pixel: the grain filling most of the thickness at its centre.
-    pub fn grain_map(&self) -> Vec<u32> {
+    /// What fills most of the thickness at the centre of each pixel: grain and material.
+    fn centres(&self) -> impl Iterator<Item = (u32, u16)> + '_ {
         let ss = self.options.supersample;
         (0..self.options.height_px)
             .flat_map(|j| (0..self.options.width_px).map(move |i| (i, j)))
-            .map(|(i, j)| {
+            .map(move |(i, j)| {
                 let layers = self.layers_at((j * ss + ss / 2) * self.columns + i * ss + ss / 2);
                 let amount = |g: u32| -> f32 {
                     layers.iter().filter(|l| l.grain == g).map(|l| l.thickness_um).sum()
@@ -156,10 +164,17 @@ impl ThinSection {
                 layers
                     .iter()
                     .filter(|l| l.grain != NOT_A_GRAIN)
-                    .max_by(|a, b| amount(a.grain).total_cmp(&amount(b.grain)))
-                    .map_or(NOT_A_GRAIN, |l| l.grain)
+                    .max_by(|a, b| {
+                        let whole = amount(a.grain).total_cmp(&amount(b.grain));
+                        whole.then(a.thickness_um.total_cmp(&b.thickness_um))
+                    })
+                    .map_or((NOT_A_GRAIN, u16::MAX), |l| (l.grain, l.material))
             })
-            .collect()
+    }
+
+    /// Exact grain number of each pixel: the grain filling most of the thickness at its centre.
+    pub fn grain_map(&self) -> Vec<u32> {
+        self.centres().map(|c| c.0).collect()
     }
 
     /// Same as [`Self::grain_map`], with each fragment of rock counted as a single particle.
@@ -168,15 +183,17 @@ impl ThinSection {
         self.grain_map().into_iter().map(whole).collect()
     }
 
-    /// Phase index (order of the recipe) of each pixel.
+    /// Rank among the materials of the block (first those of the recipe) of each pixel.
     pub fn mineral_map(&self) -> Vec<u8> {
-        self.grain_map().iter().map(|&g| self.block.grains[g as usize].material as u8).collect()
+        self.centres().map(|c| c.1 as u8).collect()
     }
 }
 
 /// The real thickness varies slightly from place to place.
 fn local_thickness(nominal: f64, x: f64, y: f64, seed: u64) -> f64 {
-    nominal * (1.0 + 0.03 * noise([x / 900.0, y / 900.0, 0.5], seed ^ 0x7417))
+    // Uneven grinding, and a slide that is thicker at one end.
+    let wedge = 0.04 * noise([x / 9000.0, y / 9000.0, 0.5], seed ^ 0x7419);
+    nominal * (1.0 + wedge + 0.03 * noise([x / 900.0, y / 900.0, 0.5], seed ^ 0x7417))
 }
 
 /// Shear folds: columns of rock slide up and down, and crystals turn with the layers.
@@ -229,13 +246,26 @@ fn trace(
 ) -> Column {
     let (y, turned) = folding.undo(x, y);
     let nominal = block.thickness_um;
+    // In crushed bands the rock is broken into turned splinters.
+    let (mut turned, mut place) = (turned, [x, y]);
+    let mut powder = 0.0;
+    let band = rock.shear.map(|s| band(s, x, y, seed));
+    if let (Some(shear), Some(band)) = (rock.shear, band) {
+        if band > 1.0 - 0.45 * shear.crushing {
+            let (at, turn, edge) = splinter(x, y, seed);
+            place = at;
+            turned += turn;
+            powder = 0.3 * edge;
+        }
+    }
+    let [u, v] = place;
     let thickness = local_thickness(nominal, x, y, seed);
     let scale = nominal / thickness;
-    let nearby = block.crystals_near(x, y);
+    let nearby = block.crystals_near(u, v);
     // Crystals along the ray inside each fragment met so far.
     let within: RefCell<Vec<(u32, Vec<Near>)>> = RefCell::new(Vec::new());
     let at = |z: f64| {
-        let p = [x, y, z * scale];
+        let p = [u, v, z * scale];
         let hit = block.locate_among(&nearby, p);
         let Some((inside, _, q)) = block.enter(hit.grain, p) else {
             return Spot { hit, fragment: None };
@@ -262,7 +292,7 @@ fn trace(
     let mut finish = |run: &[(Spot, f64, f64)]| {
         let (spot, bottom, _) = run[0];
         let top = run[run.len() - 1].2;
-        let whole = [x, y, 0.5 * (bottom + top)];
+        let whole = [u, v, 0.5 * (bottom + top)];
         // Inside a fragment, textures follow the frame of the parent rock.
         let (home, middle, turned) = match spot.fragment.and_then(|f| block.enter(f, whole)) {
             Some((inside, piece, q)) => (inside, q, turned + piece.turn.to_degrees()),
@@ -298,7 +328,7 @@ fn trace(
         let bend = turned + strain(grain, material, middle);
         let halo = if material.phase.mineral == "biotite" { home.halo(middle) } else { 0.0 };
         for (spot, z0, z1) in run {
-            let mut layer = layer(grain, spot.hit, bend, (z1 - z0) * (1.0 - taken));
+            let mut layer = layer(grain, material, spot.hit, bend, (z1 - z0) * (1.0 - taken));
             layer.grain = number(spot);
             if halo > 0.0 {
                 let darker = 1.0 + 1.6 * halo as f32;
@@ -337,6 +367,16 @@ fn trace(
     }
     run.push((hit, start, thickness));
     finish(&run);
+    if solid < 1.0 {
+        // Dust and grinding powder float in the resin.
+        let p = [x, y, 0.5 * thickness];
+        let speck = noise(p.map(|v| v / 5.0), seed ^ 0xD057);
+        let crowd = fractal(p.map(|v| v / 240.0), 2, seed ^ 0xD059);
+        let dust = 1.3 * (1.0 - solid) * smoothstep(0.62, 0.8, speck + 0.4 * crowd);
+        for d in &mut dirt {
+            *d += dust;
+        }
+    }
     if rock.weathering > 0.0 {
         let stain = solid * rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
@@ -344,12 +384,24 @@ fn trace(
         }
     }
     if rock.cracking > 0.0 {
-        let dark = solid * rock.cracking * rock_cracks([x, y, 0.5 * thickness], step_um, seed);
+        let crowd = band.map(|b| 0.12 + 1.3 * b);
+        let cracks = rock_cracks([x, y, 0.5 * thickness], step_um, crowd, seed);
+        let dark = solid * (rock.cracking * cracks + powder);
         for (d, tint) in dirt.iter_mut().zip([1.0, 0.94, 0.88]) {
             *d += dark * tint;
         }
     }
-    Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: number(&hit) }
+    let top_material = {
+        let home = hit.fragment.and_then(|f| block.enter(f, [x, y, 0.0])).map_or(block, |e| e.0);
+        let grain = &home.grains[hit.hit.grain as usize];
+        home.materials[grain.material].rank(grain, hit.hit.twin) as u16
+    };
+    Column {
+        layers,
+        dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32),
+        top: number(&hit),
+        top_material,
+    }
 }
 
 /// Bend of the crystal lattice about the light path, in degrees.
@@ -366,17 +418,20 @@ fn strain(grain: &Grain, material: &Material, p: Vec3) -> f64 {
         bend += undulose * amount * (wave + 0.14 * (wave * 7.0).sin());
     }
     if material.crystal.mottling_deg > 0.0 {
+        bend += grain.curvature(p).to_degrees();
         bend += material.crystal.mottling_deg * fractal(p.map(|v| v / 6.0), 2, grain.seed ^ 0xB1);
     }
     bend
 }
 
-fn layer(grain: &Grain, hit: Hit, bend: f64, thickness: f64) -> Layer {
-    if grain.is_opaque() {
+fn layer(grain: &Grain, material: &Material, hit: Hit, bend: f64, thickness: f64) -> Layer {
+    let rank = material.rank(grain, hit.twin) as u16;
+    let Some(state) = grain.state(hit.zone, hit.twin) else {
         // Metallic minerals stop light within a fraction of a micrometre.
         let density = [(thickness * 20.0) as f32; 3];
         return Layer {
             grain: hit.grain,
+            material: rank,
             thickness_um: thickness as f32,
             angle: 0.0,
             n_slow: MOUNT_INDEX as f32,
@@ -384,11 +439,11 @@ fn layer(grain: &Grain, hit: Hit, bend: f64, thickness: f64) -> Layer {
             density_slow: density,
             density_fast: density,
         };
-    }
-    let state = grain.state(hit.zone, hit.twin);
+    };
     let density = |mu: [f32; 3]| mu.map(|m| m * thickness as f32 * 1e-3);
     Layer {
         grain: hit.grain,
+        material: rank,
         thickness_um: thickness as f32,
         angle: state.angle + bend.to_radians() as f32,
         n_slow: state.n_slow,
@@ -422,6 +477,7 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     let width = f64::max(real_width, step_um);
     let gain = contrast * (real_width / width).sqrt();
     let mut density = 0.0;
+    let pyroxene = matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
 
     for (c, cleavage) in crystal.cleavages.iter().enumerate() {
         let normal = apply(&grain.rotation, cleavage.normal);
@@ -430,14 +486,26 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             + 0.8 * noise(q.map(|v| v / (6.0 * cleavage.spacing_um)), seed ^ 2)
             + 3.2 * cleavage.width_um * fractal(q.map(|v| v / 90.0), 3, seed ^ 4);
         let wide = cleavage.width_um > real_width;
+        // Each family of cracks is strong in some parts of the grain and absent in others.
+        let part = noise(q.map(|v| v / (0.38 * grain.size_um)), seed ^ 6);
+        let calm = if pyroxene { 0.7 * (1.0 - smoothstep(-0.4, 0.2, part)) } else { 0.0 };
+        let s = if wide {
+            s + 0.03 * grain.size_um * noise(q.map(|v| v / (0.45 * grain.size_um)), seed ^ 8)
+                + 5.0 * noise(q.map(|v| v / 45.0), seed ^ 10)
+        } else {
+            s
+        };
         let width = width.max(cleavage.width_um);
-        let gain = if wide { 1.35 * contrast } else { gain };
+        let gain = if wide { 1.0 * cleavage.width_um * contrast } else { gain };
         let half = 0.5 * normal[2].abs() * depth + 0.5 * width;
         let spacing = cleavage.spacing_um;
         let first = ((s - half) / spacing).floor() as i64 - 1;
         let last = ((s + half) / spacing).floor() as i64;
         for k in first..=last {
             let h = hash_cell([k, 7, 7], seed);
+            if wide && unit(hash(h ^ 5)) > 0.8 {
+                continue;
+            }
             let plane = (k as f64 + unit(h)) * spacing;
             // Wide cracks are pulled open upright by grinding.
             let slope = if wide { 0.35 * normal[2] } else { normal[2] };
@@ -447,21 +515,14 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             }
             // Cracks stop and start along their own plane.
             let along = noise(q.map(|v| v / (5.0 * spacing.max(12.0)) + (k % 97) as f64 * 1.7), h);
-            let open = smoothstep(-0.05, 0.12, along + cleavage.quality - 0.55);
+            let open = smoothstep(-0.05, 0.12, along + cleavage.quality - 0.55 - calm);
             density += gain * overlap * open * (0.4 + 0.6 * unit(hash(h)));
         }
     }
 
-    let edge = |scale: f64, bend: f64, seed: u64| {
-        let warp: Vec3 = std::array::from_fn(|k| {
-            q[k] / scale + bend * fractal(q.map(|v| 2.2 * v / scale), 2, seed ^ (k as u64 + 1))
-        });
-        let (distance, normal, name) = nearest_edge(warp, seed);
-        (distance * scale, apply(&grain.rotation, normal)[2], name)
-    };
     if crystal.fractures > 0.0 {
-        let scale = (grain.size_um * crystal.fracture_spacing).clamp(25.0, 130.0);
-        let (distance, slope, name) = edge(scale, 0.16, grain.seed ^ 0xF1);
+        let (distance, normal, name) = material.fracture(grain, q);
+        let slope = normal[2];
         if unit(name) < crystal.fractures {
             // Those lying flat in the section stay closed and invisible.
             let upright = smoothstep(0.45, 0.8, (1.0 - slope * slope).max(0.0).sqrt());
@@ -480,7 +541,8 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     if crystal.fluid_inclusions > 0.0 {
         // Healed fractures: planes dotted with bubbles a micrometre or two across.
         let scale = (grain.size_um * 0.5).clamp(60.0, 300.0);
-        let (distance, slope, name) = edge(scale, 0.12, grain.seed ^ 0xF7);
+        let (distance, normal, name) = material.network(grain, q, scale, 0.12, grain.seed ^ 0xF7);
+        let slope = normal[2];
         if unit(name) < crystal.fluid_inclusions {
             let near = gap_overlap(distance, slope, depth, 7.0);
             if near > 0.0 {
@@ -492,10 +554,35 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     density
 }
 
+/// 0 outside the sheared bands, 1 in their middle.
+fn band(shear: Shear, x: f64, y: f64, seed: u64) -> f64 {
+    let (s, c) = shear.angle_deg.to_radians().sin_cos();
+    let l = shear.spacing_um;
+    let (along, across) = ((c * x + s * y) / l, (c * y - s * x) / l);
+    // Undulating bands, wide here, pinched out there.
+    let bend = fractal([along / 2.7, across / 2.1, 0.5], 3, seed ^ 0x5EA1);
+    let ridge = (std::f64::consts::TAU * (across + 0.9 * bend)).cos();
+    let swell = fractal([along / 2.3, across / 1.1, 0.5], 2, seed ^ 0x5EA3);
+    let ragged = 0.5 * fractal([x / 130.0, y / 130.0, 0.5], 3, seed ^ 0x5EA5);
+    smoothstep(-0.1, 1.1, ridge + 1.3 * swell + ragged)
+}
+
+/// Where a point of a crushed band comes from, how much its splinter turned (degrees), and how
+/// close it is to the edge of the splinter.
+fn splinter(x: f64, y: f64, seed: u64) -> ([f64; 2], f64, f64) {
+    let size = 85.0 + 60.0 * noise([x / 200.0, y / 200.0, 0.5], seed ^ 0x5EB1);
+    let (distance, _, _, own) = nearest_cell([x / size, y / size, 0.5], seed ^ 0x5EB3);
+    let away = |h: u64| 90.0 * (unit(h) - 0.5);
+    let at = [(x + away(own)).abs(), (y + away(hash(own))).abs()];
+    (at, 70.0 * (unit(hash(own ^ 1)) - 0.5), (1.0 - distance * size / 5.0).max(0.0))
+}
+
 /// Open cracks of a strained rock: several sizes, bundled in some places and absent in others.
-fn rock_cracks(p: Vec3, step_um: f64, seed: u64) -> f64 {
+fn rock_cracks(p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
     const WIDTH_UM: f64 = 11.0;
-    let bundle = smoothstep(-0.35, 0.45, fractal(p.map(|v| v / 1500.0), 3, seed ^ 0xC2A0));
+    let bundle = crowd.unwrap_or_else(|| {
+        smoothstep(-0.35, 0.45, fractal(p.map(|v| v / 1500.0), 3, seed ^ 0xC2A0))
+    });
     let mut density =
         0.35 * bundle * smoothstep(0.1, 0.8, noise(p.map(|v| v / 60.0), seed ^ 0xC2A1));
     for (k, (scale, chance)) in [(900.0, 0.8), (380.0, 0.75), (170.0, 0.6)].into_iter().enumerate()
@@ -510,7 +597,7 @@ fn rock_cracks(p: Vec3, step_um: f64, seed: u64) -> f64 {
             // A crack thinner than a sample darkens it in proportion.
             let seen = width.max(step_um);
             let line = (1.0 - 2.0 * distance * scale / seen).max(0.0) * (width / seen);
-            density += 5.0 * line * smoothstep(-0.5, 0.0, noise(p.map(|v| v / 90.0), name));
+            density += 5.0 * line * smoothstep(-0.5, 0.0, noise(p.map(|v| v / 260.0), name));
         }
     }
     density
@@ -546,6 +633,12 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     }
     let patch = fractal(p.map(|v| v / 70.0), 3, grain.seed ^ 0xC1);
     let dust = fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2);
+    // Dust gathers along the many cracks of pyroxenes.
+    let a = if material.optics.is_some_and(|o| o.principal_indices(589.3)[1] > 1.6) {
+        1.7 * a
+    } else {
+        a
+    };
     a * 0.55 * smoothstep(-0.45, 0.6, patch) * (0.55 + 0.9 * dust).max(0.0)
 }
 
@@ -575,6 +668,7 @@ fn secondary_mica(material: &Material, grain: &Grain, p: Vec3, depth: f64) -> Op
     let thickness = (depth * 0.35).min(2.0 + 8.0 * unit(hash(h)));
     Some(Layer {
         grain: NOT_A_GRAIN,
+        material: u16::MAX,
         thickness_um: thickness as f32,
         angle: (unit(hash(h ^ 1)) * std::f64::consts::PI) as f32,
         n_slow: 1.575,

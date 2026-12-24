@@ -3,11 +3,23 @@
 name: gabbro
 matrix: { size_um: 5200, size_spread: 0.5, suture_um: 160 }
 weathering: 0.35
-cracking: 0.4
+cracking: 0.5
 phases:
+  - vein: true
+    fraction: 0.004
+    habit: crystal
+    size_um: 24000
+    stretch: [1.0, 0.004, 1.0]
+    roughness_um: 90
+    rock:
+      name: vein
+      matrix: { size_um: 45, size_spread: 0.7, suture_um: 6 }
+      phases:
+        - { mineral: chlorite, fraction: 0.5 }
+        - { mineral: hornblende, fraction: 0.5 }
   - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 220, size_spread: 0.5, clustering: 0.5 }
-  - { mineral: olivine, fraction: 0.05, habit: anhedral, size_um: 900, size_spread: 0.4, roughness_um: 28, composition: 0.8 }
-  - { mineral: plagioclase, fraction: 0.22, habit: crystal, size_um: 1100, size_spread: 0.55, stretch: [1.5, 0.5, 1.0], roughness_um: 30, composition: 0.65, composition_spread: 0.04, zoning: 0.08, twin_width_um: 45, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.3 }
-  - { mineral: plagioclase, fraction: 0.34, habit: anhedral, size_um: 1500, size_spread: 0.45, stretch: [1.2, 0.75, 1.0], composition: 0.65, composition_spread: 0.04, zoning: 0.06, twin_width_um: 60, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.8 }
-  - { mineral: augite, fraction: 0.336, alteration: 0.35 }
-  - { mineral: orthopyroxene, fraction: 0.05, composition: 0.75, alteration: 0.3 }
+  - { mineral: olivine, fraction: 0.02, habit: anhedral, size_um: 900, size_spread: 0.4, roughness_um: 28, composition: 0.8, replaced: { by: chlorite, edge_um: 40, cracks_um: 7 } }
+  - { mineral: plagioclase, fraction: 0.2, habit: crystal, size_um: 1100, size_spread: 0.55, stretch: [1.5, 0.5, 1.0], roughness_um: 55, composition: 0.65, composition_spread: 0.04, zoning: 0.08, twin_width_um: 45, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.3 }
+  - { mineral: plagioclase, fraction: 0.38, habit: anhedral, size_um: 1500, size_spread: 0.45, stretch: [1.2, 0.75, 1.0], composition: 0.65, composition_spread: 0.04, zoning: 0.06, twin_width_um: 60, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.8 }
+  - { mineral: augite, fraction: 0.372, alteration: 0.9, domain_um: 5000, replaced: { by: hornblende, edge_um: 60, share: 0.35 } }
+  - { mineral: orthopyroxene, fraction: 0.02, composition: 0.75, alteration: 0.3, replaced: { by: hornblende, edge_um: 60, share: 0.6 } }

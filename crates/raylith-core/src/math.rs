@@ -168,6 +168,12 @@ pub fn fractal(p: Vec3, octaves: u32, seed: u64) -> f64 {
 /// Edges of a random cell network: (signed distance to the nearest edge, unit normal of that edge,
 /// hash naming the edge). One cell per unit cube.
 pub fn nearest_edge(p: Vec3, seed: u64) -> (f64, Vec3, u64) {
+    let (distance, normal, edge, _) = nearest_cell(p, seed);
+    (distance, normal, edge)
+}
+
+/// Same as [`nearest_edge`], followed by a hash naming the cell.
+pub fn nearest_cell(p: Vec3, seed: u64) -> (f64, Vec3, u64, u64) {
     let cell = p.map(whole);
     let mut near = [(f64::MAX, [0.0; 3], 0u64); 2];
     for i in -1..=1 {
@@ -193,5 +199,5 @@ pub fn nearest_edge(p: Vec3, seed: u64) -> (f64, Vec3, u64) {
     let length = dot(gap, gap).sqrt().max(1e-9);
     // Distance to the plane halfway between the two nearest points.
     let distance = (near[1].0 - near[0].0) / (2.0 * length);
-    (distance, gap.map(|v| v / length), hash(near[0].2 ^ near[1].2))
+    (distance, gap.map(|v| v / length), hash(near[0].2 ^ near[1].2), hash(near[0].2))
 }

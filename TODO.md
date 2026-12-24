@@ -9,14 +9,17 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 ## 1. Minerals (`crystal.rs`)
 
 - [ ] **A** Pyroxene cracks form a grid that is too regular. Real ones are bundled, curved and stop at random.
-- [ ] **A** Pyroxene edges are fresh. Real ones are replaced by green or brown amphibole (uralite).
-- [ ] **B** Fine parallel lines (exsolution, parting) that streak real augite are missing.
-- [ ] **B** Plagioclase twins are too even. Real ones mix wide and thin lamellae, stop inside the
+      Better: families are now broken up by patches. In `charnockite` they are still paler and longer
+      than the real ones.
+- [x] **A** Pyroxene edges are fresh. Real ones are replaced by green or brown amphibole (uralite).
+- [x] **B** Fine parallel lines (exsolution, parting) that streak real augite are missing.
+- [x] **B** Plagioclase twins are too even. Real ones mix wide and thin lamellae, stop inside the
       crystal, and cross a second set (pericline).
 - [ ] **B** Olivine lacks its serpentine veins with magnetite, and its iddingsite rims.
+      Veins exist, but filled with chlorite: serpentine is not in the catalogue yet.
 - [ ] **C** Myrmekite forms continuous fringes; it should be isolated bulbs.
 - [ ] **B** Perthite lenses in potassic feldspar are too large, too numerous and too alike.
-- [ ] **B** Biotite is too often a neat rectangle, without bent or altered sheets.
+- [x] **B** Biotite is too often a neat rectangle, without bent or altered sheets.
 - [ ] **C** White mica flakes in plagioclase are all alike and spread like confetti.
 
 ## 2. Grains and shapes (`rock.rs`)
@@ -29,36 +32,40 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
       and hollow shapes.
 - [ ] **B** Rounded grains bite into each other in `sandstone`. They should touch at points, or be
       pressed together with sutured contacts.
+      Done between grains of one mineral. Grains of two minerals still bite.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
 
 ## 3. Rock textures (`rock.rs`, `section.rs`)
 
-- [ ] **A** `charnockite`: dark minerals lack their reaction rims (amphibole and biotite around
+- [x] **A** `charnockite`: dark minerals lack their reaction rims (amphibole and biotite around
       pyroxene and oxides).
-- [ ] **A** `foliated_gabbro`: cracks are spread too evenly. In the real section they gather in dark
+- [x] **A** `foliated_gabbro`: cracks are spread too evenly. In the real section they gather in dark
       bands, with crushed fine grains.
 - [ ] **B** `charnockite`: small recrystallised quartz grains should line the large ones.
 - [ ] **B** Colours of neighbouring pyroxenes vary too much between crossed polars. Real gabbros have
       fewer, larger crystals of nearly the same colour.
-- [ ] **B** No veins that cut the whole section, as in the real gabbro.
-- [ ] **B** `foliated_gabbro` lies flat; the real foliation is tilted and undulates around large crystals.
-- [ ] **B** `sand`: fragments are of two kinds only. The real sand has many: green, nearly black, sheared.
+      `domain_um` gives neighbours one orientation; crystals are still smaller than the real ones.
+- [x] **B** No veins that cut the whole section, as in the real gabbro.
+- [x] **B** `foliated_gabbro` lies flat; the real foliation is tilted and undulates around large crystals.
+- [x] **B** `sand`: fragments are of two kinds only. The real sand has many: green, nearly black, sheared.
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
 
 ## 4. Light and preparation (`render.rs`)
 
-- [ ] **B** Clear grains in resin have an outline that is too thin and pale.
+- [x] **B** Clear grains in resin have an outline that is too thin and pale.
 - [ ] **B** Resin is perfectly clean: no dust, no large flat bubbles. Air bubbles are plain rings,
       without their bright centre.
-- [ ] **B** Between crossed polars, resin is neutral black; it is dark blue in the photographs.
+      Dust and flat bubbles are in; the bright centre is not.
+- [x] **B** Between crossed polars, resin is neutral black; it is dark blue in the photographs.
 - [ ] **B** Some grains vary in thickness at their edges, but the slide itself has no wedge and no
       scratches.
-- [ ] **C** Reflected light: no bireflectance, no scratches, no internal reflections.
+      The wedge is in. Scratches show in reflected light only, where resin does not fill them.
+- [x] **C** Reflected light: no bireflectance, no scratches, no internal reflections.
 
 ## 5. Camera
 
 - [ ] **B** Exposure, tint and thickness are set by hand for each photograph. They should be fitted.
-- [ ] **C** Highlights saturate more softly in a real camera.
+- [x] **C** Highlights saturate more softly in a real camera.
 
 ## 6. Proof
 

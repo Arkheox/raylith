@@ -214,3 +214,88 @@ def test_bad_fragments_are_refused(phase, message):
             + phase
             + ", { mineral: pore, fraction: 0.5 }] }"
         )
+
+
+def mineral_share(phases, mineral, size_um=300, **options):
+    recipe = f"{{ name: r, matrix: {{ size_um: {size_um} }}, phases: [{phases}] }}"
+    section = raylith.Rock.from_yaml(recipe).cut(200, 200, pixel_um=5, seed=4, **options)
+    names = np.array(section.minerals)
+    return (names[section.mineral_map()] == mineral).mean(), section
+
+
+@pytest.mark.parametrize("host", ["augite, fraction: 1.0", "magnetite, fraction: 1.0"])
+def test_a_rim_replaces_the_edges_and_is_labelled(host):
+    def rim(edge):
+        return mineral_share(
+            f"{{ mineral: {host}, replaced: {{ by: hornblende, edge_um: {edge} }} }}", "hornblende"
+        )[0]
+
+    assert rim(0) == 0
+    assert 0.02 < rim(12) < rim(40) < 0.9
+
+
+def test_domains_share_one_orientation():
+    def spread(domain):
+        phase = f"{{ mineral: olivine, fraction: 1.0{domain} }}"
+        _, section = mineral_share(phase, "olivine", size_um=120)
+        image = section.image("xpl", camera=False).astype(float)
+        labels = section.grain_map().ravel()
+        colors = [image.reshape(-1, 3)[labels == g].mean(0) for g in np.unique(labels)]
+        return np.std(colors, axis=0).mean()
+
+    assert spread(", domain_um: 100000") < 0.4 * spread("")
+
+
+def test_veins_are_left_out_of_fragments():
+    vein = (
+        "{ vein: true, fraction: 0.2, habit: crystal, size_um: 300, rock: { name: v, "
+        "matrix: { size_um: 50 }, phases: [{ mineral: calcite, fraction: 1.0 }] } }"
+    )
+    rock = f"{vein}, {{ mineral: quartz, fraction: 0.8 }}"
+    share, _ = mineral_share(rock, "calcite")
+    assert 0.05 < share < 0.4
+    piece = f"{{ name: p, matrix: {{ size_um: 60 }}, phases: [{rock}] }}"
+    phases = (
+        f"{{ rock: {piece}, fraction: 0.5, habit: angular, size_um: 300 }}, "
+        "{ mineral: pore, fraction: 0.5 }"
+    )
+    _, section = mineral_share(phases, "calcite")
+    assert "calcite" not in section.minerals and "quartz" in section.minerals
+
+
+def test_shear_darkens_bands():
+    section = raylith.Rock.from_yaml(
+        "{ name: r, matrix: { size_um: 300 }, cracking: 1.0, "
+        "shear: { spacing_um: 900, crushing: 0.6 }, "
+        "phases: [{ mineral: quartz, fraction: 1.0 }] }"
+    ).cut(400, 400, pixel_um=20, seed=2)
+    blocks = section.image("ppl", camera=False).reshape(40, 10, 40, -1).mean((1, 3))
+    # Bands lie flat when no angle is given: brightness changes faster down than across.
+    down, across = np.abs(blocks[3:] - blocks[:-3]), np.abs(blocks[:, 3:] - blocks[:, :-3])
+    assert down.mean() > 1.3 * across.mean()
+
+
+def test_bireflectance_turns_with_the_stage():
+    def change(mineral):
+        _, section = mineral_share(f"{{ mineral: {mineral}, fraction: 1.0 }}", mineral)
+        a, b = (section.image("rl", angle, camera=False).astype(float) for angle in (0, 90))
+        return np.abs(a - b).max()
+
+    assert change("ilmenite") >= 2
+    assert change("pyrite") == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "shear: { spacing_um: 0, crushing: 0.5 }",
+        "shear: { spacing_um: 100, crushing: 2 }",
+        "tilt_deg: .nan",
+    ],
+)
+def test_bad_textures_are_refused(text):
+    with pytest.raises(ValueError):
+        raylith.Rock.from_yaml(
+            f"{{ name: r, matrix: {{ size_um: 300 }}, {text}, "
+            "phases: [{ mineral: quartz, fraction: 1.0 }] }"
+        )

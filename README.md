@@ -78,6 +78,9 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 - **Light**: birefringence, extinction, pleochroism, dispersion, accessory plate, reflected light.
 - **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,
   perthite, myrmekite, halos around zircon.
+- **Alteration**: a mineral that eats another from its edges and cracks (`replaced: { by: hornblende, edge_um: 60 }`),
+  with exact labels.
+- **Deformation**: tilted foliation (`tilt_deg`), cracked and crushed bands (`shear`), veins (`vein: true`).
 - **Fragments**: grains that are pieces of another rock (`rock: gabbro`), loose or packed, air bubbles.
 - **Rocks**: clustered minerals, folds, weathering stains, pits left by polishing.
 - **Microscope**: relief and Becke lines, uneven section thickness, objective blur, camera noise.

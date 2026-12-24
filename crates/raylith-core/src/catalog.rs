@@ -207,25 +207,26 @@ impl Catalog {
     /// A perfect mirror is white.
     pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
         self.reflected_linear(name)?
-            .map(encode_srgb)
+            .map(|[a, b]| encode_srgb(std::array::from_fn(|k| 0.5 * (a[k] + b[k]))))
             .ok_or_else(|| CatalogError::NoReflectance(name.into()))
     }
 
-    /// Linear RGB reflectance, if measured. Held constant outside the measured range.
-    pub fn reflected_linear(&self, name: &str) -> Result<Option<[f64; 3]>, CatalogError> {
+    /// Linear RGB reflectance (R1, R2), if measured. Held constant outside the measured range.
+    pub fn reflected_linear(&self, name: &str) -> Result<Option<[[f64; 3]; 2]>, CatalogError> {
         let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
-        let curves: Vec<&Vec<f64>> = [&data.r, &data.r1, &data.r2].into_iter().flatten().collect();
-        let points: Vec<(f64, f64)> = data
-            .wavelength_nm
-            .iter()
-            .enumerate()
-            .map(|(i, &l)| {
-                (l, curves.iter().map(|c| c[i]).sum::<f64>() / curves.len() as f64 / 100.0)
-            })
-            .collect();
-        let (first, last) = (points[0].0, points[points.len() - 1].0);
-        let spectrum = wavelengths().map(|l| interpolate(&points, l.clamp(first, last)));
-        Ok(Some(Colorimeter::new(Illuminant::D65).linear_rgb(spectrum)))
+        let colorimeter = Colorimeter::new(Illuminant::D65);
+        let color = |curve: &Vec<f64>| {
+            let points: Vec<(f64, f64)> =
+                data.wavelength_nm.iter().zip(curve).map(|(&l, r)| (l, r / 100.0)).collect();
+            let (first, last) = (points[0].0, points[points.len() - 1].0);
+            colorimeter
+                .linear_rgb(wavelengths().map(|l| interpolate(&points, l.clamp(first, last))))
+        };
+        Ok([&data.r1, &data.r2]
+            .map(|r| r.as_ref().or(data.r.as_ref()).map(color))
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .map(|pair| [pair[0], pair[1]]))
     }
 }
 
