@@ -306,7 +306,7 @@ pub struct Placement {
     pub domain_um: Option<f64>,
     /// Grains keep clear of each other, as sand set in resin.
     pub loose: bool,
-    /// Cuts the whole rock. Left out when the rock is itself broken into fragments.
+    /// Walls in steps, as high as `roughness_um`, for a sheet so long that it cuts the whole rock. Left out when the rock is itself broken into fragments.
     pub vein: bool,
 }
 

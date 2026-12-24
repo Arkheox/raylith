@@ -1,0 +1,443 @@
+# Every setting of a recipe, in images
+
+Each row changes one setting of a small rock, with the same seed. Settings that act on the number or the kind of grains draw other
+grains; the others leave them in place. Everything here is computed by Raylith.
+The file [`examples/guide.yml`](../examples/guide.yml) holds the rocks of this page, and `python examples/guide.py` makes it
+again. The rules of a recipe in one page: `raylith schema rock`, or the
+[reference](../python/raylith/skills/raylith/references/recipe.md).
+
+## The rock as a whole
+
+These settings concern every grain.
+
+### `version`
+
+Version of the format, always 1. It can be left out.
+
+### `name`
+
+Name of the rock. It names the files that a simulation writes.
+
+### `settings`
+
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 410 of them, with what they mean.
+
+![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
+
+### `minerals`
+
+Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed.
+
+![minerals: 0, 0.4, 1](images/guide/minerals.jpg)
+
+## The mosaic
+
+Grains that lock together and fill the space left by the others. Every rock has one: the quartz of a quartzite, the groundmass of a lava, the cement of a sandstone.
+
+### `mosaic.size_um`
+
+Usual size of its grains, in micrometres.
+
+![mosaic.size_um: 80, 200, 500](images/guide/mosaic_size_um.jpg)
+
+### `mosaic.size_spread`
+
+0 makes grains of one size, 1 very uneven ones.
+
+![mosaic.size_spread: 0, 0.3, 1](images/guide/mosaic_size_spread.jpg)
+
+### `mosaic.suture_um`
+
+How far the contacts wave, in micrometres: 0 for a rock at equilibrium, more for a strained one.
+
+![mosaic.suture_um: 0, 15, 40](images/guide/mosaic_suture_um.jpg)
+
+### `mosaic.flattening`
+
+Width of the grains over their height.
+
+![mosaic.flattening: 1, 2, 4](images/guide/mosaic_flattening.jpg)
+
+### `mosaic.matrix`
+
+`true` when the mosaic is a matrix or a cement, not grains of the rock itself. Only the measures change, never the image.
+
+## Foliation and folds
+
+### `foliation.tilt_deg`
+
+Slope of the foliation in the image, in degrees. Grains follow it if their `placement.alignment` is above 0.
+
+![foliation.tilt_deg: 0, 30, 90](images/guide/foliation_tilt_deg.jpg)
+
+### `foliation.lineation_deg`
+
+How far the lineation leaves the image: 0 in the image, 90 along the light. Here the c axes of quartz follow it, under the 530 nm plate: seen end on, they keep only the purple of the plate.
+
+![foliation.lineation_deg: 0, 45, 90](images/guide/foliation_lineation_deg.jpg)
+
+### `foliation.fold.wavelength_um`
+
+Distance from one fold to the next, in micrometres.
+
+![foliation.fold.wavelength_um: 400, 800, 1600](images/guide/foliation_fold_wavelength_um.jpg)
+
+### `foliation.fold.amplitude_um`
+
+Height of the folds, in micrometres.
+
+![foliation.fold.amplitude_um: 0, 60, 150](images/guide/foliation_fold_amplitude_um.jpg)
+
+## Damage
+
+What time, stress and the workshop did to the rock.
+
+### `damage.weathering`
+
+Brown cracks across the grains, and specks of dust, 0 to 1.
+
+![damage.weathering: 0, 0.5, 1](images/guide/damage_weathering.jpg)
+
+### `damage.cracks`
+
+Dark open cracks in bundles, as in a strained rock, 0 to 1.
+
+![damage.cracks: 0, 0.5, 1](images/guide/damage_cracks.jpg)
+
+### `damage.breaks`
+
+Long and nearly straight breaks that run through several grains, 0 to 1.
+
+![damage.breaks: 0, 0.5, 1](images/guide/damage_breaks.jpg)
+
+### `damage.crushed_contacts`
+
+Seams of powder and short cracks between the grains, 0 to 1.
+
+![damage.crushed_contacts: 0, 0.5, 1](images/guide/damage_crushed_contacts.jpg)
+
+### `damage.open_contacts_um`
+
+Contacts that came apart and hold resin, black between crossed polars: largest width in micrometres. The resin takes its room from the grains, so the shares of the minerals drop.
+
+![damage.open_contacts_um: 0, 30, 80](images/guide/damage_open_contacts_um.jpg)
+
+### `damage.shear.angle_deg`
+
+Direction of crushed bands, in degrees, counted like the angles of the image.
+
+![damage.shear.angle_deg: 0, 45, 90](images/guide/damage_shear_angle_deg.jpg)
+
+### `damage.shear.spacing_um`
+
+Usual distance between two bands, in micrometres.
+
+![damage.shear.spacing_um: 250, 500, 1000](images/guide/damage_shear_spacing_um.jpg)
+
+### `damage.shear.crushing`
+
+From cracked, 0, to crushed, 1.
+
+![damage.shear.crushing: 0.2, 0.6, 1](images/guide/damage_shear_crushing.jpg)
+
+## A phase: which mineral, how much, what shape
+
+`phases` lists the minerals from the first to crystallize to the last: a phase grows over those that follow it. Below, `phases.0` is the first of the list.
+
+### `phases.mineral`
+
+A name of `raylith list minerals`. `pore`, `air` (a bubble) and `glass` work too.
+
+![phases.mineral: garnet, staurolite, tourmaline](images/guide/phase_mineral.jpg)
+
+### `phases.rock`
+
+Instead of `mineral`: each grain is a piece of this rock, given by its name or written in place.
+
+![phases.rock: granite, basalt, marble](images/guide/phase_rock.jpg)
+
+### `phases.fraction`
+
+Share of the volume of the rock, 0 to 1. One phase may say `rest`.
+
+![phases.fraction: 0.05, 0.2, 0.5](images/guide/phase_fraction.jpg)
+
+### `phases.habit`
+
+`crystal` has its own faces, `anhedral` is lobed, `rounded` is worn, `angular` is broken. The default, `mosaic`, fills what the others leave.
+
+![phases.habit: crystal, anhedral, rounded, angular](images/guide/phase_habit.jpg)
+
+### `phases.size_um`
+
+Longest dimension of a usual grain, in micrometres. A `mosaic` phase takes the size of the mosaic instead.
+
+![phases.size_um: 150, 350, 800](images/guide/phase_size_um.jpg)
+
+### `phases.shape.size_spread`
+
+How uneven the sizes are: 0.1 for a well sorted rock, 0.6 for a badly sorted one.
+
+![phases.shape.size_spread: 0, 0.3, 0.8](images/guide/phase_shape_size_spread.jpg)
+
+### `phases.shape.stretch`
+
+Stretches the crystal along a*, b and c: a needle or a plate from the same faces.
+
+![phases.shape.stretch: [1, 1, 1], [1, 1, 3], [3, 3, 1]](images/guide/phase_shape_stretch.jpg)
+
+### `phases.shape.roughness_um`
+
+How far the outline leaves its ideal shape, in micrometres.
+
+![phases.shape.roughness_um: 0, 10, 40](images/guide/phase_shape_roughness_um.jpg)
+
+### `phases.shape.lobes`
+
+Depth of the embayments of an `anhedral` grain, as a share of its size.
+
+![phases.shape.lobes: 0, 0.2, 0.5](images/guide/phase_shape_lobes.jpg)
+
+### `phases.shape.alignment`
+
+Lays the outline of grains without faces flat in the foliation, 0 to 1. The crystal inside keeps its own direction, as in a sediment.
+
+![phases.shape.alignment: 0, 0.6, 1](images/guide/phase_shape_alignment.jpg)
+
+## A phase: where its grains are
+
+### `phases.placement.alignment`
+
+0 when grains lie at random, 1 when all lie flat in the foliation.
+
+![phases.placement.alignment: 0, 0.7, 1](images/guide/phase_placement_alignment.jpg)
+
+### `phases.placement.clustering`
+
+Chance that a grain grows against another of the same kind, 0 to 1.
+
+![phases.placement.clustering: 0, 0.6, 0.95](images/guide/phase_placement_clustering.jpg)
+
+### `phases.placement.domain_um`
+
+Grains closer than this share one orientation, as pieces of one large crystal: they go dark together.
+
+![phases.placement.domain_um: none, 400, 1200](images/guide/phase_placement_domain_um.jpg)
+
+### `phases.placement.loose`
+
+`true` keeps grains clear of each other, as sand set in resin.
+
+![phases.placement.loose: false, true](images/guide/phase_placement_loose.jpg)
+
+### `phases.placement.vein`
+
+`true` for a vein: its walls get steps, as high as `shape.roughness_um`. To cut the whole rock, the mineral must also be a thin and very long sheet: here `size_um: 12000` and `stretch: [1, 0.006, 1]`.
+
+![phases.placement.vein: false, true](images/guide/phase_placement_vein.jpg)
+
+## A phase: composition and twins
+
+### `phases.composition.mean`
+
+Place in a solid solution, 0 to 1. Also written `An50`, `Fo85` or `En70`. The indices follow, and with them the colours between crossed polars.
+
+![phases.composition.mean: 0.1, 0.5, 0.9](images/guide/phase_composition_mean.jpg)
+
+### `phases.composition.spread`
+
+How much the composition changes from one grain to another.
+
+![phases.composition.spread: 0, 0.1, 0.3](images/guide/phase_composition_spread.jpg)
+
+### `phases.composition.zoning`
+
+How much it changes from the core of a grain to its rim.
+
+![phases.composition.zoning: 0, 0.3, 0.6](images/guide/phase_composition_zoning.jpg)
+
+### `phases.twins.width_um`
+
+Usual width of the lamellae, in micrometres. It follows the size of the grain by default.
+
+![phases.twins.width_um: 10, 40, 120](images/guide/phase_twins_width_um.jpg)
+
+### `phases.twins.taper`
+
+How much the lamellae thin out and vanish, 0 to 1. High in strained rocks.
+
+![phases.twins.taper: 0, 0.5, 1](images/guide/phase_twins_taper.jpg)
+
+## A phase: alteration
+
+### `phases.alteration.clouding`
+
+Cloudy dust, 0 to 1. Unless `sericite` says otherwise, small white micas come with it.
+
+![phases.alteration.clouding: 0, 0.5, 1](images/guide/phase_alteration_clouding.jpg)
+
+### `phases.alteration.sericite`
+
+Flakes of white mica in feldspar, 0 to 1.
+
+![phases.alteration.sericite: 0, 0.5, 1](images/guide/phase_alteration_sericite.jpg)
+
+### `phases.alteration.replaced.by`
+
+Mineral that eats the grain, from its edges and its cracks.
+
+![phases.alteration.replaced.by: lizardite, iddingsite, chlorite](images/guide/phase_alteration_replaced_by.jpg)
+
+### `phases.alteration.replaced.edge_um`
+
+Width eaten from the edges, in micrometres.
+
+![phases.alteration.replaced.edge_um: 0, 25, 80](images/guide/phase_alteration_replaced_edge_um.jpg)
+
+### `phases.alteration.replaced.cracks_um`
+
+Width eaten along the fractures, in micrometres.
+
+![phases.alteration.replaced.cracks_um: 0, 12, 40](images/guide/phase_alteration_replaced_cracks_um.jpg)
+
+### `phases.alteration.replaced.share`
+
+Share of the edges that are eaten, 0 to 1.
+
+![phases.alteration.replaced.share: 0.2, 0.6, 1](images/guide/phase_alteration_replaced_share.jpg)
+
+## A phase: inside the crystals
+
+### `phases.inside.undulose_deg`
+
+How far the crystal is bent, in degrees: its extinction sweeps across it as the stage turns.
+
+![phases.inside.undulose_deg: 0, 5, 15](images/guide/phase_inside_undulose_deg.jpg)
+
+### `phases.inside.fractures`
+
+Fractures of the grains, 0 to 1. By default, those of the catalogue.
+
+![phases.inside.fractures: 0, 0.5, 1](images/guide/phase_inside_fractures.jpg)
+
+### `phases.inside.exsolution`
+
+Share of lamellae parted from the crystal: perthite in potassic feldspar, augite in orthopyroxene.
+
+![phases.inside.exsolution: 0, 0.2, 0.4](images/guide/phase_inside_exsolution.jpg)
+
+### `phases.inside.myrmekite`
+
+Worms of quartz where plagioclase meets potassic feldspar, 0 to 1.
+
+![phases.inside.myrmekite: 0, 0.5, 1](images/guide/phase_inside_myrmekite.jpg)
+
+### `phases.inside.pits`
+
+Holes torn out by polishing, 0 to 1. Seen in reflected light.
+
+![phases.inside.pits: 0, 0.5, 1](images/guide/phase_inside_pits.jpg)
+
+### `phases.inside.cross`
+
+Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite.
+
+![phases.inside.cross: 0, 0.15, 0.3](images/guide/phase_inside_cross.jpg)
+
+## Crystals that line up
+
+`lattice` lists families of crystals turned alike. The images are between crossed polars with the 530 nm plate, which gives one colour to each direction: a rock without fabric shows all of them.
+
+### `phases.lattice`
+
+Families written one by one, or the name of a published fabric (`raylith list fabrics`).
+
+![phases.lattice: [], quartz_basal, quartz_prism](images/guide/phase_lattice.jpg)
+
+### `phases.lattice.axis`
+
+Axis of the crystal that is laid: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or one of the forms given in the description of a recipe.
+
+![phases.lattice.axis: c, a, [1, 0, 1]](images/guide/phase_lattice_axis.jpg)
+
+### `phases.lattice.along`
+
+Where it goes: `lineation`, `pole` across the foliation, `side` in the foliation and across the lineation, or `[x, y, z]`.
+
+![phases.lattice.along: lineation, pole, side](images/guide/phase_lattice_along.jpg)
+
+### `phases.lattice.angle_deg`
+
+Angle between the axis and that direction, in degrees: 90 spreads the axes in a plane (girdle).
+
+![phases.lattice.angle_deg: 0, 45, 90](images/guide/phase_lattice_angle_deg.jpg)
+
+### `phases.lattice.spread_deg`
+
+Scatter around that direction, in degrees.
+
+![phases.lattice.spread_deg: 3, 15, 40](images/guide/phase_lattice_spread_deg.jpg)
+
+### `phases.lattice.share`
+
+Share of the crystals in the family. The others are turned at random.
+
+![phases.lattice.share: 0.2, 0.6, 1](images/guide/phase_lattice_share.jpg)
+
+### `phases.lattice.then.axis`
+
+A second axis, so that the crystal no longer spins freely about the first one.
+
+![phases.lattice.then.axis: a, b](images/guide/phase_lattice_then_axis.jpg)
+
+### `phases.lattice.then.along`
+
+Where that second axis goes, as close as the first one allows.
+
+![phases.lattice.then.along: pole, side](images/guide/phase_lattice_then_along.jpg)
+
+### `phases.lattice.euler_deg`
+
+Angles measured by EBSD, one drawn for each crystal. `raylith ebsd measured.ctf Quartz` writes them from a file.
+
+![phases.lattice.euler_deg: [[0, 90, 0]], [[90, 90, 0]]](images/guide/phase_lattice_euler_deg.jpg)
+
+## The slide and the microscope
+
+Not in the recipe: arguments of `Rock.cut` (`cut`) and `Section.image` (`view`), which `raylith render` and simulations take too.
+
+### `cut.thickness_um`
+
+Thickness of the slide, in micrometres. 30 is the rule: quartz is then grey to white.
+
+![cut.thickness_um: 15, 30, 60](images/guide/cut_thickness_um.jpg)
+
+### `cut.seed`
+
+Draw of the grains. The same seed always gives the same image.
+
+![cut.seed: 1, 2, 3](images/guide/cut_seed.jpg)
+
+### `view.mode`
+
+Plane-polarized light, crossed polars, or reflected light.
+
+![view.mode: ppl, xpl, rl](images/guide/view_mode.jpg)
+
+### `view.stage_deg`
+
+Angle of the stage, in degrees.
+
+![view.stage_deg: 0, 30, 60](images/guide/view_stage_deg.jpg)
+
+### `view.plate_nm`
+
+Retardation of an added plate, in nanometres. `[0, 1600]` is a quartz wedge.
+
+![view.plate_nm: 0, 147, 530](images/guide/view_plate_nm.jpg)
+
+### `view.defocus_um`
+
+Distance from the best focus, in micrometres. The bright Becke line goes to one side of an edge, then to the other. The usual value is 5.5.
+
+![view.defocus_um: -15, 0, 15](images/guide/view_defocus_um.jpg)

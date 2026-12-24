@@ -38,7 +38,7 @@ phases:                      # from the first to crystallize to the last
 | `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
 | `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
 | `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light; `cross` 0 to 1, width of the dark cross of chiastolite (andalusite, 0.15) |
-| `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` cuts the whole rock |
+| `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` gives a vein its stepped walls. The grain must also be a thin and long sheet: `size_um: 12000`, `shape: { stretch: [1, 0.006, 1], roughness_um: 100 }` |
 | `lattice` | families of crystals turned alike, see below |
 
 Crystals of the catalogue have their own proportions; `stretch` changes them. Biotite and muscovite are sheets already.

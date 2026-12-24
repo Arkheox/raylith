@@ -19,7 +19,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 3 s for `gabbro`, 4 s for
       `lithic_sandstone`, 7 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
       `lithic_sandstone` gained almost nothing from the last work on speed.
-- [ ] **B** A user guide: every setting of a recipe, with an image of its effect.
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 410 settings of the engine it shows
+      one; the entries of a mineral have no images either.
 - [ ] **B** Errors as data (`place`, `reason`, `given`, `hint`) beside the sentence, in Python and with `--json`.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -107,6 +108,9 @@ Maps, each aligned with the images:
 - [ ] **B** `lithic_sandstone`: the clay between grains is too regular and too bright between crossed polars. Changes to
       the recipe made it worse: the engine needs a very fine clay of low contrast.
 - [ ] **B** `basalt` and `lithic_sandstone` show too many edges (see the table).
+- [ ] **B** Crushed bands (`damage.shear`) draw rings like those of wood between crossed polars, and `crushing` changes little from 0.2
+      to 1. Seen in the guide.
+- [ ] **C** `placement.vein` does nothing without `shape.roughness_um` and a thin sheet, and nothing tells the user.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
 - [ ] **C** `dunite`: real veins branch, ours do not.

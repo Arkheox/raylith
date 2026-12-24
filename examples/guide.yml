@@ -1,0 +1,234 @@
+# What docs/guide.md shows. `python examples/guide.py` makes the page and its images from this file.
+#
+# A rock stands under `rocks`: `cut` and `view` are the arguments of `Rock.cut` and `Section.image`.
+# In `chapters`, `set` is the place of a setting in the recipe (or in `cut`, or in `view`), `rock` the one that shows it.
+# A setting without `rock` has no image.
+rocks:
+  quartzite:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl }
+    recipe:
+      name: quartzite
+      mosaic: { size_um: 200 }
+      phases: [{ mineral: quartz, fraction: 1 }]
+  two_minerals:
+    cut: { pixel_um: 5 }
+    view: { mode: ppl }
+    recipe:
+      name: two_minerals
+      mosaic: { size_um: 250, suture_um: 10 }
+      phases:
+        - { mineral: hornblende, fraction: 0.25, habit: anhedral, size_um: 350 }
+        - { mineral: quartz, fraction: rest }
+  garnets:
+    cut: { pixel_um: 6 }
+    view: { mode: ppl }
+    recipe:
+      name: garnets
+      mosaic: { size_um: 200 }
+      phases:
+        - { mineral: garnet, fraction: 0.2, habit: crystal, size_um: 350 }
+        - { mineral: quartz, fraction: rest }
+  schist:
+    cut: { pixel_um: 4 }
+    view: { mode: ppl }
+    recipe:
+      name: schist
+      mosaic: { size_um: 120 }
+      phases:
+        - { mineral: biotite, fraction: 0.25, habit: crystal, size_um: 220, placement: { alignment: 0.95 } }
+        - { mineral: quartz, fraction: rest }
+  feldspars:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl, stage_deg: 15 }
+    recipe:
+      name: feldspars
+      mosaic: { size_um: 600 }
+      phases: [{ mineral: plagioclase, fraction: 1, composition: An40, inside: { undulose_deg: 0 } }]
+  zoned:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl, stage_deg: 15 }
+    recipe:
+      name: zoned
+      mosaic: { size_um: 40 }
+      phases:
+        - { mineral: olivine, fraction: 0.4, habit: crystal, size_um: 500, composition: { mean: 0.7, spread: 0, zoning: 0 } }
+        - { mineral: plagioclase, fraction: rest }
+  perthite:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl, stage_deg: 30 }
+    recipe:
+      name: perthite
+      mosaic: { size_um: 700 }
+      phases: [{ mineral: orthoclase, fraction: 1 }]
+  granite:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl, stage_deg: 20 }
+    recipe:
+      name: granite
+      mosaic: { size_um: 400, suture_um: 15 }
+      phases:
+        - { mineral: plagioclase, fraction: 0.45, habit: crystal, size_um: 600, composition: An20 }
+        - { mineral: orthoclase, fraction: rest }
+  peridotite:
+    cut: { pixel_um: 5 }
+    view: { mode: xpl }
+    recipe:
+      name: peridotite
+      mosaic: { size_um: 500 }
+      phases: [{ mineral: olivine, fraction: 1, inside: { fractures: 0.7 }, alteration: { replaced: { by: lizardite, edge_um: 25, cracks_um: 12, share: 1 } } }]
+  sandstone:
+    cut: { pixel_um: 5 }
+    view: { mode: ppl }
+    recipe:
+      name: sandstone
+      mosaic: { size_um: 60 }
+      phases:
+        - { mineral: quartz, fraction: 0.6, habit: rounded, size_um: 300 }
+        - { mineral: calcite, fraction: rest }
+  sand:
+    cut: { pixel_um: 6 }
+    view: { mode: ppl }
+    recipe:
+      name: sand
+      mosaic: { size_um: 200 }
+      phases:
+        - { mineral: hornblende, fraction: 0.4, habit: angular, size_um: 300, placement: { loose: false } }
+        - { mineral: pore, fraction: rest }
+  ore:
+    cut: { pixel_um: 3 }
+    view: { mode: rl }
+    recipe:
+      name: ore
+      mosaic: { size_um: 250 }
+      phases: [{ mineral: pyrite, fraction: 1 }]
+  chiastolite:
+    cut: { pixel_um: 4 }
+    view: { mode: ppl }
+    recipe:
+      name: chiastolite
+      mosaic: { size_um: 60 }
+      phases:
+        - { mineral: andalusite, fraction: 0.35, habit: crystal, size_um: 700, lattice: [{ axis: c, along: [0, 0, 1], spread_deg: 12 }] }
+        - { mineral: quartz, fraction: rest }
+  fabric:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl, plate_nm: 530, stage_deg: 45 }
+    recipe:
+      name: fabric
+      mosaic: { size_um: 160 }
+      phases: [{ mineral: quartz, fraction: 1, inside: { undulose_deg: 0 }, lattice: [{ axis: c, along: side, spread_deg: 10, share: 1 }] }]
+
+chapters:
+  - title: The rock as a whole
+    about: These settings concern every grain.
+    settings:
+      - { set: version, text: "Version of the format, always 1. It can be left out." }
+      - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
+      - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 410 of them, with what they mean." }
+      - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
+          text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
+  - title: The mosaic
+    about: >-
+      Grains that lock together and fill the space left by the others. Every rock has one: the quartz of a quartzite, the
+      groundmass of a lava, the cement of a sandstone.
+    settings:
+      - { set: mosaic.size_um, rock: quartzite, values: [80, 200, 500], text: "Usual size of its grains, in micrometres." }
+      - { set: mosaic.size_spread, rock: quartzite, values: [0, 0.3, 1], text: "0 makes grains of one size, 1 very uneven ones." }
+      - { set: mosaic.suture_um, rock: quartzite, values: [0, 15, 40], text: "How far the contacts wave, in micrometres: 0 for a rock at equilibrium, more for a strained one." }
+      - { set: mosaic.flattening, rock: quartzite, values: [1, 2, 4], text: "Width of the grains over their height." }
+      - { set: mosaic.matrix, text: "`true` when the mosaic is a matrix or a cement, not grains of the rock itself. Only the measures change, never the image." }
+  - title: Foliation and folds
+    settings:
+      - { set: foliation.tilt_deg, rock: schist, values: [0, 30, 90], text: "Slope of the foliation in the image, in degrees. Grains follow it if their `placement.alignment` is above 0." }
+      - { set: foliation.lineation_deg, rock: fabric, change: foliation.lineation_deg, values: [0, 45, 90],
+          with: { phases.0.lattice: [{ axis: c, along: lineation, spread_deg: 10 }] },
+          text: "How far the lineation leaves the image: 0 in the image, 90 along the light. Here the c axes of quartz follow it, under the 530 nm plate: seen end on, they keep only the purple of the plate." }
+      - { set: foliation.fold.wavelength_um, rock: schist, values: [400, 800, 1600], with: { foliation.fold.amplitude_um: 80 }, text: "Distance from one fold to the next, in micrometres." }
+      - { set: foliation.fold.amplitude_um, rock: schist, values: [0, 60, 150], with: { foliation.fold.wavelength_um: 800 }, text: "Height of the folds, in micrometres." }
+  - title: Damage
+    about: What time, stress and the workshop did to the rock.
+    settings:
+      - { set: damage.weathering, rock: two_minerals, values: [0, 0.5, 1], cut: { pixel_um: 2.5 }, text: "Brown cracks across the grains, and specks of dust, 0 to 1." }
+      - { set: damage.cracks, rock: two_minerals, values: [0, 0.5, 1], text: "Dark open cracks in bundles, as in a strained rock, 0 to 1." }
+      - { set: damage.breaks, rock: two_minerals, values: [0, 0.5, 1], text: "Long and nearly straight breaks that run through several grains, 0 to 1." }
+      - { set: damage.crushed_contacts, rock: two_minerals, values: [0, 0.5, 1], text: "Seams of powder and short cracks between the grains, 0 to 1." }
+      - { set: damage.open_contacts_um, rock: two_minerals, values: [0, 30, 80], view: { mode: xpl }, text: "Contacts that came apart and hold resin, black between crossed polars: largest width in micrometres. The resin takes its room from the grains, so the shares of the minerals drop." }
+      - { set: damage.shear.angle_deg, rock: two_minerals, values: [0, 45, 90], view: { mode: xpl }, with: { damage.shear.spacing_um: 400, damage.shear.crushing: 0.8 }, text: "Direction of crushed bands, in degrees, counted like the angles of the image." }
+      - { set: damage.shear.spacing_um, rock: two_minerals, values: [250, 500, 1000], view: { mode: xpl }, with: { damage.shear.angle_deg: 30, damage.shear.crushing: 0.8 }, text: "Usual distance between two bands, in micrometres." }
+      - { set: damage.shear.crushing, rock: two_minerals, values: [0.2, 0.6, 1], view: { mode: xpl }, with: { damage.shear.angle_deg: 30, damage.shear.spacing_um: 400 }, text: "From cracked, 0, to crushed, 1." }
+  - title: "A phase: which mineral, how much, what shape"
+    about: >-
+      `phases` lists the minerals from the first to crystallize to the last: a phase grows over those that follow it. Below,
+      `phases.0` is the first of the list.
+    settings:
+      - { set: phases.0.mineral, rock: garnets, values: [garnet, staurolite, tourmaline], text: "A name of `raylith list minerals`. `pore`, `air` (a bubble) and `glass` work too." }
+      - { set: phases.0.rock, rock: sand, values: [granite, basalt, marble], without: [phases.0.mineral], view: { mode: xpl },
+          with: { phases.0.size_um: 700 }, text: "Instead of `mineral`: each grain is a piece of this rock, given by its name or written in place." }
+      - { set: phases.0.fraction, rock: garnets, values: [0.05, 0.2, 0.5], text: "Share of the volume of the rock, 0 to 1. One phase may say `rest`." }
+      - { set: phases.0.habit, rock: garnets, values: [crystal, anhedral, rounded, angular], text: "`crystal` has its own faces, `anhedral` is lobed, `rounded` is worn, `angular` is broken. The default, `mosaic`, fills what the others leave." }
+      - { set: phases.0.size_um, rock: garnets, values: [150, 350, 800], text: "Longest dimension of a usual grain, in micrometres. A `mosaic` phase takes the size of the mosaic instead." }
+      - { set: phases.0.shape.size_spread, rock: garnets, values: [0, 0.3, 0.8], text: "How uneven the sizes are: 0.1 for a well sorted rock, 0.6 for a badly sorted one." }
+      - { set: phases.0.shape.stretch, rock: garnets, values: [[1, 1, 1], [1, 1, 3], [3, 3, 1]], text: "Stretches the crystal along a*, b and c: a needle or a plate from the same faces." }
+      - { set: phases.0.shape.roughness_um, rock: garnets, values: [0, 10, 40], text: "How far the outline leaves its ideal shape, in micrometres." }
+      - { set: phases.0.shape.lobes, rock: two_minerals, values: [0, 0.2, 0.5], text: "Depth of the embayments of an `anhedral` grain, as a share of its size." }
+      - { set: phases.0.shape.alignment, rock: sandstone, values: [0, 0.6, 1], with: { phases.0.shape.stretch: [2.5, 1.5, 1] }, view: { mode: xpl }, text: "Lays the outline of grains without faces flat in the foliation, 0 to 1. The crystal inside keeps its own direction, as in a sediment." }
+  - title: "A phase: where its grains are"
+    settings:
+      - { set: phases.0.placement.alignment, rock: schist, values: [0, 0.7, 1], text: "0 when grains lie at random, 1 when all lie flat in the foliation." }
+      - { set: phases.0.placement.clustering, rock: garnets, values: [0, 0.6, 0.95], with: { phases.0.size_um: 160 }, text: "Chance that a grain grows against another of the same kind, 0 to 1." }
+      - { set: phases.0.placement.domain_um, rock: two_minerals, values: [null, 400, 1200], view: { mode: xpl }, text: "Grains closer than this share one orientation, as pieces of one large crystal: they go dark together." }
+      - { set: phases.0.placement.loose, rock: sand, values: [false, true], text: "`true` keeps grains clear of each other, as sand set in resin." }
+      - { set: phases.0.placement.vein, rock: quartzite, values: [false, true], change: phases.0, cut: { pixel_um: 4 },
+          items: [
+            { mineral: calcite, fraction: 0.04, habit: crystal, size_um: 12000, shape: { stretch: [1, 0.006, 1], roughness_um: 100 }, placement: { vein: false } },
+            { mineral: calcite, fraction: 0.04, habit: crystal, size_um: 12000, shape: { stretch: [1, 0.006, 1], roughness_um: 100 }, placement: { vein: true } }],
+          with: { phases: [{}, { mineral: quartz, fraction: rest }] },
+          text: "`true` for a vein: its walls get steps, as high as `shape.roughness_um`. To cut the whole rock, the mineral must also be a thin and very long sheet: here `size_um: 12000` and `stretch: [1, 0.006, 1]`." }
+  - title: "A phase: composition and twins"
+    settings:
+      - { set: phases.0.composition.mean, rock: zoned, values: [0.1, 0.5, 0.9], text: "Place in a solid solution, 0 to 1. Also written `An50`, `Fo85` or `En70`. The indices follow, and with them the colours between crossed polars." }
+      - { set: phases.0.composition.spread, rock: zoned, values: [0, 0.1, 0.3], text: "How much the composition changes from one grain to another." }
+      - { set: phases.0.composition.zoning, rock: zoned, values: [0, 0.3, 0.6], text: "How much it changes from the core of a grain to its rim." }
+      - { set: phases.0.twins.width_um, rock: feldspars, values: [10, 40, 120], text: "Usual width of the lamellae, in micrometres. It follows the size of the grain by default." }
+      - { set: phases.0.twins.taper, rock: feldspars, values: [0, 0.5, 1], with: { phases.0.twins.width_um: 40 }, text: "How much the lamellae thin out and vanish, 0 to 1. High in strained rocks." }
+  - title: "A phase: alteration"
+    settings:
+      - { set: phases.0.alteration.clouding, rock: feldspars, values: [0, 0.5, 1], view: { mode: ppl }, text: "Cloudy dust, 0 to 1. Unless `sericite` says otherwise, small white micas come with it." }
+      - { set: phases.0.alteration.sericite, rock: feldspars, values: [0, 0.5, 1], text: "Flakes of white mica in feldspar, 0 to 1." }
+      - { set: phases.0.alteration.replaced.by, rock: peridotite, values: [lizardite, iddingsite, chlorite], view: { mode: ppl }, text: "Mineral that eats the grain, from its edges and its cracks." }
+      - { set: phases.0.alteration.replaced.edge_um, rock: peridotite, values: [0, 25, 80], text: "Width eaten from the edges, in micrometres." }
+      - { set: phases.0.alteration.replaced.cracks_um, rock: peridotite, values: [0, 12, 40], text: "Width eaten along the fractures, in micrometres." }
+      - { set: phases.0.alteration.replaced.share, rock: peridotite, values: [0.2, 0.6, 1], with: { phases.0.alteration.replaced.edge_um: 60, phases.0.alteration.replaced.cracks_um: 0 }, text: "Share of the edges that are eaten, 0 to 1." }
+  - title: "A phase: inside the crystals"
+    settings:
+      - { set: phases.0.inside.undulose_deg, rock: quartzite, values: [0, 5, 15], with: { mosaic.size_um: 500 }, text: "How far the crystal is bent, in degrees: its extinction sweeps across it as the stage turns." }
+      - { set: phases.0.inside.fractures, rock: garnets, values: [0, 0.5, 1], with: { phases.0.size_um: 800, phases.0.fraction: 0.4 }, text: "Fractures of the grains, 0 to 1. By default, those of the catalogue." }
+      - { set: phases.0.inside.exsolution, rock: perthite, values: [0, 0.2, 0.4], text: "Share of lamellae parted from the crystal: perthite in potassic feldspar, augite in orthopyroxene." }
+      - { set: phases.0.inside.myrmekite, rock: granite, values: [0, 0.5, 1], text: "Worms of quartz where plagioclase meets potassic feldspar, 0 to 1." }
+      - { set: phases.0.inside.pits, rock: ore, values: [0, 0.5, 1], text: "Holes torn out by polishing, 0 to 1. Seen in reflected light." }
+      - { set: phases.0.inside.cross, rock: chiastolite, values: [0, 0.15, 0.3], text: "Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite." }
+  - title: Crystals that line up
+    about: >-
+      `lattice` lists families of crystals turned alike. The images are between crossed polars with the 530 nm plate, which gives
+      one colour to each direction: a rock without fabric shows all of them.
+    settings:
+      - { set: phases.0.lattice, rock: fabric, values: [[], quartz_basal, quartz_prism], text: "Families written one by one, or the name of a published fabric (`raylith list fabrics`)." }
+      - { set: phases.0.lattice.0.axis, rock: fabric, values: [c, a, "[1, 0, 1]"], with: { phases.0.lattice.0.along: lineation }, text: "Axis of the crystal that is laid: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or one of the forms given in the description of a recipe." }
+      - { set: phases.0.lattice.0.along, rock: fabric, values: [lineation, pole, side], text: "Where it goes: `lineation`, `pole` across the foliation, `side` in the foliation and across the lineation, or `[x, y, z]`." }
+      - { set: phases.0.lattice.0.angle_deg, rock: fabric, values: [0, 45, 90], text: "Angle between the axis and that direction, in degrees: 90 spreads the axes in a plane (girdle)." }
+      - { set: phases.0.lattice.0.spread_deg, rock: fabric, values: [3, 15, 40], with: { phases.0.lattice.0.along: pole }, text: "Scatter around that direction, in degrees." }
+      - { set: phases.0.lattice.0.share, rock: fabric, values: [0.2, 0.6, 1], with: { phases.0.lattice.0.along: pole }, text: "Share of the crystals in the family. The others are turned at random." }
+      - { set: phases.0.lattice.0.then.axis, rock: fabric, values: [a, b], change: phases.0.lattice.0.then, items: [{ axis: a, along: pole }, { axis: b, along: pole }], with: { phases.0.lattice.0.along: lineation, phases.0.mineral: olivine }, view: { plate_nm: 0 }, text: "A second axis, so that the crystal no longer spins freely about the first one." }
+      - { set: phases.0.lattice.0.then.along, rock: fabric, values: [pole, side], change: phases.0.lattice.0.then, items: [{ axis: a, along: pole }, { axis: a, along: side }], with: { phases.0.lattice.0.along: lineation, phases.0.mineral: olivine }, view: { plate_nm: 0 }, text: "Where that second axis goes, as close as the first one allows." }
+      - { set: phases.0.lattice.0.euler_deg, rock: fabric, change: phases.0.lattice, values: ["[[0, 90, 0]]", "[[90, 90, 0]]"], items: [[{ euler_deg: [[0, 90, 0]], spread_deg: 5 }], [{ euler_deg: [[90, 90, 0]], spread_deg: 5 }]], text: "Angles measured by EBSD, one drawn for each crystal. `raylith ebsd measured.ctf Quartz` writes them from a file." }
+  - title: The slide and the microscope
+    about: "Not in the recipe: arguments of `Rock.cut` (`cut`) and `Section.image` (`view`), which `raylith render` and simulations take too."
+    settings:
+      - { set: cut.thickness_um, rock: feldspars, values: [15, 30, 60], text: "Thickness of the slide, in micrometres. 30 is the rule: quartz is then grey to white." }
+      - { set: cut.seed, rock: two_minerals, values: [1, 2, 3], text: "Draw of the grains. The same seed always gives the same image." }
+      - { set: view.mode, rock: two_minerals, values: [ppl, xpl, rl], text: "Plane-polarized light, crossed polars, or reflected light." }
+      - { set: view.stage_deg, rock: feldspars, values: [0, 30, 60], text: "Angle of the stage, in degrees." }
+      - { set: view.plate_nm, rock: feldspars, values: [0, 147, 530], text: "Retardation of an added plate, in nanometres. `[0, 1600]` is a quartz wedge." }
+      - { set: view.defocus_um, rock: garnets, values: [-15, 0, 15], cut: { pixel_um: 1 }, text: "Distance from the best focus, in micrometres. The bright Becke line goes to one side of an edge, then to the other. The usual value is 5.5." }

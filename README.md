@@ -51,6 +51,8 @@ phases:                      # from the first to crystallize to the last
 """)
 ```
 
+The [illustrated guide](docs/guide.md) shows what each setting of a recipe does.
+
 ## Change anything
 
 Numbers that shape the images are not hidden in the code. They are in two files, each with its meaning and origin:
