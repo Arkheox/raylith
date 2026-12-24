@@ -2,3 +2,7 @@ __pycache__/
 .pytest_cache/
 /target/
 .venv/
+
+# Compiled engine, placed here by maturin develop
+python/raylith/*.so
+python/raylith/*.pyd
