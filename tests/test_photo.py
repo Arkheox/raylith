@@ -17,6 +17,14 @@ def test_the_camera_is_recovered(section, mode):
     assert photo.compare(section.image(mode), target)["tones"] > 15
 
 
+def test_blur_is_recovered(section):
+    target = section.image("xpl", blur_um=0.8 * section.pixel_um)
+    sharp = section.image("xpl", blur_um=0.3 * section.pixel_um)
+    fitted = section.image("xpl", **photo.fit_camera(section, target, "xpl"))
+    wanted = photo.softness(target)
+    assert abs(photo.softness(fitted) - wanted) < 0.4 * abs(photo.softness(sharp) - wanted)
+
+
 def test_an_image_matches_itself(section):
     image = section.image("xpl")
     assert photo.compare(image, image) == {"tones": 0.0, "edges": 1.0, "grains": 1.0}

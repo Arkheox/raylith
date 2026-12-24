@@ -266,6 +266,9 @@ pub struct Rock {
     /// Long, nearly straight breaks that run through several grains, 0..1.
     #[serde(default)]
     pub breaks: f64,
+    /// Contacts turned into seams of short dark cracks and powder, wide here and closed there, 0..1.
+    #[serde(default)]
+    pub crushing: f64,
     pub phases: Vec<Phase>,
 }
 
@@ -282,6 +285,7 @@ builtin!(
     "dunite",
     "gabbro",
     "granite",
+    "lithic_sandstone",
     "foliated_gabbro",
     "marble",
     "mica_schist",
@@ -359,8 +363,11 @@ impl Rock {
         if !(0.0..=1.0).contains(&self.matrix.size_spread) || !zero_or_more(self.matrix.suture_um) {
             return fail("matrix size_spread must be in 0..1 and suture_um zero or more".into());
         }
-        if ![self.weathering, self.cracking, self.breaks].iter().all(|v| (0.0..=1.0).contains(v)) {
-            return fail("weathering, cracking and breaks must be between 0 and 1".into());
+        let shares = [self.weathering, self.cracking, self.breaks, self.crushing];
+        if !shares.iter().all(|v| (0.0..=1.0).contains(v)) {
+            return fail(
+                "weathering, cracking, breaks and crushing must be between 0 and 1".into(),
+            );
         }
         if let Some(f) = self.fold {
             if !positive(f.wavelength_um) || !zero_or_more(f.amplitude_um) {
@@ -580,6 +587,9 @@ pub struct Block {
     seed: u64,
     pub breaks: Option<Breaks>,
 }
+
+/// Turns in which the rounded grains of a rock are placed.
+const TURNS: usize = 6;
 
 /// Largest distance from the centre to a corner of a unit crystal.
 fn corner_radius(faces: &[(Vec3, f64)], stretch: Vec3) -> f64 {
@@ -849,7 +859,10 @@ impl Material {
     /// Mica sheets thin out towards their ends, some more than others. `q` is relative to the size.
     fn lens(&self, mut q: Vec3, seed: u64) -> Vec3 {
         if self.crystal.mottling_deg > 0.0 {
-            q[2] *= 1.0 + 7.0 * unit(hash(seed ^ 0x1E45)) * (q[0] * q[0] + q[1] * q[1]);
+            // Most sheets wedge out to a thin edge, a few end squarely.
+            let r = q[0].hypot(q[1]) / 0.57;
+            let blunt = 1.0 + 2.6 * unit(hash(seed ^ 0x1E45)).powi(2);
+            q[2] /= (1.0 - r.powf(blunt)).max(0.06);
         }
         q
     }
@@ -1125,10 +1138,35 @@ impl Block {
                 [rng.range(0.0, width_um), rng.range(0.0, height_um), rng.range(0.0, thickness_um)];
             free[block.buckets.index(p[0], p[1])].push(p);
         }
+        let extent = [width_um, height_um];
+        let target = |block: &Self, m: usize| block.materials[m].phase.fraction * probes as f64;
+        let rounded: Vec<usize> = (0..block.materials.len())
+            .filter(|&m| block.materials[m].phase.habit == Habit::Rounded)
+            .filter(|&m| !block.materials[m].phase.loose && block.materials[m].phase.fraction > 0.0)
+            .collect();
         for m in 0..block.materials.len() {
-            if block.materials[m].phase.habit != Habit::Matrix {
-                let extent = [width_um, height_um];
-                block.place_crystals(m, extent, probes, &mut free, &mut rng, catalog)?;
+            if block.materials[m].phase.habit == Habit::Matrix {
+                continue;
+            }
+            if rounded.len() < 2 || !rounded.contains(&m) {
+                let count = target(&block, m).round() as usize;
+                block.place_crystals(m, extent, count, &mut free, &mut rng, catalog)?;
+                continue;
+            }
+            if m != rounded[0] {
+                continue;
+            }
+            // Rounded grains share their contacts, whatever their mineral: each takes a little from
+            // those already there. All kinds grow together, and are counted again after each turn.
+            let points: Vec<Vec3> = free.iter().flatten().copied().collect();
+            let mut held = vec![0usize; block.materials.len()];
+            for turn in 1..=TURNS {
+                for &k in &rounded {
+                    let wanted = target(&block, k) * turn as f64 / TURNS as f64;
+                    let missing = (wanted - held[k] as f64).max(0.0).round() as usize;
+                    block.place_crystals(k, extent, missing, &mut free, &mut rng, catalog)?;
+                }
+                held = block.count_crystals(&points);
             }
         }
         block.fill_matrix(rock, [width_um, height_um], probes, &free, &mut rng, catalog)?;
@@ -1223,17 +1261,28 @@ impl Block {
         (mean(&self.shapes_in), mean(&self.cells_in))
     }
 
+    /// Number of points held by the crystals of each material.
+    fn count_crystals(&self, points: &[Vec3]) -> Vec<usize> {
+        let mut held = vec![0; self.materials.len()];
+        for &p in points {
+            if let Some((id, ..)) = self.crystal_among(&self.crystals_near(p[0], p[1]), p) {
+                held[self.grains[id as usize].material] += 1;
+            }
+        }
+        held
+    }
+
+    /// Adds crystals of one phase until they hold `target` more probe points.
     fn place_crystals(
         &mut self,
         m: usize,
         [width, height]: [f64; 2],
-        probes: usize,
+        target: usize,
         free: &mut [Vec<Vec3>],
         rng: &mut Rng,
         catalog: &Catalog,
     ) -> Result<(), RockError> {
         let phase = self.materials[m].phase.clone();
-        let target = (phase.fraction * probes as f64).round() as usize;
         let mut taken = 0;
         let mut misses = 0;
         // Clustered crystals of the earlier phases.
@@ -1408,6 +1457,7 @@ impl Block {
             .collect();
         let mut missing: Vec<f64> =
             phases.iter().map(|&m| self.materials[m].phase.fraction * probes as f64).collect();
+        let wanted = missing.clone();
         // Largest cells first, so that the small ones correct the balance.
         let mut order: Vec<usize> = (0..self.cells.len()).filter(|&c| volume[c] > 0).collect();
         order.sort_by_key(|&c| std::cmp::Reverse(volume[c]));
@@ -1430,7 +1480,13 @@ impl Block {
         // Cells too small to hold a probe.
         for c in 0..self.cells.len() {
             if self.cells[c].grain == u32::MAX {
-                self.add_matrix_grain(c, phases[c % phases.len()], h, rng, catalog)?;
+                let mut pick = rng.uniform() * wanted.iter().sum::<f64>();
+                let chosen = wanted.iter().position(|v| {
+                    pick -= v;
+                    pick < 0.0
+                });
+                let m = phases[chosen.unwrap_or(phases.len() - 1)];
+                self.add_matrix_grain(c, m, h, rng, catalog)?;
             }
         }
         Ok(())
@@ -1686,24 +1742,29 @@ impl Block {
         self.locate_among(&self.crystals_near(p[0], p[1]), p)
     }
 
-    /// Same as [`Self::locate`], with the crystals of one vertical ray.
-    pub fn locate_among(&self, near: &[Near], p: Vec3) -> Hit {
+    /// Crystal that holds a point, its zone and the distance to its edge.
+    fn crystal_among(&self, near: &[Near], p: Vec3) -> Option<(u32, f64, f64)> {
         let mut found = near.iter().filter_map(|n| {
             let shape = &self.shapes[n.shape as usize];
             self.inside(&self.grains[shape.grain as usize], shape.radius, p, &n.outline)
                 .map(|(depth, margin)| (shape.grain, depth, margin))
         });
-        // The first crystal wins, but rounded grains of one phase flatten against each other.
-        // Between phases that would change the proportions counted during the placement.
+        // The first crystal wins, but rounded grains flatten against each other.
         let material_of = |hit: &(u32, f64, f64)| self.grains[hit.0 as usize].material;
-        let crystal = found.next().map(|first| {
+        found.next().map(|first| {
             let material = material_of(&first);
             if self.materials[material].phase.habit != Habit::Rounded {
                 return first;
             }
-            let rivals = found.filter(|other| material_of(other) == material);
+            let rivals = found
+                .filter(|other| self.materials[material_of(other)].phase.habit == Habit::Rounded);
             rivals.fold(first, |best, other| if other.2 > best.2 { other } else { best })
-        });
+        })
+    }
+
+    /// Same as [`Self::locate`], with the crystals of one vertical ray.
+    pub fn locate_among(&self, near: &[Near], p: Vec3) -> Hit {
+        let crystal = self.crystal_among(near, p);
         let (id, zone, margin) = crystal.unwrap_or_else(|| {
             let at = self.cell_at(p);
             let id = self.cells[at].grain;

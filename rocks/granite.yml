@@ -3,6 +3,7 @@ name: granite
 matrix: { size_um: 520, size_spread: 0.9, suture_um: 18 }
 weathering: 0.8
 cracking: 0.06
+crushing: 0.45
 phases:
   - { mineral: zircon, fraction: 0.0002, habit: crystal, size_um: 60 }
   - { mineral: apatite, fraction: 0.0005, habit: crystal, size_um: 80 }

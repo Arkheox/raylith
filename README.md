@@ -72,7 +72,7 @@ pixel-aligned. The same seed always gives the same files.
 | ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
 | ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
 | ![](docs/images/rocks/sand.jpg) Sand set in resin | ![](docs/images/rocks/muscovite_schist.jpg) Muscovite schist |
-| ![](docs/images/rocks/tholeiitic_basalt.jpg) Tholeiitic basalt | |
+| ![](docs/images/rocks/tholeiitic_basalt.jpg) Tholeiitic basalt | ![](docs/images/rocks/lithic_sandstone.jpg) Lithic sandstone |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
@@ -86,7 +86,8 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
   perthite, myrmekite, halos around zircon.
 - **Alteration**: a mineral that eats another from its edges and cracks (`replaced: { by: hornblende, edge_um: 60 }`),
   with exact labels.
-- **Deformation**: tilted foliation (`tilt_deg`), cracked and crushed bands (`shear`), veins (`vein: true`).
+- **Deformation**: tilted foliation (`tilt_deg`), cracked and crushed bands (`shear`), long breaks
+  (`breaks`), contacts turned into dark seams (`crushing`), veins (`vein: true`).
 - **Fragments**: grains that are pieces of another rock (`rock: gabbro`), loose or packed, air bubbles.
 - **Rocks**: clustered minerals, folds, weathering stains, pits left by polishing.
 - **Microscope**: relief and Becke lines, uneven section thickness, objective blur, camera noise.

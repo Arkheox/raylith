@@ -16,6 +16,8 @@ REAL = Path(__file__).parent.parent / "references"
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "compare")
 # Scale of the photograph (um per pixel), thickness, photograph between crossed polars.
 SETTINGS = {
+    "basalt": (8.0, 30, "xpl"),
+    "lithic_sandstone": (8.0, 30, "xpl"),
     "tholeiitic_basalt": (3.0, 28, "xpl"),
     "charnockite": (3.0, 26, "xpl1"),
     "dunite": (3.0, 30, "xpl"),

@@ -326,3 +326,27 @@ def test_breaks_cross_the_grains_and_only_darken():
     assert dark[2:-2, 2:-2][inner].mean() > 0.01
     with pytest.raises(ValueError):
         raylith.Rock.from_yaml(text.format(1.5))
+
+
+def test_crushing_darkens_the_contacts_only():
+    text = "{{ name: r, matrix: {{ size_um: 500 }}, crushing: {}, phases: [{{ mineral: quartz, fraction: 1 }}] }}"
+    whole, crushed = (
+        raylith.Rock.from_yaml(text.format(c)).cut(300, 300, pixel_um=4, seed=4) for c in (0, 1.0)
+    )
+    labels = whole.grain_map()
+    assert (labels == crushed.grain_map()).all()
+    a, b = (s.image("ppl", camera=False).astype(float).mean(2) for s in (whole, crushed))
+    contact = np.zeros(labels.shape, bool)
+    contact[:, 1:] |= labels[:, 1:] != labels[:, :-1]
+    contact[1:] |= labels[1:] != labels[:-1]
+    near, wide = contact.copy(), contact.copy()
+    for k in range(1, 30):
+        for axis in (0, 1):
+            for step in (-k, k):
+                wide |= np.roll(contact, step, axis)
+                if k < 6:
+                    near |= np.roll(contact, step, axis)
+    dark = a - b
+    assert dark[near].mean() > 5 * max(dark[~wide].mean(), 0.1)
+    with pytest.raises(ValueError):
+        raylith.Rock.from_yaml(text.format(1.5))

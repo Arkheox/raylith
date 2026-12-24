@@ -25,17 +25,42 @@ def _quantiles(image, count=101):
     return np.quantile(pixels, np.linspace(0.005, 0.995, count), axis=0)
 
 
-def fit_camera(section, photo, mode="ppl", stage_deg=0.0):
-    """Exposure, tint and contrast that bring `section.image(mode)` closest to the photograph.
+def softness(image):
+    """Width of the sharpest edges: contrast 4 pixels apart over contrast 1 pixel apart, taken on
+    the strongest edges only, so that calm areas do not count."""
+    grey = _grey(image)
 
-    Compares the distributions of tones, not pixels: the two sections hold different grains.
-    Returns keyword arguments for `section.image`.
-    """
+    def strongest(n):
+        across, down = np.abs(grey[:, n:] - grey[:, :-n]), np.abs(grey[n:] - grey[:-n])
+        return np.quantile(np.concatenate([across.ravel(), down.ravel()]), 0.995)
+
+    return float(strongest(4) / max(strongest(1), 1e-6))
+
+
+def _fit_blur(section, photo, mode, stage_deg, camera):
+    """Blur of the objective that gives the picture the softness of the photograph."""
+    target = softness(photo)
+    low, high = 0.0, 0.9 * section.pixel_um
+    for _ in range(5):
+        middle = 0.5 * (low + high)
+        image = section.image(mode, stage_deg, **{**camera, "blur_um": middle})
+        low, high = (middle, high) if softness(image) < target else (low, middle)
+    return 0.5 * (low + high)
+
+
+def _fit_tones(section, photo, mode, stage_deg, blur_um):
+    """Exposure, tint and contrast that give the picture the tones of the photograph."""
     target = _quantiles(photo)
     # Dim enough to stay on the straight part of the tone curve.
     dim = 0.3
     plain = section.image(
-        mode, stage_deg, exposure=dim, noise=0.0, vignetting=0.0, tint=[1.0, 1.0, 1.0]
+        mode,
+        stage_deg,
+        exposure=dim,
+        noise=0.0,
+        vignetting=0.0,
+        tint=[1.0, 1.0, 1.0],
+        blur_um=blur_um,
     )
     tones = _quantiles(_linear(plain) / dim)
     best = None
@@ -55,7 +80,20 @@ def fit_camera(section, photo, mode="ppl", stage_deg=0.0):
         "exposure": exposure,
         "tint": [float(g / exposure) for g in gain],
         "contrast": float(contrast),
+        "blur_um": blur_um,
     }
+
+
+def fit_camera(section, photo, mode="ppl", stage_deg=0.0):
+    """Exposure, tint, contrast and blur that bring `section.image(mode)` closest to the photograph.
+
+    Compares the distributions of tones, not pixels: the two sections hold different grains.
+    Returns keyword arguments for `section.image`.
+    """
+    camera = _fit_tones(section, photo, mode, stage_deg, 0.7)
+    # Blur mixes light and dark: the tones are fitted again after it.
+    blur_um = _fit_blur(section, photo, mode, stage_deg, camera)
+    return _fit_tones(section, photo, mode, stage_deg, blur_um)
 
 
 def _grey(image):

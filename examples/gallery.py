@@ -13,7 +13,7 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/images/rocks")
 ROCKS = sys.argv[2:] or raylith.rocks()
 # Micrometres per pixel: fine rocks are seen at higher magnification.
 SCALE = {
-    "basalt": 1.5,
+    "basalt": 5.0, "lithic_sandstone": 6.0,
     "gabbro": 8.0,
     "foliated_gabbro": 10.0,
     "mica_schist": 1.8, "quartzite": 2.0, "sand": 10.0,

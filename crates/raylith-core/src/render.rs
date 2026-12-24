@@ -377,7 +377,7 @@ impl ThinSection {
                             * opened
                             * smoothstep(-0.45 - 0.5 * broken, 0.15 - 0.3 * broken, patch);
                         // Iron oxides come in grains.
-                        let grit = noise([x / 11.0, y / 11.0, 0.5], seed ^ 3);
+                        let grit = 0.8 * fractal([x / 19.0, y / 19.0, 0.5], 3, seed ^ 3);
                         let stain = 1.1 * stained * smoothstep(-0.15, 0.35, -patch);
                         let stain = stain * (0.5 + 1.6 * grit).max(0.0);
                         contact = [0.75, 1.0, 1.3].map(|t| (-(open + stain * t)).exp() as f32);

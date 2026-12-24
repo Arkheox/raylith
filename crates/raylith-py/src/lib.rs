@@ -238,6 +238,12 @@ impl PyThinSection {
         PyArray1::from_vec(py, bytes).reshape([o.height_px, o.width_px, 3])
     }
 
+    /// Side of a pixel, in micrometres of rock.
+    #[getter]
+    fn pixel_um(&self) -> f64 {
+        self.0.options.pixel_um
+    }
+
     /// Exact grain number of each pixel, (height, width) uint32.
     fn grain_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
         let map = py.detach(|| self.0.grain_map());

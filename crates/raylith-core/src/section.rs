@@ -129,7 +129,81 @@ impl ThinSection {
             section.top_material.push(column.top_material);
         }
         section.adopt_fragments(own);
+        if rock.crushing > 0.0 {
+            section.crush_contacts(rock.crushing);
+        }
         Ok(section)
+    }
+
+    /// Crushed seams: along some contacts, a braid of short dark cracks instead of one clean line.
+    fn crush_contacts(&mut self, amount: f64) {
+        let distance = self.contact_distance();
+        let (columns, step_um) = (self.columns, self.step_um);
+        let seed = self.options.seed ^ 0xC405;
+        self.dirt.par_iter_mut().zip(&distance).enumerate().with_min_len(1024).for_each(
+            |(at, (dirt, &distance))| {
+                let x = ((at % columns) as f64 + 0.5) * step_um;
+                let y = ((at / columns) as f64 + 0.5) * step_um;
+                let dark = seam([x, y, 0.5], f64::from(distance), amount, step_um, seed);
+                for (d, v) in dirt.iter_mut().zip(dark) {
+                    *d += v as f32;
+                }
+            },
+        );
+    }
+
+    /// Distance (um) from every sample to the nearest contact between two grains that are not
+    /// resin, in two sweeps.
+    fn contact_distance(&self) -> Vec<f32> {
+        let n = self.columns;
+        let (side, slant) = (self.step_um as f32, 1.4 * self.step_um as f32);
+        let open: Vec<bool> = self
+            .block
+            .materials
+            .iter()
+            .map(|m| [PORE, AIR].contains(&m.phase.mineral.as_str()))
+            .collect();
+        let solid = |at: usize| !open.get(self.top_material[at] as usize).copied().unwrap_or(false);
+        let mut out = vec![f32::MAX; self.top.len()];
+        for at in 0..out.len() {
+            for next in [((at + 1) % n != 0).then_some(at + 1), Some(at + n)] {
+                let Some(next) = next.filter(|&k| k < self.top.len()) else { continue };
+                if self.top[at] != self.top[next] && solid(at) && solid(next) {
+                    (out[at], out[next]) = (0.0, 0.0);
+                }
+            }
+        }
+        for at in 0..out.len() {
+            let i = at % n;
+            if i > 0 {
+                out[at] = out[at].min(out[at - 1] + side);
+            }
+            if at >= n {
+                out[at] = out[at].min(out[at - n] + side);
+                if i > 0 {
+                    out[at] = out[at].min(out[at - n - 1] + slant);
+                }
+                if i + 1 < n {
+                    out[at] = out[at].min(out[at - n + 1] + slant);
+                }
+            }
+        }
+        for at in (0..out.len()).rev() {
+            let i = at % n;
+            if i + 1 < n {
+                out[at] = out[at].min(out[at + 1] + side);
+            }
+            if at + n < out.len() {
+                out[at] = out[at].min(out[at + n] + side);
+                if i + 1 < n {
+                    out[at] = out[at].min(out[at + n + 1] + slant);
+                }
+                if i > 0 {
+                    out[at] = out[at].min(out[at + n - 1] + slant);
+                }
+            }
+        }
+        out
     }
 
     /// Grains met inside fragments of rock join the grains of the section.
@@ -385,7 +459,9 @@ fn trace(
         }
     }
     if rock.weathering > 0.0 {
-        let stain = solid * rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
+        let stain = solid
+            * rock.weathering
+            * staining([x, y, 0.5 * thickness], step_um, rock.weathering, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
             *d += stain * tint;
         }
@@ -652,15 +728,54 @@ fn rock_cracks(p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
     density
 }
 
+/// Optical densities (red, green, blue) of a crushed seam, at some distance from the contact.
+fn seam(p: Vec3, distance_um: f64, amount: f64, step_um: f64, seed: u64) -> [f64; 3] {
+    // Wide here, closed there.
+    let swell = fractal([p[0] / 420.0, p[1] / 420.0, p[2]], 3, seed ^ 1);
+    let reach = 75.0 * amount * smoothstep(-0.35, 0.65, swell) + 3.0;
+    if distance_um > reach {
+        return [0.0; 3];
+    }
+    let inside = smoothstep(reach, 0.35 * reach, distance_um);
+    let mut density = 0.0;
+    let mut warm = 0.0;
+    for (k, scale, chance) in [(2, 95.0, 0.8), (3, 40.0, 0.55)] {
+        let seed = seed ^ k;
+        let bent: Vec3 = std::array::from_fn(|i| {
+            let q = [p[0] / scale, p[1] / scale, p[2]];
+            q[i] + 0.16 * fractal(q.map(|v| 2.3 * v), 2, seed ^ (i as u64 + 5))
+        });
+        let (gap, _, name) = nearest_edge(bent, seed);
+        if unit(name) > chance {
+            continue;
+        }
+        let width = 1.8 + 3.2 * unit(hash(name));
+        let seen = width.max(1.4 * step_um);
+        let core = (1.5 - 2.0 * gap * scale / seen).clamp(0.0, 1.0) * width / seen;
+        // Cracks swell into dark knots.
+        let knot = noise([p[0] / 13.0, p[1] / 13.0, p[2]], name);
+        let line = core * (0.75 + 1.3 * knot).max(0.1);
+        let spot = 1.5 * smoothstep(0.28, 0.55, knot) * (1.0 - gap * scale / 6.5).max(0.0);
+        density += line + spot;
+        warm += (line + spot) * (unit(hash(name ^ 7)) - 0.35);
+    }
+    // Rock powder between the cracks.
+    let powder = noise([p[0] / 4.2, p[1] / 4.2, p[2]], seed ^ 9);
+    density += 0.5 * smoothstep(0.30, 0.6, powder) + 0.05;
+    let k = inside * (0.7 + 3.0 * amount);
+    [(density - 0.5 * warm) * k, density * k, (density + warm) * k]
+}
+
 /// Hairline cracks that ignore grain boundaries, lined with iron oxides, and scattered specks.
-fn staining(p: Vec3, step_um: f64, seed: u64) -> f64 {
+fn staining(p: Vec3, step_um: f64, amount: f64, seed: u64) -> f64 {
     let mut density = 0.0;
     for (scale, chance, seed) in [(420.0, 0.62, seed ^ 0x57A1), (150.0, 0.13, seed ^ 0x57A2)] {
         let bent: Vec3 = std::array::from_fn(|k| {
             p[k] / scale + 0.13 * fractal(p.map(|v| 2.5 * v / scale), 3, seed ^ (k as u64 + 1))
         });
         let (distance, _, name) = nearest_edge(bent, seed);
-        if unit(name) < chance {
+        // A fresh rock has fewer of them, not only paler ones.
+        if unit(name) < chance * (0.15 + amount).min(1.0) {
             let width = f64::max(1.3, step_um);
             let core = (1.0 - distance * scale / width).max(0.0) * (1.3 / width).sqrt();
             let broken = smoothstep(-0.55, 0.05, noise(p.map(|v| v / 70.0), name));
@@ -691,7 +806,18 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     };
     // Some crystals are far more altered than their neighbours.
     let a = if streaked { a } else { a * (0.3 + 1.6 * unit(hash(grain.seed ^ 0xC6)).powi(2)) };
-    let dust = fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2);
+    // Specks of several sizes, crowded here and rare there: an even stipple looks printed.
+    let dust = if streaked {
+        fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2)
+    } else {
+        let crowd = fractal(p.map(|v| v / 34.0), 2, grain.seed ^ 0xC8);
+        let fine = noise(p.map(|v| v / 3.6), grain.seed ^ 0xC2);
+        let coarse = noise(p.map(|v| v / 8.5), grain.seed ^ 0xC9);
+        let level = 0.42 - 0.5 * crowd;
+        1.6 * smoothstep(level, level + 0.25, fine)
+            + 2.0 * smoothstep(level + 0.12, level + 0.4, coarse)
+            - 0.05
+    };
     // Dust gathers along the many cracks of pyroxenes.
     let a = if material.optics.is_some_and(|o| o.principal_indices(589.3)[1] > 1.6) {
         1.7 * a

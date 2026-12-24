@@ -215,7 +215,9 @@ pub fn crystal(mineral: &str) -> Crystal {
                 let (s, c) = deg(60.0 * f64::from(k));
                 both(&mut faces, std::array::from_fn(|i| c * Y[i] + s * side[i]), 0.55);
             }
-            cleave(c_star, 7.0, 0.9);
+            // The faint lines of muscovite are seldom seen all together.
+            let (spacing, quality) = if mineral == "muscovite" { (15.0, 0.66) } else { (7.0, 0.9) };
+            cleave(c_star, spacing, quality);
             (fractures, undulose_deg, mottling_deg) = (0.0, 1.5, 3.0);
         }
         "augite" | "orthopyroxene" => {
