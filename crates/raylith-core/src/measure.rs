@@ -9,6 +9,7 @@ use std::f64::consts::PI;
 use rayon::prelude::*;
 use serde::Serialize;
 
+use crate::fabric::{fractures, layering, roses, Fractures, Layering, Rose};
 use crate::section::ThinSection;
 
 /// One row per grain and mineral, in the order of the grain numbers. A grain eaten by another mineral
@@ -80,6 +81,8 @@ pub struct Group {
     pub whole: usize,
     pub diameter_um: Option<Sizes>,
     pub fabric: Option<Fabric>,
+    /// Measured on the edges, matrix included. None when no edge is seen.
+    pub layering: Option<Layering>,
 }
 
 /// Summary of a section. All shares are parts of its area.
@@ -92,6 +95,7 @@ pub struct Stats {
     pub pores: f64,
     pub matrix: f64,
     pub cracks: f64,
+    pub fractures: Option<Fractures>,
     /// Mean number of neighbours of the whole grains.
     pub neighbors: Option<f64>,
     /// Length of the contacts between grains, and around pores, per area.
@@ -370,7 +374,7 @@ impl ThinSection {
         let table = self.measure(&labels, &sums, &contacts);
         let total = labels.of.len() as f64;
         let least_aspect = self.block.set.measure.least_aspect;
-        let group = |share: f64, inside: &dyn Fn(usize) -> bool| {
+        let group = |share: f64, inside: &dyn Fn(usize) -> bool, layering: Option<Layering>| {
             let rows: Vec<usize> =
                 (0..table.grain.len()).filter(|&k| !table.matrix[k] && inside(k)).collect();
             let whole: Vec<usize> = rows.iter().copied().filter(|&k| !table.cut[k]).collect();
@@ -383,6 +387,7 @@ impl ThinSection {
                     &whole.iter().map(|&k| table.diameter_um[k]).collect::<Vec<_>>(),
                 ),
                 fabric: fabric(&long.map(|&k| table.direction_deg[k]).collect::<Vec<_>>()),
+                layering,
             }
         };
         let (mut shares, mut pores) = (BTreeMap::new(), 0.0);
@@ -393,9 +398,25 @@ impl ThinSection {
                 pores += share;
             }
         }
+        let names: Vec<&str> = shares.keys().copied().collect();
+        let kind = |k: &u32| {
+            let name = self.mineral_name(labels.keys[*k as usize]);
+            names.binary_search(&name).expect("listed") as u32
+        };
+        let (width, pixel_um) = (self.options.width_px, self.options.pixel_um);
+        let kinds: Vec<u32> = labels.of.iter().map(kind).collect();
+        let edges = roses(&kinds, width, names.len(), |k| Some(k as usize));
+        // Both sides of each contact are seen.
+        let contact: Rose = roses(&labels.of, width, 1, |_| Some(0))[0].map(|l| 0.5 * l);
+        let layers = layering(&contact, total, 1.0, pixel_um);
         let mut minerals: Vec<(String, Group)> = shares
             .into_iter()
-            .map(|(name, share)| (name.to_owned(), group(share, &|k| table.mineral[k] == name)))
+            .zip(edges)
+            .map(|((name, share), edges)| {
+                // Two edges are met for each layer.
+                let layers = layering(&edges, total, 2.0, pixel_um);
+                (name.to_owned(), group(share, &|k| table.mineral[k] == name, layers))
+            })
             .collect();
         minerals.sort_by(|a, b| b.1.share.total_cmp(&a.1.share));
         let mut lengths: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
@@ -417,10 +438,15 @@ impl ThinSection {
             .collect();
         Stats {
             minerals,
-            all: group(1.0 - pores, &|_| true),
+            all: group(1.0 - pores, &|_| true, layers),
             pores,
             matrix: share(crate::maps::MATRIX),
             cracks: share(crate::maps::CRACK),
+            fractures: fractures(
+                structure.iter().map(|&c| c == crate::maps::CRACK).collect(),
+                width,
+                pixel_um,
+            ),
             neighbors: (!whole.is_empty()).then(|| whole.iter().sum::<f64>() / whole.len() as f64),
             contacts_mm_per_mm2: 1e3 * length / (total * self.options.pixel_um.powi(2)),
             contacts_um: lengths,

@@ -1,7 +1,6 @@
 """Many thin sections described by one file."""
 from __future__ import annotations
 
-import csv
 import difflib
 import json
 import os
@@ -12,9 +11,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image
 
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
+from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
 DEFAULTS: dict[str, Any] = {
     "version": 1,
@@ -29,6 +28,7 @@ DEFAULTS: dict[str, Any] = {
     "output": {
         "format": "folder",
         "image": "jpg",
+        "bits": 8,
         "maps": ["mineral", "grain"],
         "stats": False,
         "table": "csv",
@@ -39,13 +39,8 @@ DEFAULTS: dict[str, Any] = {
 VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "defocus_um"}
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
-NUMBERED = ("grain", "particle")
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "thickness", "birefringence",
         "retardation", "extinction", "slow", "orientation")
-#: Minerals that are not matter: code 0 unless `output.labels` says otherwise.
-VOIDS = ("pore", "air")
-#: Grains smaller than this many pixels are left out of the COCO file.
-MIN_PIXELS = 16
 
 
 @dataclass(frozen=True)
@@ -54,7 +49,7 @@ class Sample:
 
     name: str
     rock: str
-    #: One per view, in the order of `settings["views"]`: (height, width, 3) bytes.
+    #: One per view, in the order of `settings["views"]`: (height, width, 3), 8 or 16 bits.
     images: list[np.ndarray]
     #: `mineral` holds the codes of `Simulation.labels`; `grain` and `particle` count from 1, 0 in pores;
     #: the others are those of `ThinSection`.
@@ -156,7 +151,8 @@ class Simulation:
         section = rock.cut(**s["cut"], seed=s["seed"])
         # Each photograph has its own noise.
         images = [
-            section.image(**view, camera=Camera(**s["camera"], seed=k))
+            section.image(**view, camera=Camera(**s["camera"], seed=k),
+                          bits=self.data["output"]["bits"])
             for k, view in enumerate(s["views"], start=1)
         ]
         maps: dict[str, np.ndarray] = {}
@@ -167,10 +163,10 @@ class Simulation:
             else:
                 maps[name] = getattr(section, f"{name}_map")()
                 if name in NUMBERED:
-                    maps[name] = _ranks(maps[name])
+                    maps[name] = ranks(maps[name])
         grains = section.grains()
         # Every grain of the map has a row, so that the ranks are the same.
-        grains["grain"] = _ranks(grains["grain"])
+        grains["grain"] = ranks(grains["grain"])
         return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s)
 
     def run(self, out: str | os.PathLike[str], progress=None) -> None:
@@ -191,16 +187,22 @@ class Simulation:
                 except ValueError:
                     pass  # cut short by the stop; computed again
         manifest.write_text("".join(line + "\n" for line in kept), encoding="utf-8")
-        with open(manifest, "a", encoding="utf-8") as book:
+        output = self.data["output"]
+        with STORES[output["format"]](out, output, self.labels) as store, \
+                open(manifest, "a", encoding="utf-8") as book:
             for i in range(len(self)):
                 if self._settings(i)["name"] not in done:
-                    files = self._write(out, self[i])
-                    book.write(json.dumps(files) + "\n")
+                    sample = self[i]
+                    entry = {**sample.settings, "raylith": __version__, **store.write(sample)}
+                    if output["stats"]:
+                        entry["stats"] = sample.stats
+                    book.write(json.dumps(entry) + "\n")
                     book.flush()
                 if progress:
                     progress(i + 1, len(self))
-        if self.data["output"]["coco"]:
-            _write_coco(out, self.labels)
+            if output["coco"]:
+                lines = manifest.read_text(encoding="utf-8").splitlines()
+                write_coco(out, store, [json.loads(line) for line in lines], self.labels)
 
     # ---- checks
 
@@ -219,14 +221,12 @@ class Simulation:
             _names(f"views[{i}]", view, VIEW)
             if view.get("mode") not in ("ppl", "xpl", "rl"):
                 raise RaylithError(f"views[{i}].mode must be 'ppl', 'xpl' or 'rl'")
-        if output["format"] != "folder":
-            raise RaylithError("output.format must be 'folder'; hdf5 and zarr are not ready yet")
-        if output["image"] not in ("jpg", "png"):
-            raise RaylithError(f"output.image must be 'jpg' or 'png', got {output['image']!r}")
-        if output["table"] not in ("csv", "parquet"):
-            raise RaylithError(f"output.table must be 'csv' or 'parquet', got {output['table']!r}")
-        if output["stats"] and output["table"] == "parquet":
-            _parquet()  # tells now, not after the first sample
+        for name, known in (("format", tuple(STORES)), ("image", ("jpg", "png", "tif")),
+                            ("bits", (8, 16)), ("table", ("csv", "parquet"))):
+            if output[name] not in known:
+                raise RaylithError(
+                    f"output.{name} must be {' or '.join(map(repr, known))}, got {output[name]!r}")
+        STORES[output["format"]].check(output)  # tells now what is missing, not after the first sample
         for name in output["maps"]:
             if name not in MAPS:
                 raise RaylithError(f"output.maps: {name!r} is not one of {', '.join(MAPS)}")
@@ -318,116 +318,3 @@ class Simulation:
                 )
         for name, text in texts.items():
             (out / name).write_text(text, encoding="utf-8")
-
-    def _write(self, out: Path, sample: Sample) -> dict[str, Any]:
-        kind = self.data["output"]["image"]
-        images, maps = [], {}
-        (out / "images").mkdir(exist_ok=True)
-        for k, image in enumerate(sample.images, start=1):
-            images.append(f"images/{sample.name}_{k}.{kind}")
-            # PNG ignores the quality.
-            Image.fromarray(image).save(out / images[-1], quality=95)
-        for name, values in sample.maps.items():
-            (out / name).mkdir(exist_ok=True)
-            maps[name] = f"{name}/{sample.name}.{_kind(name)}"
-            _save_map(out / maps[name], name, values)
-        files = {**sample.settings, "raylith": __version__, "images": images, "maps": maps}
-        if self.data["output"]["stats"]:
-            (out / "grains").mkdir(exist_ok=True)
-            files["grains"] = f"grains/{sample.name}.{self.data['output']['table']}"
-            _save_table(out / files["grains"], sample.grains)
-            files["stats"] = sample.stats
-        return files
-
-
-def _kind(name: str) -> str:
-    """Whole numbers fit in a PNG; measures need NumPy files."""
-    return "png" if name in ("mineral", "structure", "boundary", "outline", *NUMBERED) else "npy"
-
-
-def _ranks(numbers: np.ndarray) -> np.ndarray:
-    """Grain numbers without gaps, from 1; 0 stays 0."""
-    kept = np.unique(numbers[numbers > 0])
-    return np.where(numbers > 0, np.searchsorted(kept, numbers) + 1, 0).astype(np.uint32)
-
-
-def _save_map(path: Path, name: str, values: np.ndarray) -> None:
-    if _kind(name) == "npy":
-        np.save(path, values)
-        return
-    if name in NUMBERED:
-        if values.max(initial=0) > 65535:
-            raise RaylithError(f"{path.stem}: too many grains for a 16-bit map, cut smaller sections")
-        values = values.astype(np.uint16)
-    Image.fromarray(values).save(path)
-
-
-def _parquet():
-    try:
-        from pyarrow import parquet, table  # type: ignore[import-untyped]
-    except ImportError:
-        raise RaylithError("Parquet tables need pyarrow: pip install 'raylith[parquet]'") from None
-    return parquet, table
-
-
-def _save_table(path: Path, table: dict[str, np.ndarray]) -> None:
-    if path.suffix == ".parquet":
-        parquet, new = _parquet()
-        parquet.write_table(new(table), path)
-        return
-    with open(path, "w", newline="", encoding="utf-8") as file:
-        rows = csv.writer(file, lineterminator="\n")
-        rows.writerow(table)
-        columns = [v.round(3) if v.dtype.kind == "f" else v for v in table.values()]
-        rows.writerows(zip(*(c.tolist() for c in columns)))
-
-
-def _rle(mask: np.ndarray) -> dict[str, Any]:
-    """Uncompressed COCO run-length encoding (column by column, starting with zeros)."""
-    flat = mask.flatten(order="F")
-    edges = np.flatnonzero(np.diff(flat)) + 1
-    counts = np.diff(np.concatenate([[0], edges, [flat.size]])).tolist()
-    if flat[0]:
-        counts.insert(0, 0)
-    return {"size": list(mask.shape), "counts": counts}
-
-
-def _instances(grains: np.ndarray, minerals: np.ndarray) -> Iterator[dict[str, Any]]:
-    # A grain eaten by another mineral gives one instance for each of the two.
-    pairs = grains.astype(np.int64) * 256 + minerals
-    for pair, area in zip(*np.unique(pairs, return_counts=True)):
-        if area < MIN_PIXELS or pair < 256:  # too small, or a pore
-            continue
-        inside = pairs == pair
-        rows, columns = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
-        x, y = int(columns[0]), int(rows[0])
-        yield {
-            "category_id": int(pair % 256),
-            "area": int(area),
-            "bbox": [x, y, int(columns[-1]) - x + 1, int(rows[-1]) - y + 1],
-            "segmentation": _rle(inside),
-            "iscrowd": 0,
-        }
-
-
-def _write_coco(out: Path, labels: dict[str, int]) -> None:
-    book: dict[str, list] = {
-        "images": [],
-        "annotations": [],
-        "categories": [
-            {"id": code, "name": name} for name, code in labels.items() if name not in VOIDS
-        ],
-    }
-    lines = (out / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-    for i, sample in enumerate(json.loads(line) for line in lines):
-        grains, minerals = (
-            np.asarray(Image.open(out / sample["maps"][name])) for name in ("grain", "mineral")
-        )
-        height, width = grains.shape
-        book["images"].append(
-            {"id": i, "file_name": sample["images"][0], "width": width, "height": height}
-        )
-        for instance in _instances(grains, minerals):
-            instance |= {"id": len(book["annotations"]) + 1, "image_id": i}
-            book["annotations"].append(instance)
-    (out / "coco.json").write_text(json.dumps(book), encoding="utf-8")

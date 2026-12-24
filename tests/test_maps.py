@@ -275,6 +275,22 @@ def test_fabric_finds_the_foliation_of_the_recipe():
     assert stats["all"]["fabric"]["strength"] < 0.25
 
 
+def test_layers_and_cracks_of_the_section():
+    schist = raylith.Rock("muscovite_schist").cut(300, 300, pixel_um=6, seed=4).stats()
+    layers = schist["minerals"]["muscovite"]["layering"]
+    assert layers["anisotropy"] > 2 and abs(layers["direction_deg"] - 104) < 6
+    basalt = raylith.Rock("tholeiitic_basalt").cut(300, 300, pixel_um=6, seed=4).stats()
+    assert basalt["all"]["layering"]["anisotropy"] < 1.2
+    # Two directions are the same in a turned rock.
+    turned = raylith.Rock("muscovite_schist").replace(foliation={"tilt_deg": 0})
+    layers = turned.cut(300, 300, pixel_um=6, seed=4).stats()["minerals"]["muscovite"]["layering"]
+    assert min(layers["direction_deg"], 180 - layers["direction_deg"]) < 6
+    dunite = raylith.Rock("dunite").cut(300, 300, pixel_um=6, seed=4)
+    cracks, share = dunite.stats()["fractures"], dunite.stats()["cracks"]
+    assert sum(cracks["rose"]) == pytest.approx(1) and len(cracks["rose"]) == 18
+    assert cracks["length_mm_per_mm2"] * cracks["width_um"] / 1000 == pytest.approx(share)
+
+
 def test_fragments_can_be_measured_whole():
     s = raylith.Rock("sand").cut(150, 150, pixel_um=20, seed=1)
     grains, particles = s.grains(), s.grains(particles=True)

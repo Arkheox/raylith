@@ -6,8 +6,6 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image
-from PIL.PngImagePlugin import PngInfo
 
 from ._raylith import (
     Camera,
@@ -21,7 +19,8 @@ from ._raylith import (
     minerals,
     rocks,
 )
-from .simulation import MAPS, NUMBERED, Simulation, _kind, _ranks, _save_map, _save_table
+from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
+from .simulation import MAPS, Simulation
 
 
 def _rock(name: str) -> Rock:
@@ -81,28 +80,27 @@ def _render(a: argparse.Namespace) -> None:
                     "exposure": a.exposure, "defocus_um": a.defocus_um}
             camera = None if a.ideal else Camera(seed=a.seed)
             # The picture carries what is needed to make it again.
-            info = PngInfo()
-            info.add_itxt("raylith", json.dumps({
+            note = json.dumps({
                 "raylith": __version__, "cut": cut, "view": view,
                 "camera": camera and camera.to_dict(), "rock": recipe,
-            }))
+            })
             path = out / f"{rock.name}_{mode}_{angle:g}.png"
-            Image.fromarray(section.image(**view, camera=camera)).save(path, pnginfo=info)
+            save_image(path, section.image(**view, camera=camera, bits=a.bits), note)
             print(path)
     for name in a.maps:
         values = getattr(section, f"{name}_map")()
-        path = out / f"{rock.name}_{name}.{_kind(name)}"
+        path = out / f"{rock.name}_{name}.{map_kind(name)}"
         if name in NUMBERED:
-            values = _ranks(values)
+            values = ranks(values)
         elif name == "mineral":
             print("mineral:", ", ".join(f"{k} {m}" for k, m in enumerate(section.minerals)))
-        _save_map(path, name, values)
+        save_map(path, name, values)
         print(path)
     if a.stats:
         table = section.grains()
-        table["grain"] = _ranks(table["grain"])
+        table["grain"] = ranks(table["grain"])
         path = out / f"{rock.name}_grains.csv"
-        _save_table(path, table)
+        save_table(path, table)
         print(path)
         _print_stats(section.stats())
 
@@ -174,6 +172,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--plate-nm", type=float)
     c.add_argument("--exposure", type=float)
     c.add_argument("--defocus-um", type=float, default=5.5)
+    c.add_argument("--bits", type=int, choices=(8, 16), default=8, help="levels of the images")
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
     c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")

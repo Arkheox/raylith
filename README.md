@@ -102,6 +102,13 @@ section.stats()                # shares, grain sizes and sorting, preferred orie
 pandas.DataFrame(section.grains())   # size, perimeter, shape, direction and neighbours of every grain
 ```
 
+Conoscopy shows the optic axes of any grain, or of a crystal of the catalogue:
+
+```python
+section.interference_figure(column=120, row=80)
+raylith.Catalog().interference_figure("quartz", euler_deg=(0, 0, 0), plate_nm=530)
+```
+
 `raylith render granite --maps birefringence orientation --stats` writes them, and a simulation too, with
 `output: { maps: [...], stats: true }`.
 

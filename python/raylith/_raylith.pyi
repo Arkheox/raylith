@@ -83,6 +83,23 @@ class Catalog:
         analyzer_offset_deg: float = 0.0,
     ) -> list[list[float]]:
         """sRGB colours (0..1) of a crystal, one per stage angle."""
+    def interference_figure(
+        self,
+        mineral: str,
+        euler_deg: tuple[float, float, float],
+        stage_deg: float = 0.0,
+        *,
+        thickness_um: float = 30.0,
+        composition: float | None = None,
+        plate_nm: float | None = None,
+        aperture: float = 0.85,
+        size_px: int = 400,
+        exposure: float | None = None,
+        bits: Literal[8, 16] = 8,
+    ) -> npt.NDArray[Any]:
+        """Principal indices (X, Y, Z) at a wavelength.
+
+        """
     def reflected_color(self, mineral: str) -> list[float]:
         """sRGB colour (0..1) of a mineral in reflected light."""
 
@@ -137,8 +154,9 @@ class ThinSection:
         exposure: float | None = None,
         defocus_um: float = 5.5,
         camera: Camera | None = ...,
-    ) -> npt.NDArray[np.uint8]:
-        """Image as a (height, width, 3) array. It stays fixed while the polarizers turn, so that views
+        bits: Literal[8, 16] = 8,
+    ) -> npt.NDArray[Any]:
+        """Image as a (height, width, 3) array, uint8 or uint16. It stays fixed while the polarizers turn, so that views
         at several stage angles overlap exactly.
 
         mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
@@ -155,6 +173,21 @@ class ThinSection:
     @property
     def minerals(self) -> list[str]:
         """Mineral names, in the order of the recipe and without repetition."""
+    def interference_figure(
+        self,
+        column: int,
+        row: int,
+        stage_deg: float = 0.0,
+        *,
+        plate_nm: float | None = None,
+        aperture: float = 0.85,
+        size_px: int = 400,
+        exposure: float | None = None,
+        bits: Literal[8, 16] = 8,
+    ) -> npt.NDArray[Any]:
+        """One of the recipes shipped with Raylith, see `raylith.rocks()`.
+
+        """
     def mineral_map(self) -> npt.NDArray[np.uint8]:
         """Index in `minerals` of each pixel."""
     def grain_map(self) -> npt.NDArray[np.uint32]:
@@ -213,6 +246,11 @@ class ThinSection:
         (mean, std, d10, d50, d90 by number, area_d10, area_d50, area_d90 by area, sorting of Folk and
         Ward in phi) and `fabric` (main direction_deg, strength from 0 to 1, number of long grains).
         Both are None without grains.
+        layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
+        orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
+        grains across the layers.
+        fractures: cracks as lines, None without cracks: length_mm_per_mm2, width_um, direction_deg,
+        strength (0 to 1) and rose, share of the length by steps of 10 degrees.
         pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
         contacts_mm_per_mm2: length of the contacts, pores included, per area. contacts_um: length of
         the contacts between each pair of minerals.

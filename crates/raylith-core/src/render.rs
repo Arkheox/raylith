@@ -231,6 +231,15 @@ fn blur<const N: usize>(data: &mut Vec<[f32; N]>, columns: usize, sigma: f64) {
 impl ThinSection {
     /// sRGB bytes, row by row.
     pub fn image(&self, view: &View) -> Vec<u8> {
+        self.developed(view, |v| (v * 255.0).round() as u8)
+    }
+
+    /// The same image with 65536 levels.
+    pub fn image16(&self, view: &View) -> Vec<u16> {
+        self.developed(view, |v| (v * 65535.0).round() as u16)
+    }
+
+    fn developed<T: Send>(&self, view: &View, level: impl Fn(f64) -> T + Sync) -> Vec<T> {
         let set = &*self.block.set;
         let linear = self.linear_image(view);
         let gain = view.exposure.unwrap_or(match view.mode {
@@ -267,7 +276,7 @@ impl ThinSection {
                             rgb =
                                 rgb.map(|v| shoulder(v.max(0.0).powf(c.contrast), set.sensor.knee));
                         }
-                        encode_srgb(rgb).map(|v| (v * 255.0).round() as u8)
+                        encode_srgb(rgb).map(&level)
                     })
                     .collect::<Vec<_>>()
             })
@@ -638,7 +647,7 @@ fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
 
 /// Colours too vivid for sRGB move towards grey until they fit, as in a photograph. Clipping each
 /// channel would shift their hue.
-fn into_gamut(rgb: [f64; 3]) -> [f64; 3] {
+pub(crate) fn into_gamut(rgb: [f64; 3]) -> [f64; 3] {
     let grey = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
     let low = rgb.iter().copied().fold(f64::MAX, f64::min);
     if low >= 0.0 || grey <= 0.0 {

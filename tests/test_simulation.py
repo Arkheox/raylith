@@ -2,6 +2,7 @@ import csv
 import json
 import subprocess
 import sys
+import zlib
 
 import numpy as np
 import pytest
@@ -78,6 +79,81 @@ def test_pores_are_zero_and_tables_can_be_parquet(tmp_path):
     assert all(a["category_id"] > 0 for a in book["annotations"])
 
 
+@pytest.mark.parametrize("kind", ["png", "tif"])
+def test_images_of_16_bits_are_read_back(tmp_path, kind):
+    tifffile = pytest.importorskip("tifffile")
+    simulation = raylith.Simulation({**DATA, "count": 1, "output": {"image": kind, "bits": 16}})
+    simulation.run(tmp_path)
+    sample = simulation[0]
+    line = json.loads((tmp_path / "manifest.jsonl").read_text())
+    for image, file in zip(sample.images, line["images"]):
+        assert image.dtype == np.uint16 and len(np.unique(image)) > 256
+        path = tmp_path / file
+        read = tifffile.imread(path) if kind == "tif" else read_png16(path)
+        assert (read == image).all()
+        if kind == "png":  # another reader, which keeps the high byte
+            assert (np.asarray(Image.open(path).convert("RGB")) == image >> 8).all()
+
+
+def read_png16(path):
+    """Checks the sums of the file and undoes the filter."""
+    data, at, body = path.read_bytes(), 8, b""
+    while at < len(data):
+        size = int.from_bytes(data[at : at + 4], "big")
+        part = data[at + 4 : at + 8 + size]
+        assert zlib.crc32(part) == int.from_bytes(data[at + 8 + size : at + 12 + size], "big")
+        if part[:4] == b"IHDR":
+            width, height = (int.from_bytes(part[k : k + 4], "big") for k in (4, 8))
+        body += part[4:] if part[:4] == b"IDAT" else b""
+        at += 12 + size
+    rows = np.frombuffer(zlib.decompress(body), np.uint8).reshape(height, -1)
+    assert (rows[:, 0] == 2).all()
+    values = np.cumsum(rows[:, 1:], 0, dtype=np.uint8)
+    return values.copy().view(">u2").reshape(height, width, 3)
+
+
+def open_tree(kind, path):
+    if kind == "hdf5":
+        return pytest.importorskip("h5py").File(path / "samples.h5", "r")
+    return pytest.importorskip("zarr").open_group(path / "samples.zarr", mode="r")
+
+
+@pytest.mark.parametrize("kind", ["hdf5", "zarr"])
+def test_one_file_holds_the_same_samples(tmp_path, kind):
+    pytest.importorskip({"hdf5": "h5py", "zarr": "zarr"}[kind])
+    output = {"format": kind, "bits": 16, "stats": True, "coco": True, "maps": ["mineral", "grain", "slow"]}
+    data = {**DATA, "rocks": ["granite", "sandstone"], "output": output}
+    raylith.Simulation({**data, "count": 1}).run(tmp_path)
+    # A sample cut short by a stop is computed again.
+    text = (tmp_path / "manifest.jsonl").read_text()
+    (tmp_path / "manifest.jsonl").write_text(text[:-30])
+    simulation = raylith.Simulation(data)
+    simulation.run(tmp_path)
+    lines = [json.loads(line) for line in open(tmp_path / "manifest.jsonl")]
+    assert len(lines) == len(simulation)
+    root = open_tree(kind, tmp_path)
+    labels = json.loads(root.attrs["labels"])
+    assert labels == simulation.labels
+    for sample, line in zip(simulation, lines):
+        group = root[sample.name]
+        assert group["images"].dtype == np.uint16
+        assert (root[line["images"]][...] == np.stack(sample.images)).all()
+        for name, values in sample.maps.items():
+            assert np.array_equal(root[line["maps"][name]][...], values, equal_nan=values.dtype.kind == "f")
+        assert json.loads(group.attrs["settings"]) == sample.settings
+        assert json.loads(group.attrs["stats"]) == sample.stats == line["stats"]
+        table = group["grains"]
+        assert (table["area_px"][...] == sample.grains["area_px"]).all()
+        assert (table["mineral"][...] == [labels[m] for m in sample.grains["mineral"]]).all()
+    assert json.loads((tmp_path / "coco.json").read_text())["annotations"]
+
+
+def test_a_missing_package_is_named(monkeypatch):
+    monkeypatch.setitem(sys.modules, "h5py", None)
+    with pytest.raises(raylith.RaylithError, match=r"pip install 'raylith\[hdf5\]'"):
+        raylith.Simulation({**DATA, "output": {"format": "hdf5"}})
+
+
 def test_a_stopped_run_goes_on(tmp_path):
     raylith.Simulation(DATA).run(tmp_path / "whole")
     part = tmp_path / "part"
@@ -129,6 +205,8 @@ def test_coco_masks_decode_to_the_grains(tmp_path):
         ({"camera": {"noise": 7}}, "noise must be between 0 and 1"),
         ({"settings": {"light": {"lamp": "candle"}}}, "settings.light.lamp must be one of"),
         ({"output": {"labels": {"quartz": 1}}}, "no code for"),
+        ({"output": {"image": "jpg", "bits": 16}}, "holds 8 bits only"),
+        ({"output": {"format": "hdf4"}}, "must be 'folder' or 'hdf5' or 'zarr'"),
         ({"output": {"maps": ["mineral"], "coco": True}}, "needs the maps"),
     ],
 )
@@ -159,6 +237,9 @@ def test_command_line(tmp_path, capsys):
     assert (again.image(**made["view"], camera=camera) == np.asarray(picture)).all()
 
     assert main(["render", "marble", *small, "--maps", "mineral", "distance", "--stats"]) == 0
+    assert main(["render", "marble", *small, "--mode", "ppl", "--bits", "16"]) == 0
+    deep = tmp_path / "images/marble_ppl_0.png"
+    assert read_png16(deep).shape == (30, 40, 3) and "rock" in json.loads(Image.open(deep).info["raylith"])
     printed = capsys.readouterr().out
     assert "calcite" in printed and "contacts" in printed
     assert np.load(tmp_path / "images/marble_distance.npy").shape == (30, 40)

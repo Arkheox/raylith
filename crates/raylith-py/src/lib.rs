@@ -47,6 +47,45 @@ fn microscope(mode: &str, offset_deg: f64, plate_nm: Option<f64>) -> PyResult<Mi
     Ok(Microscope::new(analyzer, plate_nm, Illuminant::D65))
 }
 
+/// (height, width, 3) array of 8 or 16-bit levels from colours between 0 and 1.
+fn levels<'py>(
+    py: Python<'py>,
+    colors: &[[f64; 3]],
+    width: usize,
+    bits: u8,
+) -> PyResult<Bound<'py, PyAny>> {
+    let shape = [colors.len() / width, width, 3];
+    let flat = colors.as_flattened().iter();
+    Ok(if bits == 16 {
+        let values = flat.map(|v| (v * 65535.0).round() as u16).collect();
+        PyArray1::from_vec(py, values).reshape(shape)?.into_any()
+    } else {
+        let values = flat.map(|v| (v * 255.0).round() as u8).collect();
+        PyArray1::from_vec(py, values).reshape(shape)?.into_any()
+    })
+}
+
+fn check_bits(bits: u8) -> PyResult<()> {
+    if bits != 8 && bits != 16 {
+        return Err(wrong("bits must be 8 or 16"));
+    }
+    Ok(())
+}
+
+fn check_figure(aperture: f64, size_px: usize, exposure: Option<f64>, bits: u8) -> PyResult<()> {
+    check_bits(bits)?;
+    if !(aperture > 0.0 && aperture <= 1.0) {
+        return Err(wrong("aperture must be above 0 and at most 1"));
+    }
+    if !(1..=8192).contains(&size_px) {
+        return Err(wrong("size_px must be between 1 and 8192"));
+    }
+    if exposure.is_some_and(|v| !(v.is_finite() && v >= 0.0)) {
+        return Err(wrong("exposure must be zero or more"));
+    }
+    Ok(())
+}
+
 /// Python values to YAML, through JSON. Numpy numbers and arrays are accepted.
 fn from_python(data: &Bound<'_, PyAny>) -> PyResult<Value> {
     let py = data.py();
@@ -168,6 +207,41 @@ impl PyCatalog {
         let (a, b, c) = euler_deg;
         let orientation = Orientation::from_euler_deg(a, b, c);
         Ok(py.detach(|| scope.colors(&mineral, &orientation, thickness_um, &stage_deg)))
+    }
+
+    /// Conoscopy: the interference figure of a crystal, between crossed polars in convergent light.
+    /// Each point of the disc is one direction, from the light path at the centre to `aperture` (sine of
+    /// the angle in air, 0.85 for a usual objective) at the edge. (size_px, size_px, 3) array.
+    #[pyo3(signature = (mineral, euler_deg, stage_deg=0.0, *, thickness_um=30.0, composition=None,
+                        plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8))]
+    #[allow(clippy::too_many_arguments)]
+    fn interference_figure<'py>(
+        &self,
+        py: Python<'py>,
+        mineral: &str,
+        euler_deg: (f64, f64, f64),
+        stage_deg: f64,
+        thickness_um: f64,
+        composition: Option<f64>,
+        plate_nm: Option<f64>,
+        aperture: f64,
+        size_px: usize,
+        exposure: Option<f64>,
+        bits: u8,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        check_figure(aperture, size_px, exposure, bits)?;
+        if !(thickness_um.is_finite() && thickness_um >= 0.0) {
+            return Err(wrong("thickness_um must be zero or more"));
+        }
+        let mineral = self.0.transparent(mineral, composition).map_err(invalid)?;
+        let scope = microscope("xpl", 0.0, plate_nm)?;
+        let (a, b, c) = euler_deg;
+        let axes = Orientation::from_euler_deg(a, b, c);
+        let exposure = exposure.unwrap_or(raylith_core::Settings::default().exposure.xpl);
+        let colors = py.detach(|| {
+            scope.figure(&mineral, &axes, thickness_um, stage_deg, aperture, size_px, exposure)
+        });
+        levels(py, &colors, size_px, bits)
     }
 
     /// sRGB colour (0..1) of a mineral in reflected light.
@@ -440,16 +514,16 @@ impl PyThinSection {
 
 #[pymethods]
 impl PyThinSection {
-    /// Image as a (height, width, 3) uint8 array. The image stays fixed while the polarizers turn,
+    /// Image as a (height, width, 3) array, uint8 or uint16 for 16 `bits`. The image stays fixed while the polarizers turn,
     /// so that views at several stage angles overlap exactly.
     ///
     /// mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
     /// camera: None gives the ideal optical image.
     #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, plate_nm=None, analyzer_offset_deg=0.0,
-                        exposure=None, defocus_um=5.5, camera=Some(PyCamera(Camera::default()))),
+                        exposure=None, defocus_um=5.5, camera=Some(PyCamera(Camera::default())), bits=8),
            text_signature = "($self, mode='xpl', stage_deg=0.0, *, plate_nm=None, \
                              analyzer_offset_deg=0.0, exposure=None, defocus_um=5.5, \
-                             camera=...)")]
+                             camera=..., bits=8)")]
     #[allow(clippy::too_many_arguments)]
     fn image<'py>(
         &self,
@@ -461,7 +535,9 @@ impl PyThinSection {
         exposure: Option<f64>,
         defocus_um: f64,
         camera: Option<PyCamera>,
-    ) -> PyResult<Bound<'py, PyArray3<u8>>> {
+        bits: u8,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        check_bits(bits)?;
         let mode = match mode {
             "ppl" => Mode::Ppl,
             "xpl" => Mode::Xpl,
@@ -479,9 +555,52 @@ impl PyThinSection {
         let camera = camera.map(|c| c.0);
         let view =
             View { mode, stage_deg, analyzer_offset_deg, plate_nm, exposure, defocus_um, camera };
-        let bytes = py.detach(|| self.section.image(&view));
         let o = self.section.options;
-        PyArray1::from_vec(py, bytes).reshape([o.height_px, o.width_px, 3])
+        let shape = [o.height_px, o.width_px, 3];
+        Ok(if bits == 16 {
+            let values = py.detach(|| self.section.image16(&view));
+            PyArray1::from_vec(py, values).reshape(shape)?.into_any()
+        } else {
+            let values = py.detach(|| self.section.image(&view));
+            PyArray1::from_vec(py, values).reshape(shape)?.into_any()
+        })
+    }
+
+    /// Conoscopy: the interference figure of the grain at a pixel, between crossed polars in convergent light.
+    /// Each point of the disc is one direction, from the light path at the centre to `aperture` (sine of
+    /// the angle in air, 0.85 for a usual objective) at the edge. (size_px, size_px, 3) array.
+    /// It uses the mean composition of the grain. An error tells when there is no transparent crystal.
+    #[pyo3(signature = (column, row, stage_deg=0.0, *, plate_nm=None, aperture=0.85, size_px=400,
+                        exposure=None, bits=8))]
+    #[allow(clippy::too_many_arguments)]
+    fn interference_figure<'py>(
+        &self,
+        py: Python<'py>,
+        column: usize,
+        row: usize,
+        stage_deg: f64,
+        plate_nm: Option<f64>,
+        aperture: f64,
+        size_px: usize,
+        exposure: Option<f64>,
+        bits: u8,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        check_figure(aperture, size_px, exposure, bits)?;
+        let o = self.section.options;
+        if column >= o.width_px || row >= o.height_px {
+            return Err(wrong("the pixel is outside the section"));
+        }
+        let Some((mineral, axes, thickness_um)) = self.section.crystal_at(column, row) else {
+            return Err(wrong("no transparent crystal at this pixel"));
+        };
+        let set = &self.section.block.set;
+        let analyzer = Analyzer::Crossed { offset_deg: 0.0 };
+        let scope = Microscope::new(analyzer, plate_nm, set.light.lamp.illuminant());
+        let exposure = exposure.unwrap_or(set.exposure.xpl);
+        let colors = py.detach(|| {
+            scope.figure(&mineral, &axes, thickness_um, stage_deg, aperture, size_px, exposure)
+        });
+        levels(py, &colors, size_px, bits)
     }
 
     /// Side of a pixel, in micrometres of rock.
@@ -644,6 +763,11 @@ impl PyThinSection {
     /// (mean, std, d10, d50, d90 by number, area_d10, area_d50, area_d90 by area, sorting of Folk and
     /// Ward in phi) and `fabric` (main direction_deg, strength from 0 to 1, number of long grains).
     /// Both are None without grains.
+    /// layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
+    /// orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
+    /// grains across the layers.
+    /// fractures: cracks as lines, None without cracks: length_mm_per_mm2, width_um, direction_deg,
+    /// strength (0 to 1) and rose, share of the length by steps of 10 degrees.
     /// pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
     /// contacts_mm_per_mm2: length of the contacts, pores included, per area. contacts_um: length of
     /// the contacts between each pair of minerals.

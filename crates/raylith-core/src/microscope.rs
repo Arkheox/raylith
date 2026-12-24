@@ -5,7 +5,9 @@ use std::ops::{Add, Mul};
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
+use crate::math::{mul, rotation};
 use crate::optics::{band_mix, Bands, Orientation, Section, Transparent};
+use crate::render::into_gamut;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Complex {
@@ -139,6 +141,56 @@ impl Microscope {
                 let spectrum =
                     sections.iter().map(|(l, s)| self.intensity(s, thickness_um, angle, *l));
                 encode_srgb(self.colorimeter.linear_rgb(spectrum))
+            })
+            .collect()
+    }
+
+    /// Interference figure: what the back of the objective shows in convergent light. Each point of the
+    /// disc is one direction, from the light path at the centre to `aperture` (sine of the angle in
+    /// air) at the edge. sRGB colours (0..1), `size` by `size`, black outside the disc.
+    #[allow(clippy::too_many_arguments)]
+    pub fn figure(
+        &self,
+        mineral: &Transparent,
+        orientation: &Orientation,
+        thickness_um: f64,
+        stage_deg: f64,
+        aperture: f64,
+        size: usize,
+        exposure: f64,
+    ) -> Vec<[f64; 3]> {
+        let turned = mul(&rotation([0.0, 0.0, 1.0], stage_deg.to_radians()), &orientation.0);
+        let index = mineral.principal_indices(589.3)[1];
+        (0..size * size)
+            .into_par_iter()
+            .map(|at| {
+                let place = |k: usize| (2 * k + 1) as f64 / size as f64 - 1.0;
+                let (x, y) = (place(at % size), place(at / size));
+                let radius = x.hypot(y);
+                if radius > 1.0 {
+                    return [0.0; 3];
+                }
+                // Rays bend when they enter the crystal.
+                let angle = (radius * aperture / index).asin();
+                let tilted = if radius > 0.0 {
+                    // The objective carries each ray, with its vibration, to the vertical.
+                    let axis = [-y / radius, x / radius, 0.0];
+                    Orientation(mul(&rotation(axis, -angle), &turned))
+                } else {
+                    Orientation(turned)
+                };
+                let path_um = thickness_um / angle.cos();
+                let fixed = Section::new(mineral, &tilted, 589.3);
+                let spectrum = wavelengths().map(|l| {
+                    let section = if mineral.is_dispersive() {
+                        Section::new(mineral, &tilted, l)
+                    } else {
+                        fixed
+                    };
+                    self.intensity(&section, path_um, 0.0, l)
+                });
+                let linear = self.colorimeter.linear_rgb(spectrum).map(|v| v * exposure);
+                encode_srgb(into_gamut(linear))
             })
             .collect()
     }

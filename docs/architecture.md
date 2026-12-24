@@ -20,12 +20,14 @@ been run yet.
 | Section | `section.rs` | Follows the light through 30 um: which grains, how thick, which cracks |
 | Maps | `maps.rs` | What is known exactly at each pixel |
 | Measure | `measure.rs` | Grains, sizes, preferred orientation, contacts |
+| Fabric | `fabric.rs` | Layers, foliation and cracks: directions and lengths |
 | Render | `render.rs` | Polarizers, spectrum, relief, camera |
 | Settings | `catalog/settings.yml`, `src/settings.rs` | Every tunable number of the engine |
 | Simulation | `python/raylith/simulation.py` | Many labelled sections from one file |
+| Files | `python/raylith/files.py` | Images, maps and tables, in a folder, HDF5 or Zarr |
 | Command line | `python/raylith/cli.py` | The `raylith` command |
 
-`microscope.rs` is the slow reference for a single crystal. The fast renderer is tested against it.
+`microscope.rs` is the slow reference for a single crystal; it also makes the interference figures. The fast renderer is tested against it.
 
 ## Decision: grains are formulas, not meshes
 

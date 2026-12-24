@@ -6,6 +6,7 @@
 use rayon::prelude::*;
 
 use crate::math::{mul, rotation, Mat3};
+use crate::optics::{Orientation, Transparent};
 use crate::recipe::Habit;
 use crate::rock::{AIR, GLASS, PORE};
 use crate::section::{Layer, ThinSection};
@@ -147,6 +148,30 @@ impl ThinSection {
             let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
             euler_deg(&mul(&bend, &grain.lattice(l.twin, &materials[grain.material].crystal)))
         })
+    }
+
+    /// Optics, optical axes and thickness of the crystal seen at a pixel; None when it is opaque or a
+    /// pore. Its zoning is left out: it has its mean composition.
+    pub fn crystal_at(&self, column: usize, row: usize) -> Option<(Transparent, Orientation, f64)> {
+        let layers = self.layers_at(self.centre_sample(row * self.options.width_px + column));
+        let l = Self::main_layer(layers)?;
+        let grain = &self.block.grains[l.grain as usize];
+        let material = &self.block.materials[usize::from(l.material)];
+        if material.is_void() {
+            return None;
+        }
+        let own = usize::from(l.material) == grain.material;
+        let composition = grain.mean.filter(|_| own);
+        let optics = match composition {
+            Some(_) => material.catalog.transparent(material.name(), composition).ok(),
+            None => material.optics,
+        }?;
+        let axes = material.crystal.optical_axes(composition);
+        let lattice = grain.lattice(l.twin, &self.block.materials[grain.material].crystal);
+        let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+        let own_layers = layers.iter().filter(|o| o.grain == l.grain);
+        let thickness = own_layers.map(|o| f64::from(o.thickness_um)).sum();
+        Some((optics, Orientation(mul(&bend, &mul(&lattice, &axes))), thickness))
     }
 
     /// Pixels that touch another grain, on both sides of each contact.

@@ -23,8 +23,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 3. Asked by the specification, not done
 
-- [ ] **B** 16-bit images; HDF5 and Zarr output. Video of the turning stage is less urgent.
-- [ ] **B** Conoscopy (interference figures).
+- [ ] **C** Video of the turning stage.
+- [ ] **C** Interference figures among the views of a simulation and in the command line.
 - [ ] **B** Anomalous colours of chlorite (Berlin blue): dispersion is known for quartz and calcite only.
 - [ ] **B** Crystal orientations chosen by the user or drawn from a measured fabric; only `alignment` exists.
 - [ ] **B** Mylonite: large worn crystals between ribbons of quartz.
@@ -33,7 +33,36 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       network and enough photographs are not.
 - [ ] **C** Quartz wedge, numerical aperture of the lens.
 
-## 4. Realism: minerals and grains
+## 4. More truth for researchers
+
+What only a simulator can know comes first. To do once the rest is stable.
+
+Measurements:
+
+- [ ] **A** Truth in 3D against what the section shows: real grain sizes and volume shares beside those measured
+      in 2D. No microscope can give this; it tests every correction from 2D to 3D.
+- [ ] **A** Score of a model against the truth: overlap by mineral (IoU), grains found (AP), error on grain sizes and
+      on shares. Without it, users cannot compare two models.
+- [ ] **B** Crystal preferred orientation of each mineral: pole figures, eigenvalues of the c axes, J index. `fabric`
+      gives the shape of the grains, not their lattice.
+- [ ] **B** Misorientation between neighbours, triple junctions and their angles: recrystallisation and equilibrium.
+- [ ] **B** Contacts seen against contacts expected at random: which minerals attract or avoid each other.
+- [ ] **B** Crystal size distribution (number against size), for cooling histories.
+- [ ] **B** Pores: sizes, shapes, connected share. Roundness and sphericity of sand grains.
+- [ ] **B** Point counting as a petrographer does it, with its error for a given number of points.
+- [ ] **C** Cracks inside grains, through several, or along contacts; share of broken grains.
+- [ ] **C** Name of the rock from its shares (QAPF, Folk).
+
+Maps, each aligned with the images:
+
+- [ ] **A** Purity: share of the pixel held by its main grain. Tells a model where the truth itself is uncertain.
+- [ ] **B** Composition (An, Fo...), with its zoning.
+- [ ] **B** Twins, cleavages, alteration, inclusions: one map each. The engine knows them already.
+- [ ] **B** Number of each crack, as for grains; contacts by pair of minerals.
+- [ ] **B** Direction and dip of the optic axis, easier to learn than Euler angles.
+- [ ] **C** Linear light before the camera, and the whole spectrum of each pixel, for hyperspectral work.
+
+## 5. Realism: minerals and grains
 
 - [ ] **B** Olivine lacks its iddingsite rims; the mineral is not in the catalogue.
 - [ ] **B** `gabbro`: some plagioclase laths still end squarely. Neighbouring pyroxenes are smaller than the real
@@ -48,7 +77,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
 - [ ] **C** `dunite`: real veins branch, ours do not.
 
-## 5. Realism: light and camera
+## 6. Realism: light and camera
 
 - [ ] **B** Thickness is set by hand for each photograph; it should be fitted like the camera.
 - [ ] **C** Air bubbles lack their bright centre.

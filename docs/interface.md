@@ -62,9 +62,10 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `minerals`, `pixel_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
+| `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
 | `check()` | holes and overlaps between grains, none in a sound section |
 
-`bits` is still to be written.
+`bits=16` gives 65536 levels instead of 256, for measurements and for training.
 
 Grains are numbered from 1; 0 is a pore or a bubble. `particles=True` counts each fragment of rock as one grain.
 
@@ -77,9 +78,11 @@ Perimeters are counted along four directions (Crofton), so that the steps of the
 
 | Name | Holds |
 |---|---|
-| `minerals`, by name, and `all` | `share` of the area, number of `grains`, how many are `whole`, `diameter_um`, `fabric` |
+| `minerals`, by name, and `all` | `share` of the area, number of `grains`, how many are `whole`, `diameter_um`, `fabric`, `layering` |
 | `diameter_um` | `mean`, `std`, `d10`, `d50`, `d90`; the same by area, `area_d10`...; `sorting` of Folk and Ward in phi |
 | `fabric` | main direction, `strength` from 0 (none) to 1 (all parallel), number of long grains |
+| `layering` | how the edges line up (ASTM E1268), for bands and foliation: `direction_deg`, `anisotropy` (1 without layers), `orientation` (0 to 1), `spacing_um` |
+| `fractures` | `length_mm_per_mm2`, `width_um`, `direction_deg`, `strength`, `rose` by steps of 10 degrees |
 | `pores`, `matrix`, `cracks` | shares in `structure_map()` |
 | `neighbors` | mean number of neighbours |
 | `contacts_mm_per_mm2` | length of the contacts per area |
@@ -208,14 +211,28 @@ views:
   - { mode: xpl, stage_deg: 45, plate_nm: 530 }
 camera: { blur_um: { between: [0.4, 1.4] }, noise: { between: [0.003, 0.012] } }
 output:
-  format: folder           # hdf5 and zarr to come
-  image: jpg               # or png; 16-bit tiff to come
+  format: folder           # or hdf5, zarr: everything in one file
+  image: jpg               # or png, tif
+  bits: 8                  # or 16, not with jpg
   maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, thickness,
                            # birefringence, retardation, extinction, slow, orientation
   stats: true              # summary in manifest.jsonl, one table of grains per section
   table: csv               # or parquet, with pip install "raylith[parquet]"
   coco: true
 ```
+
+With `format: hdf5` or `zarr`, `samples.h5` or `samples.zarr` holds a group for each section:
+
+```python
+root = h5py.File("out/samples.h5")                    # or zarr.open_group("out/samples.zarr")
+section = root["granite_42_000000"]
+section["images"][0]                                   # first view, (height, width, 3)
+section["maps/mineral"][...]                           # codes of json.loads(root.attrs["labels"])
+section["grains/area_um2"][...]                        # with stats: true
+json.loads(section.attrs["settings"])                  # what is needed to compute it again
+```
+
+Formats need a package: `pip install "raylith[hdf5]"`, `[zarr]` (Python 3.11 or later), `[tiff]`, `[parquet]`.
 
 An optional `settings` section changes the engine for all the rocks. `between` draws a value for each section; all the views of a section share it. Paths are read from the place of the file.
 
@@ -240,4 +257,4 @@ possible until tests prove otherwise.
 3. Done: `Rock`, `Camera`, types and errors in Python.
 4. Done: `Simulation`, then the command line on top of it.
 5. Packages for Linux, Windows and macOS, tested on each.
-6. Later, without changing any name above: physical maps, 16 bits, HDF5 and Zarr, conoscopy (`mode: "cono"`).
+6. Done: physical maps, measurements, 16 bits, HDF5 and Zarr, conoscopy.

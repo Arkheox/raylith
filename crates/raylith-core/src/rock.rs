@@ -61,7 +61,7 @@ pub struct Material {
     /// Shortest distance from the centre to a face, for a unit-size grain.
     closest_face: f64,
     set: Arc<Settings>,
-    catalog: Arc<Catalog>,
+    pub(crate) catalog: Arc<Catalog>,
 }
 
 /// Section of one composition and twin state of a grain.
@@ -118,7 +118,7 @@ pub struct Grain {
     /// Curvature of mica sheets.
     curl: Option<Curl>,
     /// Mean composition, for a solid solution.
-    mean: Option<f64>,
+    pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
     states: OnceLock<Vec<State>>,
 }
