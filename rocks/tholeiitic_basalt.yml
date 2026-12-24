@@ -1,0 +1,12 @@
+# Felted plagioclase laths, dusty groundmass, almost no large crystals.
+# Textures tuned by eye on a photographed section, RAMS dataset (Tholeiitic-Basalt-2).
+name: tholeiitic_basalt
+matrix: { size_um: 110, size_spread: 0.8, suture_um: 9 }
+weathering: 0.7
+phases:
+  - { mineral: olivine, fraction: 0.015, habit: anhedral, size_um: 330, size_spread: 0.4, composition: 0.7, replaced: { by: chlorite, edge_um: 14, cracks_um: 2 } }
+  - { mineral: magnetite, fraction: 0.03, habit: anhedral, size_um: 28, size_spread: 0.6, clustering: 0.3 }
+  - { mineral: plagioclase, fraction: 0.46, habit: crystal, size_um: 330, size_spread: 0.6, stretch: [2.8, 0.4, 0.8], roughness_um: 6, composition: 0.55, composition_spread: 0.04, zoning: 0.1, twin_width_um: 14, twin_taper: 0.2, clustering: 0.3 }
+  - { mineral: augite, fraction: 0.195, alteration: 1.0 }
+  - { mineral: glass, fraction: 0.26, alteration: 1.0 }
+  - { mineral: chlorite, fraction: 0.04, alteration: 0.3 }

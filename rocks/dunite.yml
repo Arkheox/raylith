@@ -1,7 +1,11 @@
-# Mantle rock made almost only of olivine.
+# Mantle rock made almost only of olivine, cracked, with an open vein.
+# Textures tuned by eye on a photographed section, RAMS dataset (Dunite-3).
 name: dunite
-matrix: { size_um: 620, size_spread: 0.6, suture_um: 24 }
+matrix: { size_um: 950, size_spread: 0.9, suture_um: 24 }
+cracking: 0.5
+weathering: 0.7
 phases:
-  - { mineral: magnetite, fraction: 0.012, habit: crystal, size_um: 130, size_spread: 0.5, roughness_um: 5 }
-  - { mineral: orthopyroxene, fraction: 0.04, habit: crystal, size_um: 650, roughness_um: 30, composition: 0.9 }
-  - { mineral: olivine, fraction: 0.948, composition: 0.9, composition_spread: 0.01, undulose_deg: 3 }
+  - { mineral: pore, vein: true, fraction: 0.005, habit: crystal, size_um: 9000, stretch: [1.0, 0.007, 1.0], roughness_um: 110 }
+  - { mineral: magnetite, fraction: 0.01, habit: anhedral, size_um: 130, size_spread: 0.5, roughness_um: 5 }
+  - { mineral: orthopyroxene, fraction: 0.03, habit: anhedral, size_um: 900, composition: 0.9 }
+  - { mineral: olivine, fraction: 0.955, composition: 0.9, composition_spread: 0.01, undulose_deg: 3, fractures: 0.85, alteration: 0.35, replaced: { by: chlorite, cracks_um: 1.2, share: 0.5 } }

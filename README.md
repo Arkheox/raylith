@@ -66,7 +66,8 @@ pixel-aligned. The same seed always gives the same files.
 | ![](docs/images/rocks/marble.jpg) Marble | ![](docs/images/rocks/sandstone.jpg) Sandstone |
 | ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
 | ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
-| ![](docs/images/rocks/sand.jpg) Sand set in resin | |
+| ![](docs/images/rocks/sand.jpg) Sand set in resin | ![](docs/images/rocks/muscovite_schist.jpg) Muscovite schist |
+| ![](docs/images/rocks/tholeiitic_basalt.jpg) Tholeiitic basalt | |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
@@ -91,6 +92,11 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
 Real photographs are kept apart in [`references/`](references/README.md), with their authors and licences.
 What still differs from them is listed in [`TODO.md`](TODO.md).
+
+```bash
+python examples/compare.py      # side by side, with the camera fitted to each photograph, and measured gaps
+python examples/blind_test.py   # shuffled real and simulated views, to submit to petrographers
+```
 
 ## Roadmap
 

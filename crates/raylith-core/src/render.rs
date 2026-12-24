@@ -315,6 +315,8 @@ impl ThinSection {
             .map(|m| m.optics.map_or(1.54, |o| o.principal_indices(589.3)[1]) as f32)
             .collect();
         index.push(1.54);
+        let [opened, stained] = self.contacts;
+        let seed = self.options.seed ^ 0xED6E;
         let mut filling: Vec<bool> = self
             .block
             .materials
@@ -325,7 +327,7 @@ impl ThinSection {
         // Boundary lines are about 2 um wide.
         let reach = (2.0 / self.step_um).round().max(1.0) as usize;
         // Against resin they are wider: the edge is chipped and beveled.
-        let wide = (5.0 / self.step_um).round().max(1.0) as usize;
+        let wide = ((5.0 + 5.0 * self.contacts[0]) / self.step_um).round().max(1.0) as usize;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
@@ -356,13 +358,28 @@ impl ThinSection {
                     step = Some(step.unwrap_or(0.0).max(0.12));
                 }
                 let kept = relief[at] * step.map_or(1.0, |gap| 0.88 - (2.6 * gap).min(0.6));
+                // Contacts of a cracked or weathered rock are open and dirty, here and there.
+                let mut contact = [1.0f32; 3];
+                if opened + stained > 0.0 {
+                    let other = |n: usize| self.top.get(n).is_some_and(|&g| g != self.top[at]);
+                    if other(at + wide) || other(at + wide * self.columns) {
+                        let x = (at % self.columns) as f64 * self.step_um;
+                        let y = (at / self.columns) as f64 * self.step_um;
+                        let patch = fractal([x / 170.0, y / 170.0, 0.5], 2, seed);
+                        let open = 3.6 * opened * smoothstep(-0.45, 0.15, patch);
+                        let stain = 0.8 * stained * smoothstep(-0.05, 0.45, -patch);
+                        contact = [0.75, 1.0, 1.3].map(|t| (-(open + stain * t)).exp() as f32);
+                    }
+                }
                 // Lenses and strain let a trace of light through crossed polars.
                 let leak = if optics.crossed && view.camera.is_some() {
                     [0.0018, 0.0026, 0.0052]
                 } else {
                     [0.0; 3]
                 };
-                std::array::from_fn(|c| (rgb[c] + leak[c]) * kept * (-self.dirt[at][c]).exp())
+                std::array::from_fn(|c| {
+                    (rgb[c] + leak[c]) * kept * contact[c] * (-self.dirt[at][c]).exp()
+                })
             })
             .collect()
     }

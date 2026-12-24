@@ -57,6 +57,8 @@ pub struct ThinSection {
     /// Uppermost grain of each sample, for reflected light.
     pub(crate) top: Vec<u32>,
     pub(crate) top_material: Vec<u16>,
+    /// How far the contacts between grains are opened, and stained, 0..1.
+    pub(crate) contacts: [f64; 2],
 }
 
 struct Column {
@@ -114,6 +116,7 @@ impl ThinSection {
             dirt: Vec::with_capacity(count),
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
+            contacts: [rock.cracking, rock.weathering],
         };
         section.first.push(0);
         let own = section.block.grains.len() as u32;
@@ -536,6 +539,15 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             let uneven = 0.75 + 0.9 * noise(q.map(|v| v / 28.0), grain.seed ^ 0xF3);
             let strength = 0.6 + 1.6 * unit(hash(name));
             density += strength * gain * overlap * uneven.max(0.0);
+        }
+    }
+    if material.phase.mineral == "olivine" {
+        // A few long breaks cross the whole crystal, over the fine net.
+        let scale = (0.42 * grain.size_um).max(60.0);
+        let (distance, normal, name) = material.network(grain, q, scale, 0.10, grain.seed ^ 0xF5);
+        if unit(name) < 0.8 * crystal.fractures {
+            let wide = f64::max(5.0, step_um) * (0.5 + unit(hash(name)));
+            density += 1.6 * contrast * gap_overlap(distance, 0.2 * normal[2], depth, wide);
         }
     }
     if crystal.fluid_inclusions > 0.0 {

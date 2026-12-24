@@ -64,16 +64,35 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 
 ## 5. Camera
 
-- [ ] **B** Exposure, tint and thickness are set by hand for each photograph. They should be fitted.
+- [x] **B** Exposure, tint and thickness are set by hand for each photograph. They should be fitted.
+      Done for exposure, tint and contrast (`raylith.photo.fit_camera`). Thickness is still set by hand.
 - [x] **C** Highlights saturate more softly in a real camera.
 
 ## 6. Proof
 
-- [ ] **A** Resemblance is judged by eye only. Measure it: colours, grain sizes, edge density.
-- [ ] **A** The blind test with petrographers has not been run.
-- [ ] **B** Only five real sections have been compared. No real model yet for `basalt`, `dunite`,
-      `granite`, `marble`, `mica_schist`, `quartzite` and `sandstone`.
+- [x] **A** Resemblance is judged by eye only. Measure it: colours, grain sizes, edge density.
+      Done (`raylith.photo.compare`), see the table below.
+- [ ] **A** The blind test with petrographers has not been run. The kit is ready: `examples/blind_test.py`.
+- [ ] **B** Eight real sections are compared. No real model yet for `basalt`, `marble`, `mica_schist`,
+      `quartzite` and `sandstone`.
+- [ ] **A** `granite`: edges are too many, and quartz lacks the dark cracks around it.
+- [ ] **B** `dunite`: olivine cracks are too even; the real ones are denser, finer and cross grain limits.
+- [ ] **B** `muscovite_schist`: mica ends are too bristly, and sheets too straight.
 - [ ] **B** Find a polished ore photograph with a free licence.
+
+Measured with `python examples/compare.py`. Tones: mean gap out of 255, 0 is perfect. Edges and grains:
+simulated over real, 1 is perfect. One pair of views each, so read them as hints, not as proof.
+
+| Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL |
+|---|---|---|---|---|---|---|
+| `charnockite` | 15.8 | 21.0 | 1.93 | 1.03 | 1.20 | 0.68 |
+| `dunite` | 10.3 | 18.4 | 1.05 | 1.29 | 0.42 | 0.89 |
+| `foliated_gabbro` | 5.6 | 4.7 | 0.95 | 1.43 | 0.93 | 0.43 |
+| `gabbro` | 3.5 | 8.8 | 2.53 | 1.80 | 0.44 | 0.61 |
+| `granite` | 6.5 | 17.9 | 1.03 | 2.15 | 3.00 | 0.81 |
+| `muscovite_schist` | 2.4 | 9.5 | 1.61 | 0.89 | 0.36 | 0.93 |
+| `sand` | 7.9 | 16.0 | 1.31 | 1.10 | 0.77 | 0.53 |
+| `tholeiitic_basalt` | 8.5 | 5.4 | 1.06 | 1.16 | 1.00 | 1.00 |
 
 ## 7. Speed
 
@@ -81,8 +100,7 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 
 ## Order of work
 
-1. Pyroxenes: cracks, altered edges, colours (used by five recipes).
-2. Reaction rims, which also serve the altered edges.
-3. Crack bands and veins.
-4. Plagioclase shapes and twins.
-5. Measured comparison, then the blind test.
+1. `gabbro` and `granite`: fewer, larger crystals and fewer fine edges.
+2. `charnockite`: darker, denser pyroxene cracks, enclosed quartz.
+3. `dunite`: crack network of olivine.
+4. The blind test.

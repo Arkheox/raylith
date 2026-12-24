@@ -9,7 +9,7 @@ Each sample gives:
     mask/<name>.png           mineral of each pixel (codes in labels.json)
     grains/<name>.png         grain of each pixel, 16 bits, numbered from 1
     manifest.jsonl            rock, seed and settings of each sample
-    coco.json                 one instance per grain, with --coco
+    coco.json                 one instance per grain and mineral, with --coco
 """
 from __future__ import annotations
 
@@ -38,15 +38,17 @@ def _rle(mask: np.ndarray) -> dict:
 
 
 def _instances(grains: np.ndarray, mask: np.ndarray, min_pixels: int):
-    for g in np.unique(grains):
-        inside = grains == g
+    # A grain eaten by another mineral gives one instance for each of the two.
+    pairs = grains.astype(np.int64) * 256 + mask
+    for pair in np.unique(pairs):
+        inside = pairs == pair
         area = int(inside.sum())
         if area < min_pixels:
             continue
         rows, columns = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
         x, y = int(columns[0]), int(rows[0])
         yield {
-            "category_id": int(mask[inside][0]),
+            "category_id": int(pair % 256),
             "area": area,
             "bbox": [x, y, int(columns[-1]) - x + 1, int(rows[-1]) - y + 1],
             "segmentation": _rle(inside),

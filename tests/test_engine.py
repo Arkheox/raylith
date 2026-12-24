@@ -299,3 +299,10 @@ def test_bad_textures_are_refused(text):
             f"{{ name: r, matrix: {{ size_um: 300 }}, {text}, "
             "phases: [{ mineral: quartz, fraction: 1.0 }] }"
         )
+
+
+def test_glass_is_brown_and_black_between_crossed_polars():
+    _, section = mineral_share("{ mineral: glass, fraction: 1.0 }", "glass")
+    plain, crossed = (section.image(m, camera=False).mean((0, 1)) for m in ("ppl", "xpl"))
+    assert 30 < plain[2] < plain[1] < plain[0] < 200
+    assert crossed.max() < 3

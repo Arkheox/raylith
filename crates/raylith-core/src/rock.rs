@@ -19,6 +19,12 @@ pub const MOUNT_INDEX: f64 = 1.54;
 pub const PORE: &str = "pore";
 /// Bubble trapped in the resin.
 pub const AIR: &str = "air";
+/// Volcanic glass: brown, and black between crossed polars.
+pub const GLASS: &str = "glass";
+/// ESTIMATE: usual values for basaltic glass, not measured on one sample.
+const GLASS_INDEX: f64 = 1.59;
+/// Blue, green, red.
+const GLASS_ABSORPTION_PER_MM: [f64; 3] = [63.0, 50.0, 40.0];
 /// Mineral name given to the phases that are pieces of another rock.
 pub const FRAGMENT: &str = "fragment";
 /// Sides of an angular grain.
@@ -278,7 +284,9 @@ builtin!(
     "quartzite",
     "sand",
     "sandstone",
-    "sulfide_ore"
+    "sulfide_ore",
+    "muscovite_schist",
+    "tholeiitic_basalt"
 );
 
 impl Rock {
@@ -610,16 +618,17 @@ impl Material {
                 _ => crystal.faces.iter().map(|f| f.1).fold(f64::MAX, f64::min),
             };
         let filling = match name {
-            PORE | FRAGMENT => Some(MOUNT_INDEX),
-            AIR => Some(1.0),
+            PORE | FRAGMENT => Some((MOUNT_INDEX, [0.0; 3])),
+            AIR => Some((1.0, [0.0; 3])),
+            GLASS => Some((GLASS_INDEX, GLASS_ABSORPTION_PER_MM)),
             _ => None,
         };
-        if let Some(index) = filling {
+        if let Some((index, absorption)) = filling {
             crystal.fractures = 0.0;
             crystal.undulose_deg = 0.0;
             let optics = Transparent {
                 indices: [Dispersion::Constant(index); 3],
-                absorption_per_mm: [[0.0; 3]; 3],
+                absorption_per_mm: [absorption; 3],
             };
             let (optics, reflectance, composition) = (Some(optics), None, None);
             return Ok(Self {
