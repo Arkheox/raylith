@@ -500,3 +500,9 @@ measure:
   about: "Limits used by the measurements and the structure map. They do not change the images."
   crack_level: { value: 0.4, min: 0, about: "Optical density above which a pixel counts as a crack." }
   least_aspect: { value: 1.2, min: 1, about: "Length over width from which a grain has a direction." }
+
+solid:
+  about: "The rock in three dimensions, around the slide. They do not change the images."
+  points: { value: 2000, min: 100, max: 1000000, about: "Points that measure the volume of each grain." }
+  crystals: { value: 50000, min: 100, max: 100000000, about: "Largest number of crystals of each phase grown around the slide. Beyond, the smallest ones are left out far from it." }
+  smoothing: { value: 12, min: 0, max: 200, about: "Rounds that smooth the steps of the surfaces to display." }

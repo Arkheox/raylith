@@ -6,7 +6,6 @@ import json
 import sys
 from pathlib import Path
 
-
 from ._raylith import (
     Camera,
     Catalog,
@@ -21,6 +20,7 @@ from ._raylith import (
 )
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .simulation import MAPS, Simulation
+from .solid import save_solid
 
 
 def _rock(name: str) -> Rock:
@@ -103,6 +103,10 @@ def _render(a: argparse.Namespace) -> None:
         save_table(path, table)
         print(path)
         _print_stats(section.stats())
+    for kind in () if a.solid is None else a.solid or ("html",):
+        path = out / f"{rock.name}_solid.{kind}"
+        save_solid(path, section, camera=None if a.ideal else Camera(seed=a.seed))
+        print(path)
 
 
 def _print_stats(stats: dict) -> None:
@@ -176,6 +180,9 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
     c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")
+    c.add_argument("--solid", nargs="*", choices=("html", "glb", "vtp"), metavar="FORMAT",
+                   help="the rock around the slide in three dimensions: html (a page to look at), glb (Blender), "
+                        "vtp (ParaView)")
     c.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                    help="changes the recipe, as in settings.light.lamp=halogen; can be repeated")
 

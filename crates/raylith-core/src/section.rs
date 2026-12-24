@@ -64,6 +64,7 @@ pub struct ThinSection {
     /// See [`crate::recipe::Mosaic::matrix`].
     pub(crate) matrix: bool,
     fold: Option<Fold>,
+    phases: usize,
     /// Uppermost grain of each sample, for reflected light.
     pub(crate) top: Vec<u32>,
     pub(crate) top_material: Vec<u16>,
@@ -135,6 +136,7 @@ impl ThinSection {
             cracked: Vec::with_capacity(count),
             matrix: rock.mosaic.matrix,
             fold: rock.foliation.fold,
+            phases: rock.phases.len(),
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
             contacts: [rock.damage.cracks, rock.damage.breaks, rock.damage.weathering],
@@ -245,6 +247,19 @@ impl ThinSection {
         self.layers.par_iter_mut().for_each(|l| rename(&mut l.grain, &mut l.material));
         let materials = self.top_material.par_iter_mut();
         self.top.par_iter_mut().zip(materials).for_each(|(g, m)| rename(g, m));
+    }
+
+    pub(crate) fn folding(&self) -> Folding<'_> {
+        Folding::new(self.fold, self.options.seed, &self.block.set)
+    }
+
+    /// Number of materials that the recipe names, before those of the fragments.
+    pub(crate) fn recipe_phases(&self) -> usize {
+        self.phases
+    }
+
+    pub(crate) fn layers(&self) -> &[Layer] {
+        &self.layers
     }
 
     pub(crate) fn layers_at(&self, sample: usize) -> &[Layer] {
@@ -375,7 +390,7 @@ fn local_thickness(set: &Settings, nominal: f64, x: f64, y: f64, seed: u64) -> f
 }
 
 /// Shear folds: columns of rock slide up and down, and crystals turn with the layers.
-struct Folding<'a> {
+pub(crate) struct Folding<'a> {
     fold: Fold,
     /// Largest displacement.
     reach: f64,
@@ -389,6 +404,10 @@ impl<'a> Folding<'a> {
         Self { fold, reach: 1.8 * fold.amplitude_um, seed: seed ^ 0xF01D, set }
     }
 
+    pub(crate) fn reach(&self) -> f64 {
+        self.reach
+    }
+
     fn shift(&self, x: f64, y: f64) -> f64 {
         let set = self.set;
         let l = self.fold.wavelength_um;
@@ -400,7 +419,7 @@ impl<'a> Folding<'a> {
     }
 
     /// Position before folding, and rotation of the crystals in degrees.
-    fn undo(&self, x: f64, y: f64) -> (f64, f64) {
+    pub(crate) fn undo(&self, x: f64, y: f64) -> (f64, f64) {
         if self.fold.amplitude_um <= 0.0 {
             return (y, 0.0);
         }

@@ -166,6 +166,9 @@ class ThinSection:
     def pixel_um(self) -> float:
         """Side of a pixel, in micrometres of rock."""
     @property
+    def thickness_um(self) -> float:
+        """Thickness of the slide, in micrometres."""
+    @property
     def seed(self) -> int: ...
     @property
     def rock(self) -> Rock:
@@ -213,6 +216,11 @@ class ThinSection:
     def distance_map(self) -> npt.NDArray[np.float32]:
         """Distance in micrometres to the nearest contact between grains. Infinite when there is none;
         the edge of the image is not a contact."""
+    def purity_map(self) -> npt.NDArray[np.float32]:
+        """Share of the matter behind each pixel that belongs to its grain in `grain_map`, 0 to 1, (height,
+        width) float32. Where it is low, no single answer is right: a contact crosses the pixel, or
+        slopes under it. Finer with a larger `supersample`."""
+
     def outline_map(self) -> npt.NDArray[np.bool_]:
         """Pixels where a grain ends, (height, width) bool: `boundary_map` one pixel wide, on the left of
         or above each contact.
@@ -257,6 +265,40 @@ class ThinSection:
 
         Sizes are those of the section, as a petrographer measures them: a cut seldom passes through
         the middle of a grain, so they are smaller than the grains themselves.
+        """
+    def true_grains(self, particles: bool = False) -> dict[str, npt.NDArray[Any]]:
+        """Real size of every grain visible in the section, which no microscope can give: the rock is known
+        above and below the slide. One array per column, one row per grain, by number in `grain_map`, or
+        in `particle_map` with `particles`.
+
+        grain, mineral (before alteration), matrix, volume_um3, diameter_um (ball of the same volume),
+        length_um, breadth_um, thickness_um (axes of the ellipsoid that spreads the same way),
+        seen_diameter_um (disc of the same area as its cut), in_slide (share of its volume that the
+        slide holds). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
+        unknown.
+        """
+    def true_stats(self, particles: bool = False) -> dict[str, Any]:
+        """Real sizes and shares beside those that the section shows, to test the corrections from two to
+        three dimensions.
+
+        minerals: one entry each, the most abundant first. `share` holds what the area shows (`seen`),
+        the volume in the `slide`, and what the `recipe` asks before alteration. `diameter_um` holds
+        mean diameters: of the cuts (`seen`) and of the same grains in reality (`met`), without those that
+        the edge of the image cuts; then that of all the grains of the `rock`, which holds more small ones
+        than a slide meets. It is None without grains outside the matrix. all_diameter_um: the same for all
+        minerals together.
+        """
+    def solid(
+        self, grain: int | None = None, *, depth_um: float | None = None, points: int = 128
+    ) -> dict[str, Any]:
+        """Surfaces of the grains in three dimensions: one whole `grain`, by its number in `particle_map`,
+        or without it a block of the rock around the slide, `depth_um` deep (half the shortest side of
+        the section by default). `points` are counted along the longest side: more shows finer details.
+
+        points: (n, 3) micrometres; x and y as in the image, z upwards, the slide between 0 and its
+        thickness. quads: (m, 4) ranks of points. sides: (m, 2) labels of the grains on both sides, 0
+        for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
+        grains that the slide misses.
         """
     def check(self) -> dict[str, int]:
         """Checks that the grains fill the slide exactly along every ray. Gives the number of samples with

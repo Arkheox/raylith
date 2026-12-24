@@ -291,6 +291,23 @@ def test_layers_and_cracks_of_the_section():
     assert cracks["length_mm_per_mm2"] * cracks["width_um"] / 1000 == pytest.approx(share)
 
 
+def test_purity_is_low_on_contacts_only():
+    s = raylith.Rock("granite").cut(150, 150, pixel_um=6, seed=2, supersample=4)
+    purity = s.purity_map()
+    assert purity.min() > 0 and purity.max() == 1
+    assert (purity[s.distance_map() > 60] == 1).mean() > 0.9
+    assert purity[s.boundary_map()].mean() < 0.85 < 0.95 < purity[~s.boundary_map()].mean()
+    # By hand: a pixel made of 3 x 3 samples, against a section three times finer.
+    options = {"pixel_um": 6, "seed": 2}
+    coarse = raylith.Rock("marble").cut(60, 60, supersample=3, **options)
+    fine = raylith.Rock("marble").cut(180, 180, pixel_um=2, seed=2, supersample=1)
+    same = fine.grain_map() == np.kron(coarse.grain_map(), np.ones((3, 3), int))
+    share = np.where(same, fine.purity_map(), 1 - fine.purity_map())
+    share = share.reshape(60, 3, 60, 3).mean((1, 3))
+    assert np.median(abs(share - coarse.purity_map())) < 1e-3
+    assert abs(share - coarse.purity_map()).mean() < 0.03
+
+
 def test_fragments_can_be_measured_whole():
     s = raylith.Rock("sand").cut(150, 150, pixel_um=20, seed=1)
     grains, particles = s.grains(), s.grains(particles=True)

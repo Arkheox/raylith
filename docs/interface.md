@@ -58,10 +58,13 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `mineral_map()`, `grain_map()`, `particle_map()` | what lies at each pixel |
 | `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
+| `purity_map()` | share of each pixel that belongs to its grain: low where the truth itself is uncertain |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
-| `minerals`, `pixel_um`, `seed`, `rock` | how to read the maps, where the section comes from |
+| `minerals`, `pixel_um`, `thickness_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
+| `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
+| `solid(grain=None, depth_um=None, points=128)` | surfaces of the rock around the slide, or of one whole grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
 | `check()` | holes and overlaps between grains, none in a sound section |
 
@@ -91,6 +94,21 @@ Perimeters are counted along four directions (Crofton), so that the steps of the
 Shares of the minerals, pores included, add up to 1. Sizes, sorting, directions and neighbours leave out the
 matrix and the grains cut by the edge. A mosaic is a matrix when the recipe says `mosaic: { matrix: true }`.
 The limits are settings: `measure.crack_level`, `measure.least_aspect`.
+
+**`true_grains()`**: what no microscope can tell. `grain`, `mineral`, `matrix`, `volume_um3`, `diameter_um` (ball of the
+same volume), `length_um`, `breadth_um`, `thickness_um`, `seen_diameter_um` (its cut), `in_slide` (share of its volume
+that the slide holds). NaN for the matrix, the veins, and the grains inside fragments.
+
+**`true_stats()`**: `minerals`, by name, with two entries, and `all_diameter_um`.
+
+| Name | Holds |
+|---|---|
+| `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
+| `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
+
+`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None)` writes the rock in three
+dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
+
 `Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
 instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
@@ -214,7 +232,7 @@ output:
   format: folder           # or hdf5, zarr: everything in one file
   image: jpg               # or png, tif
   bits: 8                  # or 16, not with jpg
-  maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, thickness,
+  maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, purity, thickness,
                            # birefringence, retardation, extinction, slow, orientation
   stats: true              # summary in manifest.jsonl, one table of grains per section
   table: csv               # or parquet, with pip install "raylith[parquet]"
@@ -240,7 +258,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 367 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 372 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that
@@ -257,4 +275,4 @@ possible until tests prove otherwise.
 3. Done: `Rock`, `Camera`, types and errors in Python.
 4. Done: `Simulation`, then the command line on top of it.
 5. Packages for Linux, Windows and macOS, tested on each.
-6. Done: physical maps, measurements, 16 bits, HDF5 and Zarr, conoscopy.
+6. Done: physical maps, measurements, 16 bits, HDF5 and Zarr, conoscopy, the rock in three dimensions.

@@ -13,6 +13,7 @@ from ._raylith import (
     settings,
 )
 from .simulation import Sample, Simulation
+from .solid import save_solid
 
 __all__ = [
     "Camera",
@@ -26,6 +27,7 @@ __all__ = [
     "michel_levy",
     "minerals",
     "rocks",
+    "save_solid",
     "set_threads",
     "settings",
 ]

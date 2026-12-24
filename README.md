@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 367 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 372 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -100,6 +100,14 @@ section.birefringence_map()    # also thickness, retardation, extinction, slow, 
 section.structure_map()        # pores, grains, matrix, cracks; also outline, boundary, distance
 section.stats()                # shares, grain sizes and sorting, preferred orientation, contacts
 pandas.DataFrame(section.grains())   # size, perimeter, shape, direction and neighbours of every grain
+```
+
+A thin section cuts grains at random, so that they look smaller than they are. Raylith knows the rock around the slide:
+
+```python
+section.true_stats()["minerals"]["quartz"]["diameter_um"]   # seen in the slide, real, in the whole rock
+raylith.save_solid("granite.html", section)                 # the rock in 3D, in a page to turn and open
+raylith.save_solid("grain.glb", section, grain=12)          # one whole grain, for Blender; .vtp for ParaView
 ```
 
 Conoscopy shows the optic axes of any grain, or of a crystal of the catalogue:

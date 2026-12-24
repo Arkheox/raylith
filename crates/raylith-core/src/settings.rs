@@ -509,6 +509,11 @@ settings! {
         crack_level: f64,
         least_aspect: f64,
     }
+    solid: Solid {
+        points: usize,
+        crystals: usize,
+        smoothing: usize,
+    }
 }
 
 /// `settings.yml` as read, and its values alone.

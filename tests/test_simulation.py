@@ -237,6 +237,9 @@ def test_command_line(tmp_path, capsys):
     assert (again.image(**made["view"], camera=camera) == np.asarray(picture)).all()
 
     assert main(["render", "marble", *small, "--maps", "mineral", "distance", "--stats"]) == 0
+    assert main(["render", "marble", *small, "--mode", "ppl", "--solid", "html", "glb"]) == 0
+    assert (tmp_path / "images/marble_solid.glb").read_bytes()[:4] == b"glTF"
+    assert (tmp_path / "images/marble_solid.html").exists()
     assert main(["render", "marble", *small, "--mode", "ppl", "--bits", "16"]) == 0
     deep = tmp_path / "images/marble_ppl_0.png"
     assert read_png16(deep).shape == (30, 40, 3) and "rock" in json.loads(Image.open(deep).info["raylith"])

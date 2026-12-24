@@ -9,7 +9,7 @@ use crate::math::{mul, rotation, Mat3};
 use crate::optics::{Orientation, Transparent};
 use crate::recipe::Habit;
 use crate::rock::{AIR, GLASS, PORE};
-use crate::section::{Layer, ThinSection};
+use crate::section::{Layer, ThinSection, NOT_A_GRAIN};
 
 /// Below this, a crystal section is dark at every angle.
 const NO_BIREFRINGENCE: f32 = 1e-7;
@@ -172,6 +172,35 @@ impl ThinSection {
         let own_layers = layers.iter().filter(|o| o.grain == l.grain);
         let thickness = own_layers.map(|o| f64::from(o.thickness_um)).sum();
         Some((optics, Orientation(mul(&bend, &mul(&lattice, &axes))), thickness))
+    }
+
+    /// Share of the matter behind each pixel that belongs to its grain in the grain map, 0 to 1. Where it
+    /// is low, no single answer is right: a contact crosses the pixel, or slopes under it.
+    pub fn purity_map(&self) -> Vec<f32> {
+        let (width, ss) = (self.options.width_px, self.options.supersample);
+        (0..width * self.options.height_px)
+            .into_par_iter()
+            .with_min_len(1024)
+            .map(|at| {
+                let own = ThinSection::main_layer(self.layers_at(self.centre_sample(at)))
+                    .map_or(0, |l| self.number(l, false));
+                let (mut held, mut total) = (0.0f64, 0.0f64);
+                let corner = (at / width * ss) * self.columns + at % width * ss;
+                for sample in (0..ss * ss).map(|k| corner + k / ss * self.columns + k % ss) {
+                    for l in self.layers_at(sample) {
+                        let thickness = f64::from(l.thickness_um);
+                        let number = if l.grain == NOT_A_GRAIN { 0 } else { self.number(l, false) };
+                        total += thickness;
+                        held += if number == own { thickness } else { 0.0 };
+                    }
+                }
+                if total > 0.0 {
+                    (held / total) as f32
+                } else {
+                    1.0
+                }
+            })
+            .collect()
     }
 
     /// Pixels that touch another grain, on both sides of each contact.

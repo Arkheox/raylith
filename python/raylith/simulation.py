@@ -39,7 +39,7 @@ DEFAULTS: dict[str, Any] = {
 VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "defocus_um"}
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
-MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "thickness", "birefringence",
+MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
         "retardation", "extinction", "slow", "orientation")
 
 

@@ -39,10 +39,6 @@ What only a simulator can know comes first. To do once the rest is stable.
 
 Measurements:
 
-- [ ] **A** Truth in 3D against what the section shows: real grain sizes and volume shares beside those measured
-      in 2D. No microscope can give this; it tests every correction from 2D to 3D.
-- [ ] **A** Score of a model against the truth: overlap by mineral (IoU), grains found (AP), error on grain sizes and
-      on shares. Without it, users cannot compare two models.
 - [ ] **B** Crystal preferred orientation of each mineral: pole figures, eigenvalues of the c axes, J index. `fabric`
       gives the shape of the grains, not their lattice.
 - [ ] **B** Misorientation between neighbours, triple junctions and their angles: recrystallisation and equilibrium.
@@ -53,9 +49,19 @@ Measurements:
 - [ ] **C** Cracks inside grains, through several, or along contacts; share of broken grains.
 - [ ] **C** Name of the rock from its shares (QAPF, Folk).
 
+The rock in three dimensions:
+
+- [ ] **B** Fragments of rock: real size of the grains inside, and their colours in the page.
+- [ ] **B** Clusters of crystals around the slide, as crowded as in it.
+- [ ] **C** Real sizes among the results of a simulation; several slides cut in one block.
+
+At the very end, once the rest is done:
+
+- [ ] **A** Score of a model against the truth: overlap by mineral (IoU), grains found (AP), error on grain sizes and
+      on shares. Without it, users cannot compare two models.
+
 Maps, each aligned with the images:
 
-- [ ] **A** Purity: share of the pixel held by its main grain. Tells a model where the truth itself is uncertain.
 - [ ] **B** Composition (An, Fo...), with its zoning.
 - [ ] **B** Twins, cleavages, alteration, inclusions: one map each. The engine knows them already.
 - [ ] **B** Number of each crack, as for grains; contacts by pair of minerals.

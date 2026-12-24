@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raylith</title>
+<style>
+:root { --paper: #ebe9e6; --glow: #f8f7f5; --card: #ffffffee; --ink: #26191f; --soft: #6d6066; --line: #d9d3d5; --main: #a3195b; }
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #17131a; --glow: #2c2630; --card: #221c26ee; --ink: #f2ecef; --soft: #b0a3aa; --line: #40363f; --main: #e2689f; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: radial-gradient(circle at 50% 42%, var(--glow), var(--paper) 75%); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.card { position: fixed; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+#panel { left: 16px; top: 16px; width: 250px; max-height: calc(100% - 32px); overflow: auto; }
+h1 { font-size: 18px; line-height: 1.25; margin: 0 0 2px; }
+#size { color: var(--soft); font-size: 13px; margin: 0 0 12px; }
+label { display: block; }
+input[type=range] { width: 100%; accent-color: var(--main); margin: 4px 0 12px; height: 24px; }
+input[type=checkbox] { accent-color: var(--main); width: 16px; height: 16px; margin: 0; flex: none; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #0003; flex: none; }
+.choice { display: flex; gap: 6px; margin: 4px 0 12px; }
+button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 7px; min-height: 32px; padding: 2px 10px; cursor: pointer; }
+.choice button { flex: 1 1 auto; padding: 2px 6px; font-size: 14px; }
+button[aria-pressed=true] { background: var(--main); border-color: var(--main); color: #fff; }
+@media (prefers-color-scheme: dark) { button[aria-pressed=true] { color: #17131a; } }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+#info { right: 16px; top: 16px; width: 330px; }
+#info h2 { font-size: 16px; margin: 0; }
+#info table { border-collapse: collapse; width: 100%; margin: 8px 0; font-variant-numeric: tabular-nums; }
+#info td { padding: 3px 0; border-top: 1px solid var(--line); }
+#info td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
+#info p { margin: 8px 0; color: var(--soft); font-size: 14px; }
+#hint { left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--soft); font-size: 13px; position: fixed; white-space: nowrap; pointer-events: none; }
+#fail { inset: auto 16px 16px 16px; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  #panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 38%; padding: 10px 14px; }
+  #list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  #info { left: 8px; right: 8px; top: 8px; width: auto; padding: 10px 14px; }
+  #hint { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D"></canvas>
+<div id="panel" class="card">
+  <h1 id="title"></h1>
+  <p id="size"></p>
+  <label id="gap-row"><span data-t="open"></span><input id="gap" type="range" min="0" max="100" value="45"></label>
+  <div data-t="slide"></div>
+  <div class="choice" id="light">
+    <button data-v="xpl" aria-pressed="true" data-t="xpl"></button>
+    <button data-v="ppl" aria-pressed="false" data-t="ppl"></button>
+    <button data-v="" aria-pressed="false" data-t="none"></button>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="info" class="card" hidden></div>
+<div id="hint" data-t="hint"></div>
+<div id="fail" class="card" hidden></div>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+const FR = (navigator.language || "en").toLowerCase().startsWith("fr");
+const T = FR ? {
+  open: "Écarter la roche", slide: "Lame mince", xpl: "Polarisée", ppl: "Naturelle", none: "Cachée",
+  hint: "Glisser pour tourner, molette pour approcher, cliquer sur un grain pour l'isoler",
+  grain: "Grain", seen: "Diamètre vu dans la lame", real: "Vrai diamètre", axes: "Vraies dimensions", held: "Part de son volume dans la lame",
+  missed: "La lame ne passe pas par ce grain : le chercheur ne saurait pas qu'il existe.",
+  unknown: "Vraie taille inconnue : matrice ou filon.", back: "Revoir toute la roche",
+  fail: "Ce navigateur ne sait pas afficher la 3D (WebGL 2).",
+  names: { quartz: "quartz", orthoclase: "orthose", microcline: "microcline", plagioclase: "plagioclase", calcite: "calcite", olivine: "olivine", hornblende: "hornblende", orthopyroxene: "orthopyroxène", garnet: "grenat", epidote: "épidote", kyanite: "disthène", staurolite: "staurotide", andalusite: "andalousite", glass: "verre", magnetite: "magnétite", ilmenite: "ilménite", galena: "galène", sphalerite: "sphalérite", tourmaline: "tourmaline" },
+} : {
+  open: "Open the rock", slide: "Thin section", xpl: "Crossed", ppl: "Plain", none: "Hidden",
+  hint: "Drag to turn, scroll to come closer, click a grain to see it alone",
+  grain: "Grain", seen: "Diameter seen in the slide", real: "Real diameter", axes: "Real dimensions", held: "Share of its volume in the slide",
+  missed: "The slide misses this grain: nobody could know that it exists.",
+  unknown: "Real size unknown: matrix or vein.", back: "Back to the whole rock",
+  fail: "This browser cannot show 3D (WebGL 2).", names: {},
+};
+document.documentElement.lang = FR ? "fr" : "en";
+const $ = (id) => document.getElementById(id);
+for (const e of document.querySelectorAll("[data-t]")) e.textContent = T[e.dataset.t];
+const nameOf = (m) => T.names[m] || m.replaceAll("_", " ");
+const number = (v, d = 0) => v.toLocaleString(FR ? "fr" : "en", { maximumFractionDigits: d });
+const long = (um) => um >= 1000 ? number(um / 1000, 2) + " mm" : number(um) + " µm";
+
+const VERTEX = `#version 300 es
+precision highp float; precision highp usampler2D;
+layout(location=0) in vec3 place; layout(location=1) in vec3 normal; layout(location=2) in float label;
+uniform mat4 camera; uniform vec3 middle; uniform float lift; uniform sampler2D looks;
+out vec3 at; out vec3 n; flat out vec4 look; flat out float id;
+void main() {
+  int k = int(label + .5);
+  look = texelFetch(looks, ivec2(k % 2048, k / 2048), 0);
+  at = place; n = normal; id = label;
+  vec3 p = place + vec3(0., 0., lift) - middle;
+  gl_Position = look.a < .5 ? vec4(2., 2., 2., 1.) : camera * vec4(p.x, p.z, p.y, 1.);
+}`;
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 at; in vec3 n; flat in vec4 look; flat in float id;
+uniform vec2 kept; uniform bool pick; uniform vec3 eye, low, high;
+uniform bool boxed;
+out vec4 color;
+void main() {
+  if (at.z < kept.x || at.z > kept.y) discard;
+  if (pick) { float v = id; color = vec4(mod(v, 256.), mod(floor(v / 256.), 256.), floor(v / 65536.), 255.) / 255.; return; }
+  vec3 m = normalize(n), e = normalize(eye);
+  // The sides of the block are flat, whatever the contacts behind them.
+  vec3 slack = (high - low) * 1e-4;
+  if (boxed) for (int k = 0; k < 3; k++) {
+    if (abs(at[k] - low[k]) < slack[k]) { m = vec3(0.); m[k] = -1.; }
+    if (abs(at[k] - high[k]) < slack[k]) { m = vec3(0.); m[k] = 1.; }
+  }
+  vec3 sun = normalize(e + vec3(-.55, -.25, .75));
+  float light = .42 + .2 * m.z + .52 * max(dot(m, sun), 0.);
+  float shine = pow(max(dot(m, normalize(sun + e)), 0.), 40.) * .13;
+  color = vec4(look.rgb * light + shine, 1.);
+}`;
+const FLAT_VERTEX = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 corner;
+uniform mat4 camera; uniform vec3 middle; uniform float height; uniform vec4 area;
+out vec2 at;
+void main() {
+  at = area.xy + corner * area.zw;
+  vec3 p = vec3(at, height) - middle;
+  gl_Position = camera * vec4(p.x, p.z, p.y, 1.);
+}`;
+const FLAT_FRAGMENT = `#version 300 es
+precision highp float; precision highp usampler2D;
+in vec2 at;
+uniform vec2 whole; uniform int kind; uniform bool pick; uniform float strength, shade;
+uniform sampler2D picture, looks; uniform usampler2D seen;
+out vec4 color;
+void main() {
+  vec2 uv = at / whole;
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) discard;
+  if (kind == 1) { color = vec4(texture(picture, uv).rgb * strength, strength); return; }
+  ivec2 size = textureSize(seen, 0), c = min(ivec2(uv * vec2(size)), size - 1);
+  uint k = texelFetch(seen, c, 0).r;
+  vec4 look = texelFetch(looks, ivec2(int(k) % 2048, int(k) / 2048), 0);
+  if (k == 0u || look.a < .5) discard;
+  if (pick) { float v = float(k); color = vec4(mod(v, 256.), mod(floor(v / 256.), 256.), floor(v / 65536.), 255.) / 255.; return; }
+  bool edge = false;
+  for (int i = 0; i < 2; i++) edge = edge || texelFetch(seen, min(c + ivec2(1 - i, i), size - 1), 0).r != k;
+  color = vec4(look.rgb * (edge ? .55 : 1.) * shade, 1.);
+}`;
+
+async function unpack(text, Kind) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Kind(await new Response(stream).arrayBuffer());
+}
+
+function multiply(a, b) {
+  const out = new Float32Array(16);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+    for (let k = 0; k < 4; k++) out[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k];
+  return out;
+}
+
+/** One closed surface for each grain, with its own points: contacts must stay sharp. */
+function build(places, quads, sides, count) {
+  const size = [0, 1, 2].map((a) => (DATA.high[a] - DATA.low[a]) / 65535);
+  const first = new Uint32Array(count + 2);
+  for (const s of sides) if (s) first[s + 1]++;
+  for (let k = 1; k < first.length; k++) first[k] += first[k - 1];
+  const faces = first[count + 1], order = new Uint32Array(faces), next = first.slice();
+  sides.forEach((s, n) => { if (s) order[next[s]++] = n; });
+  const index = new Uint32Array(faces * 6), own = new Int32Array(places.length / 3).fill(-1);
+  const from = [], labels = [];
+  for (let k = 1; k <= count; k++) {
+    const start = from.length;
+    for (let f = first[k]; f < first[k + 1]; f++) {
+      const q = (order[f] >> 1) * 4, back = order[f] & 1;
+      const c = [0, 1, 2, 3].map((n) => {
+        const p = quads[q + (back ? (4 - n) % 4 : n)];
+        if (own[p] < start) { own[p] = from.length; from.push(p); labels.push(k); }
+        return own[p];
+      });
+      index.set([c[0], c[1], c[2], c[0], c[2], c[3]], f * 6);
+    }
+  }
+  const at = new Float32Array(from.length * 3), normal = new Float32Array(from.length * 3);
+  from.forEach((p, n) => { for (let a = 0; a < 3; a++) at[n * 3 + a] = DATA.low[a] + places[p * 3 + a] * size[a]; });
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+    const u = [0, 1, 2].map((k) => at[b + k] - at[a + k]), v = [0, 1, 2].map((k) => at[c + k] - at[a + k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    for (const p of [a, b, c]) for (let k = 0; k < 3; k++) normal[p + k] += n[k];
+  }
+  return { at, normal, labels: new Float32Array(labels), index };
+}
+
+async function start() {
+  const canvas = $("view");
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
+  if (!gl) throw new Error(T.fail);
+  const program = (...sources) => {
+    const p = gl.createProgram();
+    sources.forEach((text, k) => {
+      const s = gl.createShader(k ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      gl.shaderSource(s, text); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    const at = {};
+    for (let k = 0; k < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); k++) {
+      const { name } = gl.getActiveUniform(p, k);
+      at[name] = gl.getUniformLocation(p, name);
+    }
+    return { p, at };
+  };
+  const body = program(VERTEX, FRAGMENT), flat = program(FLAT_VERTEX, FLAT_FRAGMENT);
+
+  const [places, quads, sides, seen] = await Promise.all([
+    unpack(DATA.points, Uint16Array), unpack(DATA.quads, Uint32Array),
+    unpack(DATA.sides, Uint32Array), unpack(DATA.seen, Uint32Array)]);
+  const count = DATA.grains.length, mesh = build(places, quads, sides, count);
+  const buffer = (data, slot, size) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(slot);
+    gl.vertexAttribPointer(slot, size, gl.FLOAT, false, 0, 0);
+  };
+  const solid = gl.createVertexArray(), square = gl.createVertexArray();
+  gl.bindVertexArray(solid);
+  buffer(mesh.at, 0, 3); buffer(mesh.normal, 1, 3); buffer(mesh.labels, 2, 1);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW);
+  gl.bindVertexArray(square);
+  buffer(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 0, 2);
+
+  const texture = (unit, smooth) => {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    const f = smooth ? gl.LINEAR : gl.NEAREST;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  // Units: 0 looks of the grains, 1 grain of each pixel, 2 and 3 the two pictures.
+  texture(0, false);
+  const rows = Math.ceil((count + 1) / 2048), looks = new Uint8Array(rows * 2048 * 4);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  texture(1, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, ...DATA.seen_size, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, seen);
+  await Promise.all(["xpl", "ppl"].map(async (mode, k) => {
+    const image = new Image();
+    image.src = "data:image/jpeg;base64," + DATA[mode];
+    await image.decode();
+    texture(2 + k, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }));
+
+  const state = { turn: DATA.single ? .6 : -.55, tilt: .5, far: 1, shift: [0, 0], gap: DATA.single ? 0 : .45, light: "xpl", alone: DATA.single ? 1 : 0, hidden: new Set() };
+  function paint() {
+    DATA.grains.forEach(([n, m], k) => {
+      const hex = DATA.minerals[m][1], at = (k + 1) * 4;
+      const tone = .9 + .2 * ((n * 0.61803398875) % 1);
+      for (let a = 0; a < 3; a++) looks[at + a] = Math.min(255, parseInt(hex.slice(1 + 2 * a, 3 + 2 * a), 16) * tone);
+      looks[at + 3] = (state.alone ? state.alone === k + 1 : !state.hidden.has(m)) ? 255 : 0;
+    });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2048, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, looks);
+    draw();
+  }
+
+  const middle = [0, 1, 2].map((a) => (DATA.low[a] + DATA.high[a]) / 2);
+  middle[2] = DATA.single ? middle[2] : DATA.thickness / 2;
+  const extent = Math.hypot(...[0, 1, 2].map((a) => DATA.high[a] - DATA.low[a]));
+  const area = DATA.single
+    ? (() => { const w = 1.25 * Math.max(DATA.high[0] - DATA.low[0], DATA.high[1] - DATA.low[1]); return [middle[0] - w / 2, middle[1] - w / 2, w, w]; })()
+    : [0, 0, DATA.width, DATA.height];
+
+  function render(pick) {
+    const [w, h] = [canvas.width, canvas.height];
+    const small = innerWidth <= 720;
+    const gap = state.gap * (DATA.high[2] - DATA.low[2]) * 1.1;
+    const far = (extent + .5 * gap) * 1.55 * state.far / Math.min(1, w / h * 1.25);
+    const [st, ct, si, ci] = [Math.sin(state.turn), Math.cos(state.turn), Math.sin(state.tilt), Math.cos(state.tilt)];
+    // Axes of the view: right, up, towards the eye.
+    const r = [ct, 0, -st], e = [st * ci, si, ct * ci], u = [-st * si, ci, -ct * si];
+    const look = new Float32Array([r[0], u[0], e[0], 0, r[1], u[1], e[1], 0, r[2], u[2], e[2], 0,
+      state.shift[0] * far, (state.shift[1] + (small ? .1 : 0)) * far, -far, 1]);
+    const f = 2.4, near = Math.max(far - 2 * extent - 2 * gap, far / 200), end = far + 2 * extent + 2 * gap;
+    const camera = multiply(new Float32Array([f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0]), look);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    // Up is the third axis and y goes towards the reader: seen in this mirror, faces turn the other way.
+    gl.frontFace(gl.CW);
+    const t = DATA.thickness, parts = [[t, 1e9, gap], [-1e9, 0, -gap]];
+    gl.useProgram(body.p); gl.bindVertexArray(solid);
+    gl.uniformMatrix4fv(body.at.camera, false, camera);
+    gl.uniform3fv(body.at.middle, middle); gl.uniform1i(body.at.looks, 0); gl.uniform1i(body.at.pick, pick);
+    gl.uniform3f(body.at.eye, e[0], e[2], e[1]); gl.uniform1i(body.at.boxed, !DATA.single);
+    gl.uniform3fv(body.at.low, DATA.low); gl.uniform3fv(body.at.high, DATA.high);
+    if (!gap) parts.push([0, t, 0]);
+    for (const [low, high, lift] of parts) {
+      gl.uniform2f(body.at.kept, low, high); gl.uniform1f(body.at.lift, lift);
+      gl.drawElements(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_INT, 0);
+    }
+    gl.useProgram(flat.p); gl.bindVertexArray(square); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(flat.at.camera, false, camera);
+    gl.uniform3fv(flat.at.middle, middle); gl.uniform1i(flat.at.pick, pick);
+    gl.uniform2f(flat.at.whole, DATA.width, DATA.height); gl.uniform4fv(flat.at.area, area);
+    gl.uniform1i(flat.at.looks, 0); gl.uniform1i(flat.at.seen, 1);
+    const plane = (kind, height, shade) => {
+      gl.uniform1i(flat.at.kind, kind); gl.uniform1f(flat.at.height, height); gl.uniform1f(flat.at.shade, shade);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    if (gap) { plane(0, t + gap, .8); plane(0, -gap, .97); }
+    if (state.light && (gap || state.alone)) {
+      gl.uniform1i(flat.at.picture, state.light === "xpl" ? 2 : 3);
+      const clear = state.alone && !gap;
+      gl.uniform1f(flat.at.strength, clear ? .6 : 1);
+      if (clear) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+      if (!pick) plane(1, t / 2, 1);
+      else if (gap) plane(0, t / 2, 1);
+    }
+  }
+  let asked = false;
+  function draw() {
+    if (asked) return;
+    asked = true;
+    requestAnimationFrame(() => { asked = false; render(false); });
+  }
+  function resize() {
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * scale); canvas.height = Math.round(innerHeight * scale);
+    draw();
+  }
+
+  function pickAt(x, y) {
+    render(true);
+    const scale = canvas.width / innerWidth, out = new Uint8Array(4);
+    gl.readPixels(Math.floor(x * scale), Math.floor(canvas.height - 1 - y * scale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    render(false);
+    // Edges are smoothed: a blend of two numbers is none.
+    const k = out[0] + 256 * out[1] + 65536 * out[2];
+    return out[3] === 255 && k <= count ? k : 0;
+  }
+  function choose(k) {
+    if (!DATA.single) state.alone = k;
+    const info = $("info");
+    info.hidden = !k;
+    if (k) {
+      const [n, m, truth] = DATA.grains[k - 1];
+      info.replaceChildren();
+      const add = (tag, text, to = info) => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e; };
+      const name = nameOf(DATA.minerals[m][0]);
+      add("h2", name[0].toUpperCase() + name.slice(1));
+      if (!truth) add("p", T.missed);
+      else {
+        const table = add("table", "");
+        const row = (a, b) => { const r = add("tr", "", table); add("td", a, r); add("td", b, r); };
+        row(T.seen, long(truth[0]));
+        if (truth[1] === null) add("p", T.unknown);
+        else {
+          row(T.real, long(truth[1]));
+          row(T.axes, truth.slice(3).map((v) => number(v)).join(" × ") + " µm");
+          row(T.held, number(100 * truth[2], truth[2] < .1 ? 1 : 0) + " %");
+        }
+      }
+      if (!DATA.single) add("button", T.back).onclick = () => choose(0);
+    }
+    paint();
+  }
+
+  const fingers = new Map();
+  let moved = 0;
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) moved = 0; });
+  canvas.addEventListener("pointermove", (e) => {
+    const old = fingers.get(e.pointerId);
+    if (!old) return;
+    const [dx, dy] = [e.clientX - old[0], e.clientY - old[1]];
+    const others = [...fingers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
+    moved += Math.hypot(dx, dy);
+    if (others.length) {
+      const o = others[0], was = Math.hypot(old[0] - o[0], old[1] - o[1]), is = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+      if (is > 0 && was > 0) zoom(was / is);
+    }
+    if (others.length || e.buttons === 2 || e.shiftKey) {
+      const s = (others.length ? .5 : 1) * 2 / (2.4 * innerHeight);
+      state.shift = [state.shift[0] + dx * s, state.shift[1] - dy * s];
+    } else {
+      state.turn -= dx * .008;
+      state.tilt = Math.max(-1.55, Math.min(1.55, state.tilt + dy * .008));
+    }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    draw();
+  });
+  const up = (e) => {
+    const known = fingers.delete(e.pointerId);
+    if (known && e.type === "pointerup" && !fingers.size && moved < 6 && e.button === 0 && !DATA.single) {
+      const k = pickAt(e.clientX, e.clientY);
+      choose(k === state.alone ? 0 : k);
+    }
+  };
+  canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  function zoom(by) { state.far = Math.max(.08, Math.min(3, state.far * by)); draw(); }
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 60) * .003)); }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (e.target.matches("input")) return;
+    const step = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1] }[e.key];
+    if (step) { state.turn += step[0]; state.tilt = Math.max(-1.55, Math.min(1.55, state.tilt + step[1])); draw(); }
+    else if (e.key === "+" || e.key === "=") zoom(.9);
+    else if (e.key === "-") zoom(1.1);
+    else if (e.key === "Escape" && !DATA.single) choose(0);
+  });
+  $("gap").value = state.gap * 100;
+  $("gap").addEventListener("input", (e) => { state.gap = e.target.value / 100; draw(); });
+  $("light").addEventListener("click", (e) => {
+    if (!e.target.matches("button")) return;
+    state.light = e.target.dataset.v;
+    for (const b of $("light").children) b.setAttribute("aria-pressed", b === e.target);
+    draw();
+  });
+
+  const rock = DATA.rock.replaceAll("_", " ");
+  $("title").textContent = rock[0].toUpperCase() + rock.slice(1);
+  document.title = `${$("title").textContent} – Raylith`;
+  $("size").textContent = [0, 1, 2].map((a) => number((DATA.high[a] - DATA.low[a]) / 1000, 2)).join(" × ") + " mm";
+  if (!DATA.single) DATA.minerals.forEach(([m, color], k) => {
+    const row = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span");
+    row.className = "row"; box.type = "checkbox"; box.checked = true; dot.className = "dot"; dot.style.background = color;
+    row.append(box, dot, nameOf(m));
+    box.onchange = () => { box.checked ? state.hidden.delete(k) : state.hidden.add(k); state.alone = 0; $("info").hidden = true; paint(); };
+    $("list").append(row);
+  });
+  addEventListener("resize", resize);
+  resize();
+  choose(state.alone);
+  window.raylith = { state, choose, draw, pickAt };
+}
+start().catch((e) => { $("fail").hidden = false; $("fail").textContent = e.message; });
+</script>
+</body>
+</html>

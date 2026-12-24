@@ -14,6 +14,10 @@ use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
 
+mod around;
+
+pub use around::{Around, Body, Owner};
+
 /// Pseudo-mineral: a hole filled with epoxy.
 pub const PORE: &str = "pore";
 /// Bubble trapped in the resin.
@@ -197,6 +201,9 @@ pub struct Block {
     suture_scale: f64,
     side: f64,
     flattening: f64,
+    /// Side of the cubes that hold one seed of the matrix each, and spread of their weights.
+    cube: f64,
+    cube_spread: f64,
     seed: u64,
     pub breaks: Option<Breaks>,
     pub set: Arc<Settings>,
@@ -499,6 +506,21 @@ impl Material {
 
     fn lobes(&self) -> f64 {
         self.phase.shape.lobes.unwrap_or(self.set.shape.lobes)
+    }
+
+    /// Of a ball around the centre that holds the whole crystal.
+    fn radius(&self, size: f64) -> f64 {
+        let phase = &self.phase;
+        let longest = phase.shape.stretch.iter().copied().fold(0.0, f64::max);
+        let reach = match phase.habit {
+            Habit::Rounded => 0.5 * size * longest * 1.3,
+            _ => 0.5 * size,
+        };
+        let anhedral = phase.habit == Habit::Anhedral;
+        let lobes = if anhedral { 1.8 * self.lobes() * size } else { 0.0 };
+        let curl =
+            if self.crystal.mottling_deg > 0.0 { 2.0 * self.set.mica.curl * size } else { 0.0 };
+        reach + (3.0 * phase.shape.roughness_um).max(lobes) + curl
     }
 
     fn roughness(&self, size_um: f64) -> f64 {
@@ -944,6 +966,8 @@ impl Block {
                 .max(set.mosaic.suture_min_um),
             side: width_um,
             flattening: rock.mosaic.flattening,
+            cube: rock.mosaic.size_um,
+            cube_spread: rock.mosaic.size_spread,
             seed,
             breaks: Breaks::new(rock.damage.breaks, seed, set.clone()),
             set: set.clone(),
@@ -1151,17 +1175,8 @@ impl Block {
         while taken < target && misses < 20_000 {
             let spread = phase.shape.size_spread;
             let size = phase.size_um * (spread * rng.normal().clamp(-2.5, 2.5)).exp();
-            let longest = phase.shape.stretch.iter().copied().fold(0.0, f64::max);
-            let reach = match phase.habit {
-                Habit::Rounded => 0.5 * size * longest * 1.3,
-                _ => 0.5 * size,
-            };
             let material = &self.materials[m];
-            let anhedral = phase.habit == Habit::Anhedral;
-            let lobes = if anhedral { 1.8 * material.lobes() * size } else { 0.0 };
-            let curl =
-                if material.crystal.mottling_deg > 0.0 { 2.0 * set.mica.curl * size } else { 0.0 };
-            let radius = reach + (3.0 * phase.shape.roughness_um).max(lobes) + curl;
+            let radius = material.radius(size);
             let mut center = [
                 rng.range(-radius, width + radius),
                 rng.range(-radius, height + radius),
@@ -1509,7 +1524,7 @@ impl Block {
         };
         let real = path.real.get().unwrap_or_else(|| {
             let material = &self.materials[grain.material];
-            let shift = self.outline(grain, material, p, &near.outline);
+            let shift = self.outline(grain, material, p, 0.5 * self.thickness_um, &near.outline);
             let stretch = material.phase.shape.stretch;
             let start =
                 std::array::from_fn(|k| path.start[k] + shift[k] / (grain.size_um * stretch[k]));
@@ -1526,10 +1541,11 @@ impl Block {
         grain: &Grain,
         material: &Material,
         p: Vec3,
+        level: f64,
         known: &Cell<Option<Vec3>>,
     ) -> Vec3 {
         known.get().unwrap_or_else(|| {
-            let shift = self.waviness(grain, material, [p[0], p[1], 0.5 * self.thickness_um]);
+            let shift = self.waviness(grain, material, [p[0], p[1], level]);
             known.set(Some(shift));
             shift
         })
@@ -1542,6 +1558,18 @@ impl Block {
         grain: &Grain,
         radius: f64,
         p: Vec3,
+        outline: &Cell<Option<Vec3>>,
+    ) -> Option<f64> {
+        self.inside_at(grain, radius, p, 0.5 * self.thickness_um, outline)
+    }
+
+    /// Same as [`Self::inside`], with the outline that the crystal has at the height `level`.
+    fn inside_at(
+        &self,
+        grain: &Grain,
+        radius: f64,
+        p: Vec3,
+        level: f64,
         outline: &Cell<Option<Vec3>>,
     ) -> Option<f64> {
         let set = &*self.set;
@@ -1563,7 +1591,7 @@ impl Block {
         if beyond < -reach {
             return Some(-beyond);
         }
-        let shift = self.outline(grain, material, p, outline);
+        let shift = self.outline(grain, material, p, level, outline);
         let q = std::array::from_fn(|k| q[k] + shift[k]);
         let ragged_edge = if ragged { sheet_ends(set, q, rough, grain.seed) } else { [0.0; 3] };
         let q = std::array::from_fn(|k| q[k] + ragged_edge[k]);

@@ -609,6 +609,12 @@ impl PyThinSection {
         self.section.options.pixel_um
     }
 
+    /// Thickness of the slide, in micrometres.
+    #[getter]
+    fn thickness_um(&self) -> f64 {
+        self.section.options.thickness_um
+    }
+
     /// Number that chose this section among all those of the same rock.
     #[getter]
     fn seed(&self) -> u64 {
@@ -701,6 +707,13 @@ impl PyThinSection {
         self.map(py, |s| s.distance_map())
     }
 
+    /// Share of the matter behind each pixel that belongs to its grain in `grain_map`, 0 to 1, (height,
+    /// width) float32. Where it is low, no single answer is right: a contact crosses the pixel, or
+    /// slopes under it. Finer with a larger `supersample`.
+    fn purity_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.purity_map())
+    }
+
     /// Pixels where a grain ends, (height, width) bool: `boundary_map` one pixel wide, on the left of
     /// or above each contact.
     fn outline_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<bool>>> {
@@ -781,6 +794,101 @@ impl PyThinSection {
         let out = py.import("json")?.call_method1("loads", (text,))?;
         // Pairs keep the order.
         out.set_item("minerals", py.get_type::<PyDict>().call1((out.get_item("minerals")?,))?)?;
+        Ok(out)
+    }
+
+    /// Real size of every grain visible in the section, which no microscope can give: the rock is known
+    /// above and below the slide. One array per column, one row per grain, by number in `grain_map`, or
+    /// in `particle_map` with `particles`.
+    ///
+    /// grain, mineral (before alteration), matrix, volume_um3, diameter_um (ball of the same volume),
+    /// length_um, breadth_um, thickness_um (axes of the ellipsoid that spreads the same way),
+    /// seen_diameter_um (disc of the same area as its cut), in_slide (share of its volume that the
+    /// slide holds). NaN for the matrix, for the grains inside a fragment, and for veins, whose end is
+    /// unknown.
+    #[pyo3(signature = (particles=false))]
+    fn true_grains<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyDict>> {
+        let g = py.detach(|| self.section.true_grains(particles)).map_err(invalid_rock)?;
+        let out = PyDict::new(py);
+        out.set_item("grain", PyArray1::from_vec(py, g.grain))?;
+        out.set_item("mineral", py.import("numpy")?.call_method1("array", (g.mineral, "U"))?)?;
+        out.set_item("matrix", PyArray1::from_vec(py, g.matrix))?;
+        for (name, values) in [
+            ("volume_um3", g.volume_um3),
+            ("diameter_um", g.diameter_um),
+            ("length_um", g.length_um),
+            ("breadth_um", g.breadth_um),
+            ("thickness_um", g.thickness_um),
+            ("seen_diameter_um", g.seen_diameter_um),
+            ("in_slide", g.in_slide),
+        ] {
+            out.set_item(name, PyArray1::from_vec(py, values))?;
+        }
+        Ok(out)
+    }
+
+    /// Real sizes and shares beside those that the section shows, to test the corrections from two to
+    /// three dimensions.
+    ///
+    /// minerals: one entry each, the most abundant first. `share` holds what the area shows (`seen`),
+    /// the volume in the `slide`, and what the `recipe` asks before alteration. `diameter_um` holds
+    /// mean diameters: of the cuts (`seen`) and of the same grains in reality (`met`), without those that
+    /// the edge of the image cuts; then that of all the grains of the `rock`, which holds more small ones
+    /// than a slide meets. It is None without grains outside the matrix. all_diameter_um: the same for all
+    /// minerals together.
+    #[pyo3(signature = (particles=false))]
+    fn true_stats<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyAny>> {
+        let stats = py.detach(|| self.section.true_stats(particles)).map_err(invalid_rock)?;
+        let text = serde_json::to_string(&stats).map_err(|e| wrong(e.to_string()))?;
+        let out = py.import("json")?.call_method1("loads", (text,))?;
+        out.set_item("minerals", py.get_type::<PyDict>().call1((out.get_item("minerals")?,))?)?;
+        Ok(out)
+    }
+
+    /// Surfaces of the grains in three dimensions: one whole `grain`, by its number in `particle_map`,
+    /// or without it a block of the rock around the slide, `depth_um` deep (half the shortest side of
+    /// the section by default). `points` are counted along the longest side: more shows finer details.
+    ///
+    /// points: (n, 3) micrometres; x and y as in the image, z upwards, the slide between 0 and its
+    /// thickness. quads: (m, 4) ranks of points. sides: (m, 2) labels of the grains on both sides, 0
+    /// for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
+    /// grains that the slide misses.
+    #[pyo3(signature = (grain=None, *, depth_um=None, points=128))]
+    fn solid<'py>(
+        &self,
+        py: Python<'py>,
+        grain: Option<u32>,
+        depth_um: Option<f64>,
+        points: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        if !(8..=512).contains(&points) {
+            return Err(wrong(format!("points must be between 8 and 512, got {points}")));
+        }
+        let o = self.section.options;
+        let depth = depth_um.unwrap_or(0.5 * o.width_px.min(o.height_px) as f64 * o.pixel_um);
+        if !(depth.is_finite() && depth > 0.0) {
+            return Err(wrong(format!("depth_um must be positive, got {depth}")));
+        }
+        let solid = py
+            .detach(|| match grain {
+                Some(number) => self.section.solid_grain(number, points),
+                None => self.section.solid_block(depth, points),
+            })
+            .map_err(invalid_rock)?;
+        let out = PyDict::new(py);
+        let s = solid.surface;
+        let count = s.points.len();
+        let flat = s.points.into_iter().flatten().collect();
+        out.set_item("points", PyArray1::from_vec(py, flat).reshape([count, 3])?)?;
+        let count = s.quads.len();
+        let flat = s.quads.into_iter().flatten().collect();
+        out.set_item("quads", PyArray1::from_vec(py, flat).reshape([count, 4])?)?;
+        let flat = s.sides.into_iter().flatten().collect();
+        out.set_item("sides", PyArray1::from_vec(py, flat).reshape([count, 2])?)?;
+        out.set_item("grain", PyArray1::from_vec(py, solid.grains))?;
+        let names = py.import("numpy")?.call_method1("array", (solid.minerals, "U"))?;
+        out.set_item("mineral", names)?;
+        out.set_item("known", solid.known)?;
         Ok(out)
     }
 

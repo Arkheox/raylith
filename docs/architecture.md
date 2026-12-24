@@ -20,11 +20,15 @@ been run yet.
 | Section | `section.rs` | Follows the light through 30 um: which grains, how thick, which cracks |
 | Maps | `maps.rs` | What is known exactly at each pixel |
 | Measure | `measure.rs` | Grains, sizes, preferred orientation, contacts |
+| Rock around | `rock/around.rs` | The crystals above, below and beside the slide |
+| Truth | `truth.rs` | Real sizes and shares, blocks in three dimensions |
+| Surfaces | `mesh.rs` | Surfaces between grains, to look at and to export |
 | Fabric | `fabric.rs` | Layers, foliation and cracks: directions and lengths |
 | Render | `render.rs` | Polarizers, spectrum, relief, camera |
 | Settings | `catalog/settings.yml`, `src/settings.rs` | Every tunable number of the engine |
 | Simulation | `python/raylith/simulation.py` | Many labelled sections from one file |
 | Files | `python/raylith/files.py` | Images, maps and tables, in a folder, HDF5 or Zarr |
+| 3D pages | `python/raylith/solid.py`, `solid.html` | Page to look at, glTF and VTK files |
 | Command line | `python/raylith/cli.py` | The `raylith` command |
 
 `microscope.rs` is the slow reference for a single crystal; it also makes the interference figures. The fast renderer is tested against it.
@@ -45,8 +49,23 @@ Raylith needs no geometry library.
 **VTK is not used and will not be.** It weighs more than 80 MB and brings nothing the formulas lack.
 
 **If meshes are needed one day, they will go through [`manifold3d`](https://crates.io/crates/manifold3d)**,
-as an optional feature that is off by default. Two cases would justify it: importing a grain scanned
-in 3D, and exporting a rock to other software. The engine itself stays free of meshes.
+as an optional feature that is off by default. One case would justify it: importing a grain scanned
+in 3D. The engine itself stays free of meshes: those that `solid()` draws are only made to look at a rock
+or to give it to other software, and no light crosses them.
+
+## The rock around the slide
+
+A block holds only the crystals that its slide may meet: the rest of the rock is not needed for an image. When
+someone asks for real sizes, the rest grows around it, with these rules.
+
+- **The slide never changes.** A crystal that would touch it is refused: those that do are all known.
+- **Same crowding.** Each crystal met stands for the number that a larger box would hold. Crystals are thrown
+  on the slide whatever their size, so that the rock holds more small ones than the slide shows.
+- **Same order.** Phases that grow first take the space first, in the slide and around.
+- Volumes are measured with points spread in the grain (`solid.points`), to about 2 %.
+
+Known limits: clusters are not reproduced around the slide; far from it, the smallest crystals inside very large ones are
+left out beyond `solid.crystals`; the grains inside fragments have no real size.
 
 ## How realism is improved
 

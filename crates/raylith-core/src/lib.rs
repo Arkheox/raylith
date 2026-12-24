@@ -11,6 +11,7 @@ pub mod fabric;
 pub mod maps;
 pub mod math;
 pub mod measure;
+pub mod mesh;
 pub mod microscope;
 pub mod optics;
 pub mod recipe;
@@ -18,6 +19,7 @@ pub mod render;
 pub mod rock;
 pub mod section;
 pub mod settings;
+pub mod truth;
 
 pub use catalog::{Catalog, CatalogError};
 pub use fabric::{Fractures, Layering};
@@ -26,7 +28,9 @@ pub use microscope::{Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};
 pub use section::Faults;
 
+pub use mesh::Surface;
 pub use recipe::{Rock, RockError};
 pub use render::{Camera, Mode, View};
 pub use section::{CutOptions, ThinSection};
 pub use settings::Settings;
+pub use truth::{Solid, TrueGrains, TrueStats};
