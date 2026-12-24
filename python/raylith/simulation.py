@@ -1,6 +1,7 @@
 """Many thin sections described by one file."""
 from __future__ import annotations
 
+import csv
 import difflib
 import json
 import os
@@ -29,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
         "format": "folder",
         "image": "jpg",
         "maps": ["mineral", "grain"],
+        "stats": False,
         "coco": False,
         "labels": {},
     },
@@ -36,7 +38,9 @@ DEFAULTS: dict[str, Any] = {
 VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "defocus_um"}
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
-MAPS = ("mineral", "grain", "particle")
+NUMBERED = ("grain", "particle")
+MAPS = ("mineral", *NUMBERED, "boundary", "distance", "thickness", "birefringence", "retardation",
+        "extinction", "orientation")
 #: Grains smaller than this many pixels are left out of the COCO file.
 MIN_PIXELS = 16
 
@@ -49,8 +53,13 @@ class Sample:
     rock: str
     #: One per view, in the order of `settings["views"]`: (height, width, 3) bytes.
     images: list[np.ndarray]
-    #: `mineral` holds the codes of `Simulation.labels`; `grain` and `particle` count from 1.
+    #: `mineral` holds the codes of `Simulation.labels`; `grain` and `particle` count from 1; the others
+    #: are those of `ThinSection`.
     maps: dict[str, np.ndarray]
+    #: One row per grain, see `ThinSection.grains`, numbered as in `maps["grain"]`.
+    grains: dict[str, np.ndarray]
+    #: See `ThinSection.stats`.
+    stats: dict[str, dict[str, Any]]
     #: Everything needed to compute it again.
     settings: dict[str, Any]
 
@@ -153,10 +162,14 @@ class Simulation:
                 codes = np.array([self.labels[m] for m in section.minerals], np.uint8)
                 maps[name] = codes[section.mineral_map()]
             else:
-                whole = section.grain_map() if name == "grain" else section.particle_map()
-                _, ranks = np.unique(whole, return_inverse=True)
-                maps[name] = ranks.reshape(whole.shape).astype(np.uint32) + 1
-        return Sample(s["name"], s["rock"], images, maps, s)
+                maps[name] = getattr(section, f"{name}_map")()
+                if name in NUMBERED:
+                    _, ranks = np.unique(maps[name], return_inverse=True)
+                    maps[name] = ranks.reshape(maps[name].shape).astype(np.uint32) + 1
+        grains = section.grains()
+        # Every grain of the map has a row, so that the ranks are the same.
+        grains["grain"] = np.unique(grains["grain"], return_inverse=True)[1].astype(np.uint32) + 1
+        return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s)
 
     def run(self, out: str | os.PathLike[str], progress=None) -> None:
         """Writes every sample in the folder `out`; run again, it goes on where it stopped.
@@ -308,14 +321,39 @@ class Simulation:
             Image.fromarray(image).save(out / images[-1], quality=95)
         for name, values in sample.maps.items():
             (out / name).mkdir(exist_ok=True)
-            if values.max() > 65535:
-                raise RaylithError(
-                    f"{sample.name}: too many grains for a 16-bit map, cut smaller sections"
-                )
-            maps[name] = f"{name}/{sample.name}.png"
-            values = values if name == "mineral" else values.astype(np.uint16)
-            Image.fromarray(values).save(out / maps[name])
-        return {**sample.settings, "raylith": __version__, "images": images, "maps": maps}
+            maps[name] = f"{name}/{sample.name}.{_kind(name)}"
+            _save_map(out / maps[name], name, values)
+        files = {**sample.settings, "raylith": __version__, "images": images, "maps": maps}
+        if self.data["output"]["stats"]:
+            (out / "grains").mkdir(exist_ok=True)
+            files["grains"] = f"grains/{sample.name}.csv"
+            _save_table(out / files["grains"], sample.grains)
+            files["stats"] = sample.stats
+        return files
+
+
+def _kind(name: str) -> str:
+    """Whole numbers fit in a PNG; measures need NumPy files."""
+    return "png" if name in ("mineral", "boundary", *NUMBERED) else "npy"
+
+
+def _save_map(path: Path, name: str, values: np.ndarray) -> None:
+    if _kind(name) == "npy":
+        np.save(path, values)
+        return
+    if name in NUMBERED:
+        if values.max() > 65535:
+            raise RaylithError(f"{path.stem}: too many grains for a 16-bit map, cut smaller sections")
+        values = values.astype(np.uint16)
+    Image.fromarray(values).save(path)
+
+
+def _save_table(path: Path, table: dict[str, np.ndarray]) -> None:
+    with open(path, "w", newline="", encoding="utf-8") as file:
+        rows = csv.writer(file, lineterminator="\n")
+        rows.writerow(table)
+        columns = [v.round(3) if v.dtype.kind == "f" else v for v in table.values()]
+        rows.writerows(zip(*(c.tolist() for c in columns)))
 
 
 def _rle(mask: np.ndarray) -> dict[str, Any]:

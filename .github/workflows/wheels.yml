@@ -21,7 +21,8 @@ jobs:
           - { os: ubuntu-24.04-arm, target: aarch64 }
           - { os: windows-latest, target: x64 }
           - { os: macos-latest, target: aarch64 }
-          - { os: macos-15-intel, target: x86_64 }
+          # Intel Macs of GitHub are too rare: recent ones can run their programs.
+          - { os: macos-latest, target: x86_64, python: x64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -35,6 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+          architecture: ${{ matrix.python }}
       - name: Test with Python 3.10
         shell: bash
         run: |
@@ -43,6 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+          architecture: ${{ matrix.python }}
       - name: Try with Python 3.14
         shell: bash
         run: |
@@ -50,7 +53,7 @@ jobs:
           cd empty && raylith render basalt --width 100 --height 100 --out images
       - uses: actions/upload-artifact@v4
         with:
-          name: wheel-${{ matrix.os }}
+          name: wheel-${{ matrix.os }}-${{ matrix.target }}
           path: dist
 
   source:

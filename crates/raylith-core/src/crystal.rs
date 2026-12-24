@@ -448,6 +448,24 @@ impl CrystalEntry {
 }
 
 impl Crystal {
+    /// Lattice of a twin: 0 is the crystal itself, 1 and 2 are half turns of it, 3 is both.
+    pub fn twin(&self, lattice: &Mat3, twin: u8) -> Mat3 {
+        let (a, b, c) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+        let [first, second] = match self.twinning {
+            Twinning::Albite | Twinning::Tartan => [b, c],
+            Twinning::Lamellar => [a, c],
+            Twinning::Strain => [self.twin_pole; 2],
+            Twinning::Carlsbad | Twinning::None => [c, c],
+        };
+        let mut turned = *lattice;
+        for (bit, axis) in [(1, first), (2, second)] {
+            if twin & bit != 0 {
+                turned = mul(&turned, &rotation(axis, std::f64::consts::PI));
+            }
+        }
+        turned
+    }
+
     /// Columns: optical X, Y, Z in the crystal frame. By default Z lies along c.
     pub fn optical_axes(&self, composition: Option<f64>) -> Mat3 {
         let at = |d: Direction| d.vector(self.beta_deg);

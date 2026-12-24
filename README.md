@@ -91,6 +91,19 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 
 `supersample: 1` is faster, with harder edges.
 
+## Measure
+
+Everything is known exactly, for each pixel and each grain:
+
+```python
+section.birefringence_map()    # also thickness, retardation, extinction, orientation, boundary, distance
+section.stats()                # share and grain sizes of each mineral
+pandas.DataFrame(section.grains())   # area, diameter, centre, elongation and direction of every grain
+```
+
+`raylith render granite --maps birefringence orientation --stats` writes them, and a simulation too, with
+`output: { maps: [...], stats: true }`.
+
 ## Command line
 
 ```bash

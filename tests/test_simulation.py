@@ -1,3 +1,4 @@
+import csv
 import json
 import subprocess
 import sys
@@ -39,6 +40,24 @@ def test_files_line_up_and_can_be_reproduced(tmp_path):
         )
         assert minerals.shape == grains.shape == (40, 60) and grains.min() == 1
         assert set(np.unique(minerals)) <= set(simulation.labels.values())
+
+
+def test_measures_are_written_next_to_the_images(tmp_path):
+    maps = list(raylith.simulation.MAPS)
+    simulation = raylith.Simulation({**DATA, "count": 1, "output": {"maps": maps, "stats": True}})
+    simulation.run(tmp_path)
+    sample, line = simulation[0], json.loads((tmp_path / "manifest.jsonl").read_text())
+    for name, file in line["maps"].items():
+        path = tmp_path / file
+        read = np.load(path) if path.suffix == ".npy" else np.asarray(Image.open(path))
+        assert np.array_equal(read, sample.maps[name], equal_nan=read.dtype.kind == "f"), name
+    assert line["stats"] == sample.stats
+    with open(tmp_path / line["grains"], newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert {int(r["grain"]) for r in rows} == set(np.unique(sample.maps["grain"]))
+    pixel = sample.settings["cut"]["pixel_um"]
+    first = (sample.maps["grain"] == 1).sum() * pixel**2
+    assert sum(float(r["area_um2"]) for r in rows if r["grain"] == "1") == pytest.approx(first, abs=0.01)
 
 
 def test_a_stopped_run_goes_on(tmp_path):
@@ -120,6 +139,10 @@ def test_command_line(tmp_path, capsys):
     again = raylith.Rock.from_dict(made["rock"]).cut(**made["cut"])
     camera = raylith.Camera(**made["camera"])
     assert (again.image(**made["view"], camera=camera) == np.asarray(picture)).all()
+
+    assert main(["render", "marble", *small, "--maps", "mineral", "distance", "--stats"]) == 0
+    assert "calcite" in capsys.readouterr().out
+    assert np.load(tmp_path / "images/marble_distance.npy").shape == (30, 40)
 
     assert main(["run", str(tmp_path / "all.yml"), "--out", str(tmp_path / "out")]) == 0
     assert (tmp_path / "out/coco.json").exists()

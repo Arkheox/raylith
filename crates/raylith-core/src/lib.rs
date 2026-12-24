@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod cie;
 pub mod color;
 pub mod crystal;
+pub mod maps;
 pub mod math;
 pub mod microscope;
 pub mod optics;
@@ -17,6 +18,7 @@ pub mod section;
 pub mod settings;
 
 pub use catalog::{Catalog, CatalogError};
+pub use maps::Grains;
 pub use microscope::{Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};
 

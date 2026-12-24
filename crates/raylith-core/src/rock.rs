@@ -110,9 +110,10 @@ pub struct Grain {
     twinned: bool,
     lamella_um: f64,
     lamella: Option<State>,
-    worm: Option<State>,
+    /// With its lattice, like `rims`.
+    worm: Option<(State, Mat3)>,
     /// Orientations of the replacing mineral.
-    rims: Vec<State>,
+    rims: Vec<(State, Mat3)>,
     /// Curvature of mica sheets.
     curl: Option<Curl>,
     /// `set.precision.zones` compositions times 4 twin states; a single entry when nothing varies.
@@ -331,14 +332,6 @@ impl Material {
             Twinning::Lamellar => rng.uniform() < set.twin.lamellar_chance,
             Twinning::Strain => rng.uniform() < set.twin.strain_chance,
         };
-        // Twin operations as half turns; states 1, 2 and 3 (1 then 2).
-        let [first, second] = match self.crystal.twinning {
-            Twinning::Albite | Twinning::Tartan => [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-            Twinning::Lamellar => [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-            Twinning::Strain => [self.crystal.twin_pole; 2],
-            _ => [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-        };
-        let half_turn = |axis| crate::math::rotation(axis, std::f64::consts::PI);
         let mut states = Vec::new();
         if let Some(default_optics) = self.optics {
             let zones = if self.phase.composition.zoning != 0.0 && mean.is_some() {
@@ -363,13 +356,7 @@ impl Material {
                 };
                 let axes = self.crystal.optical_axes(composition);
                 for twin in 0..if twinned { 4 } else { 1 } {
-                    let mut r = rotation;
-                    if twin & 1 != 0 {
-                        r = mul(&r, &half_turn(first));
-                    }
-                    if twin & 2 != 0 {
-                        r = mul(&r, &half_turn(second));
-                    }
+                    let r = self.crystal.twin(&rotation, twin);
                     states.push(State::new(&optics, &mul(&r, &axes)));
                 }
             }
@@ -391,7 +378,10 @@ impl Material {
             .lamella
             .as_ref()
             .map(|(_, optics, axes)| State::new(optics, &mul(&rotation, axes)));
-        let worm = self.worm.as_ref().map(|optics| State::new(optics, &rng.rotation()));
+        let worm = self.worm.as_ref().map(|optics| {
+            let r = rng.rotation();
+            (State::new(optics, &r), r)
+        });
         let seed = rng.next_u64();
         let rims = match &self.rim {
             Some((_, Some((optics, axes)))) => {
@@ -404,7 +394,7 @@ impl Material {
                             set.replacement.wobble_rad * rng.normal(),
                         );
                         let r = if inherits { mul(&wobble, &rotation) } else { rng.rotation() };
-                        State::new(optics, &mul(&r, axes))
+                        (State::new(optics, &mul(&r, axes)), r)
                     })
                     .collect()
             }
@@ -615,8 +605,8 @@ impl Grain {
     /// `None` where the light is stopped.
     pub fn state(&self, zone: f64, twin: u8) -> Option<State> {
         match (twin, self.lamella, self.worm) {
-            (LAMELLA, Some(s), _) | (WORM, _, Some(s)) => return Some(s),
-            (RIM.., ..) => return self.rims.get(usize::from(twin - RIM)).copied(),
+            (LAMELLA, Some(s), _) | (WORM, _, Some((s, _))) => return Some(s),
+            (RIM.., ..) => return self.rims.get(usize::from(twin - RIM)).map(|r| r.0),
             _ => {}
         }
         let twins = if self.twinned { 4 } else { 1 };
@@ -626,6 +616,16 @@ impl Grain {
         }
         let z = (zone.clamp(0.0, 1.0) * (zones - 1) as f64).round() as usize;
         Some(self.states[z * twins + usize::from(twin) % twins])
+    }
+
+    /// Crystal frame to microscope frame at a hit, before bending.
+    pub fn lattice(&self, twin: u8, crystal: &Crystal) -> Mat3 {
+        match twin {
+            RIM.. => self.rims.get(usize::from(twin - RIM)).map_or(self.rotation, |r| r.1),
+            WORM => self.worm.as_ref().map_or(self.rotation, |w| w.1),
+            LAMELLA => self.rotation,
+            _ => crystal.twin(&self.rotation, twin),
+        }
     }
 
     pub fn is_opaque(&self) -> bool {

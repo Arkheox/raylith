@@ -161,6 +161,39 @@ class ThinSection:
         """Exact grain number of each pixel."""
     def particle_map(self) -> npt.NDArray[np.uint32]:
         """Like `grain_map`, with each fragment of rock counted as a single particle."""
+    def thickness_map(self) -> npt.NDArray[np.float32]:
+        """Thickness of the slide in micrometres, resin included."""
+    def birefringence_map(self) -> npt.NDArray[np.float32]:
+        """Difference between the two indices of the crystal as it is cut, at 589 nm. NaN when opaque."""
+    def retardation_map(self) -> npt.NDArray[np.float32]:
+        """Path difference in nanometres gained in the grain at 589 nm, its twins added up. NaN when
+        opaque."""
+    def extinction_map(self) -> npt.NDArray[np.float32]:
+        """Stage angle, 0 to 90 degrees, at which the crystal goes dark between crossed polars. NaN when
+        it is dark at every angle."""
+    def orientation_map(self) -> npt.NDArray[np.float32]:
+        """Orientation of the crystals, (height, width, 3): Euler angles in degrees that take the crystal
+        (x along a*, y along b, z along c) to the map (x right, y down, z along the light),
+        `Rz(first) * Rx(second) * Rz(third)`. Each twin has its own. NaN in resin and glass."""
+    def boundary_map(self) -> npt.NDArray[np.bool_]:
+        """Pixels that touch another grain, on both sides of each contact."""
+    def distance_map(self) -> npt.NDArray[np.float32]:
+        """Distance in micrometres to the nearest contact between grains. Infinite when there is none;
+        the edge of the image is not a contact."""
+    def grains(self) -> dict[str, npt.NDArray[Any]]:
+        """Measurements of every grain, as arrays of equal length, ready for a data frame.
+
+        grain: number in `grain_map`. mineral: name. area_um2, diameter_um (disc of the same area),
+        x_um, y_um (centre), aspect (length over width), direction_deg (of the length, from x towards
+        y), cut (touches the edge of the image). A grain eaten by another mineral gives two rows.
+        """
+    def stats(self) -> dict[str, dict[str, Any]]:
+        """Summary by mineral, the most abundant first: `share` of the area, number of `grains`, how many
+        are `whole` (not cut by the edge), and the 10th, 50th and 90th percentiles of the diameter of the
+        whole ones, `diameter_um`, None when there is none.
+
+        These are sizes in the section, smaller than the grains themselves.
+        """
 
 def rocks() -> list[str]:
     """Names of the rock recipes shipped with Raylith."""

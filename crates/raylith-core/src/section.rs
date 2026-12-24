@@ -12,7 +12,7 @@ use crate::rock::{Block, Grain, Hit, Material, Near, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
-const NOT_A_GRAIN: u32 = u32::MAX;
+pub(crate) const NOT_A_GRAIN: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug)]
 pub struct CutOptions {
@@ -32,9 +32,13 @@ pub struct Layer {
     pub grain: u32,
     /// Rank of the mineral among the materials of the block. `u16::MAX` for secondary minerals.
     pub material: u16,
+    /// See [`Hit::twin`].
+    pub twin: u8,
     pub thickness_um: f32,
     /// Slow vibration direction from x, radians.
     pub angle: f32,
+    /// Turn of the crystal about the light path that `angle` includes, radians.
+    pub bend: f32,
     pub n_slow: f32,
     pub n_fast: f32,
     /// Optical densities (natural log, intensity) in the blue, green and red bands.
@@ -236,25 +240,30 @@ impl ThinSection {
         &self.layers[self.first[sample] as usize..self.first[sample + 1] as usize]
     }
 
-    /// What fills most of the thickness at the centre of each pixel: grain and material.
+    /// Sample at the centre of a pixel.
+    pub(crate) fn centre_sample(&self, pixel: usize) -> usize {
+        let (width, ss) = (self.options.width_px, self.options.supersample);
+        let (i, j) = (pixel % width, pixel / width);
+        (j * ss + ss / 2) * self.columns + i * ss + ss / 2
+    }
+
+    /// Thickest layer of the grain that fills most of the thickness.
+    pub(crate) fn main_layer(layers: &[Layer]) -> Option<&Layer> {
+        let amount = |g: u32| -> f32 {
+            layers.iter().filter(|l| l.grain == g).map(|l| l.thickness_um).sum()
+        };
+        layers.iter().filter(|l| l.grain != NOT_A_GRAIN).max_by(|a, b| {
+            let whole = amount(a.grain).total_cmp(&amount(b.grain));
+            whole.then(a.thickness_um.total_cmp(&b.thickness_um))
+        })
+    }
+
+    /// Grain and material at the centre of each pixel.
     fn centres(&self) -> impl Iterator<Item = (u32, u16)> + '_ {
-        let ss = self.options.supersample;
-        (0..self.options.height_px)
-            .flat_map(|j| (0..self.options.width_px).map(move |i| (i, j)))
-            .map(move |(i, j)| {
-                let layers = self.layers_at((j * ss + ss / 2) * self.columns + i * ss + ss / 2);
-                let amount = |g: u32| -> f32 {
-                    layers.iter().filter(|l| l.grain == g).map(|l| l.thickness_um).sum()
-                };
-                layers
-                    .iter()
-                    .filter(|l| l.grain != NOT_A_GRAIN)
-                    .max_by(|a, b| {
-                        let whole = amount(a.grain).total_cmp(&amount(b.grain));
-                        whole.then(a.thickness_um.total_cmp(&b.thickness_um))
-                    })
-                    .map_or((NOT_A_GRAIN, u16::MAX), |l| (l.grain, l.material))
-            })
+        (0..self.options.width_px * self.options.height_px).map(|pixel| {
+            Self::main_layer(self.layers_at(self.centre_sample(pixel)))
+                .map_or((NOT_A_GRAIN, u16::MAX), |l| (l.grain, l.material))
+        })
     }
 
     /// Exact grain number of each pixel: the grain filling most of the thickness at its centre.
@@ -556,7 +565,9 @@ fn layer(
             grain: hit.grain,
             material: rank,
             thickness_um: thickness as f32,
+            twin: hit.twin,
             angle: 0.0,
+            bend: bend.to_radians() as f32,
             n_slow: set.mount.index as f32,
             n_fast: set.mount.index as f32,
             density_slow: density,
@@ -568,7 +579,9 @@ fn layer(
         grain: hit.grain,
         material: rank,
         thickness_um: thickness as f32,
+        twin: hit.twin,
         angle: state.angle + bend.to_radians() as f32,
+        bend: bend.to_radians() as f32,
         n_slow: state.n_slow,
         n_fast: state.n_fast,
         density_slow: density(state.absorption_slow),
@@ -1062,6 +1075,8 @@ fn secondary_mica(
     Some(Layer {
         grain: NOT_A_GRAIN,
         material: u16::MAX,
+        twin: 0,
+        bend: 0.0,
         thickness_um: thickness as f32,
         angle: (unit(hash(h ^ 1)) * std::f64::consts::PI) as f32,
         n_slow: set.sericite.index as f32,

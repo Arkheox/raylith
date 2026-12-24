@@ -57,11 +57,12 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `image(mode, stage_deg=0, plate_nm=None, analyzer_offset_deg=0, exposure=None, defocus_um=5.5, camera=Camera(), bits=8)` | a view; `mode` is `"ppl"`, `"xpl"` or `"rl"`; `camera=None` is the ideal image |
 | `mineral_map()`, `grain_map()`, `particle_map()` | what lies at each pixel |
 | `boundary_map()`, `distance_map()` | grain boundaries, distance to the nearest one |
-| `birefringence_map()`, `extinction_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
+| `birefringence_map()`, `retardation_map()`, `extinction_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
 | `minerals`, `pixel_um`, `seed`, `rock` | how to read the maps, where the section comes from |
-| `stats()` | measured shares, number and sizes of the grains |
+| `grains()` | area, diameter, centre, elongation and direction of every grain |
+| `stats()` | share and grain sizes of each mineral |
 
-`bits`, the physical maps, `boundary_map`, `distance_map` and `stats` are still to be written.
+`bits` is still to be written.
 `Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
 instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
@@ -179,7 +180,8 @@ camera: { blur_um: { between: [0.4, 1.4] }, noise: { between: [0.003, 0.012] } }
 output:
   format: folder           # hdf5 and zarr to come
   image: jpg               # or png; 16-bit tiff to come
-  maps: [mineral, grain]   # and particle; physical maps to come
+  maps: [mineral, grain]   # also particle, boundary, distance, thickness, birefringence,
+                           # retardation, extinction, orientation
   coco: true
 ```
 

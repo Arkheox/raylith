@@ -426,6 +426,18 @@ struct PyThinSection {
     rock: PyRock,
 }
 
+impl PyThinSection {
+    fn map<'py, T: numpy::Element + Send>(
+        &self,
+        py: Python<'py>,
+        compute: impl FnOnce(&ThinSection) -> Vec<T> + Send,
+    ) -> PyResult<Bound<'py, PyArray2<T>>> {
+        let map = py.detach(|| compute(&self.section));
+        let o = self.section.options;
+        PyArray1::from_vec(py, map).reshape([o.height_px, o.width_px])
+    }
+}
+
 #[pymethods]
 impl PyThinSection {
     /// Image as a (height, width, 3) uint8 array. The image stays fixed while the polarizers turn,
@@ -526,6 +538,118 @@ impl PyThinSection {
             py.detach(|| self.section.mineral_map().iter().map(|&m| index[m as usize]).collect());
         PyArray1::from_vec(py, map)
             .reshape([self.section.options.height_px, self.section.options.width_px])
+    }
+
+    /// Thickness of the slide in micrometres, resin included, (height, width) float32.
+    fn thickness_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.thickness_map())
+    }
+
+    /// Difference between the two indices of the crystal as it is cut, at 589 nm. NaN when opaque.
+    fn birefringence_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.birefringence_map())
+    }
+
+    /// Path difference in nanometres gained in the grain at 589 nm, its twins added up. NaN when
+    /// opaque.
+    fn retardation_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.retardation_map())
+    }
+
+    /// Stage angle, 0 to 90 degrees, at which the crystal goes dark between crossed polars. NaN when
+    /// it is dark at every angle.
+    fn extinction_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.extinction_map())
+    }
+
+    /// Orientation of the crystals, (height, width, 3) float32: Euler angles in degrees that take the
+    /// crystal (x along a*, y along b, z along c) to the map (x right, y down, z along the light),
+    /// `Rz(first) * Rx(second) * Rz(third)`. Each twin has its own. NaN in resin and glass.
+    fn orientation_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray3<f32>>> {
+        let map = py.detach(|| self.section.orientation_map().into_flattened());
+        let o = self.section.options;
+        PyArray1::from_vec(py, map).reshape([o.height_px, o.width_px, 3])
+    }
+
+    /// Pixels that touch another grain, on both sides of each contact, (height, width) bool.
+    fn boundary_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<bool>>> {
+        self.map(py, |s| s.boundary_map())
+    }
+
+    /// Distance in micrometres to the nearest contact between grains, (height, width) float32.
+    /// Infinite when there is none; the edge of the image is not a contact.
+    fn distance_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.distance_map())
+    }
+
+    /// Measurements of every grain, as a dict of arrays of equal length, ready for a data frame.
+    ///
+    /// grain: number in `grain_map`. mineral: name. area_um2, diameter_um (disc of the same area),
+    /// x_um, y_um (centre), aspect (length over width), direction_deg (of the length, from x towards
+    /// y), cut (touches the edge of the image). A grain eaten by another mineral gives two rows.
+    fn grains<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let g = py.detach(|| self.section.grains());
+        let materials = &self.section.block.materials;
+        let names: Vec<&str> =
+            g.material.iter().map(|&m| materials[m as usize].phase.mineral.as_str()).collect();
+        let out = PyDict::new(py);
+        out.set_item("grain", PyArray1::from_vec(py, g.grain))?;
+        out.set_item("mineral", py.import("numpy")?.call_method1("array", (names, "U"))?)?;
+        for (name, values) in [
+            ("area_um2", g.area_um2),
+            ("diameter_um", g.diameter_um),
+            ("x_um", g.x_um),
+            ("y_um", g.y_um),
+            ("aspect", g.aspect),
+            ("direction_deg", g.direction_deg),
+        ] {
+            out.set_item(name, PyArray1::from_vec(py, values))?;
+        }
+        out.set_item("cut", PyArray1::from_vec(py, g.cut))?;
+        Ok(out)
+    }
+
+    /// Summary by mineral, the most abundant first: `share` of the area, number of `grains`, how many
+    /// are `whole` (not cut by the edge), and the 10th, 50th and 90th percentiles of the diameter of
+    /// the whole ones, `diameter_um`, None when there is none.
+    ///
+    /// These are sizes in the section, as a petrographer measures them: a cut seldom passes through the
+    /// middle of a grain, so they are smaller than the grains themselves.
+    fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let g = py.detach(|| self.section.grains());
+        let materials = &self.section.block.materials;
+        let mut minerals: Vec<(&str, f64, usize, Vec<f64>)> = Vec::new();
+        for (k, &m) in g.material.iter().enumerate() {
+            let name = materials[m as usize].phase.mineral.as_str();
+            let at = minerals.iter().position(|s| s.0 == name).unwrap_or_else(|| {
+                minerals.push((name, 0.0, 0, Vec::new()));
+                minerals.len() - 1
+            });
+            minerals[at].1 += g.area_um2[k];
+            minerals[at].2 += 1;
+            if !g.cut[k] {
+                minerals[at].3.push(g.diameter_um[k]);
+            }
+        }
+        minerals.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let whole: f64 = minerals.iter().map(|m| m.1).sum();
+        let out = PyDict::new(py);
+        for (name, area, count, mut sizes) in minerals {
+            sizes.sort_by(f64::total_cmp);
+            let percentile = |p: f64| {
+                let at = p * (sizes.len() - 1) as f64;
+                let (low, high) = (sizes[at.floor() as usize], sizes[at.ceil() as usize]);
+                low + (high - low) * at.fract()
+            };
+            let one = PyDict::new(py);
+            one.set_item("share", area / whole)?;
+            one.set_item("grains", count)?;
+            one.set_item("whole", sizes.len())?;
+            let spread = (!sizes.is_empty()).then(|| [0.1, 0.5, 0.9].map(percentile).to_vec());
+            one.set_item("diameter_um", spread)?;
+            out.set_item(name, one)?;
+        }
+        Ok(out)
     }
 
     /// Mineral names, in the order of the recipe and without repetition.

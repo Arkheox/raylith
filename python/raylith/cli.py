@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
@@ -21,7 +22,7 @@ from ._raylith import (
     minerals,
     rocks,
 )
-from .simulation import Simulation
+from .simulation import MAPS, NUMBERED, Simulation, _kind, _save_map, _save_table
 
 
 def _rock(name: str) -> Rock:
@@ -89,6 +90,25 @@ def _render(a: argparse.Namespace) -> None:
             path = out / f"{rock.name}_{mode}_{angle:g}.png"
             Image.fromarray(section.image(**view, camera=camera)).save(path, pnginfo=info)
             print(path)
+    for name in a.maps:
+        values = getattr(section, f"{name}_map")()
+        path = out / f"{rock.name}_{name}.{_kind(name)}"
+        if name in NUMBERED:
+            values = np.unique(values, return_inverse=True)[1].reshape(values.shape) + 1
+        elif name == "mineral":
+            print("mineral:", ", ".join(f"{k} {m}" for k, m in enumerate(section.minerals)))
+        _save_map(path, name, values)
+        print(path)
+    if a.stats:
+        table = section.grains()
+        table["grain"] = np.unique(table["grain"], return_inverse=True)[1] + 1
+        path = out / f"{rock.name}_grains.csv"
+        _save_table(path, table)
+        print(path)
+        print(f"{'':20}{'share':>8}{'grains':>8}   diameter in um (10, 50, 90 %)")
+        for mineral, s in section.stats().items():
+            sizes = "  ".join(f"{d:.0f}" for d in s["diameter_um"] or [])
+            print(f"{mineral:20}{s['share']:8.1%}{s['grains']:8}   {sizes}")
 
 
 def _run(a: argparse.Namespace) -> None:
@@ -141,6 +161,8 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--exposure", type=float)
     c.add_argument("--defocus-um", type=float, default=5.5)
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
+    c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
+    c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")
     c.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                    help="changes the recipe, as in settings.light.lamp=halogen; can be repeated")
 

@@ -669,6 +669,8 @@ mod tests {
             let layer = |thickness_um: f32| Layer {
                 grain: 0,
                 material: 0,
+                twin: 0,
+                bend: 0.0,
                 thickness_um,
                 angle: s.slow_angle as f32,
                 n_slow: s.n_slow as f32,
