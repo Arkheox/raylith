@@ -480,7 +480,8 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     let width = f64::max(real_width, step_um);
     let gain = contrast * (real_width / width).sqrt();
     let mut density = 0.0;
-    let pyroxene = matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
+    let olivine = material.phase.mineral == "olivine";
+    let broken = olivine || matches!(material.phase.mineral.as_str(), "augite" | "orthopyroxene");
 
     for (c, cleavage) in crystal.cleavages.iter().enumerate() {
         let normal = apply(&grain.rotation, cleavage.normal);
@@ -491,10 +492,13 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
         let wide = cleavage.width_um > real_width;
         // Each family of cracks is strong in some parts of the grain and absent in others.
         let part = noise(q.map(|v| v / (0.38 * grain.size_um)), seed ^ 6);
-        let calm = if pyroxene { 0.7 * (1.0 - smoothstep(-0.4, 0.2, part)) } else { 0.0 };
+        let calm = if broken { 0.7 * (1.0 - smoothstep(-0.4, 0.2, part)) } else { 0.0 };
+        // Breaks that lie flat in the section stay closed, or they would draw loops.
+        let calm = calm + if wide { smoothstep(0.75, 0.95, normal[2].abs()) } else { 0.0 };
         let s = if wide {
             s + 0.03 * grain.size_um * noise(q.map(|v| v / (0.45 * grain.size_um)), seed ^ 8)
                 + 5.0 * noise(q.map(|v| v / 45.0), seed ^ 10)
+                + if olivine { 26.0 * noise(q.map(|v| v / 130.0), seed ^ 12) } else { 0.0 }
         } else {
             s
         };
@@ -552,7 +556,7 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             density += strength * gain * overlap * uneven.max(0.0);
         }
     }
-    if material.phase.mineral == "olivine" {
+    if olivine {
         // A few long breaks cross the whole crystal, over the fine net.
         let scale = (0.42 * grain.size_um).max(60.0);
         let (distance, normal, name) = material.network(grain, q, scale, 0.10, grain.seed ^ 0xF5);

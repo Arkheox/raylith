@@ -10,6 +10,6 @@ fold: { wavelength_um: 9000, amplitude_um: 260 }
 phases:
   - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 180, size_spread: 0.5 }
   - { mineral: augite, fraction: 0.17, habit: anhedral, size_um: 5200, size_spread: 0.4, stretch: [0.55, 0.55, 1.3], alignment: 0.9, alteration: 1.0, clustering: 0.9, domain_um: 6000, replaced: { by: hornblende, edge_um: 130, share: 0.6 } }
-  - { mineral: olivine, fraction: 0.01, habit: anhedral, size_um: 700, size_spread: 0.4, composition: 0.8, replaced: { by: chlorite, edge_um: 60, cracks_um: 8 } }
+  - { mineral: olivine, fraction: 0.01, habit: anhedral, size_um: 700, size_spread: 0.4, composition: 0.8, replaced: { by: lizardite, edge_um: 60, cracks_um: 8 } }
   - { mineral: plagioclase, fraction: 0.62, habit: crystal, size_um: 2100, size_spread: 0.45, stretch: [1.2, 0.7, 1.0], alignment: 0.6, roughness_um: 80, composition: 0.68, composition_spread: 0.04, twin_width_um: 60, twin_taper: 0.2, undulose_deg: 3, fractures: 0.7, alteration: 0.25, sericite: 0.03 }
   - { mineral: plagioclase, fraction: 0.196, composition: 0.68, composition_spread: 0.04, twin_width_um: 20, twin_taper: 0.3, undulose_deg: 3, fractures: 0.7, alteration: 0.35, sericite: 0.05 }

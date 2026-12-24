@@ -89,6 +89,7 @@ fn beta(mineral: &str) -> f64 {
         "microcline" => 115.97,
         "plagioclase" => 116.3,
         "chlorite" => 96.35,
+        "antigorite" => 91.14,
         _ => 90.0,
     }
 }
@@ -111,7 +112,7 @@ pub fn optical_axes(mineral: &str, composition: f64) -> Mat3 {
         "staurolite" => from_columns(Y, X, [0.0, 0.0, -1.0]),
         "augite" => with_y_b(from_c(42.5)),
         "hornblende" => with_y_b(from_c(-18.2)),
-        "biotite" => from_columns(c_star, Y, cross(c_star, Y)),
+        "biotite" | "antigorite" => from_columns(c_star, Y, cross(c_star, Y)),
         "muscovite" => from_columns(c_star, cross(Y, c_star), Y),
         "chlorite" => with_y_b(c_star),
         // ESTIMATE: the sheet gives only Y = b; X is close to c.
@@ -207,7 +208,7 @@ pub fn crystal(mineral: &str) -> Crystal {
             cleave(Y, 120.0, 0.3);
             twinning = if mineral == "microcline" { Twinning::Tartan } else { Twinning::Carlsbad };
         }
-        "biotite" | "muscovite" | "chlorite" => {
+        "biotite" | "muscovite" | "chlorite" | "lizardite" | "antigorite" => {
             both(&mut faces, c_star, if mineral == "biotite" { 0.24 } else { 0.13 });
             let side = normalize(cross(Y, c_star));
             for k in 0..3 {
@@ -325,6 +326,16 @@ pub fn crystal(mineral: &str) -> Crystal {
             [(p, 17.0, 0.74, 2.3), (q, 21.0, 0.66, 2.2), (across, 23.0, 0.8, 2.8)]
         };
         for (normal, spacing_um, quality, width_um) in families {
+            cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
+        }
+    }
+    if mineral == "olivine" {
+        // No good cleavage, but long curved breaks that run in a few directions.
+        for (normal, spacing_um, quality, width_um) in [
+            (Y, 75.0, 0.6, 2.2),
+            ([0.8, 0.3, 0.5], 95.0, 0.62, 2.6),
+            ([-0.5, 0.35, 0.8], 120.0, 0.66, 3.2),
+        ] {
             cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
         }
     }

@@ -17,7 +17,7 @@ Every number carries its origin:
 
 **Beta and 2V.** With three-decimal indices, an error of 0.001 on beta moves 2V by many degrees. The catalogue
 therefore keeps the measured 2V and derives beta from alpha, gamma and 2V. When that moves beta outside the published
-value, the entry says by how much (`beta_tolerance`): olivine end-members, enstatite, andalusite.
+value, the entry says by how much (`beta_tolerance`): olivine end-members, enstatite, andalusite, antigorite.
 The olivine values were read through search extracts of the sheets, all others from the sheets themselves.
 
 **Corrected against the specification**

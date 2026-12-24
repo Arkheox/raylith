@@ -409,6 +409,39 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.9, 0.95, 0.8], Y: [0.72, 0.86, 0.68], Z: [0.72, 0.86, 0.68], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
+  lizardite:
+    category: metamorphic
+    crystal_system: hexagonal
+    optical_class: uniaxial
+    optical_sign: "-"
+    indices: { omega: 1.553, epsilon: 1.546 }
+    indices_source: { omega: hom_midpoint, epsilon: hom_midpoint }
+    reported: { omega: [1.546, 1.560], epsilon: [1.538, 1.554] }
+    variety: "serpentine, the common one"
+    cleavage:
+      - { plane: [0, 0, 0, 1], quality: perfect }
+    # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
+    # words of the sheet ("colorless to pale green in thin section"), not measured.
+    thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
+    todo: [spectral_absorption, spectral_dispersion]
+  antigorite:
+    category: metamorphic
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.5625, beta: 1.5671, gamma: 1.568 }
+    two_v_z: 131
+    indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.558, 1.567], beta: [1.565, 1.565], gamma: [1.562, 1.574], two_v_z: [119, 143] }
+    beta_tolerance: 0.0022
+    orientation: { X: c }
+    orientation_source: hom
+    variety: "serpentine of higher temperature"
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+    # Same origin as lizardite.
+    thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
+    todo: [spectral_absorption, spectral_dispersion]
   apatite:
     category: accessory
     crystal_system: hexagonal

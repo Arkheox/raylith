@@ -17,9 +17,9 @@ fn close(a: f64, b: f64, tolerance: f64) {
 #[test]
 fn every_transparent_mineral_resolves() {
     let catalog = Catalog::builtin();
-    assert_eq!(catalog.names().count(), 29);
+    assert_eq!(catalog.names().count(), 31);
     let transparent = catalog.names().filter(|n| catalog.transparent(n, None).is_ok()).count();
-    assert_eq!(transparent, 29 - 7); // sphalerite is an ore, but transparent
+    assert_eq!(transparent, 31 - 7); // sphalerite is an ore, but transparent
 }
 
 #[test]

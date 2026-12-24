@@ -75,7 +75,7 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
 ## What is simulated
 
-- **29 minerals** with sourced optical data ([catalogue](catalog/README.md)).
+- **31 minerals** with sourced optical data ([catalogue](catalog/README.md)).
 - **Light**: birefringence, extinction, pleochroism, dispersion, accessory plate, reflected light.
 - **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,
   perthite, myrmekite, halos around zircon.

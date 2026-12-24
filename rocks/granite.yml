@@ -2,14 +2,14 @@
 name: granite
 matrix: { size_um: 520, size_spread: 0.9, suture_um: 18 }
 weathering: 0.8
-cracking: 0.1
+cracking: 0.06
 phases:
   - { mineral: zircon, fraction: 0.0002, habit: crystal, size_um: 60 }
   - { mineral: apatite, fraction: 0.0005, habit: crystal, size_um: 80 }
   - { mineral: magnetite, fraction: 0.006, habit: anhedral, size_um: 110, size_spread: 0.5, clustering: 0.6 }
-  - { mineral: biotite, fraction: 0.05, habit: anhedral, size_um: 260, size_spread: 0.6, roughness_um: 24, clustering: 0.8, alteration: 0.4, replaced: { by: chlorite, edge_um: 14, share: 0.5 } }
-  - { mineral: quartz, fraction: 0.16, habit: anhedral, size_um: 1000, size_spread: 0.4, stretch: [0.8, 0.9, 1.1], undulose_deg: 6, lobes: 0.07, clustering: 0.4 }
-  - { mineral: plagioclase, fraction: 0.29, habit: anhedral, size_um: 850, size_spread: 0.45, stretch: [1.15, 0.75, 1.0], roughness_um: 12, lobes: 0.06, composition: 0.22, composition_spread: 0.03, zoning: 0.12, twin_width_um: 14, alteration: 0.7, sericite: 0.12, myrmekite: 0.1 }
+  - { mineral: biotite, fraction: 0.03, habit: anhedral, size_um: 220, size_spread: 0.6, roughness_um: 24, clustering: 0.8, alteration: 0.4, replaced: { by: chlorite, edge_um: 14, share: 0.5 } }
+  - { mineral: quartz, fraction: 0.16, habit: anhedral, size_um: 1000, size_spread: 0.4, stretch: [0.8, 0.9, 1.1], undulose_deg: 5, lobes: 0.07, clustering: 0.4 }
+  - { mineral: plagioclase, fraction: 0.29, habit: anhedral, size_um: 850, size_spread: 0.45, stretch: [1.15, 0.75, 1.0], roughness_um: 12, lobes: 0.06, composition: 0.22, composition_spread: 0.03, zoning: 0.12, twin_width_um: 14, alteration: 0.7, sericite: 0.06, myrmekite: 0.05 }
   - { mineral: quartz, fraction: 0.18, undulose_deg: 7 }
-  - { mineral: microcline, fraction: 0.1, alteration: 0.6, exsolution: 0.05 }
-  - { mineral: orthoclase, fraction: 0.2133, alteration: 0.7, exsolution: 0.05 }
+  - { mineral: microcline, fraction: 0.05, alteration: 0.9, exsolution: 0.02 }
+  - { mineral: orthoclase, fraction: 0.2833, alteration: 1.0, exsolution: 0.02 }

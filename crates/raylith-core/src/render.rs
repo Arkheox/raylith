@@ -326,6 +326,8 @@ impl ThinSection {
         filling.push(false);
         // Boundary lines are about 2 um wide.
         let reach = (2.0 / self.step_um).round().max(1.0) as usize;
+        // A closed contact thinner than a sample darkens it in proportion.
+        let thin = (2.5 / (reach as f64 * self.step_um)).min(1.0) as f32;
         // Against resin they are wider: the edge is chipped and beveled.
         let wide = ((5.0 + 5.0 * self.contacts[0]) / self.step_um).round().max(1.0) as usize;
         (0..self.top.len())
@@ -347,7 +349,9 @@ impl ThinSection {
                         // The edge of a grain set in resin chips and holds polishing powder.
                         let chipped = if filling[a] != filling[b] { 0.24 } else { 0.0 };
                         let gap = (index[a] - index[b]).abs().max(chipped);
-                        step = Some(step.unwrap_or(0.0f32).max(gap));
+                        let dark = 0.12 + (2.6 * gap).min(0.6);
+                        let dark = if chipped > 0.0 { dark } else { dark * thin };
+                        step = Some(step.unwrap_or(0.0f32).max(dark));
                     }
                 }
                 let edge = |n: usize| {
@@ -355,9 +359,9 @@ impl ThinSection {
                     other.is_some_and(|f| f != filling[usize::from(self.top_material[at])])
                 };
                 if edge(at + wide) || edge(at + wide * self.columns) {
-                    step = Some(step.unwrap_or(0.0).max(0.12));
+                    step = Some(step.unwrap_or(0.0).max(0.43));
                 }
-                let kept = relief[at] * step.map_or(1.0, |gap| 0.88 - (2.6 * gap).min(0.6));
+                let kept = relief[at] * step.map_or(1.0, |dark| 1.0 - dark);
                 // Contacts of a cracked or weathered rock are open and dirty, here and there.
                 let mut contact = [1.0f32; 3];
                 if opened + stained > 0.0 {
