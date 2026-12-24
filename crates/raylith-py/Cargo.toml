@@ -1,0 +1,18 @@
+[package]
+name = "raylith-py"
+description = "Python bindings of Raylith"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "raylith"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+raylith-core = { path = "../raylith-core" }
+rayon = "1.12"

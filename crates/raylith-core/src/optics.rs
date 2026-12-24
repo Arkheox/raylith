@@ -1,0 +1,113 @@
+//! Refractive indices of a crystal and their section by the wave plane.
+
+/// Principal indices over wavelength.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Dispersion {
+    /// Same index at every wavelength (only the 589 nm value is known).
+    Constant(f64),
+    /// `n^2 = 1 + A + B L^2/(L^2 - C) + D L^2/(L^2 - E)`, with L in micrometres.
+    Ghosh([f64; 5]),
+}
+
+impl Dispersion {
+    pub fn index(&self, wavelength_nm: f64) -> f64 {
+        match *self {
+            Self::Constant(n) => n,
+            Self::Ghosh([a, b, c, d, e]) => {
+                let l2 = (wavelength_nm * 1e-3).powi(2);
+                (1.0 + a + b * l2 / (l2 - c) + d * l2 / (l2 - e)).sqrt()
+            }
+        }
+    }
+}
+
+/// A transparent mineral: indices and absorption along its principal optical axes X, Y, Z.
+/// Uniaxial minerals have their optic axis along Z.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Transparent {
+    pub indices: [Dispersion; 3],
+    /// Intensity absorption coefficients, per millimetre. Zero when unknown.
+    pub absorption_per_mm: [f64; 3],
+}
+
+impl Transparent {
+    pub fn principal_indices(&self, wavelength_nm: f64) -> [f64; 3] {
+        self.indices.map(|d| d.index(wavelength_nm))
+    }
+
+    /// Whether one section is valid for the whole spectrum.
+    pub fn is_dispersive(&self) -> bool {
+        self.indices.iter().any(|d| !matches!(d, Dispersion::Constant(_)))
+    }
+}
+
+/// Beta index from alpha, gamma and the optic angle 2V measured around Z, in degrees.
+pub fn beta_from_2v(alpha: f64, gamma: f64, two_v_z_deg: f64) -> f64 {
+    let t = (two_v_z_deg.to_radians() / 2.0).tan().powi(2);
+    ((alpha.powi(-2) + t * gamma.powi(-2)) / (1.0 + t)).powf(-0.5)
+}
+
+/// Rotation taking the principal optical axes X, Y, Z to the microscope frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Orientation(pub [[f64; 3]; 3]);
+
+impl Orientation {
+    /// `Rz(phi1) * Rx(phi) * Rz(phi2)`, angles in degrees: the crystal is turned by phi2 about its
+    /// own Z, tilted by phi, then turned by phi1 about the light path.
+    pub fn from_euler_deg(phi1: f64, phi: f64, phi2: f64) -> Self {
+        let (s1, c1) = phi1.to_radians().sin_cos();
+        let (s, c) = phi.to_radians().sin_cos();
+        let (s2, c2) = phi2.to_radians().sin_cos();
+        Self([
+            [c1 * c2 - s1 * c * s2, -c1 * s2 - s1 * c * c2, s1 * s],
+            [s1 * c2 + c1 * c * s2, -s1 * s2 + c1 * c * c2, -c1 * s],
+            [s * s2, s * c2, c],
+        ])
+    }
+
+    /// In-plane part of `R diag(d) R^T`, as (xx, yy, xy).
+    fn in_plane(&self, d: [f64; 3]) -> (f64, f64, f64) {
+        let sum = |i: usize, j: usize| (0..3).map(|k| self.0[i][k] * d[k] * self.0[j][k]).sum();
+        (sum(0, 0), sum(1, 1), sum(0, 1))
+    }
+}
+
+/// The two waves that cross the crystal along z.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Section {
+    pub n_fast: f64,
+    pub n_slow: f64,
+    /// Angle from x to the slow vibration direction, radians.
+    pub slow_angle: f64,
+    pub absorption_fast_per_mm: f64,
+    pub absorption_slow_per_mm: f64,
+}
+
+impl Section {
+    pub fn new(mineral: &Transparent, orientation: &Orientation, wavelength_nm: f64) -> Self {
+        // Waves along z see the in-plane 2x2 block of the impermeability tensor 1/n^2.
+        // The small eigenvalue belongs to the slow wave.
+        let n = mineral.principal_indices(wavelength_nm);
+        let (xx, yy, xy) = orientation.in_plane(n.map(|n| n.powi(-2)));
+        let mean = 0.5 * (xx + yy);
+        let half = (0.25 * (xx - yy).powi(2) + xy * xy).sqrt();
+        // atan2 gives twice the angle of the large eigenvalue; the slow one is at 90 degrees.
+        let slow_angle = 0.5 * (2.0 * xy).atan2(xx - yy) + std::f64::consts::FRAC_PI_2;
+        let (axx, ayy, axy) = orientation.in_plane(mineral.absorption_per_mm);
+        let along = |angle: f64| {
+            let (s, c) = angle.sin_cos();
+            axx * c * c + ayy * s * s + 2.0 * axy * s * c
+        };
+        Self {
+            n_fast: (mean + half).powf(-0.5),
+            n_slow: (mean - half).powf(-0.5),
+            slow_angle,
+            absorption_fast_per_mm: along(slow_angle + std::f64::consts::FRAC_PI_2),
+            absorption_slow_per_mm: along(slow_angle),
+        }
+    }
+
+    pub fn birefringence(&self) -> f64 {
+        self.n_slow - self.n_fast
+    }
+}

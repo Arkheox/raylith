@@ -1,0 +1,246 @@
+//! Mineral catalogue: YAML in, optical models out.
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+use thiserror::Error;
+
+use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
+use crate::optics::{beta_from_2v, Dispersion, Transparent};
+
+const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
+
+#[derive(Debug, Error)]
+pub enum CatalogError {
+    #[error("invalid catalogue: {0}")]
+    Yaml(#[from] yaml_serde::Error),
+    #[error("unknown mineral '{0}'")]
+    UnknownMineral(String),
+    #[error("'{0}' is opaque: it has no transmitted-light model")]
+    Opaque(String),
+    #[error("'{0}' has no reflectance data")]
+    NoReflectance(String),
+    #[error("'{0}' has a fixed composition")]
+    FixedComposition(String),
+    #[error("composition {value} of '{mineral}' is outside [{min}, {max}]")]
+    Composition { mineral: String, value: f64, min: f64, max: f64 },
+    #[error("'{mineral}': {problem}")]
+    Entry { mineral: String, problem: &'static str },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum OpticalClass {
+    Isotropic,
+    Uniaxial,
+    Biaxial,
+    Opaque,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+struct Indices {
+    alpha: Option<f64>,
+    gamma: Option<f64>,
+    omega: Option<f64>,
+    epsilon: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Ghosh {
+    omega: [f64; 5],
+    epsilon: [f64; 5],
+}
+
+#[derive(Debug, Deserialize)]
+struct Node {
+    x: f64,
+    indices: Indices,
+    two_v_z: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct SolidSolution {
+    default: f64,
+    #[serde(default = "full_range")]
+    range: [f64; 2],
+    nodes: Vec<Node>,
+}
+
+fn full_range() -> [f64; 2] {
+    [0.0, 1.0]
+}
+
+#[derive(Debug, Deserialize)]
+struct Absorption {
+    #[serde(rename = "X")]
+    x: f64,
+    #[serde(rename = "Y")]
+    y: f64,
+    #[serde(rename = "Z")]
+    z: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct Reflectance {
+    wavelength_nm: Vec<f64>,
+    #[serde(rename = "R")]
+    r: Option<Vec<f64>>,
+    #[serde(rename = "R1")]
+    r1: Option<Vec<f64>>,
+    #[serde(rename = "R2")]
+    r2: Option<Vec<f64>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Entry {
+    optical_class: OpticalClass,
+    n: Option<f64>,
+    #[serde(default)]
+    indices: Indices,
+    two_v_z: Option<f64>,
+    dispersion: Option<Ghosh>,
+    solid_solution: Option<SolidSolution>,
+    absorption_per_mm: Option<Absorption>,
+    reflectance: Option<Reflectance>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Catalog {
+    minerals: BTreeMap<String, Entry>,
+}
+
+/// Piecewise-linear interpolation, extended in a straight line past both ends.
+fn interpolate(points: &[(f64, f64)], x: f64) -> f64 {
+    if points.len() == 1 {
+        return points[0].1;
+    }
+    let i = points.partition_point(|p| p.0 <= x).clamp(1, points.len() - 1);
+    let ((x0, y0), (x1, y1)) = (points[i - 1], points[i]);
+    y0 + (x - x0) / (x1 - x0) * (y1 - y0)
+}
+
+impl Catalog {
+    /// The catalogue shipped with Raylith.
+    pub fn builtin() -> Self {
+        Self::from_yaml(DEFAULT).expect("the shipped catalogue is valid")
+    }
+
+    pub fn from_yaml(text: &str) -> Result<Self, CatalogError> {
+        let catalog: Self = yaml_serde::from_str(text)?;
+        for (name, entry) in &catalog.minerals {
+            entry.check(name)?;
+        }
+        Ok(catalog)
+    }
+
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.minerals.keys().map(String::as_str)
+    }
+
+    fn entry(&self, name: &str) -> Result<&Entry, CatalogError> {
+        self.minerals.get(name).ok_or_else(|| CatalogError::UnknownMineral(name.into()))
+    }
+
+    /// Transmitted-light model of a mineral. `composition` is the molar fraction named in the
+    /// catalogue (anorthite, forsterite, enstatite); `None` takes the default.
+    pub fn transparent(
+        &self,
+        name: &str,
+        composition: Option<f64>,
+    ) -> Result<Transparent, CatalogError> {
+        let entry = self.entry(name)?;
+        if composition.is_some() && entry.solid_solution.is_none() {
+            return Err(CatalogError::FixedComposition(name.into()));
+        }
+        let missing =
+            || CatalogError::Entry { mineral: name.into(), problem: "missing refractive index" };
+        let c = Dispersion::Constant;
+        let i = entry.indices;
+        let indices = match entry.optical_class {
+            OpticalClass::Opaque => return Err(CatalogError::Opaque(name.into())),
+            OpticalClass::Isotropic => [c(entry.n.ok_or_else(missing)?); 3],
+            OpticalClass::Uniaxial => {
+                let (o, e) = match &entry.dispersion {
+                    Some(d) => (Dispersion::Ghosh(d.omega), Dispersion::Ghosh(d.epsilon)),
+                    None => (c(i.omega.ok_or_else(missing)?), c(i.epsilon.ok_or_else(missing)?)),
+                };
+                [o, o, e]
+            }
+            OpticalClass::Biaxial => {
+                let (alpha, gamma, two_v) = match &entry.solid_solution {
+                    Some(s) => s.at(name, composition)?,
+                    None => (
+                        i.alpha.ok_or_else(missing)?,
+                        i.gamma.ok_or_else(missing)?,
+                        entry.two_v_z.ok_or_else(missing)?,
+                    ),
+                };
+                [c(alpha), c(beta_from_2v(alpha, gamma, two_v)), c(gamma)]
+            }
+        };
+        let absorption_per_mm =
+            entry.absorption_per_mm.as_ref().map_or([0.0; 3], |a| [a.x, a.y, a.z]);
+        Ok(Transparent { indices, absorption_per_mm })
+    }
+
+    /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
+    /// A perfect mirror is white. Reflectance is held constant outside the measured range.
+    pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
+        let data = self
+            .entry(name)?
+            .reflectance
+            .as_ref()
+            .ok_or_else(|| CatalogError::NoReflectance(name.into()))?;
+        let curves: Vec<&Vec<f64>> = [&data.r, &data.r1, &data.r2].into_iter().flatten().collect();
+        let points: Vec<(f64, f64)> = data
+            .wavelength_nm
+            .iter()
+            .enumerate()
+            .map(|(i, &l)| {
+                (l, curves.iter().map(|c| c[i]).sum::<f64>() / curves.len() as f64 / 100.0)
+            })
+            .collect();
+        let (first, last) = (points[0].0, points[points.len() - 1].0);
+        let spectrum = wavelengths().map(|l| interpolate(&points, l.clamp(first, last)));
+        Ok(encode_srgb(Colorimeter::new(Illuminant::D65).linear_rgb(spectrum)))
+    }
+}
+
+impl SolidSolution {
+    /// (alpha, gamma, 2V around Z) at a composition.
+    fn at(&self, name: &str, composition: Option<f64>) -> Result<(f64, f64, f64), CatalogError> {
+        let x = composition.unwrap_or(self.default);
+        let [min, max] = self.range;
+        if !(min..=max).contains(&x) {
+            return Err(CatalogError::Composition { mineral: name.into(), value: x, min, max });
+        }
+        let along = |get: fn(&Node) -> Option<f64>| {
+            let points: Option<Vec<_>> =
+                self.nodes.iter().map(|n| get(n).map(|v| (n.x, v))).collect();
+            points.map(|p| interpolate(&p, x)).ok_or(CatalogError::Entry {
+                mineral: name.into(),
+                problem: "missing refractive index in a node",
+            })
+        };
+        Ok((along(|n| n.indices.alpha)?, along(|n| n.indices.gamma)?, along(|n| Some(n.two_v_z))?))
+    }
+}
+
+impl Entry {
+    fn check(&self, name: &str) -> Result<(), CatalogError> {
+        let fail = |problem| Err(CatalogError::Entry { mineral: name.into(), problem });
+        if let Some(s) = &self.solid_solution {
+            if s.nodes.is_empty() || s.nodes.windows(2).any(|w| w[0].x >= w[1].x) {
+                return fail("solid-solution nodes must be present and in increasing order");
+            }
+        }
+        if let Some(r) = &self.reflectance {
+            let n = r.wavelength_nm.len();
+            let curves: Vec<_> = [&r.r, &r.r1, &r.r2].into_iter().flatten().collect();
+            if n < 2 || curves.is_empty() || curves.iter().any(|c| c.len() != n) {
+                return fail("reflectance needs one value per wavelength");
+            }
+        }
+        Ok(())
+    }
+}

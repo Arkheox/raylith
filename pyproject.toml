@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "raylith"
+description = "Virtual petrographic microscope: physically based thin-section simulation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyyaml", "numpy", "pillow"]
+
+[tool.maturin]
+manifest-path = "crates/raylith-py/Cargo.toml"
+module-name = "raylith"
