@@ -57,7 +57,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 404 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 410 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

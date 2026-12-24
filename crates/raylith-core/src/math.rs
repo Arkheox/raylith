@@ -154,6 +154,54 @@ pub fn noise(p: Vec3, seed: u64) -> f64 {
     0.82 * lerp(plane(0), plane(1), fade[2])
 }
 
+/// Three [`noise`]s of the same point, each with its seed: they share all but the signs of the corners.
+fn three_noises(p: Vec3, seeds: [u64; 3]) -> Vec3 {
+    let floor = p.map(whole);
+    let f = std::array::from_fn::<f64, 3, _>(|k| p[k] - floor[k] as f64);
+    let cell = floor.map(|v| v as u64);
+    let fade = f.map(|t| t * t * t * (t * (t * 6.0 - 15.0) + 10.0));
+    let kx = [cell[0], cell[0].wrapping_add(1)].map(|v| v.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let ky = [cell[1], cell[1].wrapping_add(1)].map(|v| v.wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
+    let kz = [cell[2], cell[2].wrapping_add(1)].map(|v| v.wrapping_mul(0x1656_67B1_9E37_79F9));
+    let seeds = seeds.map(|s| s.wrapping_mul(0xD6E8_FEB8_6659_FD93));
+    let corner = |i: usize, j: usize, k: usize| -> Vec3 {
+        let shared = kx[i] ^ ky[j].rotate_left(23) ^ kz[k].rotate_left(47);
+        let side = [f[0] - i as f64, f[1] - j as f64, f[2] - k as f64].map(f64::to_bits);
+        seeds.map(|seed| {
+            let h = shared ^ seed;
+            let h = (h ^ (h >> 32)).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+            let h = h ^ (h >> 32);
+            f64::from_bits(side[0] ^ (h << 63))
+                + f64::from_bits(side[1] ^ (h >> 1 << 63))
+                + f64::from_bits(side[2] ^ (h >> 2 << 63))
+        })
+    };
+    let lerp =
+        |a: Vec3, b: Vec3, t: f64| -> Vec3 { std::array::from_fn(|c| a[c] + t * (b[c] - a[c])) };
+    let plane = |k| {
+        lerp(
+            lerp(corner(0, 0, k), corner(1, 0, k), fade[0]),
+            lerp(corner(0, 1, k), corner(1, 1, k), fade[0]),
+            fade[1],
+        )
+    };
+    lerp(plane(0), plane(1), fade[2]).map(|v| 0.82 * v)
+}
+
+/// Three [`fractal`]s of the same point, each with its seed.
+pub fn three_fractals(p: Vec3, octaves: u32, seeds: [u64; 3]) -> Vec3 {
+    let (mut sum, mut amplitude, mut scale) = ([0.0; 3], 1.0, 1.0);
+    for o in 0..octaves {
+        let more = three_noises(p.map(|v| v * scale), seeds.map(|s| s.wrapping_add(u64::from(o))));
+        for (s, m) in sum.iter_mut().zip(more) {
+            *s += amplitude * m;
+        }
+        amplitude *= 0.5;
+        scale *= 2.0;
+    }
+    sum
+}
+
 /// Sum of `octaves` noises, each twice as fine and half as strong.
 pub fn fractal(p: Vec3, octaves: u32, seed: u64) -> f64 {
     let (mut sum, mut amplitude, mut scale) = (0.0, 1.0, 1.0);

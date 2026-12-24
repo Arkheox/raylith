@@ -83,7 +83,7 @@ def test_surfaces_agree_with_the_volumes(name):
     truth = section.true_grains(True)
     order = np.argsort(np.where(np.isnan(truth["diameter_um"]), -1, truth["seen_diameter_um"]))[::-1]
     for k in order[:3]:
-        solid = section.solid(int(truth["grain"][k]), points=90)
+        solid = section.solid(int(truth["grain"][k]), points=140)
         assert solid["grain"].tolist() == [truth["grain"][k]]
         assert volumes(solid)[0] == pytest.approx(truth["volume_um3"][k], rel=0.06)
 

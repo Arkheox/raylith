@@ -153,8 +153,9 @@ def test_fragments_hold_the_grains_of_their_parent_rock():
     grains, particles = section.grain_map(), section.particle_map()
     assert len(np.unique(grains[~resin])) > len(np.unique(particles[~resin]))
     # One grain belongs to one fragment only.
-    pairs = np.unique(np.stack([grains.ravel(), particles.ravel()], 1), axis=0)
-    assert len(pairs) == len(np.unique(grains))
+    solid = grains > 0
+    pairs = np.unique(np.stack([grains[solid], particles[solid]], 1), axis=0)
+    assert len(pairs) == len(np.unique(grains[solid]))
 
 
 def test_loose_grains_do_not_touch():
@@ -400,7 +401,7 @@ def test_wrong_settings_are_refused(extra, message):
 
 def test_a_rock_survives_a_round_trip(tmp_path):
     rock = raylith.Rock("granite").replace(damage={"cracks": 0.3}, settings={"halo": {"radius_um": 25}})
-    assert rock.to_dict()["damage"]["cracks"] == 0.3 and rock.to_dict()["damage"]["weathering"] == 0.8
+    assert rock.to_dict()["damage"]["cracks"] == 0.3 and rock.to_dict()["damage"]["weathering"] == 0.5
     assert rock.settings["halo"]["radius_um"] == 25 and rock != raylith.Rock("granite")
     assert raylith.Rock.from_dict(rock.to_dict()) == raylith.Rock.from_yaml(rock.to_yaml()) == rock
     (tmp_path / "a.yml").write_text(rock.to_yaml())
@@ -459,3 +460,28 @@ def test_editors_see_the_same_names_as_python():
             a = node.args
             names = [x.arg for x in a.args + a.kwonlyargs + [y for y in (a.kwarg,) if y]]
             assert list(inspect.signature(real[name]).parameters)[-len(names):] == names or not names, name
+
+
+def test_a_fragment_keeps_its_own_settings_and_minerals():
+    parent = {"name": "parent", "mosaic": {"size_um": 400}, "phases": [
+        {"mineral": "biotite", "fraction": 0.5}, {"mineral": "quartz", "fraction": 0.5}]}
+    clear = {"X": [1, 1, 1], "Y": [1, 1, 1], "Z": [1, 1, 1], "quality": "estimate"}
+    own = {**parent, "minerals": {"biotite": {"thin_section_color": clear}},
+           "settings": {"line": {"contrast": [0, 0]}}}
+
+    def cut(rock):
+        phases = [{"rock": rock, "fraction": 0.6, "habit": "angular", "size_um": 600},
+                  {"mineral": "biotite", "fraction": 0.4}]
+        whole = {"name": "sand", "mosaic": {"size_um": 200}, "phases": phases}
+        return raylith.Rock.from_dict(whole).cut(120, 120, pixel_um=10, seed=4, supersample=1)
+
+    plain, changed = cut(parent), cut(own)
+    assert np.array_equal(plain.grain_map(), changed.grain_map())
+    a, b = (s.image("ppl", camera=None, defocus_um=0).astype(int).sum(-1) for s in (plain, changed))
+    # The biotite of the fragments has no colour left, that of the main rock keeps its own.
+    away = plain.distance_map() > 30
+    grains = away & (plain.particle_map() != plain.grain_map())
+    biotite = plain.mineral_map() == plain.minerals.index("biotite")
+    assert (b[grains] >= a[grains] - 2).all() and np.mean(b[grains] - a[grains]) > 50
+    # Save where a fragment lies deeper under it.
+    assert np.mean((a == b)[biotite & away & ~grains]) > 0.95

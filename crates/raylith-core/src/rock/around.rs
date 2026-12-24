@@ -395,9 +395,12 @@ impl<'a> Around<'a> {
     /// Distance to the edge if the crystal reaches the point. In the slide, the outline is the same at
     /// every depth; beyond, it goes on from there.
     fn margin(&self, grain: &Grain, radius: f64, p: Vec3) -> Option<f64> {
+        self.block.inside_at(grain, radius, p, self.level(p), &Cell::new(None))
+    }
+
+    fn level(&self, p: Vec3) -> f64 {
         let t = self.block.thickness_um;
-        let level = 0.5 * t + (p[2] - t).max(0.0) + p[2].min(0.0);
-        self.block.inside_at(grain, radius, p, level, &Cell::new(None))
+        0.5 * t + (p[2] - t).max(0.0) + p[2].min(0.0)
     }
 
     fn holds(&self, id: u32, p: Vec3) -> Option<f64> {
@@ -435,10 +438,7 @@ impl<'a> Around<'a> {
         let block = self.block;
         let mut q = p;
         if block.suture > 0.0 {
-            let s = p.map(|v| v / block.suture_scale);
-            q = std::array::from_fn(|k| {
-                p[k] + block.suture * fractal(s, 4, block.seed ^ (0xC0 + k as u64))
-            });
+            q = block.bent(p);
         }
         q[1] *= block.flattening;
         let h = block.cube;
@@ -465,13 +465,80 @@ impl<'a> Around<'a> {
         best.1
     }
 
+    /// The resin that holds this point, where the grain of this place came apart from its neighbours.
+    fn resin(&self, place: Place, p: Vec3) -> Option<u32> {
+        let block = self.block;
+        block.gap?;
+        let close = |id: u32, limit: f64| {
+            let shape = &self.shapes[id as usize];
+            let grain = self.grain(shape.grain);
+            let level = self.level(p);
+            block.is_close(grain, shape.radius, p, level, &Cell::new(None), limit)
+        };
+        let (resin, open) = match place {
+            Place::Shape(id) => {
+                let grain = self.grain(self.shapes[id as usize].grain);
+                let material = &block.materials[grain.material];
+                let (resin, width) = block.opening(grain.size_um, material, p)?;
+                (resin, self.holds(id, p).is_some_and(|margin| margin < width))
+            }
+            Place::Cell(at) => {
+                let known = self.cubes.seeds[at as usize].2;
+                let known = block.cells.get(known as usize).map(|c| c.grain as usize);
+                let material = match known {
+                    Some(grain) => &block.materials[block.grains[grain].material],
+                    // A cell that misses the slide: any mineral of the matrix will do.
+                    None => block
+                        .materials
+                        .iter()
+                        .find(|m| m.phase.habit == Habit::Mosaic && !m.is_void())?,
+                };
+                let (resin, width) = block.opening(block.cube, material, p)?;
+                let open = self.is_near_cell(at as usize, p, width)
+                    || self.grid.at(p).iter().any(|&id| close(id, width));
+                (resin, open)
+            }
+        };
+        open.then_some(resin)
+    }
+
+    /// Same as [`Block::is_near_cell`]. `at` is the rank of a cube.
+    fn is_near_cell(&self, at: usize, p: Vec3, limit: f64) -> bool {
+        let block = self.block;
+        let mut q = if block.suture > 0.0 { block.bent(p) } else { p };
+        q[1] *= block.flattening;
+        let power = |(seed, weight, _): &(Vec3, f64, u32)| {
+            let d = sub(q, *seed);
+            dot(d, d) - weight
+        };
+        let own = &self.cubes.seeds[at];
+        let mine = power(own);
+        let middle = q.map(|v| (v / block.cube).floor() as i64);
+        self.cubes.around.iter().any(|step| {
+            let c = std::array::from_fn(|k| middle[k] + step[k]);
+            self.cubes.index(c).filter(|&c| c != at).is_some_and(|c| {
+                let other = &self.cubes.seeds[c];
+                let gap = sub(other.0, own.0);
+                (power(other) - mine) / (2.0 * dot(gap, gap).sqrt()) < limit
+            })
+        })
+    }
+
     /// Grain that holds a point of the rock, in the frame of the block.
     pub fn owner(&self, p: Vec3) -> Option<Owner> {
-        if let Some(id) = self.crystal(p) {
+        let place = match self.crystal(p) {
+            Some(id) => Place::Shape(id),
+            None => Place::Cell(self.cell(p)? as u32),
+        };
+        if let Some(grain) = self.resin(place, p) {
+            return Some(Owner { grain, material: self.grain(grain).material });
+        }
+        if let Place::Shape(id) = place {
             let grain = self.shapes[id as usize].grain;
             return Some(Owner { grain, material: self.grain(grain).material });
         }
-        let at = self.cell(p)?;
+        let Place::Cell(at) = place else { unreachable!("a shape has a grain") };
+        let at = at as usize;
         let known = self.cubes.seeds[at].2;
         if known != u32::MAX {
             let grain = self.block.cells[known as usize].grain;
@@ -555,11 +622,25 @@ impl<'a> Around<'a> {
         }
     }
 
+    /// Whether resin took this point from a grain of the block.
+    fn gives_way(&self, place: Place, p: Vec3) -> bool {
+        let place = match place {
+            // Its rank among the cubes rather than among the cells.
+            Place::Cell(id) => {
+                let seed = self.block.cells[id as usize].seed;
+                let at = self.cubes.index(seed.map(|v| (v / self.block.cube).floor() as i64));
+                Place::Cell(at.expect("the cubes hold every cell") as u32)
+            }
+            shape => shape,
+        };
+        self.resin(place, p).is_some()
+    }
+
     /// Tells whether a grain of the block reaches a point.
     pub fn reach_of(&self, grain: u32) -> Option<impl Fn(Vec3) -> bool + Sync + '_> {
         let (place, center, half, _) = self.frame(grain)?;
         let rivals = self.rivals(place, center, ball(place, half));
-        Some(move |p: Vec3| self.reaches(place, &rivals, p))
+        Some(move |p: Vec3| self.reaches(place, &rivals, p) && !self.gives_way(place, p))
     }
 
     /// Box around a cell of the matrix, wavy edges included.
@@ -637,7 +718,10 @@ impl<'a> Around<'a> {
                     let s = spread(n);
                     std::array::from_fn(|k| low[k] + s[k] * (high[k] - low[k]))
                 })
-                .filter(|&q| self.reaches(place, rivals, place_of(q)))
+                .filter(|&q| {
+                    let p = place_of(q);
+                    self.reaches(place, rivals, p) && !self.gives_way(place, p)
+                })
                 .collect()
         };
         // Quick looks close the box around the grain, thin sheets included. The first ones forget its

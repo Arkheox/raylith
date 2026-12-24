@@ -1,29 +1,39 @@
 # Orthopyroxene granite of the deep crust. Textures tuned by eye on a photographed section.
 version: 1
 name: charnockite
-mosaic: { size_um: 560, size_spread: 0.9, suture_um: 80 }
+mosaic: { size_um: 800, size_spread: 0.9, suture_um: 80 }
 damage: { weathering: 0.9 }
+settings:
+  fracture: { spacing_um: [28, 60], bend: 0.3, strength: [1.0, 1.4] }
+  cleavage: { bend: 0.06, wide_strength: 0.9, wide_chance: 0.45 }
+  stain: { bend: 0.09, bend_rate: 1.8, strength: 0.5 }
+minerals:
+  orthopyroxene: { thin_section_color: { X: [0.88, 0.80, 0.75], Y: [0.84, 0.80, 0.75], Z: [0.80, 0.82, 0.77], quality: estimate } }
+  biotite: { thin_section_color: { X: [0.90, 0.80, 0.55], Y: [0.40, 0.26, 0.12], Z: [0.36, 0.22, 0.10], quality: estimate } }
+  hornblende: { thin_section_color: { X: [0.86, 0.84, 0.66], Y: [0.62, 0.60, 0.36], Z: [0.50, 0.52, 0.34], quality: estimate } }
 phases:
-  - { mineral: zircon, fraction: 0.0005, habit: crystal, size_um: 60 }
-  - { mineral: apatite, fraction: 0.002, habit: crystal, size_um: 90 }
-  - { mineral: quartz, fraction: 0.03, habit: rounded, size_um: 230,
+  - { mineral: zircon, fraction: 0.0004, habit: crystal, size_um: 60 }
+  - { mineral: apatite, fraction: 0.001, habit: crystal, size_um: 75 }
+  - { mineral: quartz, fraction: 0.03, habit: rounded, size_um: 220,
       shape: { size_spread: 0.5, stretch: [1.0, 0.7, 0.9], roughness_um: 12 }, placement: { clustering: 0.6 } }
-  - { mineral: magnetite, fraction: 0.022, habit: anhedral, size_um: 260, shape: { size_spread: 0.5 },
-      alteration: { replaced: { by: biotite, edge_um: 16, share: 0.35 } }, placement: { clustering: 0.7 } }
-  - { mineral: orthopyroxene, fraction: 0.14, habit: anhedral, size_um: 1000,
-      shape: { size_spread: 0.5, stretch: [0.75, 0.85, 1.2], roughness_um: 26, lobes: 0.24 }, composition: 0.7,
-      alteration: { clouding: 0.9, replaced: { by: hornblende, edge_um: 26, share: 0.22 } },
-      inside: { fractures: 0.95 }, placement: { clustering: 0.92, domain_um: 1600 } }
-  - { mineral: biotite, fraction: 0.01, habit: anhedral, size_um: 230,
-      shape: { size_spread: 0.4, roughness_um: 8, lobes: 0.14 }, placement: { clustering: 0.95 } }
-  - { mineral: hornblende, fraction: 0.01, habit: anhedral, size_um: 170, shape: { size_spread: 0.4 },
-      placement: { clustering: 0.95 } }
-  - { mineral: quartz, fraction: 0.10, habit: anhedral, size_um: 240, shape: { size_spread: 0.5 },
-      inside: { undulose_deg: 5 }, placement: { clustering: 0.75 } }
-  - { mineral: plagioclase, fraction: 0.26, habit: anhedral, size_um: 1050,
-      shape: { size_spread: 0.4, roughness_um: 20 }, composition: { mean: 0.35, spread: 0.02 },
-      twins: { width_um: 9, taper: 0.8 }, alteration: { clouding: 0.4, sericite: 0.02 },
-      inside: { undulose_deg: 4, myrmekite: 0.4 } }
-  - { mineral: quartz, fraction: 0.1855, inside: { undulose_deg: 9 } }
-  - { mineral: orthoclase, fraction: 0.24, alteration: { clouding: 0.55 },
-      inside: { exsolution: 0.03, undulose_deg: 3 } }
+  - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 190, shape: { size_spread: 0.5, lobes: 0.12, roughness_um: 5 },
+      alteration: { replaced: { by: biotite, edge_um: 14, share: 0.25 } }, placement: { clustering: 0.7 } }
+  - { mineral: orthopyroxene, fraction: 0.12, habit: anhedral, size_um: 850,
+      shape: { size_spread: 0.6, stretch: [0.75, 0.85, 1.2], roughness_um: 26, lobes: 0.22 }, composition: 0.7,
+      alteration: { clouding: 0.75, replaced: { by: hornblende, edge_um: 26, share: 0.22 } },
+      inside: { fractures: 0.95 }, placement: { clustering: 0.92, domain_um: 700 } }
+  - { mineral: biotite, fraction: 0.004, habit: anhedral, size_um: 200,
+      shape: { size_spread: 0.4, roughness_um: 8, lobes: 0.14 }, placement: { clustering: 0.98 } }
+  - { mineral: hornblende, fraction: 0.004, habit: anhedral, size_um: 150, shape: { size_spread: 0.4 },
+      placement: { clustering: 0.98 } }
+  - { mineral: quartz, fraction: 0.10, habit: anhedral, size_um: 210, shape: { size_spread: 0.5, roughness_um: 16, lobes: 0.12 },
+      inside: { undulose_deg: 3 }, placement: { clustering: 0.93 } }
+  - { mineral: plagioclase, fraction: 0.06, habit: anhedral, size_um: 180, shape: { size_spread: 0.5, roughness_um: 14, lobes: 0.12 },
+      composition: { mean: 0.35, spread: 0.02 }, inside: { undulose_deg: 2 }, placement: { clustering: 0.93 } }
+  - { mineral: plagioclase, fraction: 0.24, habit: anhedral, size_um: 1500,
+      shape: { size_spread: 0.4, roughness_um: 24 }, composition: { mean: 0.35, spread: 0.02 },
+      twins: { width_um: 9, taper: 0.9 }, alteration: { clouding: 0.4, sericite: 0.02 },
+      inside: { undulose_deg: 9, myrmekite: 0.4 } }
+  - { mineral: quartz, fraction: 0.19, inside: { undulose_deg: 9 } }
+  - { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.55 },
+      inside: { exsolution: 0.008, undulose_deg: 5 } }

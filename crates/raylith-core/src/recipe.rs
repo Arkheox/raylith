@@ -346,6 +346,30 @@ pub struct Phase {
     pub lattice: Vec<Preferred>,
 }
 
+impl Phase {
+    /// Something that fills a space and is never placed.
+    pub(crate) fn void(mineral: &str) -> Self {
+        Self {
+            mineral: mineral.to_owned(),
+            rock: None,
+            fraction: 0.0,
+            habit: Habit::Crystal,
+            size_um: 1.0,
+            shape: Shape::default(),
+            composition: Composition::default(),
+            twins: Twins::default(),
+            alteration: Alteration::default(),
+            inside: Inside::default(),
+            placement: Placement::default(),
+            lattice: Vec::new(),
+        }
+    }
+}
+
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
 fn is_fragment(mineral: &str) -> bool {
     mineral == FRAGMENT
 }
@@ -526,6 +550,9 @@ pub struct Damage {
     pub breaks: f64,
     /// Contacts turned into seams of short dark cracks and powder, wide here and closed there.
     pub crushed_contacts: f64,
+    /// Contacts that came apart and hold resin: largest width, micrometres. They stay closed in places.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub open_contacts_um: f64,
     pub shear: Option<Shear>,
 }
 
@@ -752,12 +779,6 @@ impl Rock {
         if self.version != VERSION {
             return fail(format!("{} must be {VERSION}, got {}", at("version"), self.version));
         }
-        // A section has one microscope, one mount and one catalogue.
-        if !place.is_empty() && !(self.settings.is_default() && self.minerals.is_empty()) {
-            return fail(format!(
-                "{place}settings and {place}minerals: write them in the main rock, not in a fragment"
-            ));
-        }
         for (i, p) in self.phases.iter().enumerate() {
             p.check(catalog, &at(&format!("phases[{i}]")))?;
         }
@@ -784,6 +805,7 @@ impl Rock {
         within(&at("damage.cracks"), d.cracks, 0.0, 1.0)?;
         within(&at("damage.breaks"), d.breaks, 0.0, 1.0)?;
         within(&at("damage.crushed_contacts"), d.crushed_contacts, 0.0, 1.0)?;
+        zero_or_more(&at("damage.open_contacts_um"), d.open_contacts_um)?;
         if let Some(s) = d.shear {
             finite(&at("damage.shear.angle_deg"), s.angle_deg)?;
             positive(&at("damage.shear.spacing_um"), s.spacing_um)?;

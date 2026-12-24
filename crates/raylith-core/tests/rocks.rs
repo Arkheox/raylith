@@ -33,7 +33,8 @@ fn every_recipe_reaches_its_proportions() {
             .fold(rock.mosaic.size_um, f64::max);
         let side = coarsest * 14.0;
         let block = Block::new(&rock, &Catalog::builtin(), side, side, 30.0, 1).unwrap();
-        let mut share = vec![0.0; rock.phases.len()];
+        // Open contacts hold resin, which comes after the phases of the recipe.
+        let mut share = vec![0.0; block.materials.len()];
         let n = 160;
         for j in 0..n {
             for i in 0..n {
@@ -42,7 +43,10 @@ fn every_recipe_reaches_its_proportions() {
                 share[block.grains[hit.grain as usize].material] += 1.0 / (n * n) as f64;
             }
         }
+        // They take a little of every mineral: the recipe gives the shares of what is left.
+        let resin: f64 = share.split_off(rock.phases.len()).iter().sum();
         for (phase, share) in rock.phases.iter().zip(share) {
+            let share = share / (1.0 - resin);
             let gap = (share - phase.fraction).abs();
             assert!(gap < 0.04, "{name}: {} {share:.3} for {}", phase.mineral, phase.fraction);
         }

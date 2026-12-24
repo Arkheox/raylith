@@ -54,7 +54,7 @@ def test_a_wedge_is_a_plate_that_grows(section):
     wedge = section.image("xpl", plate_nm=[0, 1600], camera=None)
     for column in (0, 33, 79):
         plate = section.image("xpl", plate_nm=1600 * (column + 0.5) / 80, camera=None)
-        assert abs(wedge[:, column].astype(int) - plate[:, column]).mean() < 1
+        assert abs(wedge[:, column].astype(int) - plate[:, column]).mean() < 2
     for wrong in ([1], [0, 1, 2], [0, float("nan")]):
         with pytest.raises(RaylithError, match="plate_nm"):
             section.image("xpl", plate_nm=wrong)

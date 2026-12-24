@@ -224,7 +224,7 @@ The long form gathers the 27 flat settings of a phase in groups:
 version: 1
 name: worn_granite
 mosaic: { size_um: 520, size_spread: 0.9, suture_um: 18 }
-damage: { weathering: 0.8, cracks: 0.06, breaks: 0, crushed_contacts: 0.45 }
+damage: { weathering: 0.8, cracks: 0.06, breaks: 0, crushed_contacts: 0.45, open_contacts_um: 0 }
 phases:
   - mineral: plagioclase
     fraction: 0.35
@@ -341,7 +341,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 404 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 410 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

@@ -86,6 +86,61 @@ pub(crate) struct Inside {
     pub alteration: f32,
 }
 
+/// Side of a tile of rays, in samples. It changes the speed only, never the image.
+const TILE: usize = 4;
+
+/// A fragment, the place of the middle of the tile in its parent rock, and the crystals there.
+type Inner = (u32, [f64; 2], Vec<u32>);
+
+/// Rays close to each other, and the crystals that they may meet.
+struct Tile<'a> {
+    block: &'a Block,
+    middle: [f64; 2],
+    radius: f64,
+    crystals: Vec<u32>,
+    /// The same inside the fragments of rock met so far.
+    inside: RefCell<Vec<Inner>>,
+}
+
+impl<'a> Tile<'a> {
+    fn new(block: &'a Block, middle: [f64; 2], half: f64) -> Self {
+        // Rays pass at the middle of the samples; the few that a fold or a splinter takes away look by themselves.
+        let radius = 1.1 * half;
+        let crystals = block.patch(middle, radius);
+        Self { block, middle, radius, crystals, inside: RefCell::default() }
+    }
+
+    fn holds(&self, middle: [f64; 2], [x, y]: [f64; 2]) -> bool {
+        (x - middle[0]).hypot(y - middle[1]) <= self.radius
+    }
+
+    fn crystals_near(&self, at: [f64; 2]) -> Vec<Near> {
+        if self.holds(self.middle, at) {
+            self.block.crystals_among(&self.crystals, at[0], at[1])
+        } else {
+            self.block.crystals_near(at[0], at[1])
+        }
+    }
+
+    /// Inside a fragment, where the ray at `p` passes at `q`.
+    fn crystals_inside(&self, fragment: u32, inside: &Block, p: Vec3, q: Vec3) -> Vec<Near> {
+        let mut known = self.inside.borrow_mut();
+        let at = known.iter().position(|k| k.0 == fragment).or_else(|| {
+            let (_, _, m) = self.block.enter(fragment, [self.middle[0], self.middle[1], p[2]])?;
+            let middle = [m[0], m[1]];
+            known.push((fragment, middle, inside.patch(middle, self.radius)));
+            Some(known.len() - 1)
+        });
+        match at.map(|at| &known[at]) {
+            Some((_, middle, ids)) if self.holds(*middle, [q[0], q[1]]) => {
+                inside.crystals_among(ids, q[0], q[1])
+            }
+            // The other side of a parent rock that repeats.
+            _ => inside.crystals_near(q[0], q[1]),
+        }
+    }
+}
+
 struct Column {
     layers: Vec<Layer>,
     dirt: [f32; 3],
@@ -127,15 +182,26 @@ impl ThinSection {
             options.thickness_um,
             options.seed,
         )?;
-        let traced: Vec<Vec<Column>> = (0..rows)
+        // Rays go by small tiles, which share the list of the crystals they may meet.
+        let traced: Vec<Vec<Column>> = (0..rows.div_ceil(TILE))
             .into_par_iter()
-            .map(|j| {
-                (0..columns)
-                    .map(|i| {
-                        let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
-                        trace(&block, &folding, rock, [x, y], step_um, options.seed)
-                    })
-                    .collect()
+            .flat_map_iter(|tile_row| {
+                let first = tile_row * TILE;
+                let mut lines: Vec<Vec<Column>> =
+                    (first..rows.min(first + TILE)).map(|_| Vec::with_capacity(columns)).collect();
+                for left in (0..columns).step_by(TILE) {
+                    let half = 0.5 * TILE as f64;
+                    let middle = [left, first].map(|v| (v as f64 + half) * step_um);
+                    let (y, _) = folding.undo(middle[0], middle[1]);
+                    let tile = Tile::new(&block, [middle[0], y], half * step_um);
+                    for (j, line) in (first..).zip(&mut lines) {
+                        line.extend((left..columns.min(left + TILE)).map(|i| {
+                            let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
+                            trace(&block, &tile, &folding, rock, [x, y], step_um, options.seed)
+                        }));
+                    }
+                }
+                lines
             })
             .collect();
         let count = columns * rows;
@@ -170,19 +236,27 @@ impl ThinSection {
         }
         section.adopt_fragments(own);
         if rock.damage.crushed_contacts > 0.0 {
-            section.crush_contacts(rock.damage.crushed_contacts);
+            section
+                .crush_contacts(rock.damage.crushed_contacts, rock.damage.open_contacts_um > 0.0);
         }
         Ok(section)
     }
 
     /// Crushed seams: along some contacts, a braid of short dark cracks instead of one clean line.
-    fn crush_contacts(&mut self, amount: f64) {
-        let distance = self.contact_distance();
+    fn crush_contacts(&mut self, amount: f64, came_apart: bool) {
+        let distance = self.contact_distance(came_apart);
+        let resin = self.resin();
         let set = &*self.block.set;
         let (columns, step_um) = (self.columns, self.step_um);
         let seed = self.options.seed ^ 0xC405;
         let samples = self.dirt.par_iter_mut().zip(&mut self.cracked).zip(&distance);
+        let tops = &self.top_material;
+        let held = |at: usize| resin.get(tops[at] as usize).copied().unwrap_or(false);
         samples.enumerate().with_min_len(1024).for_each(|(at, ((dirt, cracked), &distance))| {
+            // Powder stays on the grains when their contact came apart.
+            if came_apart && held(at) {
+                return;
+            }
             let x = ((at % columns) as f64 + 0.5) * step_um;
             let y = ((at / columns) as f64 + 0.5) * step_um;
             let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
@@ -193,23 +267,26 @@ impl ThinSection {
         });
     }
 
+    /// Which materials are resin or air.
+    fn resin(&self) -> Vec<bool> {
+        let materials = self.block.materials.iter();
+        materials.map(|m| [PORE, AIR].contains(&m.phase.mineral.as_str())).collect()
+    }
+
     /// Distance (um) from every sample to the nearest contact between two grains that are not
-    /// resin, in two sweeps.
-    fn contact_distance(&self) -> Vec<f32> {
+    /// resin, in two sweeps. Where contacts `came_apart`, the sides that face resin count too.
+    fn contact_distance(&self, came_apart: bool) -> Vec<f32> {
         let n = self.columns;
         let (side, slant) = (self.step_um as f32, 1.4 * self.step_um as f32);
-        let open: Vec<bool> = self
-            .block
-            .materials
-            .iter()
-            .map(|m| [PORE, AIR].contains(&m.phase.mineral.as_str()))
-            .collect();
+        let open = self.resin();
         let solid = |at: usize| !open.get(self.top_material[at] as usize).copied().unwrap_or(false);
         let mut out = vec![f32::MAX; self.top.len()];
         for at in 0..out.len() {
             for next in [((at + 1) % n != 0).then_some(at + 1), Some(at + n)] {
                 let Some(next) = next.filter(|&k| k < self.top.len()) else { continue };
-                if self.top[at] != self.top[next] && solid(at) && solid(next) {
+                if self.top[at] != self.top[next]
+                    && ((solid(at) && solid(next)) || (came_apart && (solid(at) || solid(next))))
+                {
                     (out[at], out[next]) = (0.0, 0.0);
                 }
             }
@@ -460,6 +537,7 @@ struct Spot {
 
 fn trace(
     block: &Block,
+    tile: &Tile,
     folding: &Folding,
     rock: &Rock,
     [x, y]: [f64; 2],
@@ -484,7 +562,7 @@ fn trace(
     let [u, v] = place;
     let thickness = local_thickness(set, nominal, x, y, seed);
     let scale = nominal / thickness;
-    let nearby = block.crystals_near(u, v);
+    let nearby = tile.crystals_near([u, v]);
     // Crystals along the ray inside each fragment met so far.
     let within: RefCell<Vec<(u32, Vec<Near>)>> = RefCell::new(Vec::new());
     let at = |z: f64| {
@@ -495,7 +573,7 @@ fn trace(
         };
         let mut within = within.borrow_mut();
         let known = within.iter().position(|w| w.0 == hit.grain).unwrap_or_else(|| {
-            within.push((hit.grain, inside.crystals_near(q[0], q[1])));
+            within.push((hit.grain, tile.crystals_inside(hit.grain, inside, p, q)));
             within.len() - 1
         });
         Spot { hit: inside.locate_among(&within[known].1, q), fragment: Some(hit.grain) }
@@ -535,6 +613,8 @@ fn trace(
             }
             alteration += cloud * set.tint.fragments[1];
         }
+        // A parent rock may have settings of its own.
+        let set = &*home.set;
         let mut taken = 0.0;
         if ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             solid += (top - bottom) / thickness;

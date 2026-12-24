@@ -212,6 +212,14 @@ settings! {
         strength: f64,
         limits: [f64; 2],
     }
+    gap: Gap {
+        patch_um: f64,
+        limits: [f64; 2],
+        uneven_um: f64,
+        uneven: f64,
+        least_size: f64,
+        most_width: f64,
+    }
     flaw: Flaw {
         cross: f64,
         cross_um: f64,

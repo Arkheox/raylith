@@ -16,7 +16,7 @@ def green(section):
 def without(rock, mineral=None, **crystal):
     recipe = raylith.Rock(rock).to_dict()
     if mineral:
-        recipe["minerals"] = {mineral: {"crystal": crystal}}
+        recipe.setdefault("minerals", {}).setdefault(mineral, {})["crystal"] = crystal
         return recipe
     recipe["damage"]["weathering"] = 0
     for phase in recipe["phases"]:
@@ -191,3 +191,27 @@ def test_iddingsite_reddens_olivine():
     image = s.image("ppl", camera=None).astype(float)
     assert 0.2 < red.mean() < 0.95
     assert (image[red, 0] / image[red, 2]).mean() > 2 > 1.3 > (image[~red, 0] / image[~red, 2]).mean()
+
+
+def test_contacts_that_came_apart_hold_resin():
+    text = """
+name: t
+mosaic: {{ size_um: 200 }}
+damage: {{ open_contacts_um: {} }}
+phases:
+  - {{ mineral: zircon, fraction: 0.002, habit: crystal, size_um: 25 }}
+  - {{ mineral: garnet, fraction: 0.2, habit: crystal, size_um: 250 }}
+  - {{ mineral: quartz, fraction: rest }}
+"""
+    cuts = [raylith.Rock.from_yaml(text.format(w)).cut(200, 200, pixel_um=5, seed=2) for w in (0, 20, 40, 80)]
+    resin = [float(np.mean(s.pore_map() > 0)) for s in cuts]
+    assert resin[0] == 0 and all(a < b for a, b in zip(resin, resin[1:]))
+    wide = cuts[2]
+    # Resin is dark between crossed polars, except over the slanted side of a grain; it is no grain to measure.
+    assert np.median(wide.image("xpl", camera=None)[wide.pore_map() > 0]) <= 3
+    assert "pore" not in wide.true_grains()["mineral"]
+    # Small crystals stay held in their host.
+    around = raylith.Rock.from_yaml(text.format(40)).replace(settings={"gap": {"least_size": 0}})
+    assert np.mean(around.cut(200, 200, pixel_um=5, seed=2).pore_map() > 0) >= resin[2]
+    with pytest.raises(ValueError, match="open_contacts_um"):
+        raylith.Rock.from_yaml(text.format(-1))

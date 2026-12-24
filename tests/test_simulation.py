@@ -39,7 +39,7 @@ def test_files_line_up_and_can_be_reproduced(tmp_path):
         minerals, grains = (
             np.asarray(Image.open(tmp_path / "a" / s["maps"][m])) for m in ("mineral", "grain")
         )
-        assert minerals.shape == grains.shape == (40, 60) and grains.min() == 1
+        assert minerals.shape == grains.shape == (40, 60) and grains.max() > 1
         assert set(np.unique(minerals)) <= set(simulation.labels.values())
 
 

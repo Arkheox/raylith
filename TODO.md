@@ -16,8 +16,9 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 2. Installation and use
 
 - [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
-- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 4 s for `gabbro` and
-      `lithic_sandstone`, 6.5 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
+- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 3 s for `gabbro`, 4 s for
+      `lithic_sandstone`, 7 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
+      `lithic_sandstone` gained almost nothing from the last work on speed.
 - [ ] **B** A user guide: every setting of a recipe, with an image of its effect.
 - [ ] **B** Errors as data (`place`, `reason`, `given`, `hint`) beside the sentence, in Python and with `--json`.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
@@ -52,7 +53,7 @@ Limits of `raylith.measure`:
       would show is known in theory, and is not given. Curved contacts and pixels add 3 degrees of scatter.
 - [ ] **B** `roundness` depends on its smoothing, and rises when a grain has less than 50 pixels across. To compare with the
       visual charts of Krumbein and Powers.
-- [ ] **B** `cracks` counts a network that meets itself as one crack; contacts that are opened are in no map, so that `along` misses them.
+- [ ] **B** `cracks` counts a network that meets itself as one crack; crushed contacts are in no map, so that `along` misses them.
 - [ ] **C** The error of `contacts` is 1.1 to 2 times too large: right for deciding, not for a precise test.
 - [ ] **C** Blue resin does not enter the cracks. Its colour is set by eye, not from a measured dye.
 
@@ -83,7 +84,7 @@ At the very end, once the rest is done:
 
 Maps, each aligned with the images:
 
-- [ ] **B** Limits of the maps inside the grains: contacts that are opened or stained are in no map; haloes around zircon
+- [ ] **B** Limits of the maps inside the grains: contacts that are crushed or stained are in no map; haloes around zircon
       and holes of polishing neither; codes are read at the centre of the pixel, so that thin lamellae need small pixels.
 - [ ] **C** Still in the code (rule 1 of `CONTRIBUTING.md`): number of octaves of the noises, profile that smooths thin lines at the
       size of a sample, margins of the searches. They act on how a result is computed, hardly on the result.
@@ -94,13 +95,17 @@ Maps, each aligned with the images:
 - [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
 - [ ] **C** Crossed twins of staurolite. The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
 - [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
-- [ ] **B** `gabbro`: some plagioclase laths still end squarely. Neighbouring pyroxenes are smaller than the real
-      ones and vary too much in colour between crossed polars.
+- [ ] **B** `gabbro`: laths are too thin and too many, and their twins too regular. Brown and green patches of
+      alteration are missing. Neighbouring pyroxenes do not share the close colours of the real ones.
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
-- [ ] **B** `charnockite`: small recrystallised quartz grains should line the large ones. It is the rock least
-      like its model in plane-polarized light.
-- [ ] **B** `granite`: brown alteration is too pale; opaque grains are too many and too black.
-- [ ] **B** `lithic_sandstone`: the clay between grains is too regular and too bright between crossed polars.
+- [ ] **B** `charnockite`: cracks are too brown and too curved. Pyroxenes have fewer cleavages than the real ones, and
+      stay grey between crossed polars where some should be orange.
+- [ ] **B** `granite`: biotite makes smooth ovals instead of ragged flakes, muscovite is missing, brown alteration is not
+      crowded enough. Tones between crossed polars are further from the photograph than before its contacts opened.
+- [ ] **B** Open contacts (`open_contacts_um`) take their room from the minerals, whose shares of the slide drop. All the resin
+      is one grain of `pore`, and a contact opens by the same width whatever the minerals.
+- [ ] **B** `lithic_sandstone`: the clay between grains is too regular and too bright between crossed polars. Changes to
+      the recipe made it worse: the engine needs a very fine clay of low contrast.
 - [ ] **B** `basalt` and `lithic_sandstone` show too many edges (see the table).
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
@@ -121,14 +126,14 @@ The draw matters: over 12 draws of `charnockite`, tones between crossed polars g
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
 |---|---|---|---|---|---|---|---|---|
 | `basalt` | 4.1 | 10.5 | 1.45 | 1.85 | 0.56 | 0.80 | 0.9 | 1.2 |
-| `charnockite` | 13.1 | 15.9 | 1.21 | 0.72 | 1.31 | 0.59 | 2.2 | 2.3 |
+| `charnockite` | 9.5 | 8.8 | 0.97 | 0.56 | 0.84 | 1.49 | 1.6 | 2.2 |
 | `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
 | `foliated_gabbro` | 3.6 | 5.2 | 0.91 | 1.18 | 0.71 | 0.57 | 0.7 | 0.8 |
-| `gabbro` | 5.4 | 11.1 | 1.51 | 1.41 | 0.64 | 0.72 | 1.4 | 1.3 |
-| `granite` | 6.4 | 5.9 | 1.24 | 1.32 | 2.16 | 0.49 | 2.1 | 1.4 |
+| `gabbro` | 3.0 | 13.4 | 1.57 | 1.30 | 0.56 | 0.72 | 1.0 | 1.1 |
+| `granite` | 3.1 | 17.7 | 1.35 | 0.79 | 1.21 | 0.74 | 1.4 | 2.0 |
 | `lithic_sandstone` | 4.7 | 7.8 | 2.01 | 1.96 | 0.41 | 0.81 | 1.2 | 1.2 |
 | `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
-| `sand` | 6.2 | 9.8 | 1.26 | 1.14 | 0.85 | 0.60 | 1.0 | 1.6 |
+| `sand` | 6.1 | 10.7 | 1.27 | 1.13 | 0.85 | 0.60 | 1.0 | 1.4 |
 | `tholeiitic_basalt` | 7.8 | 7.5 | 1.01 | 1.40 | 1.00 | 0.79 | 2.1 | 2.3 |
 
 ## Order of work

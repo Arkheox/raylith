@@ -367,7 +367,15 @@ impl ThinSection {
                 // Grain boundaries are never perfectly closed.
                 // The larger the index step, the darker the line.
                 let mut step = None;
-                for n in [at + reach, at + reach * self.columns] {
+                // Nothing lies beyond the right edge: the next sample there starts another row.
+                let right = |by: usize| {
+                    if at % self.columns + by < self.columns {
+                        at + by
+                    } else {
+                        usize::MAX
+                    }
+                };
+                for n in [right(reach), at + reach * self.columns] {
                     let Some(&g) = self.top.get(n) else { continue };
                     let (a, b) = (self.top_material[n].into(), self.top_material[at].into());
                     if g != self.top[at] || a != b {
@@ -390,7 +398,7 @@ impl ThinSection {
                     let other = self.top_material.get(n).map(|&m| filling[usize::from(m)]);
                     other.is_some_and(|f| f != filling[usize::from(self.top_material[at])])
                 };
-                if edge(at + wide) || edge(at + wide * self.columns) {
+                if edge(right(wide)) || edge(at + wide * self.columns) {
                     step = Some(step.unwrap_or(0.0).max(set.contact.resin_edge as f32));
                 }
                 let kept = relief[at] * step.map_or(1.0, |dark| 1.0 - dark);
@@ -398,7 +406,7 @@ impl ThinSection {
                 let mut contact = [1.0f32; 3];
                 if opened + stained > 0.0 {
                     let other = |n: usize| self.top.get(n).is_some_and(|&g| g != self.top[at]);
-                    if other(at + wide) || other(at + wide * self.columns) {
+                    if other(right(wide)) || other(at + wide * self.columns) {
                         let x = (at % self.columns) as f64 * self.step_um;
                         let y = (at / self.columns) as f64 * self.step_um;
                         let patch = fractal(
