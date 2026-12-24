@@ -93,6 +93,86 @@ struct Seen {
     cut: bool,
 }
 
+/// Pores of a box of rock. Shares are parts of their volume.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PoreNetwork {
+    /// Of the rock.
+    pub share: f64,
+    pub pores: usize,
+    pub largest: f64,
+    /// In the pores that join two opposite sides, along x, y and z.
+    pub crossing: [f64; 3],
+    /// Pores of the plane in the middle of the slide, and those that meet another of them elsewhere in the rock.
+    pub seen: usize,
+    pub seen_joined: usize,
+    /// Side of the voxels.
+    pub step_um: Vec3,
+}
+
+/// Number of the group of each void voxel, x first; voxels meet by their faces. The number is that of its first voxel.
+fn groups(void: &[bool], [nx, ny, _]: [usize; 3]) -> Vec<u32> {
+    let mut up: Vec<u32> = (0..void.len() as u32).collect();
+    fn root(up: &mut [u32], mut k: u32) -> u32 {
+        while up[k as usize] != k {
+            up[k as usize] = up[up[k as usize] as usize];
+            k = up[k as usize];
+        }
+        k
+    }
+    for at in (0..void.len()).filter(|&at| void[at]) {
+        let before = [(at % nx > 0, 1), (at / nx % ny > 0, nx), (at >= nx * ny, nx * ny)];
+        for (_, back) in before.into_iter().filter(|&(inside, back)| inside && void[at - back]) {
+            let (a, b) = (root(&mut up, at as u32), root(&mut up, (at - back) as u32));
+            up[a.max(b) as usize] = a.min(b);
+        }
+    }
+    (0..up.len() as u32).map(|k| root(&mut up, k)).collect()
+}
+
+fn network(void: &[bool], size: [usize; 3], step_um: Vec3) -> PoreNetwork {
+    let [nx, ny, nz] = size;
+    let group = groups(void, size);
+    let mut volume = vec![0usize; void.len()];
+    // Sides that each group touches, two bits for each direction.
+    let mut sides = vec![0u8; void.len()];
+    for at in (0..void.len()).filter(|&at| void[at]) {
+        let g = group[at] as usize;
+        volume[g] += 1;
+        for (k, (c, n)) in
+            [(at % nx, nx), (at / nx % ny, ny), (at / nx / ny, nz)].into_iter().enumerate()
+        {
+            sides[g] |= u8::from(c == 0) << (2 * k) | u8::from(c + 1 == n) << (2 * k + 1);
+        }
+    }
+    let total: usize = volume.iter().sum();
+    let part = |n: usize| if total > 0 { n as f64 / total as f64 } else { 0.0 };
+    let crossing = std::array::from_fn(|k| {
+        let both = |g: &usize| sides[*g] >> (2 * k) & 3 == 3;
+        part((0..volume.len()).filter(both).map(|g| volume[g]).sum())
+    });
+    let layer = nz / 2 * nx * ny..(nz / 2 + 1) * nx * ny;
+    let seen = groups(&void[layer.clone()], [nx, ny, 1]);
+    let mut pairs: Vec<(u32, u32)> = (0..nx * ny)
+        .filter(|&at| void[layer.start + at])
+        .map(|at| (group[layer.start + at], seen[at]))
+        .collect();
+    pairs.sort_unstable();
+    pairs.dedup();
+    PoreNetwork {
+        share: total as f64 / void.len() as f64,
+        pores: volume.iter().filter(|&&v| v > 0).count(),
+        largest: part(volume.iter().copied().max().unwrap_or(0)),
+        crossing,
+        seen: pairs.len(),
+        seen_joined: pairs
+            .chunk_by(|a, b| a.0 == b.0)
+            .filter(|c| c.len() > 1)
+            .map(<[_]>::len)
+            .sum(),
+        step_um,
+    }
+}
+
 impl ThinSection {
     fn block_size(&self) -> [f64; 2] {
         let reach = self.folding().reach();
@@ -263,6 +343,18 @@ impl ThinSection {
         })
     }
 
+    /// How the pores meet in the rock, over the area of the section and a depth centred on the slide.
+    pub fn pore_network(&self, depth_um: f64, points: usize) -> Result<PoreNetwork, RockError> {
+        let around = Around::new(&self.block, self.block_size(), Some(depth_um))?;
+        let depth = depth_um.max(self.options.thickness_um);
+        let [width, height] = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
+        let low = [0.0, 0.0, 0.5 * (self.options.thickness_um - depth)];
+        let (void, size, step) = self.sampled(low, [width, height, depth], points, |p| {
+            around.owner(p).is_some_and(|o| self.block.materials[o.material].is_void())
+        });
+        Ok(network(&void, size, step))
+    }
+
     /// One whole grain, by its number in the grain map or in the particle map.
     pub fn solid_grain(&self, number: u32, points: usize) -> Result<Solid, RockError> {
         let fail = |m: String| Err(RockError::Recipe(m));
@@ -321,5 +413,29 @@ impl ThinSection {
             })
             .collect();
         (values, count, step)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_holes_that_meet_under_the_slide() {
+        // A tunnel in the shape of a U crosses the middle twice; another hole stays alone.
+        let size = [9, 5, 5];
+        let mut void = vec![false; 9 * 5 * 5];
+        let at = |x: usize, y: usize, z: usize| (z * 5 + y) * 9 + x;
+        for z in 0..4 {
+            (void[at(1, 2, z)], void[at(5, 2, z)]) = (true, true);
+        }
+        (1..=5).for_each(|x| void[at(x, 2, 0)] = true);
+        void[at(8, 4, 2)] = true;
+        let found = network(&void, size, [1.0; 3]);
+        assert_eq!((found.pores, found.seen, found.seen_joined), (2, 3, 2));
+        assert_eq!(found.crossing, [0.0; 3]);
+        assert!((found.largest - 11.0 / 12.0).abs() < 1e-12);
+        (0..9).for_each(|x| void[at(x, 2, 0)] = true);
+        assert!((network(&void, size, [1.0; 3]).crossing[0] - 15.0 / 16.0).abs() < 1e-12);
     }
 }

@@ -43,6 +43,60 @@ def test_spheres_are_found_from_their_cuts():
     assert raw["per_mm3"][0] > 100 > 3 * undone["per_mm3"][0]
 
 
+def test_blocks_are_found_from_their_cuts():
+    # Areas counted by points on planes that cut blocks turned at random: another way than that of the measure.
+    rng = np.random.default_rng(5)
+    shape = np.array([1, 3, 4.0])
+    box = shape / (shape.prod() * 6 / np.pi) ** (1 / 3)
+    turn = np.linalg.qr(rng.normal(size=(6000, 3, 3)))[0]
+    reach = np.linalg.norm(box) / 2
+    line = (np.arange(48) + 0.5) / 48 * 2 * reach - reach
+    away = rng.uniform(-reach, reach, 6000)
+    x, y = (v.ravel() for v in np.meshgrid(line, line))
+    points = np.stack([np.broadcast_to(x, (6000, x.size)), np.broadcast_to(y, (6000, y.size)),
+                       np.broadcast_to(away[:, None], (6000, x.size))], -1)
+    held = (abs(points @ turn) < box / 2).all(-1).sum(1)
+    cut = np.sqrt(held * (2 * reach / 48) ** 2 * 4 / np.pi)  # for a size of 1; 2 reach blocks by plane and unit of volume
+    edges = np.array([40, 70, 120, 200, 340, 580])
+    asked = np.array([300, 200, 120, 60, 20.0])
+    seen = []
+    for low, high, density in zip(edges[:-1], edges[1:], asked):
+        sizes = low * (high / low) ** rng.random(200_000)
+        # 400 mm2 of section; a block is met in proportion of its size.
+        met = sizes[rng.random(len(sizes)) < sizes / high][: 10**6]
+        number = density * 400 * 2 * reach * sizes.mean() / 1000
+        seen.append(rng.choice(met, round(number)) * rng.choice(cut, round(number)))
+    seen = np.concatenate(seen)
+    seen = seen[(seen > 0) & (rng.random(len(seen)) < np.maximum(1 - seen / 20_000, 0) ** 2)]
+    limits = [20, *edges, 1000]
+    found = measure.size_distribution(fake(seen), edges_um=limits, correction="blocks", shape=shape)
+    np.testing.assert_allclose(found["per_mm3"][1:-1], asked, rtol=0.1)
+    balls = measure.size_distribution(fake(seen), edges_um=limits)
+    assert abs(np.array(balls["per_mm3"][1:-1]) / asked - 1).max() > 0.3
+    # All its cuts together: the mean width of a box is half the sum of its sides.
+    all_cuts = measure._cuts_of_blocks(np.array([1e-4, 1, 1.0001, 5]), shape).sum(0)
+    assert all_cuts[1] == pytest.approx(box.sum() / 2, rel=2e-3)
+
+
+@pytest.mark.parametrize("correction", [{}, {"correction": "none"}, {"correction": "blocks", "shape": [1, 2, 3]}])
+def test_errors_of_a_size_distribution_cover_what_happens(correction):
+    rng = np.random.default_rng(3)
+    edges = [100, 150, 220, 330, 500]
+    drawn = []
+    shape = correction.get("shape")
+    cuts = measure._cuts_of_spheres(np.array(edges)) if shape is None else measure._cuts_of_blocks(np.array(edges), shape)
+    hoped = cuts @ [6, 4, 2, 1.0]
+    for _ in range(80 if shape else 150):
+        numbers = rng.poisson(1200 * hoped / hoped.sum())
+        sizes = np.concatenate([low * (high / low) ** rng.random(n) for low, high, n in zip(edges[:-1], edges[1:], numbers)])
+        drawn.append(measure.size_distribution(fake(sizes), edges_um=edges, **correction))
+    real = np.std([d["per_mm3"] for d in drawn], axis=0)
+    told = np.mean([d["per_mm3_error"] for d in drawn], axis=0)
+    np.testing.assert_allclose(told, real, rtol=0.35)
+    lengths = np.std([1 / d["fit"]["length_mm"] for d in drawn])
+    assert np.mean([d["fit"]["length_error_mm"] / d["fit"]["length_mm"] ** 2 for d in drawn]) == pytest.approx(lengths, rel=0.5)
+
+
 def test_an_exponential_law_gives_a_straight_line():
     sizes = np.random.default_rng(2).exponential(200, 400_000)
     found = measure.size_distribution(fake(sizes), real=True, edges_um=np.arange(1, 1200, 50))
@@ -87,6 +141,27 @@ def test_pores_are_numbered_and_measured():
     assert empty["share"] == empty["pores"] == empty["largest"] == 0 and empty["diameter_um"] is None
 
 
+def test_pores_meet_out_of_the_slide():
+    rock = raylith.Rock.from_dict({"name": "sieve", "mosaic": {"size_um": 100}, "phases": [
+        {"mineral": "pore", "fraction": 0.22}, {"mineral": "quartz", "fraction": "rest"}]})
+    s = rock.cut(150, 150, pixel_um=8, seed=1, supersample=1)
+    flat = measure.pores(s)
+    assert "volume" not in flat
+    volume = measure.pores(s, depth_um=800, points=64)["volume"]
+    assert volume["share"] == pytest.approx(0.22, abs=0.03)
+    assert volume["largest"] > 2 * flat["largest"] and volume["crossing_z"] > 0.5
+    assert volume["seen_joined"] > 0.5 * volume["seen"]
+    with pytest.raises(RaylithError, match="points must"):
+        measure.pores(s, depth_um=800, points=3)
+
+
+def test_sections_of_a_coarse_rock_differ_more_than_the_count_says():
+    s = raylith.Rock("granite").cut(150, 150, pixel_um=8, seed=2, supersample=1)
+    counts = measure.point_count(s, 400, sections=8)["counts"]
+    assert counts["quartz"]["section_error"] > 1.5 * counts["quartz"]["real_error"]
+    assert measure.point_count(s, 400)["counts"]["quartz"]["section_error"] is None
+
+
 def test_minerals_that_ignore_each_other_have_a_ratio_of_one():
     mixed = {"name": "mixed", "mosaic": {"size_um": 60}, "phases": [
         {"mineral": "quartz", "fraction": 0.5, "habit": "mosaic"},
@@ -129,6 +204,7 @@ def test_points_are_counted_with_their_error():
     ("point_count", {"of": "grain"}, "'mineral' or 'structure'"),
     ("size_distribution", {"edges_um": [1, "a"]}, "a list, each a number"),
     ("size_distribution", {"edges_um": [5, 1]}, "increasing"),
+    ("size_distribution", {"correction": "blocks"}, "go together"),
     ("size_distribution", {"mineral": "gold"}, "no grain of 'gold'"),
     ("contacts", {"leave_out": ["gold"]}, "no 'gold'"),
 ])
@@ -202,7 +278,9 @@ def test_names_of_rocks():
     def name(rock, scheme="qapf", pixel_um=10):
         return measure.rock_name(raylith.Rock(rock).cut(250, 250, pixel_um=pixel_um, seed=1, supersample=1), scheme=scheme)
 
-    assert name("dunite")["name"] == "dunite" and name("gabbro")["name"] == "gabbro"
+    assert name("dunite")["name"] == "dunite"
+    gabbro = name("gabbro")
+    assert gabbro["name"] in ("gabbro", "gabbronorite")  # as this small piece holds enough orthopyroxene or not
     granite = name("granite")
     assert granite["name"].endswith("granite")
     assert sum(granite["shares"][k] for k in ("quartz", "alkali_feldspar", "plagioclase")) == pytest.approx(1)
@@ -221,6 +299,14 @@ def test_names_of_rocks():
     for shares, told in [((0.7, 0.3, 0), "harzburgite"), ((0.7, 0, 0.3), "wehrlite"), ((0.6, 0.2, 0.2), "lherzolite"),
                          ((0, 0.5, 0.5), "websterite"), ((0.2, 0, 0.8), "olivine clinopyroxenite")]:
         assert measure._ultramafic(*shares) == told
+    # Plagioclase, orthopyroxene, clinopyroxene, olivine, hornblende.
+    for parts, told in [((60, 0, 40, 0, 0), "gabbro"), ((60, 38, 2, 0, 0), "norite"), ((60, 0, 1, 39, 0), "troctolite"),
+                        ((60, 20, 20, 0, 0), "gabbronorite"), ((60, 0, 25, 15, 0), "olivine gabbro"),
+                        ((60, 0, 10, 0, 30), "hornblende gabbro")]:
+        assert measure._gabbroic(*parts) == told
+    dark = {"version": 1, "name": "x", "mosaic": {"size_um": 60}, "phases": [
+        {"mineral": "augite", "fraction": 0.2}, {"mineral": "hornblende", "fraction": "rest"}]}
+    assert measure.rock_name(raylith.Rock.from_dict(dark).cut(100, 100, pixel_um=10))["name"] == "pyroxene hornblendite"
 
 
 def test_misorientations_agree_everywhere():

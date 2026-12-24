@@ -132,10 +132,10 @@ with y up and positions with y down, as Oxford Instruments does: load them in MT
 
 | Function | Gives |
 |---|---|
-| `size_distribution(section, mineral=None, real=False, correction="spheres", edges_um=None, per_decade=5, least_grains=2, particles=False)` | crystals of each size by volume, from the cuts (Saltykov) or from the real sizes, and the line of Marsh (1988) |
-| `pores(section, least_px=10)` | share, sizes, shapes, part that joins two sides of the image |
+| `size_distribution(section, mineral=None, real=False, correction="spheres", shape=None, edges_um=None, per_decade=5, least_grains=2, particles=False)` | crystals of each size by volume with their errors, from the cuts (Saltykov; with `correction="blocks", shape=[1, 4, 5]` for laths and sheets, after Higgins) or from the real sizes, and the line of Marsh (1988) |
+| `pores(section, least_px=10, depth_um=None, points=128)` | share, sizes, shapes, part that joins two sides of the image; with `depth_um`, the same in the volume of the rock around the slide |
 | `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give, with its error |
-| `point_count(section, points=300, of="mineral", pattern="grid", seed=0, deviations=2.0, trials=200)` | shares by point counting, the error usually quoted, and the real one |
+| `point_count(section, points=300, of="mineral", pattern="grid", seed=0, deviations=2.0, trials=200, sections=0)` | shares by point counting, the error usually quoted, and the real one; with `sections`, how much sections of this size differ |
 
 | `junctions(section, reach_um=None, least_points=6, particles=False)` | points where three grains meet, angles between their contacts |
 | `lattice(section, mineral=None)` | how crystals are turned, as in `stats()` |
@@ -144,6 +144,7 @@ with y up and positions with y down, as Oxford Instruments does: load them in MT
 | `inside(section, level=0.05)` | shares of each mineral that are twinned, altered, cleaved, cracked, replaced... |
 | `roundness(section, mineral=None, least_px=50, smoothing=0.15, particles=True)` | roundness (Wadell) and sphericity (Riley) of the outlines |
 | `rock_name(section, scheme="qapf", least_albite=0.05, least_share=0.25)` | name by QAPF, its volcanic form, or Folk |
+| `real_sizes(section, particles=False)` | real shares and sizes, the same as `true_stats()` |
 
 They give plain numbers and lists. In a simulation: `output: { measures: { point_count: { points: 500 }, pores: } }`, written
 in `manifest.jsonl`. On the command line: `--measure pores 'point_count={points: 500}'`, one JSON file each.

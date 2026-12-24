@@ -45,10 +45,10 @@ What only a simulator can know comes first. To do once the rest is stable.
 
 Limits of `raylith.measure`:
 
-- [ ] **B** `size_distribution` from the cuts takes grains for balls: laths and sheets need the shape corrections of Higgins
-      (2000). Few grains of a small class make its density very uncertain, and no error is given.
-- [ ] **B** Pores are connected in the plane of the section only; the rock is known above and below, but not used here.
-- [ ] **C** `point_count` tells the error of the count, not how well one section stands for the rock.
+- [ ] **B** `size_distribution`: "blocks" takes grains turned at random and all of one shape; a foliated rock, or laths of several shapes,
+      moves the result, and the errors do not say it. The shape must be known: the rock has it (`true_grains`), a real section does not.
+- [ ] **C** `pores` in the volume: voxels lose the necks thinner than them. No permeability is computed.
+- [ ] **C** `rock_name` knows no feldspathoid. It takes all quartz for detrital, overgrowths included.
 - [ ] **C** Numbers of `per_mm3` take each grain for the box around it: right within a few per cent for grains smaller than the image.
 
 - [ ] **B** `junctions` measures the slide, where angles that are all alike in the rock spread out. The spread that a rock at equilibrium
@@ -57,8 +57,6 @@ Limits of `raylith.measure`:
       visual charts of Krumbein and Powers.
 - [ ] **B** `cracks` counts a network that meets itself as one crack; contacts that are opened are in no map, so that `along` misses them.
 - [ ] **C** The error of `contacts` is 1.1 to 2 times too large: right for deciding, not for a precise test.
-- [ ] **C** `rock_name` knows no feldspathoid, and no field of gabbros (norite, troctolite) or of hornblende rocks. It takes all
-      quartz for detrital, overgrowths included.
 - [ ] **C** Blue resin does not enter the cracks. Its colour is set by eye, not from a measured dye.
 
 Limits of the orientation of crystals:
@@ -79,7 +77,7 @@ The rock in three dimensions:
       end).
 - [ ] **B** Fragments of rock: real size of the grains inside, and their colours in the page.
 - [ ] **B** Clusters of crystals around the slide, as crowded as in it.
-- [ ] **C** Real sizes among the results of a simulation; several slides cut in one block.
+- [ ] **C** Several slides cut in one block.
 
 At the very end, once the rest is done:
 

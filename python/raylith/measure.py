@@ -35,12 +35,44 @@ def _cuts_of_spheres(edges: np.ndarray) -> np.ndarray:
     return out
 
 
+def _cuts_of_blocks(edges: np.ndarray, sides: Sequence[float], planes: int = 4000) -> np.ndarray:
+    """The same for blocks turned at random, of the proportions `sides`. A size is the diameter of the ball of the same volume,
+    that of a cut the diameter of the disc of the same area."""
+    box = np.asarray(sides, float)
+    box = box / (np.prod(box) * 6 / np.pi) ** (1 / 3)  # for a size of 1
+    # Directions evenly spread on the sphere (Fibonacci).
+    k = np.arange(planes) + 0.5
+    z, turn = 1 - 2 * k / planes, np.pi * (1 + 5**0.5) * k
+    r = np.sqrt(1 - z**2)
+    a = np.maximum(np.abs(np.stack([r * np.cos(turn), r * np.sin(turn), z], 1)) * box, 1e-6)
+    # Areas of the cuts across each direction: the density of the sum of three even draws, times the volume.
+    high = 0.5 * a.sum(1)
+    steps = (np.arange(200) + 0.5) / 200
+    h = steps[None] * high[:, None]
+    signs = np.array(np.meshgrid(*[[-1, 1]] * 3)).reshape(3, -1).T
+    corners = 0.5 * a @ signs.T
+    area = (signs.prod(1) * np.maximum(h[..., None] + corners[:, None], 0) ** 2).sum(-1) * 0.5
+    area *= (np.prod(box) / np.prod(a, 1))[:, None]
+    cut = np.sqrt(np.maximum(area, 0) * 4 / np.pi).ravel()
+    order = np.argsort(cut)
+    weight = np.broadcast_to(2 * high[:, None] / (200 * planes), h.shape).ravel()[order]
+    above = np.concatenate([np.cumsum(weight[::-1])[::-1], [0.0]])  # height of the cuts wider than each
+    inside = (np.arange(32) + 0.5) / 32
+    out = np.zeros((len(edges) - 1,) * 2)
+    for j, (low, last) in enumerate(zip(edges[:-1], edges[1:])):
+        real = (low * (last / low) ** inside)[:, None]
+        wider = (real * above[np.searchsorted(cut[order], edges / real)]).mean(0)
+        out[:, j] = wider[:-1] - wider[1:]
+    return out
+
+
 def size_distribution(
     section: ThinSection,
     mineral: str | None = None,
     *,
     real: bool = False,
-    correction: Literal["spheres", "none"] = "spheres",
+    correction: Literal["spheres", "blocks", "none"] = "spheres",
+    shape: Sequence[float] | None = None,
     edges_um: Sequence[float] | None = None,
     per_decade: int = 5,
     least_grains: int = 2,
@@ -50,17 +82,23 @@ def size_distribution(
 
     Without `mineral`, all the grains together. By default, only what a microscope shows is used: the diameters of the
     cuts, without the grains that touch the edge, the others counting for them. A cut is smaller than its grain, and large
-    grains are cut more often: `correction="spheres"` undoes both, class by class, as Saltykov did for spheres; "none"
-    only divides by the size. `real=True` takes the real diameters instead, which only a simulation knows.
+    grains are cut more often: `correction="spheres"` undoes both, class by class, as Saltykov did for spheres. "blocks" does it
+    for blocks turned at random, as Higgins (2000) for laths and sheets, of the proportions `shape`, such as `[1, 4, 5]`. "none"
+    only divides by the size. A size is always the diameter of the ball of the same volume. `real=True` takes the real diameters instead, which only a simulation knows.
 
     Classes have the limits `edges_um`, or are `per_decade` for each factor of ten. The result holds, for each of them,
-    `low_um`, `high_um`, the number of `grains` seen, `per_mm3`, and `per_mm4`, the density of Marsh (1988): crystals by
+    `low_um`, `high_um`, the number of `grains` seen, `per_mm3` with its `per_mm3_error`, and `per_mm4`, the density of Marsh (1988): crystals by
     volume and by unit of size. `fit` is the straight line through the logarithm of `per_mm4`, weighted by the grains, over
-    the classes with at least `least_grains`: `per_mm4_at_0`, `slope_per_mm`, `length_mm` (minus one over the slope), and
-    `classes` used; None with fewer than two.
+    the classes with at least `least_grains`: `per_mm4_at_0`, `slope_per_mm`, `length_mm` (minus one over the slope) with
+    `length_error_mm`, and `classes` used; None with fewer than two. Errors are one standard deviation of the counts, grains
+    falling at random; they ignore what the correction supposes of the shape.
     """
-    if correction not in ("spheres", "none"):
-        raise RaylithError(f"correction must be 'spheres' or 'none', got {correction!r}")
+    if correction not in ("spheres", "blocks", "none"):
+        raise RaylithError(f"correction must be 'spheres', 'blocks' or 'none', got {correction!r}")
+    if (shape is not None) != (correction == "blocks"):
+        raise RaylithError("correction='blocks' and shape=[short, middle, long] go together")
+    if shape is not None and (len(shape) != 3 or not all(np.isfinite(v) and v > 0 for v in shape)):
+        raise RaylithError("shape needs three lengths above 0, such as [1, 4, 5]")
     if per_decade < 1:
         raise RaylithError("per_decade must be at least 1")
     table = section.true_grains(particles) if real else section.grains(particles)
@@ -93,26 +131,47 @@ def size_distribution(
     found = np.histogram(sizes, edges, weights=weight)[0] if len(edges) > 1 else np.zeros(0)
     mm = edges / 1000
     if not real and correction == "none":
-        found = np.histogram(sizes, edges, weights=weight * 1000 / sizes)[0] if len(edges) > 1 else found
-    elif not real:
+        weight = weight * 1000 / sizes
+        found = np.histogram(sizes, edges, weights=weight)[0] if len(edges) > 1 else found
+    spread = np.histogram(sizes, edges, weights=weight**2)[0] if len(edges) > 1 else np.zeros(0)
+    if not real and correction == "blocks" and len(found):
+        # Flat blocks give cuts wider than themselves: no class comes first. The most likely densities (Richardson, Lucy), never negative.
+        cuts = _cuts_of_blocks(mm, () if shape is None else shape)
+        total = np.maximum(cuts.sum(0), 1e-300)[:, None]
+        # The counts, then the same drawn again 200 times to know how far the result can move.
+        draws = np.random.default_rng(0).poisson(count[:, None], (len(count), 200)) / np.maximum(count, 1)[:, None]
+        seen = found[:, None] * np.hstack([np.ones((len(count), 1)), draws])
+        all_found = np.broadcast_to(seen.sum(0) / total.mean() / len(seen), seen.shape)
+        for _ in range(3000):
+            hoped = cuts @ all_found
+            all_found = all_found * (cuts.T @ np.divide(seen, hoped, out=np.zeros_like(seen), where=hoped > 0)) / total
+        found, spread = all_found[:, 0], all_found[:, 1:].var(1)
+    elif not real and correction == "spheres" and len(found):
         cuts, seen, found = _cuts_of_spheres(mm), found, np.zeros(len(found))
         # The largest cuts come from the largest grains only; what these add to smaller cuts is taken away.
         for j in range(len(found) - 1, -1, -1):
             found[j] = max(seen[j] - cuts[j, j + 1:] @ found[j + 1:], 0) / cuts[j, j]
-    density = found / np.diff(mm)
+        spread = np.linalg.inv(cuts) ** 2 @ spread
+    density, error = found / np.diff(mm), np.sqrt(spread)
 
     fit = None
-    used = (count >= max(least_grains, 1)) & (density > 0)
+    used = (count >= max(least_grains, 1)) & (found > 1e-9 * found.max(initial=0))
     if used.sum() > 1:
         middle = 0.5 * (mm[:-1] + mm[1:])
         slope, start = np.polyfit(middle[used], np.log(density[used]), 1, w=np.sqrt(count[used]))
+        away = middle[used] - np.average(middle[used], weights=count[used])
+        part = count[used] * away / (count[used] * away**2).sum()  # what each class weighs in the slope
+        slope_error = np.sqrt(((part * error[used] / found[used]) ** 2).sum())
         fit = {"per_mm4_at_0": float(np.exp(start)), "slope_per_mm": float(slope),
-               "length_mm": float(-1 / slope) if slope else None, "classes": int(used.sum())}
+               "length_mm": float(-1 / slope) if slope else None,
+               "length_error_mm": float(slope_error / slope**2) if slope else None, "classes": int(used.sum())}
     return {"low_um": edges[:-1].tolist(), "high_um": edges[1:].tolist(), "grains": count.tolist(),
-            "per_mm3": found.tolist(), "per_mm4": density.tolist(), "fit": fit}
+            "per_mm3": found.tolist(), "per_mm3_error": error.tolist(), "per_mm4": density.tolist(), "fit": fit}
 
 
-def pores(section: ThinSection, *, least_px: int = 10) -> dict[str, Any]:
+def pores(
+    section: ThinSection, *, least_px: int = 10, depth_um: float | None = None, points: int = 128
+) -> dict[str, Any]:
     """Sizes, shapes and connections of the pores, as the section shows them. `ThinSection.pores` has one row for each.
 
     `share` of the area, all pores included. Then, for the pores of at least `least_px` pixels, since many are bits of one or
@@ -120,6 +179,11 @@ def pores(section: ThinSection, *, least_px: int = 10) -> dict[str, Any]:
     `largest`: part of the pore area that belongs to the largest. `crossing_x`, `crossing_y`: part that belongs to pores
     that join two opposite sides of the image. In the rock, pores also meet above and below: they are more connected than
     any section shows.
+
+    With `depth_um`, `volume` tells how much more: the rock is known over this depth, the slide being in the middle, by voxels,
+    `points` along the longest side. It holds `share`, `pores`, `largest`, `crossing_x`, `crossing_y` and `crossing_z` (from top to
+    bottom), all by volume, `seen`, the pores of the plane in the middle, and `seen_joined`, those that are one pore with another
+    of them elsewhere in the rock. Necks thinner than a voxel, `step_um`, are lost.
     """
     table = section.pores()
     height, width = section.mineral_map().shape
@@ -140,6 +204,7 @@ def pores(section: ThinSection, *, least_px: int = 10) -> dict[str, Any]:
         "largest": float(area.max() / total) if total else 0.0,
         "crossing_x": part((table["left_px"] == 0) & (table["right_px"] == width - 1)),
         "crossing_y": part((table["top_px"] == 0) & (table["bottom_px"] == height - 1)),
+        **({} if depth_um is None else {"volume": section._pore_network(depth_um, points)}),
     }
 
 
@@ -213,6 +278,7 @@ def point_count(
     seed: int = 0,
     deviations: float = 2.0,
     trials: int = 200,
+    sections: int = 0,
 ) -> dict[str, Any]:
     """Counts points as a petrographer does with a mechanical stage, and tells how wrong it is.
 
@@ -222,8 +288,11 @@ def point_count(
     standard deviations of a binomial law, Van der Plas and Tobi, 1965), `true_share` over all the pixels, and
     `real_error`: the same number of deviations around the truth, found by counting again `trials` times elsewhere (None
     with 0). A real error above the quoted one means that the points are too close for the size of the grains. Neither
-    tells how well one section stands for the rock.
+    tells how well one section stands for the rock: with `sections`, as many others are cut from the same rock, and `section_error`
+    is that number of deviations between their true shares. A coarse rock needs a larger section, not more points.
     """
+    if sections == 1 or sections < 0:
+        raise RaylithError("sections must be 0, or at least 2 to compare them")
     if points < 1 or trials < 0 or not deviations > 0:
         raise RaylithError("point_count needs at least 1 point, no negative trials and deviations above 0")
     if of == "mineral":
@@ -242,6 +311,12 @@ def point_count(
         raise RaylithError(f"{points} points for {width * height} pixels: ask for fewer")
     rng = np.random.default_rng(seed)
 
+    def shares(other: ThinSection) -> np.ndarray:
+        if of == "structure":
+            return np.bincount(other.structure_map().ravel(), minlength=len(names)) / codes.size
+        seen = np.bincount(other.mineral_map().ravel(), minlength=len(other.minerals)) / codes.size
+        return np.array([sum(s for s, n in zip(seen, other.minerals) if n == name) for name in names])
+
     def count() -> np.ndarray:
         if pattern == "random":
             rows, columns = rng.integers(0, height, points), rng.integers(0, width, points)
@@ -257,12 +332,18 @@ def point_count(
     if trials:
         others = np.array([c / c.sum() for c in (count() for _ in range(trials))])
         real = deviations * np.sqrt(((others - truth) ** 2).mean(0))
+    between = None
+    if sections:
+        between = deviations * np.std([shares(section.rock.cut(
+            width, height, pixel_um=section.pixel_um, seed=section.seed + 1 + k, thickness_um=section.thickness_um,
+            supersample=1)) for k in range(sections)], axis=0, ddof=1)
     return {
         "points": total,
         "step_um": float(step * section.pixel_um) if pattern == "grid" else None,
         "counts": {
             names[k]: {"points": int(found[k]), "share": float(share[k]), "error": float(error[k]),
-                       "true_share": float(truth[k]), "real_error": None if real is None else float(real[k])}
+                       "true_share": float(truth[k]), "real_error": None if real is None else float(real[k]),
+                       "section_error": None if between is None else float(between[k])}
             for k in np.argsort(-truth, kind="stable") if truth[k] > 0
         },
     }
@@ -473,6 +554,20 @@ def inside(section: ThinSection, *, level: float = 0.05) -> dict[str, dict[str, 
             for k, mineral in enumerate(section.minerals) if area[k] and mineral not in VOIDS}
 
 
+def _gabbroic(plagioclase: float, ortho: float, clino: float, olivine: float, hornblende: float) -> str:
+    """Name of a gabbro in the wide sense (Streckeisen, 1976), by its parts of any sum. Less than 5 % of a mineral does not count."""
+    total = plagioclase + ortho + clino + olivine + hornblende
+    if not total or plagioclase < 0.1 * total:
+        return "gabbro"
+    ortho, clino, olivine, hornblende = (v if v >= 0.05 * total else 0.0 for v in (ortho, clino, olivine, hornblende))
+    if hornblende > ortho + clino + olivine:
+        return "hornblende gabbro"
+    if olivine and not ortho + clino:
+        return "troctolite"
+    kind = "gabbro" if not ortho else "norite" if not clino else "gabbronorite"
+    return f"olivine {kind}" if olivine else kind
+
+
 def _granitic(q: float, p: float, dark: float, anorthite: float, volcanic: bool) -> str:
     """Name in the upper half of the QAPF diagram (Streckeisen, 1976, 1979): shares of quartz and of plagioclase among feldspars."""
     basic = "gabbro" if anorthite > 0.5 else "diorite"
@@ -505,13 +600,19 @@ def _ultramafic(olivine: float, ortho: float, clino: float) -> str:
     return kind if olivine < 0.05 else f"olivine {kind}"
 
 
+def real_sizes(section: ThinSection, *, particles: bool = False) -> dict[str, Any]:
+    """What no microscope tells: real shares and sizes in the rock, beside those seen. The same as `ThinSection.true_stats`."""
+    return section.true_stats(particles)
+
+
 def rock_name(
     section: ThinSection, *, scheme: Literal["qapf", "volcanic", "folk"] = "qapf", least_albite: float = 0.05,
     least_share: float = 0.25,
 ) -> dict[str, Any]:
     """Name that the shares of the minerals give, by the usual diagrams. Which diagram fits is for you to say.
 
-    `qapf`: plutonic rocks (Streckeisen, 1976), with that of the ultramafic rocks above 90 % of dark minerals. `volcanic`: the
+    `qapf`: plutonic rocks (Streckeisen, 1976), with those of the gabbros (norite, troctolite) and, above 90 % of dark minerals, of
+    the ultramafic rocks. `volcanic`: the
     same for lavas (1979), crystals only. `folk`: sandstones, by quartz, feldspars and fragments of rock (1980), each
     fragment being counted whole, matrix and cement left out; None when they fill less than `least_share` of the section. Plagioclase with less anorthite than `least_albite` counts as an alkali
     feldspar, as do the lamellae of a perthite. The result holds the `name` (None when nothing counts) and the `shares` used.
@@ -560,16 +661,28 @@ def rock_name(
     shares = {"dark": dark}
     if dark > 0.9:
         olivine, ortho, clino = area("olivine", "lizardite", "antigorite"), area("orthopyroxene"), area("augite")
-        total = olivine + ortho + clino
-        if total < 0.5 * whole:
+        total, hornblende = olivine + ortho + clino, area("hornblende")
+        if total + hornblende < 0.5 * whole:
             return {"name": None, "shares": shares}
+        if hornblende > 0.05 * (total + hornblende):
+            shares |= {name: v / (total + hornblende) for name, v in
+                       (("olivine", olivine), ("pyroxenes", ortho + clino), ("hornblende", hornblende))}
+            o, h = shares["olivine"], shares["hornblende"]
+            if o > 0.4:
+                return {"name": "dunite" if o > 0.9 else "hornblende peridotite", "shares": shares}
+            kind = "hornblendite" if h > 0.9 else "pyroxene hornblendite" if h > 0.5 else "hornblende pyroxenite"
+            return {"name": kind if o < 0.05 else f"olivine {kind}", "shares": shares}
         shares |= {"olivine": olivine / total, "orthopyroxene": ortho / total, "clinopyroxene": clino / total}
         return {"name": _ultramafic(olivine / total, ortho / total, clino / total), "shares": shares}
     q, a, p = q / (q + a + p), a / (q + a + p), p / (q + a + p)
     mean = composition[plagioclase & ~albite]
     anorthite = float(np.nanmean(mean)) if np.isfinite(mean).any() else 0.0
     shares |= {"quartz": q, "alkali_feldspar": a, "plagioclase": p, "anorthite": anorthite}
-    return {"name": _granitic(q, p / (a + p) if a + p else 0.0, dark, anorthite, scheme == "volcanic"), "shares": shares}
+    name = _granitic(q, p / (a + p) if a + p else 0.0, dark, anorthite, scheme == "volcanic")
+    if name in ("gabbro", "quartz gabbro"):
+        parts = [area(m) for m in ("orthopyroxene", "augite", "olivine", "hornblende")]
+        name = name.replace("gabbro", _gabbroic(float((plagioclase & ~albite).sum()), *parts))
+    return {"name": name, "shares": shares}
 
 
 def _outline(inside: np.ndarray) -> np.ndarray:
@@ -686,6 +799,7 @@ MEASURES: dict[str, Callable[..., dict[str, Any]]] = {
     "size_distribution": size_distribution, "pores": pores, "contacts": contacts, "point_count": point_count,
     "junctions": junctions, "lattice": lattice, "misorientation": misorientation,
     "cracks": cracks, "inside": inside, "roundness": roundness, "rock_name": rock_name,
+    "real_sizes": real_sizes,
 }
 
 

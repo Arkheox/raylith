@@ -1048,6 +1048,36 @@ impl PyThinSection {
         Ok(out)
     }
 
+    /// Pores of the rock around the slide, see `raylith.measure.pores`.
+    fn _pore_network<'py>(
+        &self,
+        py: Python<'py>,
+        depth_um: f64,
+        points: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        if !(8..=512).contains(&points) {
+            return Err(wrong(format!("points must be between 8 and 512, got {points}")));
+        }
+        if !(depth_um.is_finite() && depth_um > 0.0) {
+            return Err(wrong(format!("depth_um must be positive, got {depth_um}")));
+        }
+        let found =
+            py.detach(|| self.section.pore_network(depth_um, points)).map_err(invalid_rock)?;
+        let out = PyDict::new(py);
+        out.set_item("share", found.share)?;
+        out.set_item("pores", found.pores)?;
+        out.set_item("largest", found.largest)?;
+        for (name, part) in
+            ["crossing_x", "crossing_y", "crossing_z"].into_iter().zip(found.crossing)
+        {
+            out.set_item(name, part)?;
+        }
+        out.set_item("seen", found.seen)?;
+        out.set_item("seen_joined", found.seen_joined)?;
+        out.set_item("step_um", found.step_um)?;
+        Ok(out)
+    }
+
     /// Checks that the grains fill the slide exactly along every ray. Gives the number of samples with
     /// `holes` or `overlaps`, of `broken_layers`, all three 0 in a sound section, and the number of
     /// `single_pixel_grains`, real but too small to learn from.

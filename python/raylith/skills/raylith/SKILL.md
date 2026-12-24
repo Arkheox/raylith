@@ -102,7 +102,7 @@ raylith check training.yml && raylith run training.yml --count 2 --out try && ra
 
 `raylith render granite --stats` writes one row per grain and prints a summary. `--measure` writes JSON: `size_distribution`,
 `pores`, `contacts`, `point_count`, `junctions`, `lattice` (crystals that line up), `misorientation`, `cracks`, `inside`
-(twinned, altered... shares), `roundness`, `rock_name`; options as in `--measure 'point_count={points: 500}'`. `--maps`
+(twinned, altered... shares), `roundness`, `rock_name`, `real_sizes`; options as in `--measure 'point_count={points: 500}'`. `--maps`
 writes any exact map.
 In Python, `help(raylith.ThinSection)` and `help(raylith.measure)` explain everything:
 

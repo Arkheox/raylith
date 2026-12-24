@@ -374,6 +374,7 @@ class ThinSection:
         for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
         grains that the slide misses.
         """
+    def _pore_network(self, depth_um: float, points: int) -> dict[str, Any]: ...
     def check(self) -> dict[str, int]:
         """Checks that the grains fill the slide exactly along every ray. Gives the number of samples with
         `holes` or `overlaps`, of `broken_layers`, all three 0 in a sound section, and the number of
