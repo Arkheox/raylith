@@ -23,9 +23,13 @@ jobs:
           - { os: macos-latest, target: aarch64 }
           # Intel Macs of GitHub are too rare: recent ones can run their programs, but not the
           # Python 3.10 made for them.
-          - { os: macos-latest, target: x86_64, python: x64, oldest: "3.11" }
+          - { os: macos-latest, target: x86_64, python: x64, oldest: "3.11",
+              shell: "arch -x86_64 /bin/bash -e {0}" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'bash' }}
     steps:
       - uses: actions/checkout@v4
       - uses: PyO3/maturin-action@v1
@@ -39,7 +43,6 @@ jobs:
           python-version: ${{ matrix.oldest || '3.10' }}
           architecture: ${{ matrix.python }}
       - name: Test with the oldest Python
-        shell: bash
         run: |
           pip install pytest pyyaml dist/*.whl
           mkdir empty && cd empty && python -m pytest ../tests
@@ -48,7 +51,6 @@ jobs:
           python-version: "3.14"
           architecture: ${{ matrix.python }}
       - name: Try with Python 3.14
-        shell: bash
         run: |
           pip install dist/*.whl
           cd empty && raylith render basalt --width 100 --height 100 --out images

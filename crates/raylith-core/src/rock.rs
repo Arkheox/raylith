@@ -2,7 +2,7 @@
 //! grain it belongs to.
 
 use std::cell::Cell;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use rayon::prelude::*;
 
@@ -61,6 +61,7 @@ pub struct Material {
     /// Shortest distance from the centre to a face, for a unit-size grain.
     closest_face: f64,
     set: Arc<Settings>,
+    catalog: Arc<Catalog>,
 }
 
 /// Section of one composition and twin state of a grain.
@@ -116,8 +117,10 @@ pub struct Grain {
     rims: Vec<(State, Mat3)>,
     /// Curvature of mica sheets.
     curl: Option<Curl>,
-    /// `set.precision.zones` compositions times 4 twin states; a single entry when nothing varies.
-    states: Vec<State>,
+    /// Mean composition, for a solid solution.
+    mean: Option<f64>,
+    /// See [`Material::states`]. Most grains are never crossed by a ray.
+    states: OnceLock<Vec<State>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -180,6 +183,10 @@ pub struct Block {
     pub materials: Vec<Material>,
     pub grains: Vec<Grain>,
     pub thickness_um: f64,
+    /// Crystals within this distance matter to the grains of the matrix, which altered minerals line.
+    lining_um: f64,
+    /// Some grains flatten against each other.
+    rounded: bool,
     shapes: Vec<Shape>,
     cells: Vec<Seed>,
     buckets: Buckets,
@@ -220,7 +227,7 @@ fn corner_radius(faces: &[(Vec3, f64)], stretch: Vec3) -> f64 {
 }
 
 impl Material {
-    fn new(phase: &Phase, catalog: &Catalog, set: &Arc<Settings>) -> Result<Self, RockError> {
+    fn new(phase: &Phase, catalog: &Arc<Catalog>, set: &Arc<Settings>) -> Result<Self, RockError> {
         let name = phase.mineral.as_str();
         let mut crystal = if [PORE, AIR, GLASS, FRAGMENT].contains(&name) {
             Crystal::default()
@@ -268,6 +275,7 @@ impl Material {
                 composition,
                 closest_face,
                 set: set.clone(),
+                catalog: catalog.clone(),
             });
         }
         crystal.fractures = phase.inside.fractures.unwrap_or(crystal.fractures);
@@ -308,17 +316,11 @@ impl Material {
             composition,
             closest_face,
             set: set.clone(),
+            catalog: catalog.clone(),
         })
     }
 
-    fn grain(
-        &self,
-        material: usize,
-        center: Vec3,
-        size_um: f64,
-        rng: &mut Rng,
-        catalog: &Catalog,
-    ) -> Result<Grain, RockError> {
+    fn grain(&self, material: usize, center: Vec3, size_um: f64, rng: &mut Rng) -> Grain {
         let set = &*self.set;
         let rotation = self.orientation(center, rng);
         let mean = self.composition.map(|(c, range)| {
@@ -332,35 +334,6 @@ impl Material {
             Twinning::Lamellar => rng.uniform() < set.twin.lamellar_chance,
             Twinning::Strain => rng.uniform() < set.twin.strain_chance,
         };
-        let mut states = Vec::new();
-        if let Some(default_optics) = self.optics {
-            let zones = if self.phase.composition.zoning != 0.0 && mean.is_some() {
-                set.precision.zones
-            } else {
-                1
-            };
-            for zone in 0..zones {
-                let composition = mean.map(|c| {
-                    let [low, high] = self.composition.expect("solid solution").1;
-                    let t = if zones == 1 {
-                        0.0
-                    } else {
-                        0.5 - zone as f64 / (set.precision.zones - 1) as f64
-                    };
-                    (c + self.phase.composition.zoning * t).clamp(low, high)
-                });
-                let optics = if composition.is_none() {
-                    default_optics
-                } else {
-                    catalog.transparent(&self.phase.mineral, composition)?
-                };
-                let axes = self.crystal.optical_axes(composition);
-                for twin in 0..if twinned { 4 } else { 1 } {
-                    let r = self.crystal.twin(&rotation, twin);
-                    states.push(State::new(&optics, &mul(&r, &axes)));
-                }
-            }
-        }
         let lamella_um = match self.crystal.twinning {
             Twinning::Tartan => rng.range(set.twin.tartan_um[0], set.twin.tartan_um[1]),
             Twinning::Lamellar => {
@@ -411,7 +384,7 @@ impl Material {
                 seed,
             }
         });
-        Ok(Grain {
+        Grain {
             rims,
             curl,
             material,
@@ -425,8 +398,50 @@ impl Material {
             lamella_um,
             lamella,
             worm,
-            states,
-        })
+            mean,
+            states: OnceLock::new(),
+        }
+    }
+
+    /// Optical states of a grain: `set.precision.zones` compositions times 4 twins, or fewer when
+    /// nothing varies. None for an opaque mineral.
+    fn states(&self, grain: &Grain) -> Vec<State> {
+        let Some(default_optics) = self.optics else { return Vec::new() };
+        let last = self.set.precision.zones - 1;
+        let zoned = self.phase.composition.zoning != 0.0 && grain.mean.is_some();
+        let mut states = Vec::new();
+        for zone in 0..if zoned { last + 1 } else { 1 } {
+            let composition = grain.mean.zip(self.composition).map(|(mean, (_, [low, high]))| {
+                let t = if zoned { 0.5 - zone as f64 / last as f64 } else { 0.0 };
+                (mean + self.phase.composition.zoning * t).clamp(low, high)
+            });
+            let optics = composition
+                .and_then(|c| self.catalog.transparent(&self.phase.mineral, Some(c)).ok())
+                .unwrap_or(default_optics);
+            let axes = self.crystal.optical_axes(composition);
+            for twin in 0..if grain.twinned { 4 } else { 1 } {
+                let r = self.crystal.twin(&grain.rotation, twin);
+                states.push(State::new(&optics, &mul(&r, &axes)));
+            }
+        }
+        states
+    }
+
+    /// `None` where the light is stopped.
+    pub fn state(&self, grain: &Grain, zone: f64, twin: u8) -> Option<State> {
+        match (twin, grain.lamella, grain.worm) {
+            (LAMELLA, Some(s), _) | (WORM, _, Some((s, _))) => return Some(s),
+            (RIM.., ..) => return grain.rims.get(usize::from(twin - RIM)).map(|r| r.0),
+            _ => {}
+        }
+        let states = grain.states.get_or_init(|| self.states(grain));
+        let twins = if grain.twinned { 4 } else { 1 };
+        let zones = states.len() / twins;
+        if zones == 0 {
+            return None;
+        }
+        let z = (zone.clamp(0.0, 1.0) * (zones - 1) as f64).round() as usize;
+        Some(states[z * twins + usize::from(twin) % twins])
     }
 
     fn orientation(&self, center: Vec3, rng: &mut Rng) -> Mat3 {
@@ -494,6 +509,19 @@ impl Material {
         q
     }
 
+    /// Quick test: true only if [`Self::beyond`] is more than `reach`. `p` is in the crystal frame.
+    fn surely_beyond(&self, p: Vec3, size_um: f64, reach: f64) -> bool {
+        let least = match self.phase.habit {
+            // The bumps are noises, which stay within 1.23.
+            Habit::Rounded => 1.0 / (1.0 + 1.25 * self.set.shape.bump.abs()),
+            Habit::Angular => 1.0,
+            _ => return false,
+        };
+        let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * self.phase.shape.stretch[k]));
+        (2.0 * dot(q, q).sqrt() * least - 1.0) * size_um * self.closest_face
+            > reach + 1e-6 * size_um
+    }
+
     /// Signed distance to the ideal surface, in micrometres: negative inside, never overestimated.
     fn beyond(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
         if matches!(self.phase.habit, Habit::Rounded | Habit::Angular) {
@@ -542,6 +570,17 @@ impl Material {
         (distance * scale, apply(&grain.rotation, normal), name)
     }
 
+    /// Some angular fragments are splinters: never longer than the phase allows, but thinner.
+    fn chip_thin(&self, axis: u64, seed: u64) -> f64 {
+        1.0 + self.set.shape.chip_flat * unit(hash(seed ^ (0x5B1 + axis))).powi(2)
+    }
+
+    /// Distance of a side of an angular fragment, for a size of 1.
+    fn chip_side(&self, side: u64, seed: u64) -> f64 {
+        let [least, spread] = self.set.shape.chip_side;
+        least + spread * unit(hash(seed ^ (0xC41F + side)))
+    }
+
     /// Below 1 inside the ideal shape, growing from centre to rim. `p` is in the crystal frame.
     fn depth(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
         let set = &*self.set;
@@ -558,15 +597,11 @@ impl Material {
             // A ball cut by planes spread around it, each at its own distance. A norm rather than
             // the largest value blunts the corners.
             let blunt = |v: f64| v.max(0.0).powi(20);
-            // Some are splinters: never longer than the phase allows, but thinner.
-            let thin = |k: u64| 1.0 + set.shape.chip_flat * unit(hash(seed ^ (0x5B1 + k))).powi(2);
-            let q = [q[0], q[1] * thin(1), q[2] * thin(2)];
+            let q = [q[0], q[1] * self.chip_thin(1, seed), q[2] * self.chip_thin(2, seed)];
             let ball = blunt(2.0 * dot(q, q).sqrt());
             let mut sides = 0.0;
             for (k, n) in CHIP.iter().enumerate() {
-                let d = set.shape.chip_side[0]
-                    + set.shape.chip_side[1] * unit(hash(seed ^ (0xC41F + k as u64)));
-                sides += blunt(dot(*n, q) / d);
+                sides += blunt(dot(*n, q) / self.chip_side(k as u64, seed));
             }
             return (ball + sides).powf(0.05);
         }
@@ -602,22 +637,6 @@ impl Grain {
         apply(&self.rotation, cross(pole, slope))[2]
     }
 
-    /// `None` where the light is stopped.
-    pub fn state(&self, zone: f64, twin: u8) -> Option<State> {
-        match (twin, self.lamella, self.worm) {
-            (LAMELLA, Some(s), _) | (WORM, _, Some((s, _))) => return Some(s),
-            (RIM.., ..) => return self.rims.get(usize::from(twin - RIM)).map(|r| r.0),
-            _ => {}
-        }
-        let twins = if self.twinned { 4 } else { 1 };
-        let zones = self.states.len() / twins;
-        if zones == 0 {
-            return None;
-        }
-        let z = (zone.clamp(0.0, 1.0) * (zones - 1) as f64).round() as usize;
-        Some(self.states[z * twins + usize::from(twin) % twins])
-    }
-
     /// Crystal frame to microscope frame at a hit, before bending.
     pub fn lattice(&self, twin: u8, crystal: &Crystal) -> Mat3 {
         match twin {
@@ -626,10 +645,6 @@ impl Grain {
             LAMELLA => self.rotation,
             _ => crystal.twin(&self.rotation, twin),
         }
-    }
-
-    pub fn is_opaque(&self) -> bool {
-        self.states.is_empty()
     }
 
     /// Which twin individual a point (crystal frame) belongs to.
@@ -748,6 +763,98 @@ pub struct Hit {
 pub struct Near {
     shape: u32,
     outline: Cell<Option<Vec3>>,
+    /// The ray is surely out of the crystal beyond these heights.
+    outer: [f64; 2],
+    /// The ray is surely inside between these heights.
+    inner: [f64; 2],
+    /// The ray does not even pass close to it.
+    aside: bool,
+    /// Where the ray meets the faces, for a crystal cut by planes.
+    path: Option<Path>,
+}
+
+/// Everywhere along a ray.
+const ANYWHERE: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
+
+/// Path of a vertical ray through a crystal cut by planes. The outline is the same at every height, so
+/// that one calculation replaces [`Block::inside`] at each of them.
+struct Path {
+    start: Vec3,
+    climb: Vec3,
+    /// Heights between which it is inside, once the irregular outline is known.
+    real: Cell<Option<[f64; 2]>>,
+}
+
+const NOWHERE: [f64; 2] = [f64::INFINITY, f64::NEG_INFINITY];
+
+fn between(z: f64, heights: [f64; 2]) -> bool {
+    z >= heights[0] && z <= heights[1]
+}
+
+/// Part of `heights` where a ray is behind every plane, each moved outwards by `more`.
+fn clip(
+    mut heights: [f64; 2],
+    planes: impl Iterator<Item = (Vec3, f64)>,
+    start: Vec3,
+    climb: Vec3,
+    more: f64,
+) -> [f64; 2] {
+    for (n, d) in planes {
+        let (gap, slope) = (d + more - dot(n, start), dot(n, climb));
+        if slope.abs() < 1e-12 {
+            if gap < 0.0 {
+                return NOWHERE;
+            }
+        } else if slope > 0.0 {
+            heights[1] = heights[1].min(gap / slope);
+        } else {
+            heights[0] = heights[0].max(gap / slope);
+        }
+        if heights[0] > heights[1] {
+            return NOWHERE;
+        }
+    }
+    heights
+}
+
+/// Same as [`clip`] for a sheet of mica, which bends along its pole and thins out along z: a face
+/// counts only on its own side of the sheet, where thinning brings it closer.
+fn sheet_heights(
+    mut heights: [f64; 2],
+    grain: &Grain,
+    material: &Material,
+    size: Vec3,
+    start: Vec3,
+    climb: Vec3,
+    more: f64,
+) -> [f64; 2] {
+    // The noise that bends the sheets stays within 1.23.
+    let bend: Vec3 = grain.curl.map_or([0.0; 3], |c| {
+        std::array::from_fn(|k| 1.25 * (c.height * c.frame[0][k] / size[k]).abs())
+    });
+    for (n, d) in &material.crystal.faces {
+        let play: f64 = (0..3).map(|k| n[k].abs() * bend[k]).sum();
+        let (gap, slope) = (d + more + play + 1e-9 - dot(*n, start), dot(*n, climb));
+        if slope.abs() < 1e-9 {
+            continue;
+        }
+        let mut end = gap / slope;
+        if n[2].abs() > 1e-9 {
+            // Where the point leaves the side of the face.
+            let (gap, side) = (bend[2] + 1e-9 - n[2].signum() * start[2], n[2].signum() * climb[2]);
+            if side.abs() < 1e-9 || (side > 0.0) != (slope > 0.0) {
+                continue;
+            }
+            let other = gap / side;
+            end = if slope > 0.0 { end.max(other) } else { end.min(other) };
+        }
+        if slope > 0.0 {
+            heights[1] = heights[1].min(end);
+        } else {
+            heights[0] = heights[0].max(end);
+        }
+    }
+    heights
 }
 
 fn sheet_ends(set: &Settings, q: Vec3, rough: f64, seed: u64) -> Vec3 {
@@ -771,10 +878,11 @@ impl Block {
     ) -> Result<Self, RockError> {
         rock.check(catalog)?;
         let set = Arc::new(rock.settings.clone());
+        let known = Arc::new(catalog.clone());
         let mut materials = rock
             .phases
             .iter()
-            .map(|p| Material::new(p, catalog, &set))
+            .map(|p| Material::new(p, &known, &set))
             .collect::<Result<Vec<_>, _>>()?;
         for m in 0..materials.len() {
             materials[m].tilt = rock.foliation.tilt_deg.to_radians();
@@ -785,7 +893,7 @@ impl Block {
             (phase.mineral, phase.fraction, phase.habit) = (r.by, 0.0, Habit::Crystal);
             (phase.alteration.replaced, phase.inside.myrmekite) = (None, 0.0);
             phase.composition = Composition { mean: None, ..phase.composition };
-            let rim = Material::new(&phase, catalog, &set)?;
+            let rim = Material::new(&phase, &known, &set)?;
             materials[m].rim =
                 Some((materials.len(), rim.optics.map(|o| (o, rim.crystal.optical_axes(None)))));
             materials.push(rim);
@@ -798,6 +906,17 @@ impl Block {
         };
         let count = buckets.columns * buckets.rows;
         let mut block = Self {
+            lining_um: materials
+                .iter()
+                .filter(|m| m.phase.habit == Habit::Mosaic)
+                .filter_map(|m| m.phase.alteration.replaced.as_ref())
+                // The noise that modulates it stays within 2.2.
+                .map(|r| {
+                    let [mean, spread] = set.replacement.edge;
+                    r.edge_um * (mean.abs() + 2.2 * spread.abs())
+                })
+                .fold(0.0, f64::max),
+            rounded: materials.iter().any(|m| m.phase.habit == Habit::Rounded),
             materials,
             grains: Vec::new(),
             thickness_um,
@@ -839,7 +958,7 @@ impl Block {
             }
             if rounded.len() < 2 || !rounded.contains(&m) {
                 let count = target(&block, m).round() as usize;
-                block.place_crystals(m, extent, count, &mut free, &mut rng, catalog)?;
+                block.place_crystals(m, extent, count, &mut free, &mut rng);
                 continue;
             }
             if m != rounded[0] {
@@ -853,12 +972,21 @@ impl Block {
                 for &k in &rounded {
                     let wanted = target(&block, k) * turn as f64 / set.precision.fill_turns as f64;
                     let missing = (wanted - held[k] as f64).max(0.0).round() as usize;
-                    block.place_crystals(k, extent, missing, &mut free, &mut rng, catalog)?;
+                    block.place_crystals(k, extent, missing, &mut free, &mut rng);
                 }
                 held = block.count_crystals(&points);
             }
         }
-        block.fill_matrix(rock, [width_um, height_um], probes, &free, &mut rng, catalog)?;
+        // Placing also looks above and below the slide; from here on, only the slide matters.
+        let mut shapes_in = std::mem::take(&mut block.shapes_in);
+        shapes_in.par_iter_mut().enumerate().for_each(|(b, ids)| {
+            ids.retain(|&id| {
+                let grain = block.shapes[id as usize].grain;
+                !block.misses(&block.grains[grain as usize], b)
+            });
+        });
+        block.shapes_in = shapes_in;
+        block.fill_matrix(rock, [width_um, height_um], probes, &free, &mut rng);
         block.take_fragments(catalog, &mut rng)?;
         Ok(block)
     }
@@ -866,7 +994,7 @@ impl Block {
     /// One block of each parent rock, and a random place in it for every fragment.
     fn take_fragments(&mut self, catalog: &Catalog, rng: &mut Rng) -> Result<(), RockError> {
         let set = self.set.clone();
-        let mut first = self.grains.len() as u64;
+        let mut plans = Vec::new();
         for m in 0..self.materials.len() {
             let Some(source) = &self.materials[m].phase.rock else { continue };
             let mut rock = source.rock()?;
@@ -883,16 +1011,31 @@ impl Block {
             // Long fragments, such as veins, repeat their parent rock.
             let side = (2.0 * reach + f64::max(2.0 * reach, 2.0 * coarsest))
                 .min(set.precision.largest_fragment_um);
-            let inside = Self::new(&rock, catalog, side, side, self.thickness_um, rng.next_u64())?;
-            for (grain, radius) in pieces {
+            let seed = rng.next_u64();
+            for (grain, radius) in &pieces {
                 let margin = radius.min(0.5 * side);
                 let at = [0; 2].map(|_| rng.range(margin, side - margin));
                 let turn = rng.range(0.0, std::f64::consts::TAU);
-                self.grains[grain as usize].piece =
-                    Some(Piece { first: first as u32, origin: at, turn });
+                self.grains[*grain as usize].piece = Some(Piece { first: 0, origin: at, turn });
+            }
+            plans.push((m, rock, side, seed, pieces));
+        }
+        let parents: Vec<Result<Self, RockError>> = plans
+            .par_iter()
+            .map(|(_, rock, side, seed, _)| {
+                Self::new(rock, catalog, *side, *side, self.thickness_um, *seed)
+            })
+            .collect();
+        let mut first = self.grains.len() as u64;
+        for ((m, .., pieces), inside) in plans.iter().zip(parents) {
+            let inside = inside?;
+            for (grain, _) in pieces {
+                if let Some(piece) = &mut self.grains[*grain as usize].piece {
+                    piece.first = first as u32;
+                }
                 first += inside.grains.len() as u64;
             }
-            self.materials[m].inside = Some(Box::new(inside));
+            self.materials[*m].inside = Some(Box::new(inside));
         }
         if first > u64::from(u32::MAX - 1) {
             return Err(RockError::Recipe("too many fragments: cut a smaller section".into()));
@@ -955,11 +1098,17 @@ impl Block {
 
     /// Number of points held by the crystals of each material.
     fn count_crystals(&self, points: &[Vec3]) -> Vec<usize> {
+        let holders: Vec<Option<usize>> = points
+            .par_iter()
+            .with_min_len(256)
+            .map(|p| {
+                let id = self.crystal_among(&self.crystals_near(p[0], p[1]), *p)?;
+                Some(self.grains[id as usize].material)
+            })
+            .collect();
         let mut held = vec![0; self.materials.len()];
-        for &p in points {
-            if let Some((id, ..)) = self.crystal_among(&self.crystals_near(p[0], p[1]), p) {
-                held[self.grains[id as usize].material] += 1;
-            }
+        for m in holders.into_iter().flatten() {
+            held[m] += 1;
         }
         held
     }
@@ -972,8 +1121,7 @@ impl Block {
         target: usize,
         free: &mut [Vec<Vec3>],
         rng: &mut Rng,
-        catalog: &Catalog,
-    ) -> Result<(), RockError> {
+    ) {
         let set = &*self.set;
         let phase = self.materials[m].phase.clone();
         let mut taken = 0;
@@ -1023,13 +1171,16 @@ impl Block {
                 misses += 1;
                 continue;
             }
-            let grain = self.materials[m].grain(m, center, size, rng, catalog)?;
+            let grain = self.materials[m].grain(m, center, size, rng);
             if phase.placement.loose && self.touches(&grain, radius, rng) {
                 misses += 1;
                 continue;
             }
             let mut claimed = 0;
             for b in self.buckets.covering(center[0], center[1], radius) {
+                if self.misses(&grain, b) {
+                    continue;
+                }
                 free[b].retain(|&p| {
                     let inside = self.inside(&grain, radius, p, &Cell::new(None)).is_some();
                     claimed += usize::from(inside);
@@ -1053,7 +1204,6 @@ impl Block {
             self.shapes.push(Shape { grain: self.grains.len() as u32, radius });
             self.grains.push(grain);
         }
-        Ok(())
     }
 
     /// Tests points taken at random in the grain against the crystals already there.
@@ -1077,8 +1227,7 @@ impl Block {
         probes: usize,
         free: &[Vec<Vec3>],
         rng: &mut Rng,
-        catalog: &Catalog,
-    ) -> Result<(), RockError> {
+    ) {
         let h = rock.mosaic.size_um;
         let flat = rock.mosaic.flattening;
         let margin = 2.0 * h + 2.0 * self.suture;
@@ -1150,8 +1299,12 @@ impl Block {
             })
             .collect();
         let mut volume = vec![0usize; self.cells.len()];
-        for p in free.iter().flatten() {
-            volume[self.cell_at(*p)] += 1;
+        let owners: Vec<Vec<usize>> = free
+            .par_iter()
+            .map(|points| points.iter().map(|p| self.cell_at(*p)).collect())
+            .collect();
+        for c in owners.into_iter().flatten() {
+            volume[c] += 1;
         }
         let phases: Vec<usize> = (0..self.materials.len())
             .filter(|&m| self.materials[m].phase.habit == Habit::Mosaic)
@@ -1176,7 +1329,7 @@ impl Block {
                 }
             }
             missing[chosen] -= volume[c] as f64;
-            self.add_matrix_grain(c, phases[chosen], h, rng, catalog)?;
+            self.add_matrix_grain(c, phases[chosen], h, rng);
         }
         // Cells too small to hold a probe.
         for c in 0..self.cells.len() {
@@ -1187,37 +1340,197 @@ impl Block {
                     pick < 0.0
                 });
                 let m = phases[chosen.unwrap_or(phases.len() - 1)];
-                self.add_matrix_grain(c, m, h, rng, catalog)?;
+                self.add_matrix_grain(c, m, h, rng);
             }
         }
-        Ok(())
     }
 
-    fn add_matrix_grain(
-        &mut self,
-        cell: usize,
-        m: usize,
-        size: f64,
-        rng: &mut Rng,
-        catalog: &Catalog,
-    ) -> Result<(), RockError> {
+    fn add_matrix_grain(&mut self, cell: usize, m: usize, size: f64, rng: &mut Rng) {
         let mut center = self.cells[cell].seed;
         center[1] /= self.flattening;
-        let grain = self.materials[m].grain(m, center, size, rng, catalog)?;
+        let grain = self.materials[m].grain(m, center, size, rng);
         self.cells[cell].grain = self.grains.len() as u32;
         self.grains.push(grain);
-        Ok(())
     }
 
-    /// Depth (0 core, 1 rim) and distance to the edge if the point is inside the crystal. `outline` keeps the waviness of
-    /// the outline, the same at every depth of the section.
+    /// How far the ideal surface can lie from the real one: (roughness, distance).
+    fn reach(material: &Material, size_um: f64) -> (f64, f64) {
+        let rough = material.roughness(size_um);
+        // Mica sheets end raggedly, each at its own length.
+        (rough, 2.5 * rough * if material.crystal.mottling_deg > 0.0 { 3.0 } else { 1.0 })
+    }
+
+    /// True if a crystal cut by planes surely stays out of a bucket: one of its faces says so.
+    fn misses(&self, grain: &Grain, bucket: usize) -> bool {
+        let material = &self.materials[grain.material];
+        if matches!(material.phase.habit, Habit::Rounded | Habit::Angular)
+            || material.crystal.mottling_deg > 0.0
+        {
+            return false;
+        }
+        let half = 0.5 * self.buckets.size;
+        let (i, j) = (bucket % self.buckets.columns, bucket / self.buckets.columns);
+        // Those at the edge also serve the points outside.
+        if i == 0 || j == 0 || i + 1 == self.buckets.columns || j + 1 == self.buckets.rows {
+            return false;
+        }
+        let middle = [
+            (2.0 * i as f64 + 1.0) * half - grain.center[0],
+            (2.0 * j as f64 + 1.0) * half - grain.center[1],
+            0.5 * self.thickness_um - grain.center[2],
+        ];
+        let size = material.phase.shape.stretch.map(|s| s * grain.size_um);
+        let shortest = size[0].min(size[1]).min(size[2]);
+        let more = (Self::reach(material, grain.size_um).1 + self.lining_um) / shortest + 1e-6;
+        material.crystal.faces.iter().any(|(n, d)| {
+            let n = apply(&grain.rotation, std::array::from_fn(|k| n[k] / size[k]));
+            let spread = half * (n[0].abs() + n[1].abs()) + 0.5 * self.thickness_um * n[2].abs();
+            dot(n, middle) - spread > d + more
+        })
+    }
+
+    /// Prepares the crossing of a crystal by the vertical ray at (x, y).
+    fn near(&self, id: u32, x: f64, y: f64) -> Near {
+        let shape = &self.shapes[id as usize];
+        let grain = &self.grains[shape.grain as usize];
+        let material = &self.materials[grain.material];
+        let c = grain.center;
+        let half = (shape.radius.powi(2) - (c[0] - x).powi(2) - (c[1] - y).powi(2)).max(0.0).sqrt();
+        let mut near = Near {
+            shape: id,
+            outline: Cell::new(None),
+            outer: [c[2] - half - 1e-6, c[2] + half + 1e-6],
+            inner: NOWHERE,
+            aside: false,
+            path: None,
+        };
+        let set = &*self.set;
+        let mut size = material.phase.shape.stretch.map(|s| s * grain.size_um);
+        let shortest = size[0].min(size[1]).min(size[2]);
+        let reach = Self::reach(material, grain.size_um).1;
+        let habit = material.phase.habit;
+        // A little more than needed, against rounding.
+        let around = (reach / (grain.size_um * material.closest_face) + 1.0) * (1.0 + 1e-6);
+        if habit == Habit::Angular {
+            size[1] /= material.chip_thin(1, grain.seed);
+            size[2] /= material.chip_thin(2, grain.seed);
+        }
+        let m = &grain.rotation;
+        let (dx, dy) = (x - c[0], y - c[1]);
+        let start: Vec3 =
+            std::array::from_fn(|k| (m[0][k] * dx + m[1][k] * dy - m[2][k] * c[2]) / size[k]);
+        let climb: Vec3 = std::array::from_fn(|k| m[2][k] / size[k]);
+        if matches!(habit, Habit::Rounded | Habit::Angular) {
+            let within = (2.0 - around) * (1.0 - 1e-6);
+            let bump = if habit == Habit::Rounded && material.phase.mineral != AIR {
+                1.25 * set.shape.bump.abs()
+            } else {
+                0.0
+            };
+            // The corners of an angular fragment are blunted by 14^0.05 at most.
+            let blunt = if habit == Habit::Angular { 1.142 } else { 1.0 };
+            // |start + z climb| = radius
+            let (a, b) = (dot(climb, climb), dot(start, climb));
+            let ball = |radius: f64| {
+                let inside = b * b - a * (dot(start, start) - radius * radius);
+                if inside < 0.0 || radius <= 0.0 {
+                    return NOWHERE;
+                }
+                [(-b - inside.sqrt()) / a, (-b + inside.sqrt()) / a]
+            };
+            let sides = |scale: f64| {
+                let sides = CHIP.iter().enumerate();
+                sides.map(move |(k, n)| (*n, material.chip_side(k as u64, grain.seed) * scale))
+            };
+            let ball_heights = ball(0.5 * around * (1.0 + bump));
+            near.outer = [near.outer[0].max(ball_heights[0]), near.outer[1].min(ball_heights[1])];
+            near.inner = ball(0.5 * within / blunt * (1.0 - bump));
+            if habit == Habit::Angular {
+                near.outer = clip(near.outer, sides(around), start, climb, 0.0);
+                near.inner = clip(near.inner, sides(within / blunt), start, climb, 0.0);
+            }
+            if near.outer[0] > near.outer[1] {
+                near.inner = NOWHERE;
+            }
+            near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
+            return near;
+        }
+        let faces = || material.crystal.faces.iter().copied();
+        let more = reach / shortest;
+        if material.crystal.mottling_deg > 0.0 {
+            near.outer = sheet_heights(near.outer, grain, material, size, start, climb, more);
+            near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
+            return near;
+        }
+        // Only what the slide holds matters.
+        let slide = [near.outer[0].max(-1e-6), near.outer[1].min(self.thickness_um + 1e-6)];
+        near.outer = clip(slide, faces(), start, climb, more + 1e-9);
+        near.aside = near.outer[0] > near.outer[1];
+        if near.aside && self.lining_um > 0.0 {
+            let wide = more + self.lining_um / shortest + 1e-9;
+            near.aside = !self.in_slide(clip(ANYWHERE, faces(), start, climb, wide));
+        }
+        if near.outer[0] <= near.outer[1] {
+            near.inner = clip(ANYWHERE, faces(), start, climb, -more);
+            near.path = Some(Path { start, climb, real: Cell::new(None) });
+        }
+        near
+    }
+
+    fn in_slide(&self, [low, high]: [f64; 2]) -> bool {
+        low <= high && low <= self.thickness_um && high >= 0.0
+    }
+
+    /// Whether the ray is in the crystal at this height.
+    fn crosses(&self, near: &Near, p: Vec3) -> bool {
+        if !between(p[2], near.outer) {
+            return false;
+        }
+        let shape = &self.shapes[near.shape as usize];
+        let grain = &self.grains[shape.grain as usize];
+        if between(p[2], near.inner) {
+            return true;
+        }
+        let Some(path) = &near.path else {
+            return self.inside(grain, shape.radius, p, &near.outline).is_some();
+        };
+        let real = path.real.get().unwrap_or_else(|| {
+            let material = &self.materials[grain.material];
+            let shift = self.outline(grain, material, p, &near.outline);
+            let stretch = material.phase.shape.stretch;
+            let start =
+                std::array::from_fn(|k| path.start[k] + shift[k] / (grain.size_um * stretch[k]));
+            let faces = material.crystal.faces.iter().copied();
+            let real = clip(ANYWHERE, faces, start, path.climb, 0.0);
+            path.real.set(Some(real));
+            real
+        });
+        between(p[2], real)
+    }
+
+    fn outline(
+        &self,
+        grain: &Grain,
+        material: &Material,
+        p: Vec3,
+        known: &Cell<Option<Vec3>>,
+    ) -> Vec3 {
+        known.get().unwrap_or_else(|| {
+            let shift = self.waviness(grain, material, [p[0], p[1], 0.5 * self.thickness_um]);
+            known.set(Some(shift));
+            shift
+        })
+    }
+
+    /// Distance to the edge if the point is inside the crystal. `outline` keeps the waviness of the
+    /// outline, the same at every depth of the section.
     fn inside(
         &self,
         grain: &Grain,
         radius: f64,
         p: Vec3,
         outline: &Cell<Option<Vec3>>,
-    ) -> Option<(f64, f64)> {
+    ) -> Option<f64> {
         let set = &*self.set;
         let d = sub(p, grain.center);
         if dot(d, d) > radius * radius {
@@ -1225,28 +1538,24 @@ impl Block {
         }
         let material = &self.materials[grain.material];
         let q = grain.to_crystal(p);
-        // Mica sheets end raggedly, each at its own length.
         let ragged = material.crystal.mottling_deg > 0.0;
-        let rough = material.roughness(grain.size_um);
-        let reach = 2.5 * rough * if ragged { 3.0 } else { 1.0 };
+        let (rough, reach) = Self::reach(material, grain.size_um);
+        if material.surely_beyond(q, grain.size_um, reach) {
+            return None;
+        }
         let beyond = material.beyond(q, grain.size_um, grain.seed);
         if beyond > reach || (rough <= 0.0 && beyond >= 0.0) {
             return None;
         }
-        let depth = material.depth(q, grain.size_um, grain.seed);
         if beyond < -reach {
-            return Some((depth, -beyond));
+            return Some(-beyond);
         }
-        let shift = outline.get().unwrap_or_else(|| {
-            let shift = self.waviness(grain, material, [p[0], p[1], 0.5 * self.thickness_um]);
-            outline.set(Some(shift));
-            shift
-        });
+        let shift = self.outline(grain, material, p, outline);
         let q = std::array::from_fn(|k| q[k] + shift[k]);
         let ragged_edge = if ragged { sheet_ends(set, q, rough, grain.seed) } else { [0.0; 3] };
         let q = std::array::from_fn(|k| q[k] + ragged_edge[k]);
         let beyond = material.beyond(q, grain.size_um, grain.seed);
-        (beyond < 0.0).then_some((depth.min(1.0), -beyond))
+        (beyond < 0.0).then_some(-beyond)
     }
 
     fn waviness(&self, grain: &Grain, material: &Material, p: Vec3) -> Vec3 {
@@ -1305,15 +1614,29 @@ impl Block {
 
     /// Crystals that a vertical ray at (x, y) may meet, first grown first.
     pub fn crystals_near(&self, x: f64, y: f64) -> Vec<Near> {
-        self.shapes_in[self.buckets.index(x, y)]
-            .iter()
-            .filter(|&&id| {
-                let shape = &self.shapes[id as usize];
-                let c = self.grains[shape.grain as usize].center;
-                (c[0] - x).powi(2) + (c[1] - y).powi(2) <= shape.radius * shape.radius
-            })
-            .map(|&shape| Near { shape, outline: Cell::new(None) })
-            .collect()
+        let mut found = Vec::with_capacity(8);
+        for &id in &self.shapes_in[self.buckets.index(x, y)] {
+            let shape = &self.shapes[id as usize];
+            let c = self.grains[shape.grain as usize].center;
+            if (c[0] - x).powi(2) + (c[1] - y).powi(2) > shape.radius * shape.radius {
+                continue;
+            }
+            let near = self.near(id, x, y);
+            if near.aside {
+                continue;
+            }
+            // Nothing that grew later can be seen through a crystal as thick as the slide.
+            let fills = {
+                let low = near.inner[0].max(near.outer[0]);
+                let high = near.inner[1].min(near.outer[1]);
+                low < 0.0 && high > self.thickness_um
+            };
+            found.push(near);
+            if fills && !self.rounded {
+                break;
+            }
+        }
+        found
     }
 
     /// Radiation damage around zircons, 0..1.
@@ -1374,8 +1697,8 @@ impl Block {
         owner(bent).1
     }
 
-    /// Distance from a point of a matrix grain to its neighbours, roughly.
-    fn clearance(&self, near: &[Near], at: usize, p: Vec3) -> f64 {
+    /// Whether a point of a matrix grain is closer than `limit` to its neighbours, roughly.
+    fn is_lining(&self, near: &[Near], at: usize, p: Vec3, limit: f64) -> bool {
         let s = p.map(|v| v / self.suture_scale);
         let mut q: Vec3 = std::array::from_fn(|k| {
             p[k] + self.suture * fractal(s, 4, self.seed ^ (0xC0 + k as u64))
@@ -1386,25 +1709,22 @@ impl Block {
             dot(d, d) - c.weight
         };
         let own = &self.cells[at];
-        let cells = self.cells_in[self.buckets.index(p[0], p[1])]
+        let by_cell = self.cells_in[self.buckets.index(p[0], p[1])]
             .iter()
             .filter(|&&c| c as usize != at)
-            .map(|&c| {
+            .any(|&c| {
                 let other = &self.cells[c as usize];
                 let gap = sub(other.seed, own.seed);
-                (power(other) - power(own)) / (2.0 * dot(gap, gap).sqrt())
-            })
-            .fold(f64::MAX, f64::min);
-        near.iter()
-            .map(|n| {
+                (power(other) - power(own)) / (2.0 * dot(gap, gap).sqrt()) < limit
+            });
+        by_cell
+            || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
                 let q = grain.to_crystal(p);
                 let q = n.outline.get().map_or(q, |o| std::array::from_fn(|k| q[k] + o[k]));
-                self.materials[grain.material].beyond(q, grain.size_um, grain.seed)
+                self.materials[grain.material].beyond(q, grain.size_um, grain.seed) < limit
             })
-            .fold(cells, f64::min)
-            .max(0.0)
     }
 
     /// Which crystal of the replacing mineral is here, if any.
@@ -1414,7 +1734,7 @@ impl Block {
         material: &Material,
         p: Vec3,
         q: Vec3,
-        margin: f64,
+        edge_within: impl Fn(f64) -> bool,
     ) -> Option<u8> {
         let set = &*self.set;
         let r = material.phase.alteration.replaced.as_ref()?;
@@ -1426,8 +1746,9 @@ impl Block {
             set.replacement.limits[1],
             set.replacement.share_gain * (2.0 * r.share - 1.0) + spot,
         );
-        let mut eaten = margin
-            < r.edge_um * present * (set.replacement.edge[0] + set.replacement.edge[1] * wave);
+        let mut eaten = edge_within(
+            r.edge_um * present * (set.replacement.edge[0] + set.replacement.edge[1] * wave),
+        );
         if !eaten && r.cracks_um > 0.0 {
             let width = r.cracks_um * (0.5 + set.replacement.crack_uneven * wave);
             eaten = width > 0.0
@@ -1483,42 +1804,41 @@ impl Block {
         self.locate_among(&self.crystals_near(p[0], p[1]), p)
     }
 
-    /// Crystal that holds a point, its zone and the distance to its edge.
-    fn crystal_among(&self, near: &[Near], p: Vec3) -> Option<(u32, f64, f64)> {
-        let mut found = near.iter().filter_map(|n| {
-            let shape = &self.shapes[n.shape as usize];
-            self.inside(&self.grains[shape.grain as usize], shape.radius, p, &n.outline)
-                .map(|(depth, margin)| (shape.grain, depth, margin))
-        });
+    /// Crystal that holds a point.
+    fn crystal_among(&self, near: &[Near], p: Vec3) -> Option<u32> {
+        let mut found = near.iter().filter(|n| self.crosses(n, p));
+        let grain_of = |n: &Near| self.shapes[n.shape as usize].grain;
+        let rounded = |n: &Near| {
+            let material = self.grains[grain_of(n) as usize].material;
+            self.materials[material].phase.habit == Habit::Rounded
+        };
         // The first crystal wins, but rounded grains flatten against each other.
-        let material_of = |hit: &(u32, f64, f64)| self.grains[hit.0 as usize].material;
-        found.next().map(|first| {
-            let material = material_of(&first);
-            if self.materials[material].phase.habit != Habit::Rounded {
-                return first;
-            }
-            let rivals = found
-                .filter(|other| self.materials[material_of(other)].phase.habit == Habit::Rounded);
-            rivals.fold(first, |best, other| if other.2 > best.2 { other } else { best })
-        })
+        let first = found.next()?;
+        if !rounded(first) {
+            return Some(grain_of(first));
+        }
+        let mut best = (first, None);
+        for other in found.filter(|n| rounded(n)) {
+            let deepest = best.1.unwrap_or_else(|| self.margin(best.0, p));
+            let margin = self.margin(other, p);
+            best = if margin > deepest { (other, Some(margin)) } else { (best.0, Some(deepest)) };
+        }
+        Some(grain_of(best.0))
+    }
+
+    /// Distance from a point of a crystal to its edge.
+    fn margin(&self, near: &Near, p: Vec3) -> f64 {
+        let shape = &self.shapes[near.shape as usize];
+        self.inside(&self.grains[shape.grain as usize], shape.radius, p, &near.outline)
+            .unwrap_or(0.0)
     }
 
     /// Same as [`Self::locate`], with the crystals of one vertical ray.
     pub fn locate_among(&self, near: &[Near], p: Vec3) -> Hit {
         let set = &*self.set;
         let crystal = self.crystal_among(near, p);
-        let (id, zone, margin) = crystal.unwrap_or_else(|| {
-            let at = self.cell_at(p);
-            let id = self.cells[at].grain;
-            let grain = &self.grains[id as usize];
-            let d = sub(p, grain.center);
-            let margin = if self.materials[grain.material].rim.is_some() {
-                self.clearance(near, at, p)
-            } else {
-                f64::MAX
-            };
-            (id, (dot(d, d).sqrt() / grain.size_um).min(1.0), margin)
-        });
+        let cell = if crystal.is_none() { self.cell_at(p) } else { 0 };
+        let id = crystal.unwrap_or_else(|| self.cells[cell].grain);
         let grain = &self.grains[id as usize];
         let material = &self.materials[grain.material];
         let q = grain.to_crystal(p);
@@ -1540,7 +1860,18 @@ impl Block {
                 twin = LAMELLA;
             }
         }
-        if let Some(k) = self.replacement(grain, material, p, q, margin) {
+        // Whether the edge of the grain is closer than a distance.
+        let edge_within = |limit: f64| {
+            if limit <= 0.0 {
+                return false;
+            }
+            if crystal.is_none() {
+                return self.is_lining(near, cell, p, limit);
+            }
+            let held = near.iter().find(|n| self.shapes[n.shape as usize].grain == id);
+            held.is_none_or(|n| self.margin(n, p) < limit)
+        };
+        if let Some(k) = self.replacement(grain, material, p, q, edge_within) {
             return Hit { grain: id, twin: RIM + k, zone: 0.0 };
         }
         if material.worm.is_some() && self.is_myrmekite(grain, material, p, q) {
@@ -1548,6 +1879,13 @@ impl Block {
         }
         // Growth is uneven: thin oscillations over the core-to-rim trend.
         let zone = if material.phase.composition.zoning != 0.0 {
+            let zone = if crystal.is_some() {
+                material.depth(q, grain.size_um, grain.seed)
+            } else {
+                let d = sub(p, grain.center);
+                dot(d, d).sqrt() / grain.size_um
+            }
+            .min(1.0);
             zone + set.zoning.rhythm * noise([zone * set.zoning.rhythm_rate, 0.5, 0.5], grain.seed)
         } else {
             0.0
@@ -1586,6 +1924,34 @@ mod tests {
                     .min_by(|&a, &b| power(&block.cells[a]).total_cmp(&power(&block.cells[b])));
                 assert_eq!(Some(block.cell_at(p)), owner);
             }
+        }
+    }
+
+    /// Rays cross each crystal at the heights where a test of every point finds it, whatever its shape.
+    #[test]
+    fn rays_cross_crystals_where_every_point_says() {
+        for name in ["granite", "mica_schist", "sand", "lithic_sandstone", "gabbro", "basalt"] {
+            let rock = Rock::builtin(name).unwrap();
+            let block = Block::new(&rock, &Catalog::builtin(), 600.0, 600.0, 30.0, 4).unwrap();
+            let mut rng = Rng::new(2);
+            let mut met = 0;
+            for _ in 0..400 {
+                let (x, y) = (rng.range(0.0, 600.0), rng.range(0.0, 600.0));
+                for id in 0..block.shapes.len() as u32 {
+                    let shape = &block.shapes[id as usize];
+                    let grain = &block.grains[shape.grain as usize];
+                    let near = block.near(id, x, y);
+                    for k in 0..8 {
+                        let p = [x, y, (f64::from(k) + rng.uniform()) * 30.0 / 8.0];
+                        let slow = block.inside(grain, shape.radius, p, &Cell::new(None)).is_some();
+                        let fast = !near.aside && block.crosses(&near, p);
+                        assert_eq!(fast, slow, "{name} {id} {p:?}");
+                        met += usize::from(slow);
+                        assert!(!slow || block.shapes_in[block.buckets.index(x, y)].contains(&id));
+                    }
+                }
+            }
+            assert!(met > 50, "{name} {met}");
         }
     }
 }

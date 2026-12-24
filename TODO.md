@@ -16,8 +16,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 2. Installation and use
 
 - [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
-- [ ] **B** Speed: most 700 x 700 cuts take 2 to 10 s on 4 cores, `sand` 12 s, and fine-grained rocks such as
-      `lithic_sandstone` more. Large datasets need better.
+- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 4 s for `gabbro` and
+      `lithic_sandstone`, 6.5 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
 - [ ] **B** A user guide: every setting of a recipe, with an image of its effect.
 - [ ] **C** A published schema of the recipes, so that editors can check them while typing.
 

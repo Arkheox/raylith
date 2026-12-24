@@ -419,7 +419,7 @@ fn trace(
         if ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             solid += (top - bottom) / thickness;
         }
-        if !grain.is_opaque() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
+        if material.optics.is_some() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             let share = (top - bottom) / thickness;
             let cracks = cracks(set, grain, material, middle, top - bottom, step_um) * share;
             let cloud = cloudiness(set, material, grain, middle) * share;
@@ -558,7 +558,7 @@ fn layer(
     thickness: f64,
 ) -> Layer {
     let rank = material.rank(grain, hit.twin) as u16;
-    let Some(state) = grain.state(hit.zone, hit.twin) else {
+    let Some(state) = material.state(grain, hit.zone, hit.twin) else {
         // Metallic minerals stop light within a fraction of a micrometre.
         let density = [(thickness * set.reflected.absorption_per_um) as f32; 3];
         return Layer {
