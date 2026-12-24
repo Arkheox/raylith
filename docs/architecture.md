@@ -46,8 +46,9 @@ in 3D, and exporting a rock to other software. The engine itself stays free of m
 
 Take a photograph of a real section, write a recipe for the same rock, and compare them side by side.
 Each visible difference becomes a change in the engine, not a retouch of the image.
+The photographs are in `references/`, and the differences that remain in [`TODO.md`](../TODO.md).
 Compared so far, by eye only: one charnockite, one polished sulfide ore and two ocean-floor gabbros
-(IODP Expedition 345, https://zenodo.org/records/15556047, CC BY 4.0).
+and one sand set in resin (IODP Expedition 345, https://zenodo.org/records/15556047, CC BY 4.0).
 
 ## What is measured, what is estimated
 
@@ -62,6 +63,9 @@ Compared so far, by eye only: one charnockite, one polished sulfide ore and two 
 - Light travels straight: no refraction at slanted boundaries, no light cone, no conoscopy.
 - Dispersion of birefringence is known for quartz and calcite only.
 - Crystal outlines keep the same waviness through the 30 um; only their overall slope changes.
+- Fragments cannot hold fragments, and leave out the folds, stains and cracks of their parent rock.
+- Loose grains stop being added when no free place is found: past about 45 % of the section, the
+  recipe may not reach its proportions.
 - Folds bend a finished rock: they do not make new minerals grow along the fold axis.
 - Reflected light has pits, cracks and torn contacts, but no bireflectance, scratches or internal
   reflections.

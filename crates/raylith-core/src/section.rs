@@ -1,10 +1,14 @@
 //! Cutting a thin section: what the light meets under each point, from bottom to top.
 
+use std::cell::RefCell;
+
 use rayon::prelude::*;
 
 use crate::catalog::Catalog;
 use crate::math::*;
-use crate::rock::{Block, Fold, Grain, Hit, Material, Rock, RockError, MOUNT_INDEX, PORE};
+use crate::rock::{
+    Block, Fold, Grain, Hit, Material, Near, Rock, RockError, AIR, MOUNT_INDEX, PORE,
+};
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
 const DEPTHS: usize = 6;
@@ -107,13 +111,32 @@ impl ThinSection {
             top: Vec::with_capacity(count),
         };
         section.first.push(0);
+        let own = section.block.grains.len() as u32;
         for column in traced.into_iter().flatten() {
             section.layers.extend_from_slice(&column.layers);
             section.first.push(section.layers.len() as u32);
             section.dirt.push(column.dirt);
             section.top.push(column.top);
         }
+        section.adopt_fragments(own);
         Ok(section)
+    }
+
+    /// Grains met inside fragments of rock join the grains of the section.
+    fn adopt_fragments(&mut self, own: u32) {
+        let inner = |g: u32| g >= own && g != NOT_A_GRAIN;
+        let met = self.layers.iter().map(|l| l.grain).chain(self.top.iter().copied());
+        let mut ids: Vec<u32> = met.filter(|&g| inner(g)).collect();
+        ids.par_sort_unstable();
+        ids.dedup();
+        let new = self.block.adopt(&ids);
+        let rename = |g: &mut u32| {
+            if inner(*g) {
+                *g = new[ids.binary_search(g).expect("listed")];
+            }
+        };
+        self.layers.par_iter_mut().for_each(|l| rename(&mut l.grain));
+        self.top.par_iter_mut().for_each(rename);
     }
 
     pub(crate) fn layers_at(&self, sample: usize) -> &[Layer] {
@@ -137,6 +160,12 @@ impl ThinSection {
                     .map_or(NOT_A_GRAIN, |l| l.grain)
             })
             .collect()
+    }
+
+    /// Same as [`Self::grain_map`], with each fragment of rock counted as a single particle.
+    pub fn particle_map(&self) -> Vec<u32> {
+        let whole = |g: u32| self.block.grains[g as usize].parent.unwrap_or(g);
+        self.grain_map().into_iter().map(whole).collect()
     }
 
     /// Phase index (order of the recipe) of each pixel.
@@ -182,6 +211,14 @@ impl Folding {
     }
 }
 
+/// What a point of the section belongs to.
+#[derive(Clone, Copy)]
+struct Spot {
+    hit: Hit,
+    /// Fragment of rock around it; `hit` then belongs to the parent rock.
+    fragment: Option<u32>,
+}
+
 fn trace(
     block: &Block,
     folding: &Folding,
@@ -195,20 +232,58 @@ fn trace(
     let thickness = local_thickness(nominal, x, y, seed);
     let scale = nominal / thickness;
     let nearby = block.crystals_near(x, y);
-    let at = |z: f64| block.locate_among(&nearby, [x, y, z * scale]);
-    let same = |a: &Hit, b: &Hit| a.grain == b.grain && a.twin == b.twin;
+    // Crystals along the ray inside each fragment met so far.
+    let within: RefCell<Vec<(u32, Vec<Near>)>> = RefCell::new(Vec::new());
+    let at = |z: f64| {
+        let p = [x, y, z * scale];
+        let hit = block.locate_among(&nearby, p);
+        let Some((inside, _, q)) = block.enter(hit.grain, p) else {
+            return Spot { hit, fragment: None };
+        };
+        let mut within = within.borrow_mut();
+        let known = within.iter().position(|w| w.0 == hit.grain).unwrap_or_else(|| {
+            within.push((hit.grain, inside.crystals_near(q[0], q[1])));
+            within.len() - 1
+        });
+        Spot { hit: inside.locate_among(&within[known].1, q), fragment: Some(hit.grain) }
+    };
+    // Resin holds neither cracks nor stains.
+    let mut solid = 0.0;
+    let one_grain = |a: &Spot, b: &Spot| a.hit.grain == b.hit.grain && a.fragment == b.fragment;
+    let same = |a: &Spot, b: &Spot| one_grain(a, b) && a.hit.twin == b.hit.twin;
+    let number = |spot: &Spot| {
+        let piece = spot.fragment.and_then(|f| block.grains[f as usize].piece);
+        piece.map_or(spot.hit.grain, |p| p.first + spot.hit.grain)
+    };
     let mut layers: Vec<Layer> = Vec::with_capacity(2);
     let mut dirt = [0.0f64; 3];
 
     // `run` holds the consecutive layers of one grain: its twins share cracks and strain.
-    let mut finish = |run: &[(Hit, f64, f64)]| {
-        let (hit, bottom, _) = run[0];
+    let mut finish = |run: &[(Spot, f64, f64)]| {
+        let (spot, bottom, _) = run[0];
         let top = run[run.len() - 1].2;
-        let grain = &block.grains[hit.grain as usize];
-        let material = &block.materials[grain.material];
-        let middle = [x, y, 0.5 * (bottom + top)];
+        let whole = [x, y, 0.5 * (bottom + top)];
+        // Inside a fragment, textures follow the frame of the parent rock.
+        let (home, middle, turned) = match spot.fragment.and_then(|f| block.enter(f, whole)) {
+            Some((inside, piece, q)) => (inside, q, turned + piece.turn.to_degrees()),
+            None => (block, whole, turned),
+        };
+        let grain = &home.grains[spot.hit.grain as usize];
+        let material = &home.materials[grain.material];
+        if let Some(f) = spot.fragment {
+            let fragment = &block.grains[f as usize];
+            let cloud = weathered(&block.materials[fragment.material], fragment, whole)
+                * (top - bottom)
+                / thickness;
+            for (d, tint) in dirt.iter_mut().zip([1.2, 1.0, 0.85]) {
+                *d += cloud * tint;
+            }
+        }
         let mut taken = 0.0;
-        if !grain.is_opaque() && material.phase.mineral != PORE {
+        if ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
+            solid += (top - bottom) / thickness;
+        }
+        if !grain.is_opaque() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             let share = (top - bottom) / thickness;
             let cracks = cracks(grain, material, middle, top - bottom, step_um) * share;
             let cloud = cloudiness(material, grain, middle) * share;
@@ -221,9 +296,10 @@ fn trace(
             }
         }
         let bend = turned + strain(grain, material, middle);
-        let halo = if material.phase.mineral == "biotite" { block.halo(middle) } else { 0.0 };
-        for (hit, z0, z1) in run {
-            let mut layer = layer(grain, *hit, bend, (z1 - z0) * (1.0 - taken));
+        let halo = if material.phase.mineral == "biotite" { home.halo(middle) } else { 0.0 };
+        for (spot, z0, z1) in run {
+            let mut layer = layer(grain, spot.hit, bend, (z1 - z0) * (1.0 - taken));
+            layer.grain = number(spot);
             if halo > 0.0 {
                 let darker = 1.0 + 1.6 * halo as f32;
                 layer.density_slow = layer.density_slow.map(|d| d * darker);
@@ -253,7 +329,7 @@ fn trace(
             }
         }
         run.push((hit, start, high));
-        if next.grain != hit.grain {
+        if !one_grain(&next, &hit) {
             finish(&run);
             run.clear();
         }
@@ -262,18 +338,18 @@ fn trace(
     run.push((hit, start, thickness));
     finish(&run);
     if rock.weathering > 0.0 {
-        let stain = rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
+        let stain = solid * rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
             *d += stain * tint;
         }
     }
     if rock.cracking > 0.0 {
-        let dark = rock.cracking * rock_cracks([x, y, 0.5 * thickness], step_um, seed);
+        let dark = solid * rock.cracking * rock_cracks([x, y, 0.5 * thickness], step_um, seed);
         for (d, tint) in dirt.iter_mut().zip([1.0, 0.94, 0.88]) {
             *d += dark * tint;
         }
     }
-    Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: hit.grain }
+    Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: number(&hit) }
 }
 
 /// Bend of the crystal lattice about the light path, in degrees.
@@ -471,6 +547,14 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     let patch = fractal(p.map(|v| v / 70.0), 3, grain.seed ^ 0xC1);
     let dust = fractal(p.map(|v| v / 5.0), 2, grain.seed ^ 0xC2);
     a * 0.55 * smoothstep(-0.45, 0.6, patch) * (0.55 + 0.9 * dust).max(0.0)
+}
+
+/// Fine brown products that darken a fragment of rock: a little in most, a lot in some.
+fn weathered(material: &Material, fragment: &Grain, p: Vec3) -> f64 {
+    let amount = unit(hash(fragment.seed ^ 0x3A)).powi(2);
+    let patch = fractal(p.map(|v| v / 60.0), 3, fragment.seed ^ 0x3B);
+    let dust = fractal(p.map(|v| v / 6.0), 2, fragment.seed ^ 0x3C);
+    material.phase.alteration * 3.0 * amount * (0.7 + 0.8 * patch + 0.6 * dust).max(0.0)
 }
 
 /// Tiny flakes of white mica grown inside altered feldspar. Takes its thickness from the host.

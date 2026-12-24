@@ -1,0 +1,32 @@
+# Loose sand set in resin: broken crystals and pieces of gabbro and altered basalt.
+# Textures tuned by eye on photographs of ocean-floor cuttings, IODP Expedition 345.
+name: sand
+matrix: { size_um: 2500 }
+cracking: 1.0
+weathering: 0.6
+phases:
+  - { mineral: air, fraction: 0.002, habit: rounded, size_um: 190, size_spread: 0.3, loose: true }
+  - { rock: gabbro, fraction: 0.09, habit: angular, size_um: 1250, size_spread: 0.25, stretch: [1.0, 0.65, 0.85], roughness_um: 45, alteration: 0.8, loose: true }
+  - fraction: 0.13
+    habit: angular
+    size_um: 950
+    size_spread: 0.3
+    stretch: [1.0, 0.6, 0.8]
+    roughness_um: 32
+    alteration: 1.0
+    loose: true
+    rock:
+      name: altered_basalt
+      matrix: { size_um: 28, size_spread: 0.6, suture_um: 4 }
+      phases:
+        - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 22, size_spread: 0.5 }
+        - { mineral: plagioclase, fraction: 0.4, habit: crystal, size_um: 120, size_spread: 0.5, stretch: [2.6, 0.6, 0.8], roughness_um: 3, composition: 0.55, alteration: 0.7, sericite: 0.3 }
+        - { mineral: plagioclase, fraction: 0.36, composition: 0.4, alteration: 0.9, sericite: 0.4 }
+        - { mineral: augite, fraction: 0.16, alteration: 0.8 }
+        - { mineral: chlorite, fraction: 0.06 }
+  - { mineral: plagioclase, fraction: 0.14, habit: angular, size_um: 760, size_spread: 0.4, stretch: [1.0, 0.55, 0.8], roughness_um: 20, composition: 0.65, composition_spread: 0.05, twin_width_um: 35, fractures: 0.9, alteration: 1.0, sericite: 0.12, undulose_deg: 3, loose: true }
+  - { mineral: augite, fraction: 0.04, habit: angular, size_um: 620, size_spread: 0.4, stretch: [0.7, 0.6, 1.0], roughness_um: 18, alteration: 0.8, loose: true }
+  - { mineral: hornblende, fraction: 0.015, habit: angular, size_um: 520, size_spread: 0.4, stretch: [0.45, 0.5, 1.0], roughness_um: 12, loose: true }
+  - { mineral: olivine, fraction: 0.005, habit: angular, size_um: 420, size_spread: 0.4, roughness_um: 10, composition: 0.8, loose: true }
+  - { mineral: magnetite, fraction: 0.01, habit: angular, size_um: 420, size_spread: 0.4, roughness_um: 14, loose: true }
+  - { mineral: pore, fraction: 0.568 }

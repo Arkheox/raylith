@@ -16,7 +16,8 @@ SCALE = {
     "basalt": 1.5,
     "gabbro": 8.0,
     "foliated_gabbro": 10.0,
-    "mica_schist": 1.8, "quartzite": 2.0, "sandstone": 2.0, "sulfide_ore": 2.0,
+    "mica_schist": 1.8, "quartzite": 2.0, "sand": 10.0,
+    "sandstone": 2.0, "sulfide_ore": 2.0,
 }
 
 

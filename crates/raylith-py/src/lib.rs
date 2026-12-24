@@ -5,7 +5,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use raylith_core::color::Illuminant;
-use raylith_core::rock::RECIPES;
+use raylith_core::rock::{FRAGMENT, RECIPES};
 use raylith_core::{
     Analyzer, Camera, Catalog, CatalogError, CutOptions, Microscope, Mode, Orientation, Rock,
     RockError, Section, ThinSection, View,
@@ -244,6 +244,12 @@ impl PyThinSection {
         PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
     }
 
+    /// Like `grain_map`, with each fragment of rock counted as a single particle.
+    fn particle_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
+        let map = py.detach(|| self.0.particle_map());
+        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+    }
+
     /// Index in `minerals` of each pixel, (height, width) uint8.
     fn mineral_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
         let names = self.minerals();
@@ -264,7 +270,8 @@ impl PyThinSection {
     fn minerals(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         for m in &self.0.block.materials {
-            if !names.contains(&m.phase.mineral) {
+            // Fragments of rock are described by the minerals they hold.
+            if m.phase.mineral != FRAGMENT && !names.contains(&m.phase.mineral) {
                 names.push(m.phase.mineral.clone());
             }
         }

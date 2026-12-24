@@ -31,9 +31,10 @@ Image.fromarray(section.image("xpl", stage_deg=30)).save("xpl.png")
 
 section.mineral_map()  # exact mineral of every pixel
 section.grain_map()    # exact grain of every pixel
+section.particle_map() # same, each fragment of rock counted as one particle
 ```
 
-Eleven rocks are included: `raylith.rocks()`. Write your own as a short recipe:
+Twelve rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -65,6 +66,7 @@ pixel-aligned. The same seed always gives the same files.
 | ![](docs/images/rocks/marble.jpg) Marble | ![](docs/images/rocks/sandstone.jpg) Sandstone |
 | ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
 | ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
+| ![](docs/images/rocks/sand.jpg) Sand set in resin | |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
@@ -76,10 +78,16 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 - **Light**: birefringence, extinction, pleochroism, dispersion, accessory plate, reflected light.
 - **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,
   perthite, myrmekite, halos around zircon.
+- **Fragments**: grains that are pieces of another rock (`rock: gabbro`), loose or packed, air bubbles.
 - **Rocks**: clustered minerals, folds, weathering stains, pits left by polishing.
 - **Microscope**: relief and Becke lines, uneven section thickness, objective blur, camera noise.
 
 ![Michel-Levy chart computed by Raylith](docs/images/michel_levy.png)
+
+## Real or simulated
+
+Real photographs are kept apart in [`references/`](references/README.md), with their authors and licences.
+What still differs from them is listed in [`TODO.md`](TODO.md).
 
 ## Roadmap
 

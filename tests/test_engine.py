@@ -134,3 +134,83 @@ def test_twin_width_is_checked():
     )
     with pytest.raises(ValueError, match="twin width"):
         raylith.Rock.from_yaml(text)
+
+
+SAND = """
+name: sand
+matrix: {{ size_um: 900 }}
+phases:
+  - {{ rock: {rock}, fraction: 0.3, habit: angular, size_um: 700, loose: true }}
+  - {{ mineral: pore, fraction: 0.7 }}
+"""
+
+
+def test_fragments_hold_the_grains_of_their_parent_rock():
+    section = raylith.Rock.from_yaml(SAND.format(rock="granite")).cut(250, 250, pixel_um=20, seed=3)
+    assert "quartz" in section.minerals and "fragment" not in section.minerals
+    resin = section.mineral_map() == section.minerals.index("pore")
+    assert abs(resin.mean() - 0.7) < 0.1
+    grains, particles = section.grain_map(), section.particle_map()
+    assert len(np.unique(grains[~resin])) > len(np.unique(particles[~resin]))
+    # One grain belongs to one fragment only.
+    pairs = np.unique(np.stack([grains.ravel(), particles.ravel()], 1), axis=0)
+    assert len(pairs) == len(np.unique(grains))
+
+
+def test_loose_grains_do_not_touch():
+    section = raylith.Rock.from_yaml(SAND.format(rock="granite")).cut(300, 300, pixel_um=15, seed=8)
+    solid = section.mineral_map() != section.minerals.index("pore")
+    p = section.particle_map()
+    contacts = solid[:, 1:] & solid[:, :-1] & (p[:, 1:] != p[:, :-1])
+    assert contacts.sum() < 0.002 * solid.sum()
+
+
+def test_optics_turn_with_the_fragments():
+    """Mica sheets are extinct along the polarizer, in a plain rock and in turned fragments."""
+    slate = (
+        "{ name: slate, matrix: { size_um: 60 }, phases: ["
+        "{ mineral: muscovite, fraction: 0.3, habit: crystal, size_um: 220, alignment: ALIGNED },"
+        "{ mineral: quartz, fraction: 0.7 }] }"
+    )
+    plain = raylith.Rock.from_yaml(slate.replace("ALIGNED", "0.0"))
+    turned = raylith.Rock.from_yaml(SAND.format(rock=slate.replace("ALIGNED", "1.0")))
+    for rock in (plain, turned):
+        section = rock.cut(500, 500, pixel_um=6, seed=5, supersample=1)
+        grains = section.grain_map()
+        mica = section.mineral_map() == section.minerals.index("muscovite")
+        image = section.image("xpl", 22.5, camera=False, exposure=1.0).mean(axis=2)
+        angles, light = [], []
+        for g in np.unique(grains[mica]):
+            y, x = np.nonzero(grains == g)
+            if len(x) < 60:
+                continue
+            (xx, xy), (_, yy) = np.cov(x, y)
+            long = np.hypot(xx - yy, 2 * xy)
+            if xx + yy - long < 0.08 * (xx + yy + long):
+                angles.append(0.5 * np.arctan2(2 * xy, xx - yy))
+                light.append(image[y, x].mean())
+        assert len(angles) > 15
+        angles = np.array(angles)
+        expected = np.sin(2 * (angles + np.radians(22.5))) ** 2
+        mirrored = np.sin(2 * (angles - np.radians(22.5))) ** 2
+        fit = [np.corrcoef(e, light)[0, 1] for e in (expected, mirrored)]
+        assert fit[0] > 0.6 and fit[0] > fit[1] + 0.3, fit
+
+
+@pytest.mark.parametrize(
+    ("phase", "message"),
+    [
+        ("{ fraction: 0.5 }", "either a mineral or a rock"),
+        ("{ mineral: quartz, rock: granite, fraction: 0.5 }", "either a mineral or a rock"),
+        ("{ rock: granite, fraction: 0.5 }", "habit"),
+        ("{ rock: nowhere, fraction: 0.5, habit: angular }", "unknown rock"),
+        ("{ rock: sand, fraction: 0.5, habit: angular }", "cannot hold fragments"),
+    ],
+)
+def test_bad_fragments_are_refused(phase, message):
+    with pytest.raises(ValueError, match=message):
+        raylith.Rock.from_yaml(
+            "{ name: r, matrix: { size_um: 300 }, phases: ["
+            + phase
+            + ", { mineral: pore, fraction: 0.5 }] }"
+        )

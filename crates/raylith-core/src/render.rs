@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
 use crate::math::{fractal, noise, Rng};
 use crate::optics::{band_mix, Transparent};
-use crate::rock::MOUNT_INDEX;
+use crate::rock::{AIR, MOUNT_INDEX, PORE};
 use crate::section::{Layer, ThinSection};
 
 /// Neighbouring wavelengths merged into one: 27 bands of 15 nm.
@@ -318,6 +318,13 @@ impl ThinSection {
             .map(|m| m.optics.map_or(1.54, |o| o.principal_indices(589.3)[1]) as f32)
             .collect();
         index.push(1.54);
+        let mut filling: Vec<bool> = self
+            .block
+            .materials
+            .iter()
+            .map(|m| [PORE, AIR].contains(&m.phase.mineral.as_str()))
+            .collect();
+        filling.push(false);
         // Boundary lines are about 2 um wide.
         let reach = (2.0 / self.step_um).round().max(1.0) as usize;
         (0..self.top.len())
@@ -331,7 +338,13 @@ impl ThinSection {
                 for n in [at + reach, at + reach * self.columns] {
                     let Some(&g) = self.top.get(n) else { continue };
                     if g != self.top[at] {
-                        let gap = (index[material_of(g)] - index[material_of(self.top[at])]).abs();
+                        let (a, b) = (material_of(g), material_of(self.top[at]));
+                        if filling[a] && a == b {
+                            continue;
+                        }
+                        // The edge of a grain set in resin chips and holds polishing powder.
+                        let chipped = if filling[a] != filling[b] { 0.17 } else { 0.0 };
+                        let gap = (index[a] - index[b]).abs().max(chipped);
                         step = Some(step.unwrap_or(0.0f32).max(gap));
                     }
                 }

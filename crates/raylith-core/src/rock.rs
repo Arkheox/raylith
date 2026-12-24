@@ -2,6 +2,7 @@
 //! grain it belongs to.
 
 use std::cell::Cell;
+use std::sync::LazyLock;
 
 use rayon::prelude::*;
 use serde::Deserialize;
@@ -16,6 +17,21 @@ use crate::optics::{Dispersion, Orientation, Section, Transparent};
 pub const MOUNT_INDEX: f64 = 1.54;
 /// Pseudo-mineral: a hole filled with epoxy.
 pub const PORE: &str = "pore";
+/// Bubble trapped in the resin.
+pub const AIR: &str = "air";
+/// Mineral name given to the phases that are pieces of another rock.
+pub const FRAGMENT: &str = "fragment";
+/// Sides of an angular grain.
+const CHIP_SIDES: usize = 13;
+/// Directions of those sides, evenly spread.
+static CHIP: LazyLock<[Vec3; CHIP_SIDES]> = LazyLock::new(|| {
+    std::array::from_fn(|k| {
+        let z = 1.0 - (2.0 * k as f64 + 1.0) / CHIP_SIDES as f64;
+        let (s, c) = (2.399_963 * k as f64).sin_cos();
+        let r = (1.0 - z * z).sqrt();
+        [r * c, r * s, z]
+    })
+});
 const ZONES: usize = 48;
 /// Depth of the embayments of anhedral grains, relative to their size.
 const LOBES: f64 = 0.11;
@@ -47,12 +63,38 @@ pub enum Habit {
     Rounded,
     /// Lobed and embayed, without faces of its own.
     Anhedral,
+    /// Broken chip with flat sides and blunt corners, different for every grain.
+    Angular,
+}
+
+/// Rock that a phase of fragments comes from.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Source {
+    Name(String),
+    Recipe(Box<Rock>),
+}
+
+impl Source {
+    fn rock(&self) -> Result<Rock, RockError> {
+        match self {
+            Self::Name(name) => Rock::builtin(name),
+            Self::Recipe(rock) => Ok((**rock).clone()),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Phase {
+    /// Left out when the grains are pieces of a rock.
+    #[serde(default)]
     pub mineral: String,
+    /// Each grain is a piece of this rock: the name of a recipe, or a recipe written in place.
+    pub rock: Option<Source>,
+    /// Grains keep clear of each other, as sand set in resin.
+    #[serde(default)]
+    pub loose: bool,
     /// Share of the rock volume, 0..1.
     pub fraction: f64,
     #[serde(default)]
@@ -179,13 +221,29 @@ builtin!(
     "marble",
     "mica_schist",
     "quartzite",
+    "sand",
     "sandstone",
     "sulfide_ore"
 );
 
 impl Rock {
     pub fn from_yaml(text: &str) -> Result<Self, RockError> {
-        let rock: Self = yaml_serde::from_str(text)?;
+        let mut rock: Self = yaml_serde::from_str(text)?;
+        for p in &mut rock.phases {
+            if p.mineral.is_empty() == p.rock.is_none() {
+                return Err(RockError::Recipe("a phase needs either a mineral or a rock".into()));
+            }
+            if let Some(source) = &mut p.rock {
+                p.mineral = FRAGMENT.into();
+                if let Source::Recipe(inner) = source {
+                    for q in &mut inner.phases {
+                        if q.mineral.is_empty() && q.rock.is_some() {
+                            q.mineral = FRAGMENT.into();
+                        }
+                    }
+                }
+            }
+        }
         rock.check()?;
         Ok(rock)
     }
@@ -258,6 +316,16 @@ impl Rock {
             if shares.iter().any(|v| !(0.0..=1.0).contains(v)) {
                 return fail(format!("{}: shares must be between 0 and 1", p.mineral));
             }
+            if let Some(source) = &p.rock {
+                if p.habit == Habit::Matrix {
+                    return fail("fragments of rock need a habit of their own".into());
+                }
+                let inner = source.rock()?;
+                if inner.phases.iter().any(|q| q.rock.is_some()) {
+                    return fail(format!("{}: fragments cannot hold fragments", inner.name));
+                }
+                inner.check()?;
+            }
             if p.twin_width_um.is_some_and(|w| !positive(w)) {
                 return fail(format!("{}: twin width must be positive", p.mineral));
             }
@@ -286,6 +354,8 @@ pub struct Material {
     pub crystal: Crystal,
     lamella: Option<(Exsolution, Transparent)>,
     worm: Option<Transparent>,
+    /// Rock that the grains are pieces of.
+    inside: Option<Box<Block>>,
     composition: Option<(f64, [f64; 2])>,
     /// Shortest distance from the centre to a face, for a unit-size grain.
     closest_face: f64,
@@ -314,7 +384,17 @@ impl State {
     }
 }
 
-#[derive(Debug)]
+/// Where a fragment was taken in its parent rock.
+#[derive(Clone, Copy, Debug)]
+pub struct Piece {
+    /// Number of its first inner grain, unique in the section.
+    pub(crate) first: u32,
+    origin: [f64; 2],
+    /// Rotation about the light path.
+    pub turn: f64,
+}
+
+#[derive(Clone, Debug)]
 pub struct Grain {
     pub material: usize,
     pub center: Vec3,
@@ -322,6 +402,9 @@ pub struct Grain {
     pub rotation: Mat3,
     pub size_um: f64,
     pub seed: u64,
+    pub piece: Option<Piece>,
+    /// Fragment that holds this grain.
+    pub parent: Option<u32>,
     twinned: bool,
     lamella_um: f64,
     lamella: Option<State>,
@@ -330,11 +413,13 @@ pub struct Grain {
     states: Vec<State>,
 }
 
+#[derive(Debug)]
 struct Shape {
     grain: u32,
     radius: f64,
 }
 
+#[derive(Debug)]
 struct Seed {
     seed: Vec3,
     weight: f64,
@@ -342,6 +427,7 @@ struct Seed {
 }
 
 /// Uniform buckets in the plane of the section.
+#[derive(Debug)]
 struct Buckets {
     size: f64,
     columns: usize,
@@ -365,6 +451,7 @@ impl Buckets {
 }
 
 /// A block of rock large enough for one thin section.
+#[derive(Debug)]
 pub struct Block {
     pub materials: Vec<Material>,
     pub grains: Vec<Grain>,
@@ -417,16 +504,21 @@ impl Material {
         }
         let narrowest = phase.stretch.iter().copied().fold(f64::MAX, f64::min);
         let closest_face = narrowest
-            * if phase.habit == Habit::Rounded {
-                0.35
-            } else {
-                crystal.faces.iter().map(|f| f.1).fold(f64::MAX, f64::min)
+            * match phase.habit {
+                Habit::Rounded => 0.35,
+                Habit::Angular => 0.18,
+                _ => crystal.faces.iter().map(|f| f.1).fold(f64::MAX, f64::min),
             };
-        if name == PORE {
+        let filling = match name {
+            PORE | FRAGMENT => Some(MOUNT_INDEX),
+            AIR => Some(1.0),
+            _ => None,
+        };
+        if let Some(index) = filling {
             crystal.fractures = 0.0;
             crystal.undulose_deg = 0.0;
             let optics = Transparent {
-                indices: [Dispersion::Constant(MOUNT_INDEX); 3],
+                indices: [Dispersion::Constant(index); 3],
                 absorption_per_mm: [[0.0; 3]; 3],
             };
             let (optics, reflectance, composition) = (Some(optics), None, None);
@@ -437,6 +529,7 @@ impl Material {
                 crystal,
                 lamella: None,
                 worm: None,
+                inside: None,
                 composition,
                 closest_face,
             });
@@ -466,6 +559,7 @@ impl Material {
             optics,
             lamella,
             worm,
+            inside: None,
             reflectance: catalog.reflected_linear(name)?,
             crystal,
             composition,
@@ -510,7 +604,7 @@ impl Material {
                     let t = if zones == 1 { 0.0 } else { 0.5 - zone as f64 / (ZONES - 1) as f64 };
                     (c + self.phase.zoning * t).clamp(low, high)
                 });
-                let optics = if self.phase.mineral == PORE || composition.is_none() {
+                let optics = if composition.is_none() {
                     default_optics
                 } else {
                     catalog.transparent(&self.phase.mineral, composition)?
@@ -549,6 +643,8 @@ impl Material {
             rotation,
             size_um,
             seed,
+            piece: None,
+            parent: None,
             twinned,
             lamella_um,
             lamella,
@@ -589,7 +685,7 @@ impl Material {
 
     /// Signed distance to the ideal surface, in micrometres: negative inside, never overestimated.
     fn beyond(&self, p: Vec3, size_um: f64, seed: u64) -> f64 {
-        if self.phase.habit == Habit::Rounded {
+        if matches!(self.phase.habit, Habit::Rounded | Habit::Angular) {
             return (self.depth(p, size_um, seed) - 1.0) * size_um * self.closest_face;
         }
         let stretch = self.phase.stretch;
@@ -604,8 +700,23 @@ impl Material {
         let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * self.phase.stretch[k]));
         if self.phase.habit == Habit::Rounded {
             let r = dot(q, q).sqrt();
+            if self.phase.mineral == AIR {
+                return 2.0 * r;
+            }
             let direction = q.map(|v| 1.3 * v / r.max(1e-9) + 40.0);
             return 2.0 * r / (1.0 + 0.28 * noise(direction, seed));
+        }
+        if self.phase.habit == Habit::Angular {
+            // A ball cut by planes spread around it, each at its own distance. A norm rather than
+            // the largest value blunts the corners.
+            let blunt = |v: f64| v.max(0.0).powi(20);
+            let ball = blunt(2.0 * dot(q, q).sqrt());
+            let mut sides = 0.0;
+            for (k, n) in CHIP.iter().enumerate() {
+                let d = 0.24 + 0.32 * unit(hash(seed ^ (0xC41F + k as u64)));
+                sides += blunt(dot(*n, q) / d);
+            }
+            return (ball + sides).powf(0.05);
         }
         self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / d))
     }
@@ -759,7 +870,84 @@ impl Block {
             }
         }
         block.fill_matrix(rock, [width_um, height_um], probes, &free, &mut rng, catalog)?;
+        block.take_fragments(catalog, &mut rng)?;
         Ok(block)
+    }
+
+    /// One block of each parent rock, and a random place in it for every fragment.
+    fn take_fragments(&mut self, catalog: &Catalog, rng: &mut Rng) -> Result<(), RockError> {
+        let mut first = self.grains.len() as u64;
+        for m in 0..self.materials.len() {
+            let Some(source) = &self.materials[m].phase.rock else { continue };
+            let rock = source.rock()?;
+            let mut pieces: Vec<(u32, f64)> = Vec::new();
+            for shape in &self.shapes {
+                if self.grains[shape.grain as usize].material == m {
+                    pieces.push((shape.grain, shape.radius));
+                }
+            }
+            let reach = pieces.iter().map(|p| p.1).fold(100.0, f64::max);
+            let coarsest =
+                rock.phases.iter().map(|p| p.size_um).fold(rock.matrix.size_um, f64::max);
+            let side = 2.0 * reach + f64::max(2.0 * reach, 2.0 * coarsest);
+            let inside = Self::new(&rock, catalog, side, side, self.thickness_um, rng.next_u64())?;
+            for (grain, radius) in pieces {
+                let at = [0; 2].map(|_| rng.range(radius, side - radius));
+                let turn = rng.range(0.0, std::f64::consts::TAU);
+                self.grains[grain as usize].piece =
+                    Some(Piece { first: first as u32, origin: at, turn });
+                first += inside.grains.len() as u64;
+            }
+            self.materials[m].inside = Some(Box::new(inside));
+        }
+        if first > u64::from(u32::MAX - 1) {
+            return Err(RockError::Recipe("too many fragments: cut a smaller section".into()));
+        }
+        Ok(())
+    }
+
+    /// Parent rock of a fragment, and the same point there.
+    pub fn enter(&self, fragment: u32, p: Vec3) -> Option<(&Self, Piece, Vec3)> {
+        let grain = &self.grains[fragment as usize];
+        let piece = grain.piece?;
+        let inside = self.materials[grain.material].inside.as_ref()?;
+        let (s, c) = piece.turn.sin_cos();
+        let (x, y) = (p[0] - grain.center[0], p[1] - grain.center[1]);
+        let q = [piece.origin[0] + c * x + s * y, piece.origin[1] - s * x + c * y, p[2]];
+        Some((inside, piece, q))
+    }
+
+    /// Replaces the numbers of the inner grains in use by those of real grains of this block, and
+    /// drops the parent rocks. `ids` must be sorted. Returns the new number of each.
+    pub fn adopt(&mut self, ids: &[u32]) -> Vec<u32> {
+        // Materials of the parent rocks come after those of the recipe.
+        let mut parents = Vec::new();
+        for m in 0..self.materials.len() {
+            if let Some(mut inside) = self.materials[m].inside.take() {
+                let shift = self.materials.len();
+                self.materials.append(&mut inside.materials);
+                parents.push((m, shift, inside));
+            }
+        }
+        let mut pieces: Vec<(u32, u32, usize)> = Vec::new();
+        for (g, grain) in self.grains.iter().enumerate() {
+            if let Some(piece) = grain.piece {
+                let parent = parents.iter().position(|p| p.0 == grain.material).expect("parent");
+                pieces.push((piece.first, g as u32, parent));
+            }
+        }
+        pieces.sort_unstable();
+        ids.iter()
+            .map(|&id| {
+                let (first, fragment, parent) = pieces[pieces.partition_point(|p| p.0 <= id) - 1];
+                let (_, shift, inside) = &parents[parent];
+                let mut grain = inside.grains[(id - first) as usize].clone();
+                grain.material += shift;
+                grain.parent = Some(fragment);
+                self.grains.push(grain);
+                self.grains.len() as u32 - 1
+            })
+            .collect()
     }
 
     /// Mean number of crystals and matrix cells to test per bucket: the cost of a lookup.
@@ -816,6 +1004,10 @@ impl Block {
                 continue;
             }
             let grain = self.materials[m].grain(m, center, size, rng, catalog)?;
+            if phase.loose && self.touches(&grain, radius, rng) {
+                misses += 1;
+                continue;
+            }
             let mut claimed = 0;
             for b in self.buckets.covering(center[0], center[1], radius) {
                 free[b].retain(|&p| {
@@ -842,6 +1034,20 @@ impl Block {
             self.grains.push(grain);
         }
         Ok(())
+    }
+
+    /// Tests points taken at random in the grain against the crystals already there.
+    fn touches(&self, grain: &Grain, radius: f64, rng: &mut Rng) -> bool {
+        (0..240).any(|_| {
+            let (sin, cos) = rng.range(0.0, std::f64::consts::TAU).sin_cos();
+            let r = radius * rng.uniform().sqrt();
+            let z = rng.range(0.0, self.thickness_um);
+            let p = [grain.center[0] + r * cos, grain.center[1] + r * sin, z];
+            // A little beyond the outline, so that some resin remains between the grains.
+            let beyond: Vec3 = [p[0] + 0.12 * r * cos, p[1] + 0.12 * r * sin, z];
+            self.inside(grain, radius, p, &Cell::new(None)).is_some()
+                && (self.shape_at(p).is_some() || self.shape_at(beyond).is_some())
+        })
     }
 
     fn fill_matrix(
