@@ -11,7 +11,7 @@ use crate::catalog::Catalog;
 use crate::crystal::{Crystal, Exsolution, Twinning};
 use crate::math::*;
 use crate::optics::{Dispersion, Orientation, Section, Transparent};
-use crate::recipe::{Composition, Habit, Phase, Rock, RockError};
+use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
 
 /// Pseudo-mineral: a hole filled with epoxy.
@@ -227,6 +227,19 @@ fn corner_radius(faces: &[(Vec3, f64)], stretch: Vec3) -> f64 {
 }
 
 impl Material {
+    /// Name of the mineral, or of the rock of the fragments.
+    pub fn name(&self) -> &str {
+        match &self.phase.rock {
+            Some(Source::Name(name)) => name,
+            Some(Source::Recipe(rock)) => &rock.name,
+            None => &self.phase.mineral,
+        }
+    }
+
+    pub fn is_void(&self) -> bool {
+        [PORE, AIR].contains(&self.phase.mineral.as_str())
+    }
+
     fn new(phase: &Phase, catalog: &Arc<Catalog>, set: &Arc<Settings>) -> Result<Self, RockError> {
         let name = phase.mineral.as_str();
         let mut crystal = if [PORE, AIR, GLASS, FRAGMENT].contains(&name) {

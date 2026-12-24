@@ -40,7 +40,7 @@ def middle(image):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     font = ImageFont.load_default(24)
-    print(f"{'':24}{'tones /255':>12}{'edges':>8}{'grains':>8}")
+    print(f"{'':24}{'tones /255':>12}{'colors':>8}{'edges':>8}{'grains':>8}{'spectrum':>10}")
     for name in sys.argv[2:] or SETTINGS:
         pixel_um, thickness_um, crossed = SETTINGS[name]
         photos = [np.asarray(Image.open(REAL / name / f"{f}.jpg").convert("RGB")) for f in ("ppl", crossed)]
@@ -50,7 +50,8 @@ def main():
         for k, (mode, real) in enumerate(zip(("ppl", "xpl"), photos)):
             image = section.image(mode, **photo.fit_camera(section, middle(real), mode))
             gap = photo.compare(middle(image), middle(real))
-            print(f"{name + ' ' + mode:24}{gap['tones']:12.1f}{gap['edges']:8.2f}{gap['grains']:8.2f}")
+            print(f"{name + ' ' + mode:24}{gap['tones']:12.1f}{gap['colors']:8.1f}"
+                  f"{gap['edges']:8.2f}{gap['grains']:8.2f}{gap['spectrum']:10.1f}")
             y = TOP + k * (n + GAP)
             sheet.paste(Image.fromarray(real), (0, y))
             sheet.paste(Image.fromarray(image), (n + GAP, y))

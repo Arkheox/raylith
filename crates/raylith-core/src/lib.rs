@@ -9,6 +9,7 @@ pub mod color;
 pub mod crystal;
 pub mod maps;
 pub mod math;
+pub mod measure;
 pub mod microscope;
 pub mod optics;
 pub mod recipe;
@@ -18,9 +19,10 @@ pub mod section;
 pub mod settings;
 
 pub use catalog::{Catalog, CatalogError};
-pub use maps::Grains;
+pub use measure::{Grains, Stats};
 pub use microscope::{Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};
+pub use section::Faults;
 
 pub use recipe::{Rock, RockError};
 pub use render::{Camera, Mode, View};

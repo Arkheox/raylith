@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
         "image": "jpg",
         "maps": ["mineral", "grain"],
         "stats": False,
+        "table": "csv",
         "coco": False,
         "labels": {},
     },
@@ -39,8 +40,10 @@ VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "def
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample"}
 NUMBERED = ("grain", "particle")
-MAPS = ("mineral", *NUMBERED, "boundary", "distance", "thickness", "birefringence", "retardation",
-        "extinction", "orientation")
+MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "thickness", "birefringence",
+        "retardation", "extinction", "slow", "orientation")
+#: Minerals that are not matter: code 0 unless `output.labels` says otherwise.
+VOIDS = ("pore", "air")
 #: Grains smaller than this many pixels are left out of the COCO file.
 MIN_PIXELS = 16
 
@@ -53,13 +56,13 @@ class Sample:
     rock: str
     #: One per view, in the order of `settings["views"]`: (height, width, 3) bytes.
     images: list[np.ndarray]
-    #: `mineral` holds the codes of `Simulation.labels`; `grain` and `particle` count from 1; the others
-    #: are those of `ThinSection`.
+    #: `mineral` holds the codes of `Simulation.labels`; `grain` and `particle` count from 1, 0 in pores;
+    #: the others are those of `ThinSection`.
     maps: dict[str, np.ndarray]
     #: One row per grain, see `ThinSection.grains`, numbered as in `maps["grain"]`.
     grains: dict[str, np.ndarray]
     #: See `ThinSection.stats`.
-    stats: dict[str, dict[str, Any]]
+    stats: dict[str, Any]
     #: Everything needed to compute it again.
     settings: dict[str, Any]
 
@@ -164,11 +167,10 @@ class Simulation:
             else:
                 maps[name] = getattr(section, f"{name}_map")()
                 if name in NUMBERED:
-                    _, ranks = np.unique(maps[name], return_inverse=True)
-                    maps[name] = ranks.reshape(maps[name].shape).astype(np.uint32) + 1
+                    maps[name] = _ranks(maps[name])
         grains = section.grains()
         # Every grain of the map has a row, so that the ranks are the same.
-        grains["grain"] = np.unique(grains["grain"], return_inverse=True)[1].astype(np.uint32) + 1
+        grains["grain"] = _ranks(grains["grain"])
         return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s)
 
     def run(self, out: str | os.PathLike[str], progress=None) -> None:
@@ -221,6 +223,10 @@ class Simulation:
             raise RaylithError("output.format must be 'folder'; hdf5 and zarr are not ready yet")
         if output["image"] not in ("jpg", "png"):
             raise RaylithError(f"output.image must be 'jpg' or 'png', got {output['image']!r}")
+        if output["table"] not in ("csv", "parquet"):
+            raise RaylithError(f"output.table must be 'csv' or 'parquet', got {output['table']!r}")
+        if output["stats"] and output["table"] == "parquet":
+            _parquet()  # tells now, not after the first sample
         for name in output["maps"]:
             if name not in MAPS:
                 raise RaylithError(f"output.maps: {name!r} is not one of {', '.join(MAPS)}")
@@ -259,7 +265,9 @@ class Simulation:
         )
         labels = self.data["output"]["labels"]
         if not labels:
-            return {name: code for code, name in enumerate(needed, start=1)}
+            solid = [name for name in needed if name not in VOIDS]
+            codes = {name: code for code, name in enumerate(solid, start=1)}
+            return {name: codes.get(name, 0) for name in needed}
         missing = [m for m in needed if m not in labels]
         if missing:
             raise RaylithError(f"output.labels: no code for {', '.join(missing)}")
@@ -326,7 +334,7 @@ class Simulation:
         files = {**sample.settings, "raylith": __version__, "images": images, "maps": maps}
         if self.data["output"]["stats"]:
             (out / "grains").mkdir(exist_ok=True)
-            files["grains"] = f"grains/{sample.name}.csv"
+            files["grains"] = f"grains/{sample.name}.{self.data['output']['table']}"
             _save_table(out / files["grains"], sample.grains)
             files["stats"] = sample.stats
         return files
@@ -334,7 +342,13 @@ class Simulation:
 
 def _kind(name: str) -> str:
     """Whole numbers fit in a PNG; measures need NumPy files."""
-    return "png" if name in ("mineral", "boundary", *NUMBERED) else "npy"
+    return "png" if name in ("mineral", "structure", "boundary", "outline", *NUMBERED) else "npy"
+
+
+def _ranks(numbers: np.ndarray) -> np.ndarray:
+    """Grain numbers without gaps, from 1; 0 stays 0."""
+    kept = np.unique(numbers[numbers > 0])
+    return np.where(numbers > 0, np.searchsorted(kept, numbers) + 1, 0).astype(np.uint32)
 
 
 def _save_map(path: Path, name: str, values: np.ndarray) -> None:
@@ -342,13 +356,25 @@ def _save_map(path: Path, name: str, values: np.ndarray) -> None:
         np.save(path, values)
         return
     if name in NUMBERED:
-        if values.max() > 65535:
+        if values.max(initial=0) > 65535:
             raise RaylithError(f"{path.stem}: too many grains for a 16-bit map, cut smaller sections")
         values = values.astype(np.uint16)
     Image.fromarray(values).save(path)
 
 
+def _parquet():
+    try:
+        from pyarrow import parquet, table  # type: ignore[import-untyped]
+    except ImportError:
+        raise RaylithError("Parquet tables need pyarrow: pip install 'raylith[parquet]'") from None
+    return parquet, table
+
+
 def _save_table(path: Path, table: dict[str, np.ndarray]) -> None:
+    if path.suffix == ".parquet":
+        parquet, new = _parquet()
+        parquet.write_table(new(table), path)
+        return
     with open(path, "w", newline="", encoding="utf-8") as file:
         rows = csv.writer(file, lineterminator="\n")
         rows.writerow(table)
@@ -370,7 +396,7 @@ def _instances(grains: np.ndarray, minerals: np.ndarray) -> Iterator[dict[str, A
     # A grain eaten by another mineral gives one instance for each of the two.
     pairs = grains.astype(np.int64) * 256 + minerals
     for pair, area in zip(*np.unique(pairs, return_counts=True)):
-        if area < MIN_PIXELS:
+        if area < MIN_PIXELS or pair < 256:  # too small, or a pore
             continue
         inside = pairs == pair
         rows, columns = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
@@ -388,7 +414,9 @@ def _write_coco(out: Path, labels: dict[str, int]) -> None:
     book: dict[str, list] = {
         "images": [],
         "annotations": [],
-        "categories": [{"id": code, "name": name} for name, code in labels.items()],
+        "categories": [
+            {"id": code, "name": name} for name, code in labels.items() if name not in VOIDS
+        ],
     }
     lines = (out / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
     for i, sample in enumerate(json.loads(line) for line in lines):

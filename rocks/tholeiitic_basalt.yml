@@ -2,7 +2,7 @@
 # Textures tuned by eye on a photographed section, RAMS dataset (Tholeiitic-Basalt-2).
 version: 1
 name: tholeiitic_basalt
-mosaic: { size_um: 55, size_spread: 0.8, suture_um: 7 }
+mosaic: { size_um: 55, size_spread: 0.8, suture_um: 7, matrix: true }
 damage: { weathering: 0.7 }
 phases:
   - { mineral: olivine, fraction: 0.015, habit: anhedral, size_um: 330, shape: { size_spread: 0.4 },

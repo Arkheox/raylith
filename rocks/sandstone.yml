@@ -1,7 +1,7 @@
 # Rounded quartz and feldspar grains, open pores, calcite cement.
 version: 1
 name: sandstone
-mosaic: { size_um: 170, size_spread: 0.5, suture_um: 5 }
+mosaic: { size_um: 170, size_spread: 0.5, suture_um: 5, matrix: true }
 phases:
   - { mineral: quartz, fraction: 0.62, habit: rounded, size_um: 300,
       shape: { size_spread: 0.25, stretch: [1.0, 0.8, 1.15], roughness_um: 5 } }

@@ -123,10 +123,10 @@ impl Breaks {
         }
     }
 
-    /// Optical density of the dark filling.
-    pub fn darkness(&self, x: f64, y: f64, step_um: f64) -> f64 {
+    /// Optical density of the dark filling, and the part of it that lies in the breaks themselves.
+    pub fn darkness(&self, x: f64, y: f64, step_um: f64) -> (f64, f64) {
         let set = &self.set;
-        let mut density: f64 = 0.0;
+        let (mut density, mut cracked) = (0.0f64, 0.0f64);
         self.near(x, y, SIZES, |distance, width, name| {
             // A break thinner than a sample darkens it in proportion.
             let seen = width.max(1.4 * step_um);
@@ -137,8 +137,9 @@ impl Breaks {
                     * noise([x / set.breaks.open_um, y / set.breaks.open_um, 0.5], name);
             // Oxides stain both sides a little.
             let halo = set.breaks.halo * (-distance / (set.breaks.halo_width * width)).exp();
-            density += (set.breaks.strength[0] + set.breaks.strength[1] * unit(hash(name ^ 11)))
-                * (set.breaks.core * core * open.max(0.1) + halo);
+            let strength = set.breaks.strength[0] + set.breaks.strength[1] * unit(hash(name ^ 11));
+            cracked += strength * (set.breaks.core * core * open.max(0.1));
+            density += strength * (set.breaks.core * core * open.max(0.1) + halo);
         });
         // Between them, a fine net of short breaks, longer in the main direction, and brown dust.
         let crowd = self.amount * self.crowd(x, y);
@@ -167,6 +168,7 @@ impl Breaks {
                             [x / set.breaks.net_open_um, y / set.breaks.net_open_um, 0.5],
                             name,
                         );
+                    cracked += set.breaks.net_strength * core * open.max(0.0);
                     density += set.breaks.net_strength * core * open.max(0.0);
                 }
             }
@@ -187,7 +189,7 @@ impl Breaks {
                         )
                         * (set.breaks.grit[0] + set.breaks.grit[1] * grit));
         }
-        density.min(set.breaks.darkest)
+        (density.min(set.breaks.darkest), cracked.min(set.breaks.darkest))
     }
 
     /// Whether the point lies within `reach_um` of the wall of one of the wider breaks.
@@ -241,7 +243,7 @@ mod tests {
             let breaks = Breaks::new(amount, 3, Arc::default()).unwrap();
             let at = |i: usize| (i % 90) as f64 * 40.0 + shift;
             let sum: f64 = (0..8100)
-                .map(|i| breaks.darkness(at(i), (i / 90) as f64 * 40.0 + shift, 3.0))
+                .map(|i| breaks.darkness(at(i), (i / 90) as f64 * 40.0 + shift, 3.0).0)
                 .sum();
             sum / 8100.0
         };
@@ -255,7 +257,7 @@ mod tests {
         let breaks = Breaks::new(1.0, 5, Arc::default()).unwrap();
         for k in 0..4000 {
             let y = k as f64 * 3.7;
-            let gap = breaks.darkness(1000.0 - 1e-6, y, 3.0) - breaks.darkness(1000.0, y, 3.0);
+            let gap = breaks.darkness(1000.0 - 1e-6, y, 3.0).0 - breaks.darkness(1000.0, y, 3.0).0;
             assert!(gap.abs() < 1e-3, "{gap} at {y}");
         }
     }

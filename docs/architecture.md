@@ -18,6 +18,8 @@ been run yet.
 | Crystal | `crystal.rs` | Faces, cleavages, twins, position of the optical axes |
 | Rock | `rock.rs` | Builds the grains in 3D from a recipe (`rocks/*.yml`) |
 | Section | `section.rs` | Follows the light through 30 um: which grains, how thick, which cracks |
+| Maps | `maps.rs` | What is known exactly at each pixel |
+| Measure | `measure.rs` | Grains, sizes, preferred orientation, contacts |
 | Render | `render.rs` | Polarizers, spectrum, relief, camera |
 | Settings | `catalog/settings.yml`, `src/settings.rs` | Every tunable number of the engine |
 | Simulation | `python/raylith/simulation.py` | Many labelled sections from one file |

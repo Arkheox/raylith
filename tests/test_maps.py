@@ -96,16 +96,79 @@ def test_boundaries_and_distances(sections):
     for j, i in np.random.default_rng(0).integers(0, SIZE, (200, 2)):
         nearest = np.hypot(y - j, x - i).min()
         assert s.distance_map()[j, i] == pytest.approx((nearest + 0.5) * s.pixel_um, rel=1e-5)
+    # One pixel wide: each contact once.
+    thin = np.zeros(grains.shape, bool)
+    thin[:, :-1] |= across
+    thin[:-1] |= down
+    assert (s.outline_map() == thin).all()
     alone = raylith.Rock("marble").cut(1, 1)
     assert np.isinf(alone.distance_map()).all()
+
+
+def test_slow_direction_lies_along_the_c_axis_of_quartz(sections):
+    s = sections["granite"]
+    here = s.mineral_map() == s.minerals.index("quartz")
+    axis = matrices(s.orientation_map()[here])[:, :, 2]
+    angles = s.slow_map()[here]
+    tilted = axis[:, 2] ** 2 < 0.98
+    apart = (np.degrees(np.arctan2(axis[:, 1], axis[:, 0])) - angles)[tilted] % 180
+    assert np.minimum(apart, 180 - apart).max() < 0.01
+    assert angles.min() >= 0 and angles.max() < 180
+
+
+@pytest.fixture(scope="module")
+def sandstone():
+    return raylith.Rock("sandstone").cut(160, 160, pixel_um=8, seed=3)
+
+
+def test_structure_tells_pores_grains_matrix_and_cracks(sandstone):
+    s, structure = sandstone, sandstone.structure_map()
+    names = np.array(s.minerals)[s.mineral_map()]
+    assert ((structure == 0) == (names == "pore")).all()
+    assert ((s.grain_map() == 0) == (names == "pore")).all()
+    # The cement is the only calcite of this rock.
+    solid = structure != 3
+    assert ((structure == 2) == (names == "calcite"))[solid].all() and (structure == 2).any()
+    # No contact inside the pore space, whatever cells it is made of.
+    inside = (names[:, 1:] == "pore") & (names[:, :-1] == "pore")
+    assert not s.outline_map()[:, :-1][inside & (names[:, :-1] == "pore") & _same_below(names)].any()
+    stats = s.stats()
+    for code, name in ((0, "pores"), (2, "matrix"), (3, "cracks")):
+        assert stats[name] == pytest.approx((structure == code).mean())
+    # The recipe decides what a matrix is, without changing the image.
+    plain = s.rock.replace(mosaic={"matrix": False}).cut(160, 160, pixel_um=8, seed=3)
+    assert not (plain.structure_map() == 2).any()
+    assert (plain.image("xpl") == s.image("xpl")).all()
+
+
+def _same_below(names):
+    below = np.ones(names.shape, bool)
+    below[:-1] = names[1:] == names[:-1]
+    return below[:, :-1]
+
+
+def test_cracks_follow_the_damage_of_the_rock():
+    rock = raylith.Rock("marble")
+    share = [
+        rock.replace(damage={"cracks": c}).cut(120, 120, pixel_um=5, seed=2).stats()["cracks"]
+        for c in (0, 0.5, 1)
+    ]
+    assert share[0] < 0.02 and share[0] < share[1] < share[2] < 0.6
+
+
+def test_a_section_has_no_hole_and_no_overlap(sections, sandstone):
+    for s in [*sections.values(), sandstone]:
+        faults = s.check()
+        assert faults["holes"] == faults["overlaps"] == faults["broken_layers"] == 0
+        assert faults["single_pixel_grains"] == (s.grains()["area_px"] == 1).sum()
 
 
 def test_grain_measures(sections):
     for s in sections.values():
         table, grains, minerals = s.grains(), s.grain_map(), s.mineral_map()
         assert len({len(column) for column in table.values()}) == 1
-        assert table["area_um2"].sum() == pytest.approx((SIZE * s.pixel_um) ** 2)
-        assert set(table["grain"]) == set(np.unique(grains))
+        assert table["area_px"].sum() == (grains > 0).sum()
+        assert set(table["grain"]) == set(np.unique(grains)) - {0}
         names = np.array(s.minerals)[minerals]
         for k in range(0, len(table["grain"]), 7):
             here = (grains == table["grain"][k]) & (names == table["mineral"][k])
@@ -123,17 +186,99 @@ def test_grain_measures(sections):
                 assert min(apart, 180 - apart) < 1e-4
 
 
-def test_stats_summarize_the_grains(sections):
-    s = sections["granite"]
-    table, stats = s.grains(), s.stats()
-    assert sum(m["share"] for m in stats.values()) == pytest.approx(1)
-    assert [m["share"] for m in stats.values()] == sorted((m["share"] for m in stats.values()), reverse=True)
-    for name, m in stats.items():
-        here = table["mineral"] == name
-        whole = table["diameter_um"][here & ~table["cut"]]
-        assert m["share"] == pytest.approx((np.array(s.minerals)[s.mineral_map()] == name).mean())
-        assert (m["grains"], m["whole"]) == (here.sum(), len(whole))
-        if len(whole):
-            assert m["diameter_um"] == pytest.approx(np.percentile(whole, [10, 50, 90]))
-        else:
-            assert m["diameter_um"] is None
+def test_shapes_of_grains(sandstone):
+    s = sandstone
+    table, grains, minerals = s.grains(), s.grain_map(), s.mineral_map()
+    names = np.array(s.minerals)[minerals]
+    for k in range(0, len(table["grain"]), 5):
+        here = (grains == table["grain"][k]) & (names == table["mineral"][k])
+        wide = np.pad(here, 1)
+        # Crossings of the outline in 8 directions.
+        turns = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)]
+        out = [(wide & ~np.roll(wide, t, (0, 1))).sum() for t in turns]
+        length = np.pi / 8 * s.pixel_um * (sum(out[:4]) + sum(out[4:]) / np.sqrt(2))
+        assert table["perimeter_um"][k] == pytest.approx(length)
+        assert table["circularity"][k] == pytest.approx(
+            min(1, 4 * np.pi * table["area_um2"][k] / length**2))
+        assert table["solidity"][k] == pytest.approx(here.sum() / hull_area(here))
+        around = np.zeros_like(wide)
+        for t in turns[:4]:
+            around |= np.roll(wide, t, (0, 1))
+        touched = set(np.unique(grains[(around & ~wide)[1:-1, 1:-1]])) - {0, table["grain"][k]}
+        assert table["neighbors"][k] == len(touched)
+
+
+def hull_area(here):
+    """Andrew's monotone chain on the corners of the pixels."""
+    y, x = np.nonzero(here)
+    corners = sorted({(i + a, j + b) for i, j in zip(x.tolist(), y.tolist()) for a in (0, 1) for b in (0, 1)})
+
+    def chain(points):
+        kept = []
+        for p in points:
+            while len(kept) > 1 and (
+                (kept[-1][0] - kept[-2][0]) * (p[1] - kept[-2][1])
+                <= (kept[-1][1] - kept[-2][1]) * (p[0] - kept[-2][0])
+            ):
+                kept.pop()
+            kept.append(p)
+        return kept[:-1]
+
+    ring = np.array(chain(corners) + chain(corners[::-1]))
+    x, y = ring.T
+    return abs(x @ np.roll(y, 1) - y @ np.roll(x, 1)) / 2
+
+
+def test_stats_summarize_the_grains(sections, sandstone):
+    for s in (sections["granite"], sandstone):
+        table, stats = s.grains(), s.stats()
+        names = np.array(s.minerals)[s.mineral_map()]
+        shares = [m["share"] for m in stats["minerals"].values()]
+        assert sum(shares) == pytest.approx(1) and shares == sorted(shares, reverse=True)
+        assert stats["all"]["share"] + stats["pores"] == pytest.approx(1)
+        for name, m in [*stats["minerals"].items(), (None, stats["all"])]:
+            here = ~table["matrix"] & ((table["mineral"] == name) | (name is None))
+            whole = here & ~table["cut"]
+            if name:
+                assert m["share"] == pytest.approx((names == name).mean())
+            assert (m["grains"], m["whole"]) == (here.sum(), whole.sum())
+            if not whole.any():
+                assert m["diameter_um"] is None
+                continue
+            d, sizes = table["diameter_um"][whole], m["diameter_um"]
+            assert [sizes["d10"], sizes["d50"], sizes["d90"]] == pytest.approx(np.percentile(d, [10, 50, 90]))
+            assert (sizes["mean"], sizes["std"]) == pytest.approx((d.mean(), d.std()))
+            assert sizes["area_d10"] <= sizes["area_d50"] <= sizes["area_d90"]
+            long = whole & (table["aspect"] >= 1.2)
+            if long.any():
+                mean = np.exp(2j * np.radians(table["direction_deg"][long])).mean()
+                assert m["fabric"]["strength"] == pytest.approx(abs(mean))
+                assert m["fabric"]["grains"] == long.sum()
+        whole = ~table["matrix"] & ~table["cut"]
+        assert stats["neighbors"] == pytest.approx(table["neighbors"][whole].mean())
+
+
+def test_contacts_add_up(sandstone):
+    stats, area = sandstone.stats(), (160 * 8 / 1000) ** 2
+    lengths = stats["contacts_um"]
+    total = sum(v for a in lengths for b, v in lengths[a].items() if a <= b)
+    assert total / 1000 / area == pytest.approx(stats["contacts_mm_per_mm2"])
+    assert all(lengths[b][a] == pytest.approx(v) for a in lengths for b, v in lengths[a].items())
+    assert "pore" not in lengths["pore"]
+
+
+def test_fabric_finds_the_foliation_of_the_recipe():
+    stats = raylith.Rock("muscovite_schist").cut(300, 300, pixel_um=6, seed=4).stats()
+    fabric = stats["minerals"]["muscovite"]["fabric"]
+    assert fabric["strength"] > 0.8 and abs(fabric["direction_deg"] - (180 - 76)) < 6
+    stats = raylith.Rock("tholeiitic_basalt").cut(300, 300, pixel_um=6, seed=4).stats()
+    assert stats["all"]["fabric"]["strength"] < 0.25
+
+
+def test_fragments_can_be_measured_whole():
+    s = raylith.Rock("sand").cut(150, 150, pixel_um=20, seed=1)
+    grains, particles = s.grains(), s.grains(particles=True)
+    assert set(particles["grain"]) == set(np.unique(s.particle_map())) - {0}
+    assert {"gabbro", "dark_lava"} & set(particles["mineral"]) and len(particles["grain"]) < len(grains["grain"])
+    assert "gabbro" not in grains["mineral"]
+    assert sum(m["share"] for m in s.stats(particles=True)["minerals"].values()) == pytest.approx(1)

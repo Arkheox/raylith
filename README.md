@@ -96,9 +96,10 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 Everything is known exactly, for each pixel and each grain:
 
 ```python
-section.birefringence_map()    # also thickness, retardation, extinction, orientation, boundary, distance
-section.stats()                # share and grain sizes of each mineral
-pandas.DataFrame(section.grains())   # area, diameter, centre, elongation and direction of every grain
+section.birefringence_map()    # also thickness, retardation, extinction, slow, orientation
+section.structure_map()        # pores, grains, matrix, cracks; also outline, boundary, distance
+section.stats()                # shares, grain sizes and sorting, preferred orientation, contacts
+pandas.DataFrame(section.grains())   # size, perimeter, shape, direction and neighbours of every grain
 ```
 
 `raylith render granite --maps birefringence orientation --stats` writes them, and a simulation too, with

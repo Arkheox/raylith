@@ -23,12 +23,14 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 3. Asked by the specification, not done
 
-- [ ] **B** 16-bit images; HDF5 and Zarr output. Video of the turning stage and Parquet are less urgent.
+- [ ] **B** 16-bit images; HDF5 and Zarr output. Video of the turning stage is less urgent.
 - [ ] **B** Conoscopy (interference figures).
 - [ ] **B** Anomalous colours of chlorite (Berlin blue): dispersion is known for quartz and calcite only.
 - [ ] **B** Crystal orientations chosen by the user or drawn from a measured fabric; only `alignment` exists.
 - [ ] **B** Mylonite: large worn crystals between ribbons of quartz.
 - [ ] **C** Chiastolite cross in andalusite, crossed twins of staurolite.
+- [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
+      network and enough photographs are not.
 - [ ] **C** Quartz wedge, numerical aperture of the lens.
 
 ## 4. Realism: minerals and grains
@@ -55,21 +57,22 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## Where we stand
 
 Measured with `python examples/compare.py`. Tones: mean gap out of 255, 0 is perfect. Edges and grains:
-simulated over real, 1 is perfect. One pair of views each, so read them as hints, not as proof.
+simulated over real, 1 is perfect. Spectrum: mean gap in decibels, 0 is perfect; the two halves of one
+photograph are 0.4 to 1.1 apart, two different rocks 0.6 to 4.8. One pair of views each, so read them as hints, not as proof.
 The draw matters: over 12 draws of `charnockite`, tones between crossed polars go from 8 to 23.
 
-| Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL |
-|---|---|---|---|---|---|---|
-| `basalt` | 4.1 | 10.5 | 1.45 | 1.84 | 0.56 | 0.80 |
-| `charnockite` | 13.1 | 15.9 | 1.20 | 0.71 | 1.31 | 0.59 |
-| `dunite` | 5.7 | 18.3 | 0.95 | 0.85 | 0.92 | 0.66 |
-| `foliated_gabbro` | 3.6 | 5.2 | 0.91 | 1.17 | 0.86 | 0.57 |
-| `gabbro` | 5.4 | 11.1 | 1.52 | 1.41 | 0.64 | 0.72 |
-| `granite` | 6.4 | 5.9 | 1.24 | 1.32 | 2.16 | 0.49 |
-| `lithic_sandstone` | 4.7 | 7.8 | 2.03 | 1.95 | 0.41 | 0.81 |
-| `muscovite_schist` | 2.1 | 10.3 | 1.02 | 0.95 | 0.64 | 1.17 |
-| `sand` | 6.1 | 9.8 | 1.24 | 1.14 | 0.85 | 0.60 |
-| `tholeiitic_basalt` | 7.8 | 7.5 | 1.00 | 1.40 | 1.00 | 0.79 |
+| Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
+|---|---|---|---|---|---|---|---|---|
+| `basalt` | 4.1 | 10.5 | 1.45 | 1.85 | 0.56 | 0.80 | 0.9 | 1.2 |
+| `charnockite` | 13.1 | 15.9 | 1.21 | 0.72 | 1.31 | 0.59 | 2.2 | 2.3 |
+| `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
+| `foliated_gabbro` | 3.6 | 5.2 | 0.91 | 1.18 | 0.71 | 0.57 | 0.7 | 0.8 |
+| `gabbro` | 5.4 | 11.1 | 1.51 | 1.41 | 0.64 | 0.72 | 1.4 | 1.3 |
+| `granite` | 6.4 | 5.9 | 1.24 | 1.32 | 2.16 | 0.49 | 2.1 | 1.4 |
+| `lithic_sandstone` | 4.7 | 7.8 | 2.01 | 1.96 | 0.41 | 0.81 | 1.2 | 1.2 |
+| `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
+| `sand` | 6.2 | 9.8 | 1.26 | 1.14 | 0.85 | 0.60 | 1.0 | 1.6 |
+| `tholeiitic_basalt` | 7.8 | 7.5 | 1.01 | 1.40 | 1.00 | 0.79 | 2.1 | 2.3 |
 
 ## Order of work
 

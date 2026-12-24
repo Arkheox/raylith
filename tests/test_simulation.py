@@ -54,10 +54,28 @@ def test_measures_are_written_next_to_the_images(tmp_path):
     assert line["stats"] == sample.stats
     with open(tmp_path / line["grains"], newline="") as file:
         rows = list(csv.DictReader(file))
-    assert {int(r["grain"]) for r in rows} == set(np.unique(sample.maps["grain"]))
+    assert {int(r["grain"]) for r in rows} == set(np.unique(sample.maps["grain"])) - {0}
     pixel = sample.settings["cut"]["pixel_um"]
     first = (sample.maps["grain"] == 1).sum() * pixel**2
     assert sum(float(r["area_um2"]) for r in rows if r["grain"] == "1") == pytest.approx(first, abs=0.01)
+
+
+def test_pores_are_zero_and_tables_can_be_parquet(tmp_path):
+    parquet = pytest.importorskip("pyarrow.parquet")
+    output = {"maps": ["mineral", "grain", "structure"], "stats": True, "table": "parquet", "coco": True}
+    simulation = raylith.Simulation({**DATA, "rocks": ["sandstone"], "count": 1, "output": output,
+                                     "cut": {"width": 90, "height": 90, "pixel_um": 15}})
+    assert simulation.labels["pore"] == 0 and min(v for k, v in simulation.labels.items() if k != "pore") == 1
+    simulation.run(tmp_path)
+    line = json.loads((tmp_path / "manifest.jsonl").read_text())
+    pores = [np.asarray(Image.open(tmp_path / line["maps"][m])) == 0 for m in output["maps"]]
+    assert pores[0].any() and (pores[0] == pores[1]).all() and (pores[0] == pores[2]).all()
+    table = parquet.read_table(tmp_path / line["grains"]).to_pydict()
+    sample = simulation[0]
+    assert all(np.array_equal(table[name], values) for name, values in sample.grains.items())
+    book = json.loads((tmp_path / "coco.json").read_text())
+    assert "pore" not in {c["name"] for c in book["categories"]}
+    assert all(a["category_id"] > 0 for a in book["annotations"])
 
 
 def test_a_stopped_run_goes_on(tmp_path):
@@ -141,7 +159,8 @@ def test_command_line(tmp_path, capsys):
     assert (again.image(**made["view"], camera=camera) == np.asarray(picture)).all()
 
     assert main(["render", "marble", *small, "--maps", "mineral", "distance", "--stats"]) == 0
-    assert "calcite" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "calcite" in printed and "contacts" in printed
     assert np.load(tmp_path / "images/marble_distance.npy").shape == (30, 40)
 
     assert main(["run", str(tmp_path / "all.yml"), "--out", str(tmp_path / "out")]) == 0

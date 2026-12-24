@@ -158,7 +158,7 @@ class ThinSection:
     def mineral_map(self) -> npt.NDArray[np.uint8]:
         """Index in `minerals` of each pixel."""
     def grain_map(self) -> npt.NDArray[np.uint32]:
-        """Exact grain number of each pixel."""
+        """Exact grain number of each pixel, 0 in pores and bubbles."""
     def particle_map(self) -> npt.NDArray[np.uint32]:
         """Like `grain_map`, with each fragment of rock counted as a single particle."""
     def thickness_map(self) -> npt.NDArray[np.float32]:
@@ -180,19 +180,50 @@ class ThinSection:
     def distance_map(self) -> npt.NDArray[np.float32]:
         """Distance in micrometres to the nearest contact between grains. Infinite when there is none;
         the edge of the image is not a contact."""
-    def grains(self) -> dict[str, npt.NDArray[Any]]:
-        """Measurements of every grain, as arrays of equal length, ready for a data frame.
-
-        grain: number in `grain_map`. mineral: name. area_um2, diameter_um (disc of the same area),
-        x_um, y_um (centre), aspect (length over width), direction_deg (of the length, from x towards
-        y), cut (touches the edge of the image). A grain eaten by another mineral gives two rows.
+    def outline_map(self) -> npt.NDArray[np.bool_]:
+        """Pixels where a grain ends, (height, width) bool: `boundary_map` one pixel wide, on the left of
+        or above each contact.
         """
-    def stats(self) -> dict[str, dict[str, Any]]:
-        """Summary by mineral, the most abundant first: `share` of the area, number of `grains`, how many
-        are `whole` (not cut by the edge), and the 10th, 50th and 90th percentiles of the diameter of the
-        whole ones, `diameter_um`, None when there is none.
+    def slow_map(self) -> npt.NDArray[np.float32]:
+        """Direction of the slow vibration of the crystals, 0 to 180 degrees from x towards y, (height,
+        width) float32. NaN where there is none.
+        """
+    def structure_map(self) -> npt.NDArray[np.uint8]:
+        """What the rock is made of, (height, width) uint8: 0 pores and bubbles, 1 grains, 2 matrix or
+        cement, 3 cracks. The matrix is the mosaic of the recipes that say `matrix: true`; cracks are
+        fractures, not cleavages.
+        """
+    def grains(self, particles: bool = False) -> dict[str, npt.NDArray[Any]]:
+        """Measurements of every grain, as a dict of arrays of equal length, ready for a data frame. Pores
+        are left out; a grain eaten by another mineral gives two rows. With `particles`, each fragment
+        of rock is one grain.
 
-        These are sizes in the section, smaller than the grains themselves.
+        grain: number in `grain_map` or `particle_map`. mineral: name. matrix: belongs to the matrix.
+        area_px, area_um2, diameter_um (disc of the same area), perimeter_um, x_um, y_um (centre),
+        aspect (length over width), direction_deg (of the length, from x towards y), circularity
+        (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
+        neighbors (grains that it touches), cut (touches the edge of the image).
+        """
+    def stats(self, particles: bool = False) -> dict[str, Any]:
+        """Summary of the section. Shares are parts of its area.
+
+        minerals: one entry each, the most abundant first, pores included; their shares add up to 1.
+        all: the same for all minerals together. An entry holds `share`, the number of `grains` outside
+        the matrix, how many are `whole` (not cut by the edge), and for the whole ones `diameter_um`
+        (mean, std, d10, d50, d90 by number, area_d10, area_d50, area_d90 by area, sorting of Folk and
+        Ward in phi) and `fabric` (main direction_deg, strength from 0 to 1, number of long grains).
+        Both are None without grains.
+        pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
+        contacts_mm_per_mm2: length of the contacts, pores included, per area. contacts_um: length of
+        the contacts between each pair of minerals.
+
+        Sizes are those of the section, as a petrographer measures them: a cut seldom passes through
+        the middle of a grain, so they are smaller than the grains themselves.
+        """
+    def check(self) -> dict[str, int]:
+        """Checks that the grains fill the slide exactly along every ray. Gives the number of samples with
+        `holes` or `overlaps`, of `broken_layers`, all three 0 in a sound section, and the number of
+        `single_pixel_grains`, real but too small to learn from.
         """
 
 def rocks() -> list[str]:

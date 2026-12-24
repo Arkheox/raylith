@@ -2,7 +2,7 @@
 # Textures tuned by eye on a photographed section of the South China Sea floor, IODP Expedition 367.
 version: 1
 name: basalt
-mosaic: { size_um: 38, size_spread: 0.7, suture_um: 6 }
+mosaic: { size_um: 38, size_spread: 0.7, suture_um: 6, matrix: true }
 damage: { weathering: 0.2 }
 phases:
   - { mineral: pore, fraction: 0.02, habit: rounded, size_um: 480,

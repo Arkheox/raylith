@@ -385,6 +385,10 @@ pub struct Mosaic {
     /// Horizontal over vertical size of the grains.
     #[serde(default = "one")]
     pub flattening: f64,
+    /// It is a matrix or a cement between the grains, not the rock itself. Changes the measurements
+    /// only, not the images.
+    #[serde(default)]
+    pub matrix: bool,
 }
 
 /// What bends or tilts the whole rock.

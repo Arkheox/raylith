@@ -56,15 +56,45 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 |---|---|
 | `image(mode, stage_deg=0, plate_nm=None, analyzer_offset_deg=0, exposure=None, defocus_um=5.5, camera=Camera(), bits=8)` | a view; `mode` is `"ppl"`, `"xpl"` or `"rl"`; `camera=None` is the ideal image |
 | `mineral_map()`, `grain_map()`, `particle_map()` | what lies at each pixel |
-| `boundary_map()`, `distance_map()` | grain boundaries, distance to the nearest one |
-| `birefringence_map()`, `retardation_map()`, `extinction_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
+| `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
+| `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
+| `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
 | `minerals`, `pixel_um`, `seed`, `rock` | how to read the maps, where the section comes from |
-| `grains()` | area, diameter, centre, elongation and direction of every grain |
-| `stats()` | share and grain sizes of each mineral |
+| `grains(particles=False)` | one row per grain, see below |
+| `stats(particles=False)` | summary of the section, see below |
+| `check()` | holes and overlaps between grains, none in a sound section |
 
 `bits` is still to be written.
+
+Grains are numbered from 1; 0 is a pore or a bubble. `particles=True` counts each fragment of rock as one grain.
+
+**`grains()`**: `grain` (number in the map), `mineral`, `matrix`, `area_px`, `area_um2`, `diameter_um` (disc of the
+same area), `perimeter_um`, `x_um`, `y_um`, `aspect`, `direction_deg` (0 to 180), `circularity` (4 pi area /
+perimeter^2), `solidity` (area / convex hull), `neighbors`, `cut` (touches the edge of the image).
+Perimeters are counted along four directions (Crofton), so that the steps of the pixels do not lengthen them.
+
+**`stats()`**:
+
+| Name | Holds |
+|---|---|
+| `minerals`, by name, and `all` | `share` of the area, number of `grains`, how many are `whole`, `diameter_um`, `fabric` |
+| `diameter_um` | `mean`, `std`, `d10`, `d50`, `d90`; the same by area, `area_d10`...; `sorting` of Folk and Ward in phi |
+| `fabric` | main direction, `strength` from 0 (none) to 1 (all parallel), number of long grains |
+| `pores`, `matrix`, `cracks` | shares in `structure_map()` |
+| `neighbors` | mean number of neighbours |
+| `contacts_mm_per_mm2` | length of the contacts per area |
+| `contacts_um` | length of the contacts between each pair of minerals |
+
+Shares of the minerals, pores included, add up to 1. Sizes, sorting, directions and neighbours leave out the
+matrix and the grains cut by the edge. A mosaic is a matrix when the recipe says `mosaic: { matrix: true }`.
+The limits are settings: `measure.crack_level`, `measure.least_aspect`.
 `Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
 instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
+
+`raylith.photo.compare(image, photo)` measures realism: distances between tones, luminance and colours
+(Wasserstein), between Fourier spectra (decibels), and ratios of edges and grain scale.
+`frechet_distance` and `kernel_distance` compare two sets of images from the features of any network
+(FID and KID with those of Inception); Raylith ships no network.
 
 ### Simulation
 
@@ -180,8 +210,10 @@ camera: { blur_um: { between: [0.4, 1.4] }, noise: { between: [0.003, 0.012] } }
 output:
   format: folder           # hdf5 and zarr to come
   image: jpg               # or png; 16-bit tiff to come
-  maps: [mineral, grain]   # also particle, boundary, distance, thickness, birefringence,
-                           # retardation, extinction, orientation
+  maps: [mineral, grain]   # also particle, structure, boundary, outline, distance, thickness,
+                           # birefringence, retardation, extinction, slow, orientation
+  stats: true              # summary in manifest.jsonl, one table of grains per section
+  table: csv               # or parquet, with pip install "raylith[parquet]"
   coco: true
 ```
 

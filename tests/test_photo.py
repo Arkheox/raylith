@@ -28,7 +28,29 @@ def test_blur_is_recovered(section):
 
 def test_an_image_matches_itself(section):
     image = section.image("xpl")
-    assert photo.compare(image, image) == {"tones": 0.0, "edges": 1.0, "grains": 1.0}
+    assert photo.compare(image, image) == {
+        "tones": 0, "light": 0, "colors": 0, "edges": 1, "grains": 1, "spectrum": 0}
+
+
+def test_each_measure_sees_its_own_defect(section):
+    image = section.image("xpl")
+    blurred = section.image("xpl", camera=raylith.Camera(blur_um=1.5 * section.pixel_um))
+    assert photo.compare(blurred, image)["spectrum"] > 3
+    # Two halves, red and green, then yellow and black: same tones in each channel.
+    a, b = np.zeros((2, 40, 40, 3), np.uint8)
+    a[:20, :, 0], a[20:, :, 1] = 200, 200
+    b[:20, :, :2] = 200
+    gap = photo.compare(a, b)
+    assert gap["tones"] == 0 and gap["colors"] > 10
+
+
+def test_distances_between_sets_of_features():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=(2, 4000, 3))
+    assert photo.frechet_distance(a, a) == pytest.approx(0, abs=1e-6)
+    # Known for normal laws: gap of the means, plus the gap of the deviations.
+    assert photo.frechet_distance(a, 2 * b + 1) == pytest.approx(3 + 3, abs=0.5)
+    assert abs(photo.kernel_distance(a, b)) < 0.1 < photo.kernel_distance(a, b + 1)
 
 
 def test_grain_scale_follows_magnification(section):

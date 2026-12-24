@@ -505,6 +505,10 @@ settings! {
         speck_limits: [f64; 2],
         levels: [[f64; 2]; 2],
     }
+    measure: Measure {
+        crack_level: f64,
+        least_aspect: f64,
+    }
 }
 
 /// `settings.yml` as read, and its values alone.

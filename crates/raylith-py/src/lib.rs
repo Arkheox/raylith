@@ -510,7 +510,7 @@ impl PyThinSection {
         )
     }
 
-    /// Exact grain number of each pixel, (height, width) uint32.
+    /// Exact grain number of each pixel, 0 in pores and bubbles, (height, width) uint32.
     fn grain_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
         let map = py.detach(|| self.section.grain_map());
         PyArray1::from_vec(py, map)
@@ -582,73 +582,94 @@ impl PyThinSection {
         self.map(py, |s| s.distance_map())
     }
 
-    /// Measurements of every grain, as a dict of arrays of equal length, ready for a data frame.
+    /// Pixels where a grain ends, (height, width) bool: `boundary_map` one pixel wide, on the left of
+    /// or above each contact.
+    fn outline_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<bool>>> {
+        self.map(py, |s| s.outline_map())
+    }
+
+    /// Direction of the slow vibration of the crystals, 0 to 180 degrees from x towards y, (height,
+    /// width) float32. NaN where there is none.
+    fn slow_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.slow_map())
+    }
+
+    /// What the rock is made of, (height, width) uint8: 0 pores and bubbles, 1 grains, 2 matrix or
+    /// cement, 3 cracks. The matrix is the mosaic of the recipes that say `matrix: true`; cracks are
+    /// fractures, not cleavages.
+    fn structure_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
+        self.map(py, |s| s.structure_map())
+    }
+
+    /// Measurements of every grain, as a dict of arrays of equal length, ready for a data frame. Pores
+    /// are left out; a grain eaten by another mineral gives two rows. With `particles`, each fragment
+    /// of rock is one grain.
     ///
-    /// grain: number in `grain_map`. mineral: name. area_um2, diameter_um (disc of the same area),
-    /// x_um, y_um (centre), aspect (length over width), direction_deg (of the length, from x towards
-    /// y), cut (touches the edge of the image). A grain eaten by another mineral gives two rows.
-    fn grains<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let g = py.detach(|| self.section.grains());
-        let materials = &self.section.block.materials;
-        let names: Vec<&str> =
-            g.material.iter().map(|&m| materials[m as usize].phase.mineral.as_str()).collect();
+    /// grain: number in `grain_map` or `particle_map`. mineral: name. matrix: belongs to the matrix.
+    /// area_px, area_um2, diameter_um (disc of the same area), perimeter_um, x_um, y_um (centre),
+    /// aspect (length over width), direction_deg (of the length, from x towards y), circularity
+    /// (4 pi area / perimeter^2, 1 for a disc), solidity (area over that of the convex hull),
+    /// neighbors (grains that it touches), cut (touches the edge of the image).
+    #[pyo3(signature = (particles=false))]
+    fn grains<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyDict>> {
+        let g = py.detach(|| self.section.grains(particles));
         let out = PyDict::new(py);
         out.set_item("grain", PyArray1::from_vec(py, g.grain))?;
-        out.set_item("mineral", py.import("numpy")?.call_method1("array", (names, "U"))?)?;
+        out.set_item("mineral", py.import("numpy")?.call_method1("array", (g.mineral, "U"))?)?;
+        out.set_item("matrix", PyArray1::from_vec(py, g.matrix))?;
+        out.set_item("area_px", PyArray1::from_vec(py, g.area_px))?;
         for (name, values) in [
             ("area_um2", g.area_um2),
             ("diameter_um", g.diameter_um),
+            ("perimeter_um", g.perimeter_um),
             ("x_um", g.x_um),
             ("y_um", g.y_um),
             ("aspect", g.aspect),
             ("direction_deg", g.direction_deg),
+            ("circularity", g.circularity),
+            ("solidity", g.solidity),
         ] {
             out.set_item(name, PyArray1::from_vec(py, values))?;
         }
+        out.set_item("neighbors", PyArray1::from_vec(py, g.neighbors))?;
         out.set_item("cut", PyArray1::from_vec(py, g.cut))?;
         Ok(out)
     }
 
-    /// Summary by mineral, the most abundant first: `share` of the area, number of `grains`, how many
-    /// are `whole` (not cut by the edge), and the 10th, 50th and 90th percentiles of the diameter of
-    /// the whole ones, `diameter_um`, None when there is none.
+    /// Summary of the section. Shares are parts of its area.
     ///
-    /// These are sizes in the section, as a petrographer measures them: a cut seldom passes through the
-    /// middle of a grain, so they are smaller than the grains themselves.
-    fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let g = py.detach(|| self.section.grains());
-        let materials = &self.section.block.materials;
-        let mut minerals: Vec<(&str, f64, usize, Vec<f64>)> = Vec::new();
-        for (k, &m) in g.material.iter().enumerate() {
-            let name = materials[m as usize].phase.mineral.as_str();
-            let at = minerals.iter().position(|s| s.0 == name).unwrap_or_else(|| {
-                minerals.push((name, 0.0, 0, Vec::new()));
-                minerals.len() - 1
-            });
-            minerals[at].1 += g.area_um2[k];
-            minerals[at].2 += 1;
-            if !g.cut[k] {
-                minerals[at].3.push(g.diameter_um[k]);
-            }
-        }
-        minerals.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let whole: f64 = minerals.iter().map(|m| m.1).sum();
+    /// minerals: one entry each, the most abundant first, pores included; their shares add up to 1.
+    /// all: the same for all minerals together. An entry holds `share`, the number of `grains` outside
+    /// the matrix, how many are `whole` (not cut by the edge), and for the whole ones `diameter_um`
+    /// (mean, std, d10, d50, d90 by number, area_d10, area_d50, area_d90 by area, sorting of Folk and
+    /// Ward in phi) and `fabric` (main direction_deg, strength from 0 to 1, number of long grains).
+    /// Both are None without grains.
+    /// pores, matrix, cracks: shares in `structure_map`. neighbors: mean number for the whole grains.
+    /// contacts_mm_per_mm2: length of the contacts, pores included, per area. contacts_um: length of
+    /// the contacts between each pair of minerals.
+    ///
+    /// Sizes are those of the section, as a petrographer measures them: a cut seldom passes through
+    /// the middle of a grain, so they are smaller than the grains themselves.
+    #[pyo3(signature = (particles=false))]
+    fn stats<'py>(&self, py: Python<'py>, particles: bool) -> PyResult<Bound<'py, PyAny>> {
+        let stats = py.detach(|| self.section.stats(particles));
+        let text = serde_json::to_string(&stats).map_err(|e| wrong(e.to_string()))?;
+        let out = py.import("json")?.call_method1("loads", (text,))?;
+        // Pairs keep the order.
+        out.set_item("minerals", py.get_type::<PyDict>().call1((out.get_item("minerals")?,))?)?;
+        Ok(out)
+    }
+
+    /// Checks that the grains fill the slide exactly along every ray. Gives the number of samples with
+    /// `holes` or `overlaps`, of `broken_layers`, all three 0 in a sound section, and the number of
+    /// `single_pixel_grains`, real but too small to learn from.
+    fn check<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let faults = py.detach(|| self.section.check());
         let out = PyDict::new(py);
-        for (name, area, count, mut sizes) in minerals {
-            sizes.sort_by(f64::total_cmp);
-            let percentile = |p: f64| {
-                let at = p * (sizes.len() - 1) as f64;
-                let (low, high) = (sizes[at.floor() as usize], sizes[at.ceil() as usize]);
-                low + (high - low) * at.fract()
-            };
-            let one = PyDict::new(py);
-            one.set_item("share", area / whole)?;
-            one.set_item("grains", count)?;
-            one.set_item("whole", sizes.len())?;
-            let spread = (!sizes.is_empty()).then(|| [0.1, 0.5, 0.9].map(percentile).to_vec());
-            one.set_item("diameter_um", spread)?;
-            out.set_item(name, one)?;
-        }
+        out.set_item("holes", faults.holes)?;
+        out.set_item("overlaps", faults.overlaps)?;
+        out.set_item("broken_layers", faults.broken_layers)?;
+        out.set_item("single_pixel_grains", faults.single_pixel_grains)?;
         Ok(out)
     }
 

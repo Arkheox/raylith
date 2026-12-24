@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 
 use rayon::prelude::*;
+use serde::Serialize;
 
 use crate::breaks::dashes;
 use crate::catalog::Catalog;
@@ -58,6 +59,11 @@ pub struct ThinSection {
     layers: Vec<Layer>,
     /// Fraction of light stopped by cracks and cloudiness.
     pub(crate) dirt: Vec<[f32; 3]>,
+    /// Part of it that comes from cracks: their optical density.
+    pub(crate) cracked: Vec<f32>,
+    /// See [`crate::recipe::Mosaic::matrix`].
+    pub(crate) matrix: bool,
+    fold: Option<Fold>,
     /// Uppermost grain of each sample, for reflected light.
     pub(crate) top: Vec<u32>,
     pub(crate) top_material: Vec<u16>,
@@ -68,6 +74,7 @@ pub struct ThinSection {
 struct Column {
     layers: Vec<Layer>,
     dirt: [f32; 3],
+    cracked: f32,
     top: u32,
     top_material: u16,
 }
@@ -125,6 +132,9 @@ impl ThinSection {
             first: Vec::with_capacity(count + 1),
             layers: Vec::new(),
             dirt: Vec::with_capacity(count),
+            cracked: Vec::with_capacity(count),
+            matrix: rock.mosaic.matrix,
+            fold: rock.foliation.fold,
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
             contacts: [rock.damage.cracks, rock.damage.breaks, rock.damage.weathering],
@@ -135,6 +145,7 @@ impl ThinSection {
             section.layers.extend_from_slice(&column.layers);
             section.first.push(section.layers.len() as u32);
             section.dirt.push(column.dirt);
+            section.cracked.push(column.cracked);
             section.top.push(column.top);
             section.top_material.push(column.top_material);
         }
@@ -151,16 +162,16 @@ impl ThinSection {
         let set = &*self.block.set;
         let (columns, step_um) = (self.columns, self.step_um);
         let seed = self.options.seed ^ 0xC405;
-        self.dirt.par_iter_mut().zip(&distance).enumerate().with_min_len(1024).for_each(
-            |(at, (dirt, &distance))| {
-                let x = ((at % columns) as f64 + 0.5) * step_um;
-                let y = ((at / columns) as f64 + 0.5) * step_um;
-                let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
-                for (d, v) in dirt.iter_mut().zip(dark) {
-                    *d += v as f32;
-                }
-            },
-        );
+        let samples = self.dirt.par_iter_mut().zip(&mut self.cracked).zip(&distance);
+        samples.enumerate().with_min_len(1024).for_each(|(at, ((dirt, cracked), &distance))| {
+            let x = ((at % columns) as f64 + 0.5) * step_um;
+            let y = ((at / columns) as f64 + 0.5) * step_um;
+            let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
+            for (d, v) in dirt.iter_mut().zip(dark) {
+                *d += v as f32;
+            }
+            *cracked += dark[1] as f32;
+        });
     }
 
     /// Distance (um) from every sample to the nearest contact between two grains that are not
@@ -266,20 +277,85 @@ impl ThinSection {
         })
     }
 
-    /// Exact grain number of each pixel: the grain filling most of the thickness at its centre.
+    /// Exact grain of each pixel, the one that fills most of the thickness at its centre: rank in
+    /// `block.grains` plus one, 0 in pores and bubbles.
     pub fn grain_map(&self) -> Vec<u32> {
-        self.centres().map(|c| c.0).collect()
+        self.numbers(false)
     }
 
     /// Same as [`Self::grain_map`], with each fragment of rock counted as a single particle.
     pub fn particle_map(&self) -> Vec<u32> {
-        let whole = |g: u32| self.block.grains[g as usize].parent.unwrap_or(g);
-        self.grain_map().into_iter().map(whole).collect()
+        self.numbers(true)
+    }
+
+    fn numbers(&self, particles: bool) -> Vec<u32> {
+        self.per_pixel(|main, _| main.map_or(0, |l| self.number(l, particles)))
+    }
+
+    /// Number of the grain of a layer in the maps.
+    pub(crate) fn number(&self, l: &Layer, particles: bool) -> u32 {
+        if self.block.materials[usize::from(l.material)].is_void() {
+            // A pore inside a fragment belongs to the particle.
+            return match self.block.grains[l.grain as usize].parent {
+                Some(whole) if particles => whole + 1,
+                _ => 0,
+            };
+        }
+        let whole = self.block.grains[l.grain as usize].parent.filter(|_| particles);
+        whole.unwrap_or(l.grain) + 1
     }
 
     /// Rank among the materials of the block (first those of the recipe) of each pixel.
     pub fn mineral_map(&self) -> Vec<u8> {
         self.centres().map(|c| c.1 as u8).collect()
+    }
+}
+
+/// Faults that a sound section never has, and grains too small to be of use.
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct Faults {
+    /// Samples where the light crosses less matter than the thickness of the slide.
+    pub holes: usize,
+    /// Samples where it crosses more.
+    pub overlaps: usize,
+    /// Layers without thickness, or whose optical values are not numbers.
+    pub broken_layers: usize,
+    /// Grains seen on a single pixel: real, but no use to learn from.
+    pub single_pixel_grains: usize,
+}
+
+impl ThinSection {
+    /// Checks that the grains fill the slide exactly, along every ray.
+    pub fn check(&self) -> Faults {
+        let set = &*self.block.set;
+        let folding = Folding::new(self.fold, self.options.seed, set);
+        let (thickness, seed) = (self.options.thickness_um, self.options.seed);
+        let found = (0..self.top.len())
+            .into_par_iter()
+            .with_min_len(1024)
+            .map(|at| {
+                let place = |k: usize| (k as f64 + 0.5) * self.step_um;
+                let (x, y) = (place(at % self.columns), place(at / self.columns));
+                let expected = local_thickness(set, thickness, x, folding.undo(x, y).0, seed);
+                let layers = self.layers_at(at);
+                let crossed: f64 = layers.iter().map(|l| f64::from(l.thickness_um)).sum();
+                let sound = |l: &&Layer| {
+                    l.thickness_um > 0.0
+                        && [l.n_slow, l.n_fast, l.angle].iter().all(|v| v.is_finite())
+                };
+                [
+                    usize::from(crossed < 0.999 * expected),
+                    usize::from(crossed > 1.001 * expected),
+                    layers.len() - layers.iter().filter(sound).count(),
+                ]
+            })
+            .reduce(|| [0; 3], |a, b| std::array::from_fn(|k| a[k] + b[k]));
+        Faults {
+            holes: found[0],
+            overlaps: found[1],
+            broken_layers: found[2],
+            single_pixel_grains: self.grains(false).area_px.iter().filter(|&&n| n == 1).count(),
+        }
     }
 }
 
@@ -393,6 +469,7 @@ fn trace(
     };
     let mut layers: Vec<Layer> = Vec::with_capacity(2);
     let mut dirt = [0.0f64; 3];
+    let mut cracked = 0.0;
 
     // `run` holds the consecutive layers of one grain: its twins share cracks and strain.
     let mut finish = |run: &[(Spot, f64, f64)]| {
@@ -421,7 +498,9 @@ fn trace(
         }
         if material.optics.is_some() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             let share = (top - bottom) / thickness;
-            let cracks = cracks(set, grain, material, middle, top - bottom, step_um) * share;
+            let (cracks, open) = cracks(set, grain, material, middle, top - bottom, step_um);
+            let cracks = cracks * share;
+            cracked += open * share;
             let cloud = cloudiness(set, material, grain, middle) * share;
             // Feldspar clouds are brown, the haze of pyroxene is nearly grey.
             let streaks = material.crystal.streaked_dust;
@@ -501,15 +580,18 @@ fn trace(
         }
     }
     if let Some(breaks) = &block.breaks {
-        let dark = solid * breaks.darkness(u, v, step_um);
+        let (dark, open) = breaks.darkness(u, v, step_um);
+        let dark = solid * dark;
+        cracked += solid * open;
         for (d, tint) in dirt.iter_mut().zip(set.tint.breaks) {
             *d += dark * tint;
         }
     }
     if rock.damage.cracks > 0.0 {
         let crowd = band.map(|b| set.shear.cracks[0] + set.shear.cracks[1] * b);
-        let cracks = rock_cracks(set, [x, y, 0.5 * thickness], step_um, crowd, seed);
+        let (cracks, open) = rock_cracks(set, [x, y, 0.5 * thickness], step_um, crowd, seed);
         let dark = solid * (rock.damage.cracks * cracks + powder);
+        cracked += solid * rock.damage.cracks * open;
         for (d, tint) in dirt.iter_mut().zip(set.tint.cracks) {
             *d += dark * tint;
         }
@@ -522,6 +604,7 @@ fn trace(
     Column {
         layers,
         dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32),
+        cracked: cracked as f32,
         top: number(&hit),
         top_material,
     }
@@ -609,7 +692,7 @@ fn cracks(
     p: Vec3,
     depth: f64,
     step_um: f64,
-) -> f64 {
+) -> (f64, f64) {
     let crystal = &material.crystal;
     let q = grain.to_crystal(p);
     let optics = material.optics.expect("transparent");
@@ -619,7 +702,7 @@ fn cracks(
     let real_width = set.line.width_um;
     let width = f64::max(real_width, step_um);
     let gain = contrast * (real_width / width).sqrt();
-    let mut density = 0.0;
+    let (mut density, mut open) = (0.0, 0.0);
     let broken = crystal.patchy_cleavage;
 
     for (c, cleavage) in crystal.cleavages.iter().enumerate() {
@@ -706,7 +789,7 @@ fn cracks(
                 }),
                 h,
             );
-            let open = smoothstep(
+            let part_open = smoothstep(
                 set.cleavage.open_limits[0],
                 set.cleavage.open_limits[1],
                 along + cleavage.quality - set.cleavage.open_level - calm,
@@ -714,7 +797,7 @@ fn cracks(
             density += resolved
                 * gain
                 * overlap
-                * open
+                * part_open
                 * (set.cleavage.strength[0] + set.cleavage.strength[1] * unit(hash(h)));
         }
     }
@@ -740,6 +823,7 @@ fn cracks(
                 + set.fracture.uneven[1]
                     * noise(q.map(|v| v / set.fracture.uneven_um), grain.seed ^ 0xF3);
             let strength = set.fracture.strength[0] + set.fracture.strength[1] * unit(hash(name));
+            open += strength * gain * overlap * uneven.max(0.0);
             density += strength * gain * overlap * uneven.max(0.0);
         }
     }
@@ -773,9 +857,11 @@ fn cracks(
             material.network(grain, q, scale, set.flaw.break_bend, grain.seed ^ 0xF5);
         if unit(name) < set.flaw.break_chance * crystal.fractures {
             let wide = f64::max(set.flaw.break_width_um, step_um) * (0.5 + unit(hash(name)));
-            density += set.flaw.break_strength
+            let long = set.flaw.break_strength
                 * contrast
                 * gap_overlap(distance, set.flaw.break_slope * normal[2], depth, wide);
+            open += long;
+            density += long;
         }
     }
     if crystal.fluid_inclusions > 0.0 {
@@ -794,7 +880,7 @@ fn cracks(
             }
         }
     }
-    density
+    (density, open)
 }
 
 /// 0 outside the sheared bands, 1 in their middle.
@@ -839,7 +925,7 @@ fn splinter(set: &Settings, x: f64, y: f64, seed: u64) -> ([f64; 2], f64, f64) {
 }
 
 /// Open cracks of a strained rock: several sizes, bundled in some places and absent in others.
-fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
+fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> (f64, f64) {
     let bundle = crowd.unwrap_or_else(|| {
         smoothstep(
             set.cracks.patch_limits[0],
@@ -854,6 +940,7 @@ fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: 
             set.cracks.powder_limits[1],
             noise(p.map(|v| v / set.cracks.powder_um), seed ^ 0xC2A1),
         );
+    let mut open = 0.0;
     for (k, [scale, chance]) in set.cracks.levels.into_iter().enumerate() {
         let seed = seed ^ (0xC2B0 + k as u64);
         let bent: Vec3 = std::array::from_fn(|k| {
@@ -868,16 +955,18 @@ fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: 
             // A crack thinner than a sample darkens it in proportion.
             let seen = width.max(step_um);
             let line = (1.0 - 2.0 * distance * scale / seen).max(0.0) * (width / seen);
-            density += set.cracks.strength
+            let dark = set.cracks.strength
                 * line
                 * smoothstep(
                     set.cracks.open_limits[0],
                     set.cracks.open_limits[1],
                     noise(p.map(|v| v / set.cracks.open_um), name),
                 );
+            open += dark;
+            density += dark;
         }
     }
-    density
+    (density, open)
 }
 
 /// Optical densities (red, green, blue) of a crushed seam, at some distance from the contact.

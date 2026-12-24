@@ -495,3 +495,8 @@ stain:
   speck: { value: 1.4, min: 0, about: "Darkness of the specks." }
   speck_limits: { value: [0.5, 0.66], about: "Noise levels where a speck starts and is full." }
   levels: { value: [[420.0, 0.62], [150.0, 0.13]], min: 0.001, about: "Sizes of hairlines: distance between them (um), share that is stained." }
+
+measure:
+  about: "Limits used by the measurements and the structure map. They do not change the images."
+  crack_level: { value: 0.4, min: 0, about: "Optical density above which a pixel counts as a crack." }
+  least_aspect: { value: 1.2, min: 1, about: "Length over width from which a grain has a direction." }

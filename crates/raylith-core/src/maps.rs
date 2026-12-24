@@ -1,50 +1,23 @@
-//! What is known exactly at each pixel, and measurements of the grains.
+//! What is known exactly at each pixel.
 //!
 //! Frame of the maps: x to the right, y down, z along the light. A pixel takes the values of the
 //! grain that fills most of the thickness at its centre.
 
-use std::collections::HashMap;
-
 use rayon::prelude::*;
 
 use crate::math::{mul, rotation, Mat3};
+use crate::recipe::Habit;
 use crate::rock::{AIR, GLASS, PORE};
-use crate::section::{Layer, ThinSection, NOT_A_GRAIN};
+use crate::section::{Layer, ThinSection};
 
 /// Below this, a crystal section is dark at every angle.
 const NO_BIREFRINGENCE: f32 = 1e-7;
 
-/// One row per grain and mineral, in the order of the grain numbers. A grain eaten by another mineral
-/// gives one row for each of the two.
-#[derive(Debug, Default)]
-pub struct Grains {
-    /// Number in the grain map.
-    pub grain: Vec<u32>,
-    /// Rank among the materials of the block.
-    pub material: Vec<u16>,
-    pub area_um2: Vec<f64>,
-    /// Of the disc of the same area.
-    pub diameter_um: Vec<f64>,
-    pub x_um: Vec<f64>,
-    pub y_um: Vec<f64>,
-    /// Length over width of the ellipse that spreads the same way.
-    pub aspect: Vec<f64>,
-    /// Direction of its length, 0 to 180 degrees, from x towards y.
-    pub direction_deg: Vec<f64>,
-    /// Cut by the edge of the image: its real size is unknown.
-    pub cut: Vec<bool>,
-}
-
-#[derive(Clone, Copy, Default)]
-struct Sums {
-    count: u64,
-    x: f64,
-    y: f64,
-    xx: f64,
-    yy: f64,
-    xy: f64,
-    cut: bool,
-}
+/// Codes of [`ThinSection::structure_map`].
+pub const PORES: u8 = 0;
+pub const GRAIN: u8 = 1;
+pub const MATRIX: u8 = 2;
+pub const CRACK: u8 = 3;
 
 /// `Rz(phi1) * Rx(phi) * Rz(phi2)` in degrees, see [`crate::Orientation::from_euler_deg`].
 fn euler_deg(m: &Mat3) -> [f32; 3] {
@@ -59,7 +32,10 @@ fn euler_deg(m: &Mat3) -> [f32; 3] {
 }
 
 impl ThinSection {
-    fn per_pixel<T: Send>(&self, value: impl Fn(Option<&Layer>, &[Layer]) -> T + Sync) -> Vec<T> {
+    pub(crate) fn per_pixel<T: Send>(
+        &self,
+        value: impl Fn(Option<&Layer>, &[Layer]) -> T + Sync,
+    ) -> Vec<T> {
         (0..self.options.width_px * self.options.height_px)
             .into_par_iter()
             .with_min_len(1024)
@@ -111,6 +87,52 @@ impl ThinSection {
         })
     }
 
+    /// Direction of the slow vibration, 0 to 180 degrees from x towards y. NaN when there is none.
+    pub fn slow_map(&self) -> Vec<f32> {
+        self.per_pixel(|main, _| match main {
+            Some(l) if !self.is_opaque(l) && l.n_slow - l.n_fast > NO_BIREFRINGENCE => {
+                l.angle.to_degrees().rem_euclid(180.0) % 180.0
+            }
+            _ => f32::NAN,
+        })
+    }
+
+    pub(crate) fn is_matrix(&self, grain: u32) -> bool {
+        let grain = &self.block.grains[grain as usize];
+        self.matrix
+            && grain.parent.is_none()
+            && self.block.materials[grain.material].phase.habit == Habit::Mosaic
+    }
+
+    /// What the rock is made of at each pixel: [`PORES`], [`GRAIN`], [`MATRIX`] or [`CRACK`]. Cracks
+    /// are the fractures of the rock and of its crystals, not their cleavages.
+    pub fn structure_map(&self) -> Vec<u8> {
+        let level = self.block.set.measure.crack_level as f32;
+        let (width, ss) = (self.options.width_px, self.options.supersample);
+        let solid = self.per_pixel(|main, _| match main {
+            Some(l) if !self.block.materials[usize::from(l.material)].is_void() => {
+                if self.is_matrix(l.grain) {
+                    MATRIX
+                } else {
+                    GRAIN
+                }
+            }
+            _ => PORES,
+        });
+        let cracked = |at: usize| {
+            let first = (at / width * self.columns + at % width) * ss;
+            let rows = (0..ss).map(|j| first + j * self.columns);
+            let all: f32 = rows.flat_map(|row| &self.cracked[row..row + ss]).sum();
+            all > level * (ss * ss) as f32
+        };
+        solid
+            .into_par_iter()
+            .enumerate()
+            .with_min_len(1024)
+            .map(|(at, code)| if code != PORES && cracked(at) { CRACK } else { code })
+            .collect()
+    }
+
     /// Orientation of the crystal: Euler angles that take its frame (x along a*, y along b, z along c)
     /// to the frame of the map. Each twin has its own. NaN in resin and glass.
     pub fn orientation_map(&self) -> Vec<[f32; 3]> {
@@ -147,6 +169,17 @@ impl ThinSection {
             .collect()
     }
 
+    /// The same contacts one pixel wide: a pixel counts when the next one, to the right or below,
+    /// belongs to another grain.
+    pub fn outline_map(&self) -> Vec<bool> {
+        let grains = self.grain_map();
+        let width = self.options.width_px;
+        let differs = |at: usize, next: usize| grains.get(next).is_some_and(|g| *g != grains[at]);
+        (0..grains.len())
+            .map(|at| ((at + 1) % width != 0 && differs(at, at + 1)) || differs(at, at + width))
+            .collect()
+    }
+
     /// Distance in micrometres to the nearest contact between grains; infinite when there is none.
     /// The edge of the image is not a contact.
     pub fn distance_map(&self) -> Vec<f32> {
@@ -167,48 +200,6 @@ impl ThinSection {
         // The contact lies between two pixels.
         let distance = |v: f64| ((v.sqrt() + 0.5) * self.options.pixel_um) as f32;
         (0..squares.len()).map(|at| distance(columns[at % width][at / width])).collect()
-    }
-
-    /// Measurements of every grain visible in the section, resin included.
-    pub fn grains(&self) -> Grains {
-        let main =
-            self.per_pixel(|main, _| main.map_or((NOT_A_GRAIN, 0), |l| (l.grain, l.material)));
-        let (width, height) = (self.options.width_px, self.options.height_px);
-        let mut sums: HashMap<(u32, u16), Sums> = HashMap::new();
-        for (at, key) in main.into_iter().enumerate().filter(|m| m.1 .0 != NOT_A_GRAIN) {
-            let (i, j) = (at % width, at / width);
-            let (x, y) = (i as f64 + 0.5, j as f64 + 0.5);
-            let s = sums.entry(key).or_default();
-            s.count += 1;
-            (s.x, s.y) = (s.x + x, s.y + y);
-            (s.xx, s.yy, s.xy) = (s.xx + x * x, s.yy + y * y, s.xy + x * y);
-            s.cut |= i == 0 || j == 0 || i + 1 == width || j + 1 == height;
-        }
-        let mut rows: Vec<_> = sums.into_iter().collect();
-        rows.sort_unstable_by_key(|r| r.0);
-        let mut out = Grains::default();
-        let pixel = self.options.pixel_um;
-        for ((grain, material), s) in rows {
-            let n = s.count as f64;
-            let (x, y) = (s.x / n, s.y / n);
-            // Each pixel is a small square, not a point.
-            let square = 1.0 / 12.0;
-            let (xx, yy) = (s.xx / n - x * x + square, s.yy / n - y * y + square);
-            let xy = s.xy / n - x * y;
-            let (mean, half) = (0.5 * (xx + yy), (0.25 * (xx - yy).powi(2) + xy * xy).sqrt());
-            let area = n * pixel * pixel;
-            out.grain.push(grain);
-            out.material.push(material);
-            out.area_um2.push(area);
-            out.diameter_um.push((4.0 * area / std::f64::consts::PI).sqrt());
-            out.x_um.push(x * pixel);
-            out.y_um.push(y * pixel);
-            out.aspect.push(((mean + half) / (mean - half)).sqrt());
-            let direction = 0.5 * (2.0 * xy).atan2(xx - yy).to_degrees();
-            out.direction_deg.push(direction.rem_euclid(180.0) % 180.0);
-            out.cut.push(s.cut);
-        }
-        out
     }
 }
 

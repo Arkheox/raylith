@@ -2,7 +2,7 @@
 # Textures tuned by eye on a photographed section of the South China Sea floor, IODP Expedition 367.
 version: 1
 name: lithic_sandstone
-mosaic: { size_um: 14, size_spread: 0.6, suture_um: 5 }
+mosaic: { size_um: 14, size_spread: 0.6, suture_um: 5, matrix: true }
 damage: { weathering: 0.7 }
 phases:
   - { mineral: magnetite, fraction: 0.006, habit: angular, size_um: 170,

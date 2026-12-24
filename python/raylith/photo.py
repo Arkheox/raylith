@@ -127,14 +127,83 @@ def grain_scale(image):
     return float(below[0]) if len(below) else float(len(curve))
 
 
+def _spectrum(image, rings=32):
+    """Share of the variations of brightness at each scale, from the whole image to 2 pixels."""
+    grey = _grey(image)
+    window = np.outer(*(np.hanning(n) for n in grey.shape))
+    grey = (grey - (grey * window).sum() / window.sum()) * window
+    power = np.abs(np.fft.fft2(grey)) ** 2
+    cycles = np.hypot(np.fft.fftfreq(grey.shape[0])[:, None], np.fft.fftfreq(grey.shape[1]))
+    edges = np.geomspace(0.02, 0.5, rings + 1)
+    ring = np.digitize(cycles.ravel(), edges)
+    total = np.bincount(ring, power.ravel(), rings + 2)[1:-1]
+    count = np.bincount(ring, minlength=rings + 2)[1:-1]
+    with np.errstate(invalid="ignore"):
+        density = total / count
+    return density / max(total.sum(), 1e-12)
+
+
+def _color_gap(a, b, directions=64):
+    """Sliced Wasserstein distance: colours are compared along many directions of the colour space,
+    so that a red and a green swapped are seen, which `tones` misses."""
+    axes = np.random.default_rng(0).normal(size=(directions, 3))
+    axes /= np.linalg.norm(axes, axis=1, keepdims=True)
+    steps = np.linspace(0.005, 0.995, 101)
+    a, b = (np.quantile(np.asarray(v, float).reshape(-1, 3) @ axes.T, steps, axis=0) for v in (a, b))
+    return np.abs(a - b).mean()
+
+
 def compare(image, photo):
     """How far a simulated image is from a photograph taken at the same scale.
 
-    `tones`: mean gap between the two distributions of tones, out of 255.
+    `tones`: mean gap between the two distributions of tones, channel by channel, out of 255 (Wasserstein).
+    `light`: the same for the luminance. `colors`: the same for whole colours, channels together.
     `edges` and `grains`: edge density and grain scale, simulated over real. 1 is a perfect match.
+    `spectrum`: mean gap between the two Fourier spectra, in decibels, from 50 to 2 pixels. 0 is a
+    perfect match. The two halves of one photograph of `references/` are 0.4 to 1.1 apart, two different
+    rocks 0.6 to 4.8.
     """
+    steps = np.linspace(0.005, 0.995, 101)
+    light = [np.quantile(_grey(v), steps) for v in (image, photo)]
+    ours, real = _spectrum(image), _spectrum(photo)
+    seen = (ours > 0) & (real > 0)  # small images have empty rings
+    gap = 10 * np.abs(np.log10(ours[seen] / real[seen]))
     return {
         "tones": float(np.abs(_quantiles(image) - _quantiles(photo)).mean()),
+        "light": float(np.abs(light[0] - light[1]).mean()),
+        "colors": float(_color_gap(image, photo)),
         "edges": edge_density(image) / max(edge_density(photo), 1e-6),
         "grains": grain_scale(image) / grain_scale(photo),
+        "spectrum": float(gap.mean()) if seen.any() else 0.0,
     }
+
+
+def frechet_distance(simulated, real):
+    """Frechet distance between two sets of features, (images, features): FID when they come from
+    Inception. Raylith ships no network: pass the features of the one you trust.
+
+    Biased upwards for small sets: use the same number of images, thousands of them, or else
+    `kernel_distance`.
+    """
+    a, b = (np.asarray(v, float) for v in (simulated, real))
+    ca, cb = (np.atleast_2d(np.cov(v, rowvar=False)) for v in (a, b))
+    values, axes = np.linalg.eigh(ca)
+    root = (axes * np.sqrt(np.maximum(values, 0))) @ axes.T
+    shared = np.sqrt(np.maximum(np.linalg.eigvalsh(root @ cb @ root), 0)).sum()
+    return float(((a.mean(0) - b.mean(0)) ** 2).sum() + np.trace(ca) + np.trace(cb) - 2 * shared)
+
+
+def kernel_distance(simulated, real):
+    """Kernel distance between two sets of features, (images, features): KID when they come from
+    Inception. Unbiased, so that small sets can be used; it can fall slightly below 0."""
+    a, b = (np.asarray(v, float) for v in (simulated, real))
+    n, m, size = len(a), len(b), a.shape[1]
+
+    def kernel(p, q):
+        return (p @ q.T / size + 1) ** 3
+
+    def others(p):
+        k = kernel(p, p)
+        return (k.sum() - np.trace(k)) / (len(p) * (len(p) - 1))
+
+    return float(others(a) + others(b) - 2 * kernel(a, b).sum() / (n * m))
