@@ -89,7 +89,7 @@ impl ThinSection {
                 (0..columns)
                     .map(|i| {
                         let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
-                        trace(&block, &folding, rock.weathering, [x, y], step_um, options.seed)
+                        trace(&block, &folding, rock, [x, y], step_um, options.seed)
                     })
                     .collect()
             })
@@ -185,7 +185,7 @@ impl Folding {
 fn trace(
     block: &Block,
     folding: &Folding,
-    weathering: f64,
+    rock: &Rock,
     [x, y]: [f64; 2],
     step_um: f64,
     seed: u64,
@@ -261,10 +261,16 @@ fn trace(
     }
     run.push((hit, start, thickness));
     finish(&run);
-    if weathering > 0.0 {
-        let stain = weathering * staining([x, y, 0.5 * thickness], step_um, seed);
+    if rock.weathering > 0.0 {
+        let stain = rock.weathering * staining([x, y, 0.5 * thickness], step_um, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
             *d += stain * tint;
+        }
+    }
+    if rock.cracking > 0.0 {
+        let dark = rock.cracking * rock_cracks([x, y, 0.5 * thickness], step_um, seed);
+        for (d, tint) in dirt.iter_mut().zip([1.0, 0.94, 0.88]) {
+            *d += dark * tint;
         }
     }
     Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: hit.grain }
@@ -405,6 +411,30 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
                 let dots = noise(q.map(|v| v / 2.6), grain.seed ^ 0xD0);
                 density += 0.9 * near.sqrt() * smoothstep(0.34, 0.55, dots);
             }
+        }
+    }
+    density
+}
+
+/// Open cracks of a strained rock: several sizes, bundled in some places and absent in others.
+fn rock_cracks(p: Vec3, step_um: f64, seed: u64) -> f64 {
+    const WIDTH_UM: f64 = 11.0;
+    let bundle = smoothstep(-0.35, 0.45, fractal(p.map(|v| v / 1500.0), 3, seed ^ 0xC2A0));
+    let mut density =
+        0.35 * bundle * smoothstep(0.1, 0.8, noise(p.map(|v| v / 60.0), seed ^ 0xC2A1));
+    for (k, (scale, chance)) in [(900.0, 0.8), (380.0, 0.75), (170.0, 0.6)].into_iter().enumerate()
+    {
+        let seed = seed ^ (0xC2B0 + k as u64);
+        let bent: Vec3 = std::array::from_fn(|k| {
+            p[k] / scale + 0.16 * fractal(p.map(|v| 2.2 * v / scale), 3, seed ^ (k as u64 + 1))
+        });
+        let (distance, _, name) = nearest_edge(bent, seed);
+        if unit(name) < chance * bundle {
+            let width = WIDTH_UM * (0.4 + 1.2 * unit(hash(name)));
+            // A crack thinner than a sample darkens it in proportion.
+            let seen = width.max(step_um);
+            let line = (1.0 - 2.0 * distance * scale / seen).max(0.0) * (width / seen);
+            density += 5.0 * line * smoothstep(-0.5, 0.0, noise(p.map(|v| v / 90.0), name));
         }
     }
     density

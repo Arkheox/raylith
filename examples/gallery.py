@@ -12,7 +12,12 @@ from PIL import Image
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/images/rocks")
 ROCKS = sys.argv[2:] or raylith.rocks()
 # Micrometres per pixel: fine rocks are seen at higher magnification.
-SCALE = {"basalt": 1.5, "mica_schist": 1.8, "quartzite": 2.0, "sandstone": 2.0, "sulfide_ore": 2.0}
+SCALE = {
+    "basalt": 1.5,
+    "gabbro": 8.0,
+    "foliated_gabbro": 10.0,
+    "mica_schist": 1.8, "quartzite": 2.0, "sandstone": 2.0, "sulfide_ore": 2.0,
+}
 
 
 def side_by_side(images, gap=8):

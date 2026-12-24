@@ -46,7 +46,8 @@ in 3D, and exporting a rock to other software. The engine itself stays free of m
 
 Take a photograph of a real section, write a recipe for the same rock, and compare them side by side.
 Each visible difference becomes a change in the engine, not a retouch of the image.
-Compared so far, by eye only: one charnockite and one polished sulfide ore.
+Compared so far, by eye only: one charnockite, one polished sulfide ore and two ocean-floor gabbros
+(IODP Expedition 345, https://zenodo.org/records/15556047, CC BY 4.0).
 
 ## What is measured, what is estimated
 

@@ -33,7 +33,7 @@ section.mineral_map()  # exact mineral of every pixel
 section.grain_map()    # exact grain of every pixel
 ```
 
-Ten rocks are included: `raylith.rocks()`. Write your own as a short recipe:
+Eleven rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -64,7 +64,7 @@ pixel-aligned. The same seed always gives the same files.
 | ![](docs/images/rocks/granite.jpg) Granite | ![](docs/images/rocks/charnockite.jpg) Charnockite |
 | ![](docs/images/rocks/marble.jpg) Marble | ![](docs/images/rocks/sandstone.jpg) Sandstone |
 | ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
-| ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | |
+| ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 

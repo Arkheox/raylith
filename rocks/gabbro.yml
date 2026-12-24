@@ -1,9 +1,13 @@
-# Plagioclase laths enclosed in large pyroxenes.
+# Plagioclase laths enclosed in very large augites (ophitic texture).
+# Textures tuned by eye on photographs of ocean-floor gabbros, IODP Expedition 345.
 name: gabbro
-matrix: { size_um: 1300, size_spread: 0.5, suture_um: 30 }
+matrix: { size_um: 5200, size_spread: 0.5, suture_um: 160 }
+weathering: 0.35
+cracking: 0.4
 phases:
-  - { mineral: magnetite, fraction: 0.03, habit: crystal, size_um: 260, size_spread: 0.5, roughness_um: 20 }
-  - { mineral: olivine, fraction: 0.09, habit: crystal, size_um: 620, size_spread: 0.3, roughness_um: 28, composition: 0.75 }
-  - { mineral: plagioclase, fraction: 0.54, habit: crystal, size_um: 1150, size_spread: 0.4, stretch: [1.6, 0.8, 1.0], roughness_um: 10, composition: 0.62, composition_spread: 0.03, zoning: 0.08 }
-  - { mineral: augite, fraction: 0.28 }
-  - { mineral: orthopyroxene, fraction: 0.06, composition: 0.72 }
+  - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 220, size_spread: 0.5, clustering: 0.5 }
+  - { mineral: olivine, fraction: 0.05, habit: anhedral, size_um: 900, size_spread: 0.4, roughness_um: 28, composition: 0.8 }
+  - { mineral: plagioclase, fraction: 0.22, habit: crystal, size_um: 1100, size_spread: 0.55, stretch: [1.5, 0.5, 1.0], roughness_um: 30, composition: 0.65, composition_spread: 0.04, zoning: 0.08, twin_width_um: 45, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.3 }
+  - { mineral: plagioclase, fraction: 0.34, habit: anhedral, size_um: 1500, size_spread: 0.45, stretch: [1.2, 0.75, 1.0], composition: 0.65, composition_spread: 0.04, zoning: 0.06, twin_width_um: 60, twin_taper: 0.15, fractures: 0.35, alteration: 0.1, sericite: 0.02, clustering: 0.8 }
+  - { mineral: augite, fraction: 0.336, alteration: 0.35 }
+  - { mineral: orthopyroxene, fraction: 0.05, composition: 0.75, alteration: 0.3 }

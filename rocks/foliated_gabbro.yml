@@ -1,0 +1,12 @@
+# Gabbro whose plagioclase lies flat, as in the lower ocean crust.
+# Textures tuned by eye on photographs of ocean-floor gabbros, IODP Expedition 345.
+name: foliated_gabbro
+matrix: { size_um: 330, size_spread: 0.8, suture_um: 60 }
+weathering: 0.5
+cracking: 0.9
+phases:
+  - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 180, size_spread: 0.5 }
+  - { mineral: augite, fraction: 0.17, habit: anhedral, size_um: 3400, size_spread: 0.4, stretch: [0.6, 0.6, 1.3], alignment: 0.9, alteration: 0.6, clustering: 0.85 }
+  - { mineral: olivine, fraction: 0.02, habit: anhedral, size_um: 700, size_spread: 0.4, composition: 0.8 }
+  - { mineral: plagioclase, fraction: 0.6, habit: crystal, size_um: 2100, size_spread: 0.45, stretch: [1.2, 0.7, 1.0], alignment: 0.55, roughness_um: 45, composition: 0.68, composition_spread: 0.04, twin_width_um: 70, twin_taper: 0.2, undulose_deg: 3, fractures: 0.7, alteration: 0.25, sericite: 0.03 }
+  - { mineral: plagioclase, fraction: 0.206, composition: 0.68, composition_spread: 0.04, twin_width_um: 20, twin_taper: 0.3, undulose_deg: 3, fractures: 0.7, alteration: 0.35, sericite: 0.05 }

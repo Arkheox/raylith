@@ -114,3 +114,23 @@ phases:
         bright.append(section.image("xpl", 0, exposure=1.0)[mica].mean())
     # Flat sheets are all extinct along the polarizer; on the limbs of the folds they are not.
     assert bright[1] > 2 * bright[0]
+
+
+def test_cracking_darkens_the_section_without_moving_the_grains():
+    text = "name: r\nmatrix: {{ size_um: 300 }}\ncracking: {}\nphases: [{{ mineral: quartz, fraction: 1 }}]"
+    sections = [
+        raylith.Rock.from_yaml(text.format(c)).cut(150, 150, pixel_um=15, seed=4, supersample=1)
+        for c in (0, 1)
+    ]
+    assert (sections[0].grain_map() == sections[1].grain_map()).all()
+    plain, cracked = (s.image("ppl", exposure=0.4, camera=False).mean() for s in sections)
+    assert cracked < plain - 2
+
+
+def test_twin_width_is_checked():
+    text = (
+        "name: r\nmatrix: { size_um: 300 }\n"
+        "phases: [{ mineral: plagioclase, fraction: 1, twin_width_um: -5 }]"
+    )
+    with pytest.raises(ValueError, match="twin width"):
+        raylith.Rock.from_yaml(text)

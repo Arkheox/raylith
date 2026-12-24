@@ -92,6 +92,8 @@ pub struct Phase {
     pub pits: f64,
     /// Share of exsolved lamellae: perthite in potassic feldspar, augite in orthopyroxene.
     pub exsolution: Option<f64>,
+    /// Typical width of the twin lamellae. By default it follows the grain size.
+    pub twin_width_um: Option<f64>,
     /// How far twin lamellae taper and vanish, 0..1. High in deformed rocks.
     #[serde(default = "default_taper")]
     pub twin_taper: f64,
@@ -154,6 +156,9 @@ pub struct Rock {
     /// Brown-stained cracks crossing the grains and specks of dust, 0..1.
     #[serde(default)]
     pub weathering: f64,
+    /// Dark open cracks, bundled as in a strained rock, 0..1.
+    #[serde(default)]
+    pub cracking: f64,
     pub phases: Vec<Phase>,
 }
 
@@ -170,6 +175,7 @@ builtin!(
     "dunite",
     "gabbro",
     "granite",
+    "foliated_gabbro",
     "marble",
     "mica_schist",
     "quartzite",
@@ -228,8 +234,8 @@ impl Rock {
         if !(0.0..=1.0).contains(&self.matrix.size_spread) || !zero_or_more(self.matrix.suture_um) {
             return fail("matrix size_spread must be in 0..1 and suture_um zero or more".into());
         }
-        if !(0.0..=1.0).contains(&self.weathering) {
-            return fail("weathering must be between 0 and 1".into());
+        if ![self.weathering, self.cracking].iter().all(|v| (0.0..=1.0).contains(v)) {
+            return fail("weathering and cracking must be between 0 and 1".into());
         }
         if let Some(f) = self.fold {
             if !positive(f.wavelength_um) || !zero_or_more(f.amplitude_um) {
@@ -251,6 +257,9 @@ impl Rock {
             ];
             if shares.iter().any(|v| !(0.0..=1.0).contains(v)) {
                 return fail(format!("{}: shares must be between 0 and 1", p.mineral));
+            }
+            if p.twin_width_um.is_some_and(|w| !positive(w)) {
+                return fail(format!("{}: twin width must be positive", p.mineral));
             }
             if !positive(p.size_um) || !p.stretch.iter().all(|v| positive(*v)) {
                 return fail(format!("{}: sizes must be positive", p.mineral));
@@ -522,7 +531,10 @@ impl Material {
         let lamella_um = match self.crystal.twinning {
             Twinning::Tartan => rng.range(5.0, 9.0),
             Twinning::Lamellar100 => size_um * rng.range(0.15, 0.4),
-            _ => (size_um * 0.013).clamp(2.5, 20.0) * (0.45 * rng.normal()).exp(),
+            _ => {
+                self.phase.twin_width_um.unwrap_or((size_um * 0.013).clamp(2.5, 20.0))
+                    * (0.45 * rng.normal()).exp()
+            }
         };
         // Lamellae share the lattice of their host; the quartz of myrmekite does not.
         let lamella = self.lamella.as_ref().map(|(e, optics)| {
