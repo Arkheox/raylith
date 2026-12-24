@@ -2,8 +2,14 @@
 # Textures tuned by eye on a photographed section of the South China Sea floor, IODP Expedition 367.
 version: 1
 name: basalt
-mosaic: { size_um: 38, size_spread: 0.7, suture_um: 6, matrix: true }
+mosaic: { size_um: 90, size_spread: 0.9, suture_um: 25, matrix: true }
 damage: { weathering: 0.2 }
+settings:
+  tint: { clouds: [1.05, 1.0, 1.0] }
+  aggregate: { coarse: 0.01 }
+minerals:
+  chlorite: { thin_section_color: { X: [0.48, 0.48, 0.43], Y: [0.43, 0.44, 0.38], Z: [0.43, 0.44, 0.38], quality: estimate } }
+  augite: { thin_section_color: { X: [0.47, 0.46, 0.41], Y: [0.45, 0.44, 0.39], Z: [0.46, 0.45, 0.40], quality: estimate } }
 phases:
   - { mineral: pore, fraction: 0.02, habit: rounded, size_um: 480,
       shape: { size_spread: 0.3, roughness_um: 10 } }
@@ -13,10 +19,11 @@ phases:
   - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 720,
       shape: { size_spread: 0.6, stretch: [1.6, 0.6, 1.0], roughness_um: 34 },
       composition: { mean: 0.68, zoning: 0.2 }, twins: { width_um: 40 }, placement: { clustering: 0.94 } }
-  - { mineral: plagioclase, fraction: 0.42, habit: crystal, size_um: 230,
-      shape: { size_spread: 0.6, stretch: [2.8, 0.26, 0.5], roughness_um: 5 },
+  - { mineral: plagioclase, fraction: 0.42, habit: crystal, size_um: 240,
+      shape: { size_spread: 0.7, stretch: [2.8, 0.19, 0.32], roughness_um: 5 },
       composition: { mean: 0.55, spread: 0.04 }, placement: { clustering: 0.35 } }
-  - { mineral: magnetite, fraction: 0.018, habit: anhedral, size_um: 16, shape: { size_spread: 0.5 } }
-  - { mineral: augite, fraction: 0.142, alteration: { clouding: 1.0 } }
-  - { mineral: glass, fraction: 0.26, alteration: { clouding: 0.6 } }
-  - { mineral: chlorite, fraction: 0.03, alteration: { clouding: 0.5 } }
+  - { mineral: magnetite, fraction: 0.006, habit: anhedral, size_um: 16, shape: { size_spread: 0.5 } }
+  # Felt of needles too fine to be told apart, and glass.
+  - { mineral: augite, fraction: 0.18, inside: { aggregate_um: 1 }, alteration: { clouding: 1.0 } }
+  - { mineral: glass, fraction: 0.12, alteration: { clouding: 0.7 } }
+  - { mineral: chlorite, fraction: rest, inside: { aggregate_um: 3 }, alteration: { clouding: 1.0 } }

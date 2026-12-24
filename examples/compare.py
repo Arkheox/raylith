@@ -19,7 +19,7 @@ SETTINGS = {
     "basalt": (8.0, 30, "xpl"),
     "lithic_sandstone": (8.0, 30, "xpl"),
     "tholeiitic_basalt": (3.0, 28, "xpl"),
-    "charnockite": (3.0, 26, "xpl1"),
+    "charnockite": (3.0, 30, "xpl1"),
     "dunite": (3.0, 30, "xpl"),
     "foliated_gabbro": (17, 30, "xpl"),
     "gabbro": (17, 30, "xpl"),

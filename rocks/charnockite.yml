@@ -4,11 +4,21 @@ name: charnockite
 mosaic: { size_um: 800, size_spread: 0.9, suture_um: 80 }
 damage: { weathering: 0.9 }
 settings:
-  fracture: { spacing_um: [28, 60], bend: 0.3, strength: [1.0, 1.4] }
-  cleavage: { bend: 0.06, wide_strength: 0.9, wide_chance: 0.45 }
-  stain: { bend: 0.09, bend_rate: 1.8, strength: 0.5 }
+  fracture: { spacing_um: [28, 60], bend: 0.3, strength: [1.5, 2.0] }
+  cleavage: { bend: 0.06, wide_strength: 0.9, wide_chance: 0.6 }
+  stain: { bend: 0.04, bend_rate: 1.8, strength: 0.4 }
+  tint: { stains: [1.25, 1.05, 0.9] }
 minerals:
-  orthopyroxene: { thin_section_color: { X: [0.88, 0.80, 0.75], Y: [0.84, 0.80, 0.75], Z: [0.80, 0.82, 0.77], quality: estimate } }
+  # Rich in iron, as in charnockites. Indices follow the line of the Handbook of Mineralogy from enstatite to ferrosilite; 2V is an
+  # estimate.
+  orthopyroxene:
+    solid_solution:
+      default: 0.4
+      range: [0.4, 1.0]
+      nodes:
+        - { name: en40, x: 0.4, indices: { alpha: 1.7204, beta: 1.7326, gamma: 1.7356 }, two_v_z: 128 }
+        - { name: enstatite, x: 1.0, indices: { alpha: 1.649, beta: 1.6518, gamma: 1.657 }, two_v_z: 72.5, beta_tolerance: 0.0015 }
+    thin_section_color: { X: [0.88, 0.80, 0.75], Y: [0.84, 0.80, 0.75], Z: [0.80, 0.82, 0.77], quality: estimate }
   biotite: { thin_section_color: { X: [0.90, 0.80, 0.55], Y: [0.40, 0.26, 0.12], Z: [0.36, 0.22, 0.10], quality: estimate } }
   hornblende: { thin_section_color: { X: [0.86, 0.84, 0.66], Y: [0.62, 0.60, 0.36], Z: [0.50, 0.52, 0.34], quality: estimate } }
 phases:
@@ -19,7 +29,7 @@ phases:
   - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 190, shape: { size_spread: 0.5, lobes: 0.12, roughness_um: 5 },
       alteration: { replaced: { by: biotite, edge_um: 14, share: 0.25 } }, placement: { clustering: 0.7 } }
   - { mineral: orthopyroxene, fraction: 0.12, habit: anhedral, size_um: 850,
-      shape: { size_spread: 0.6, stretch: [0.75, 0.85, 1.2], roughness_um: 26, lobes: 0.22 }, composition: 0.7,
+      shape: { size_spread: 0.6, stretch: [0.75, 0.85, 1.2], roughness_um: 26, lobes: 0.22 }, composition: { mean: 0.42, spread: 0.02 },
       alteration: { clouding: 0.75, replaced: { by: hornblende, edge_um: 26, share: 0.22 } },
       inside: { fractures: 0.95 }, placement: { clustering: 0.92, domain_um: 700 } }
   - { mineral: biotite, fraction: 0.004, habit: anhedral, size_um: 200,

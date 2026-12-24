@@ -95,11 +95,11 @@ Maps, each aligned with the images:
 - [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
 - [ ] **C** Crossed twins of staurolite. The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
 - [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
-- [ ] **B** `gabbro`: laths are too thin and too many, and their twins too regular. Brown and green patches of
-      alteration are missing. Neighbouring pyroxenes do not share the close colours of the real ones.
+- [ ] **B** `gabbro`: tones between crossed polars are no closer to the photograph than before its laths were widened (13 of 255). Brown and
+      green patches of alteration are missing. Neighbouring pyroxenes do not share the close colours of the real ones.
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
-- [ ] **B** `charnockite`: cracks are too brown and too curved. Pyroxenes have fewer cleavages than the real ones, and
-      stay grey between crossed polars where some should be orange.
+- [ ] **B** `charnockite`: its pyroxene has 40 % of enstatite; the indices follow the straight line of the Handbook of Mineralogy, but
+      its 2V is an estimate. The catalogue itself still stops at 70 %. Neighbouring pyroxenes never share an orientation.
 - [ ] **B** `granite`: a few flakes of biotite are still smooth ovals, and brown alteration is not crowded enough. Tones between crossed polars are further from the photograph than before its contacts opened.
 - [ ] **B** Open contacts (`open_contacts_um`) take their room from the minerals, whose shares of the slide drop. All the resin
       is one grain of `pore`, and a contact opens by the same width whatever the minerals.
@@ -107,7 +107,8 @@ Maps, each aligned with the images:
       rock, thicker than the others, are missing. Pieces of schist are too striped in plane-polarized light.
 - [ ] **B** Masses of tiny crystals (`inside.aggregate_um`): their crystals are turned at random, never aligned as in a shale; a mineral
       that replaces another cannot be one; the interference figure and true sizes of their crystals are not given.
-- [ ] **B** `basalt` shows too many edges (see the table).
+- [ ] **B** `basalt`: edges are still a little too many between crossed polars. Its paste is a mass of tiny crystals whose colours are
+      chosen from the photograph, and it lacks the darker and lighter patches of the real one.
 - [ ] **C** Splinters of crushed bands (`damage.shear`) have two sizes only, and are as long as wide.
 - [ ] **C** `placement.vein` does nothing without `shape.roughness_um` and a thin sheet, and nothing tells the user.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
@@ -124,15 +125,16 @@ Maps, each aligned with the images:
 Measured with `python examples/compare.py`. Tones: mean gap out of 255, 0 is perfect. Edges and grains:
 simulated over real, 1 is perfect. Spectrum: mean gap in decibels, 0 is perfect; the two halves of one
 photograph are 0.4 to 1.1 apart, two different rocks 0.6 to 4.8. One pair of views each, so read them as hints, not as proof.
-The draw matters: over 12 draws of `charnockite`, tones between crossed polars go from 8 to 23.
+The draw matters: over 12 draws of an earlier `charnockite`, tones between crossed polars went from 8 to 23. This rock is now cut
+at 30 um for the comparison, against 26 before.
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
 |---|---|---|---|---|---|---|---|---|
-| `basalt` | 4.1 | 10.5 | 1.45 | 1.85 | 0.56 | 0.80 | 0.9 | 1.2 |
-| `charnockite` | 9.5 | 8.8 | 0.97 | 0.56 | 0.84 | 1.49 | 1.6 | 2.2 |
+| `basalt` | 3.9 | 4.8 | 1.28 | 1.49 | 0.50 | 0.60 | 0.7 | 2.2 |
+| `charnockite` | 11.6 | 12.4 | 1.04 | 0.87 | 1.00 | 0.69 | 1.5 | 1.8 |
 | `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
 | `foliated_gabbro` | 3.3 | 5.0 | 0.93 | 1.22 | 0.79 | 0.54 | 0.9 | 0.8 |
-| `gabbro` | 3.0 | 13.4 | 1.57 | 1.30 | 0.56 | 0.72 | 1.0 | 1.1 |
+| `gabbro` | 5.1 | 13.2 | 1.22 | 1.05 | 0.72 | 0.94 | 0.7 | 0.7 |
 | `granite` | 2.3 | 12.1 | 1.66 | 1.42 | 1.05 | 0.67 | 1.4 | 2.0 |
 | `lithic_sandstone` | 5.5 | 6.9 | 1.23 | 1.15 | 0.59 | 1.06 | 1.2 | 1.1 |
 | `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |

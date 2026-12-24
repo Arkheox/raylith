@@ -54,6 +54,11 @@ def test_grains_go_dark_at_their_extinction_angle(sections, rock, least):
         here = inside & (s.grain_map() == grain)
         angle = np.median(angles[here])
         here &= abs(angles - angle) < 1
+        # Twins overlap where their slanted contact crosses the slide: stay two pixels away from the other twin.
+        twin = (s.grain_map() == grain) & (abs((angles - angle + 45) % 90 - 45) > 5)
+        for axis in (0, 1):
+            twin = np.any([np.roll(twin, k, axis) for k in range(-2, 3)], axis=0)
+        here &= ~twin
         if here.sum() < 20:
             continue
         dark, bright = (
