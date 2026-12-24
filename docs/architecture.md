@@ -42,6 +42,12 @@ Raylith needs no geometry library.
 as an optional feature that is off by default. Two cases would justify it: importing a grain scanned
 in 3D, and exporting a rock to other software. The engine itself stays free of meshes.
 
+## How realism is improved
+
+Take a photograph of a real section, write a recipe for the same rock, and compare them side by side.
+Each visible difference becomes a change in the engine, not a retouch of the image.
+Compared so far, by eye only: one charnockite and one polished sulfide ore.
+
 ## What is measured, what is estimated
 
 - **Measured**: refractive indices, optic angles, reflectance (see the [catalogue](../catalog/README.md)).
@@ -54,5 +60,7 @@ in 3D, and exporting a rock to other software. The engine itself stays free of m
 
 - Light travels straight: no refraction at slanted boundaries, no light cone, no conoscopy.
 - Dispersion of birefringence is known for quartz and calcite only.
-- Missing textures: perthite, myrmekite, exsolution lamellae, pleochroic halos, folded foliation.
-- Reflected light gives the colour of each ore but no bireflectance and no polishing marks.
+- Crystal outlines keep the same waviness through the 30 um; only their overall slope changes.
+- Folds bend a finished rock: they do not make new minerals grow along the fold axis.
+- Reflected light has pits, cracks and torn contacts, but no bireflectance, scratches or internal
+  reflections.

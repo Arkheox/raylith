@@ -3,8 +3,9 @@
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
-use crate::math::{noise, Rng};
+use crate::math::{fractal, noise, Rng};
 use crate::optics::{band_mix, Transparent};
+use crate::rock::MOUNT_INDEX;
 use crate::section::{Layer, ThinSection};
 
 /// Neighbouring wavelengths merged into one: 27 bands of 15 nm.
@@ -32,12 +33,21 @@ pub struct Camera {
     pub vignetting: f64,
     /// Colour of an empty field: lamp and white balance.
     pub tint: [f64; 3],
+    /// Exponent of the tone curve: above 1, shadows deepen.
+    pub contrast: f64,
     pub seed: u64,
 }
 
 impl Default for Camera {
     fn default() -> Self {
-        Self { blur_um: 0.7, noise: 0.006, vignetting: 0.12, tint: [1.0, 0.985, 0.95], seed: 0 }
+        Self {
+            blur_um: 0.7,
+            noise: 0.006,
+            vignetting: 0.12,
+            tint: [1.0, 0.985, 0.95],
+            contrast: 1.0,
+            seed: 0,
+        }
     }
 }
 
@@ -224,7 +234,7 @@ impl ThinSection {
         let gain = view.exposure.unwrap_or(match view.mode {
             Mode::Ppl => 0.68,
             Mode::Xpl => 1.1,
-            Mode::Rl => 1.5,
+            Mode::Rl => 1.25,
         }) as f32;
         let camera = view.camera;
         let (width, height) = (self.options.width_px, self.options.height_px);
@@ -248,7 +258,11 @@ impl ThinSection {
                                 v * shade + sigma * rng.normal()
                             });
                         }
-                        encode_srgb(into_gamut(v)).map(|v| (v * 255.0).round() as u8)
+                        let mut rgb = into_gamut(v);
+                        if let Some(c) = camera {
+                            rgb = rgb.map(|v| v.max(0.0).powf(c.contrast));
+                        }
+                        encode_srgb(rgb).map(|v| (v * 255.0).round() as u8)
                     })
                     .collect::<Vec<_>>()
             })
@@ -297,16 +311,31 @@ impl ThinSection {
             plate_um: view.plate_nm.unwrap_or(0.0) as f32 * 1e-3,
         };
         let relief = self.relief(view);
+        let mut index: Vec<f32> = self
+            .block
+            .materials
+            .iter()
+            .map(|m| m.optics.map_or(1.54, |o| o.principal_indices(589.3)[1]) as f32)
+            .collect();
+        index.push(1.54);
+        // Boundary lines are about 2 um wide.
+        let reach = (2.0 / self.step_um).round().max(1.0) as usize;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
                 let rgb = transmitted(self.layers_at(at), &ratios, material_of, &spectrum, &optics);
                 // Grain boundaries are never perfectly closed.
-                let next = [at + 1, at + self.columns];
-                let edge =
-                    next.iter().any(|&n| self.top.get(n).is_some_and(|g| *g != self.top[at]));
-                let kept = relief[at] * if edge { 0.88 } else { 1.0 };
+                // The larger the index step, the darker the line.
+                let mut step = None;
+                for n in [at + reach, at + reach * self.columns] {
+                    let Some(&g) = self.top.get(n) else { continue };
+                    if g != self.top[at] {
+                        let gap = (index[material_of(g)] - index[material_of(self.top[at])]).abs();
+                        step = Some(step.unwrap_or(0.0f32).max(gap));
+                    }
+                }
+                let kept = relief[at] * step.map_or(1.0, |gap| 0.88 - (2.6 * gap).min(0.45));
                 // Lenses and strain let a trace of light through crossed polars.
                 let leak = if optics.crossed && view.camera.is_some() { 0.0025 } else { 0.0 };
                 std::array::from_fn(|c| (rgb[c] + leak) * kept * (-self.dirt[at][c]).exp())
@@ -325,7 +354,7 @@ impl ThinSection {
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
-                let mount = crate::rock::MOUNT_INDEX as f32;
+                let mount = MOUNT_INDEX as f32;
                 let mut sum = 0.0;
                 let mut last = 0.0;
                 for l in self.layers_at(at) {
@@ -380,12 +409,42 @@ impl ThinSection {
                 )
             })
             .collect();
-        self.top
-            .par_iter()
-            .zip(&self.dirt)
-            .map(|(&g, dirt)| {
-                let base = colors[self.block.grains[g as usize].material];
-                std::array::from_fn(|c| base[c] * (-0.5 * dirt[c]).exp())
+        let seed = self.options.seed ^ 0x9175;
+        let mount = ((MOUNT_INDEX - 1.0) / (MOUNT_INDEX + 1.0)).powi(2) as f32;
+        (0..self.top.len())
+            .into_par_iter()
+            .with_min_len(1024)
+            .map(|at| {
+                let material = self.block.grains[self.top[at] as usize].material;
+                let phase = &self.block.materials[material].phase;
+                let x = (at % self.columns) as f64 * self.step_um;
+                let y = (at / self.columns) as f64 * self.step_um;
+                if phase.pits > 0.0 {
+                    // Angular holes, crowded in brittle patches, small ones everywhere.
+                    let patch = fractal([x / 260.0, y / 260.0, 0.5], 2, seed);
+                    let large = fractal([x / 34.0, y / 34.0, 0.5], 3, seed ^ 1);
+                    let small = noise([x / 7.0, y / 7.0, 0.5], seed ^ 2);
+                    if large + 0.75 * patch > 1.12 - 0.80 * phase.pits
+                        || small + 0.25 * patch > 0.92 - 0.35 * phase.pits
+                    {
+                        return [0.12 * mount; 3];
+                    }
+                }
+                // Hard and soft grains polish to different heights: a thin dark step.
+                // The harder the contact, the wider the material torn from it.
+                let torn = 1.2 + 6.0 * (fractal([x / 40.0, y / 40.0, 0.5], 3, seed ^ 3)).max(0.0);
+                let reach = (torn / self.step_um).round().max(1.0) as usize;
+                let step = [at + reach, at + reach * self.columns]
+                    .iter()
+                    .filter_map(|&n| self.top.get(n))
+                    .any(|&g| {
+                        let other = self.block.grains[g as usize].material;
+                        self.block.materials[other].phase.mineral != phase.mineral
+                    });
+                let kept = if step { 0.12 } else { 1.0 };
+                // Cracks are black here, whatever lines them.
+                let open = (-7.0 * (self.dirt[at][1] - 0.12).max(0.0)).exp();
+                std::array::from_fn(|c| colors[material][c] * kept * open)
             })
             .collect()
     }

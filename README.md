@@ -33,7 +33,7 @@ section.mineral_map()  # exact mineral of every pixel
 section.grain_map()    # exact grain of every pixel
 ```
 
-Nine rocks are included: `raylith.rocks()`. Write your own as a short recipe:
+Ten rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -64,6 +64,7 @@ pixel-aligned. The same seed always gives the same files.
 | ![](docs/images/rocks/granite.jpg) Granite | ![](docs/images/rocks/charnockite.jpg) Charnockite |
 | ![](docs/images/rocks/marble.jpg) Marble | ![](docs/images/rocks/sandstone.jpg) Sandstone |
 | ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
+| ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore, reflected light | |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
@@ -73,7 +74,9 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 
 - **29 minerals** with sourced optical data ([catalogue](catalog/README.md)).
 - **Light**: birefringence, extinction, pleochroism, dispersion, accessory plate, reflected light.
-- **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration.
+- **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,
+  perthite, myrmekite, halos around zircon.
+- **Rocks**: clustered minerals, folds, weathering stains, pits left by polishing.
 - **Microscope**: relief and Becke lines, uneven section thickness, objective blur, camera noise.
 
 ![Michel-Levy chart computed by Raylith](docs/images/michel_levy.png)

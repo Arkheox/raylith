@@ -32,6 +32,12 @@ pub struct Crystal {
     pub twinning: Twinning,
     /// Density of irregular fractures, 0..1.
     pub fractures: f64,
+    /// Fracture spacing, as a fraction of the grain size.
+    pub fracture_spacing: f64,
+    /// Fractures wider than a plain crack are lined with alteration products.
+    pub fracture_width_um: f64,
+    /// Lamellae of another mineral that separated on cooling.
+    pub exsolution: Option<Exsolution>,
     /// Default undulose extinction, degrees.
     pub undulose_deg: f64,
     /// Fine mottling of the extinction position ("bird's eye" of micas), degrees.
@@ -46,6 +52,21 @@ pub struct Cleavage {
     pub spacing_um: f64,
     /// 0..1: how continuous and visible the cracks are.
     pub quality: f64,
+    /// Opening. Long cracks lined with alteration are far wider than a clean cleavage.
+    pub width_um: f64,
+}
+
+/// ESTIMATE: planes from the literature, sizes chosen by eye.
+#[derive(Clone, Copy, Debug)]
+pub struct Exsolution {
+    pub mineral: &'static str,
+    pub composition: Option<f64>,
+    /// Pole of the lamellae.
+    pub normal: Vec3,
+    pub width_um: f64,
+    pub length_um: f64,
+    /// Volume taken by the lamellae when the recipe does not say.
+    pub share: f64,
 }
 
 const X: Vec3 = [1.0, 0.0, 0.0];
@@ -159,7 +180,8 @@ pub fn crystal(mineral: &str) -> Crystal {
     let mut faces = Vec::new();
     let mut cleavages = Vec::new();
     let mut cleave = |normal: Vec3, spacing_um: f64, quality: f64| {
-        cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality });
+        let normal = normalize(normal);
+        cleavages.push(Cleavage { normal, spacing_um, quality, width_um: 0.7 });
     };
     let mut twinning = Twinning::None;
     let (mut fractures, mut undulose_deg, mut mottling_deg, mut fluid) = (0.12, 0.6, 0.0, 0.0);
@@ -199,7 +221,7 @@ pub fn crystal(mineral: &str) -> Crystal {
             let angle = if mineral == "augite" { 46.4 } else { 45.9 };
             for n in prism(angle) {
                 both(&mut faces, n, 0.45);
-                cleave(n, 24.0, 0.75);
+                cleave(n, 13.0, 0.6);
             }
             both(&mut faces, X, 0.42);
             both(&mut faces, Y, 0.42);
@@ -290,8 +312,46 @@ pub fn crystal(mineral: &str) -> Crystal {
             both(&mut faces, n, 0.45);
         }
     }
+    if matches!(mineral, "augite" | "orthopyroxene") {
+        // Pyroxenes split along a few straight families: the prism again, and across c.
+        let [p, q] = prism(46.0);
+        for (normal, spacing_um, quality, width_um) in
+            [(p, 44.0, 0.66, 3.2), (q, 52.0, 0.6, 2.8), ([0.12, 0.10, 0.98], 60.0, 0.72, 4.0)]
+        {
+            cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });
+        }
+    }
+    let (fracture_spacing, fracture_width_um) = match mineral {
+        "augite" | "orthopyroxene" => (0.13, 2.2),
+        "olivine" => (0.15, 2.0),
+        "garnet" => (0.17, 2.2),
+        _ => (0.17, 1.0),
+    };
+    let exsolution = match mineral {
+        // Perthite: strings of albite close to the Murchison plane.
+        "orthoclase" | "microcline" => Some(Exsolution {
+            mineral: "plagioclase",
+            composition: Some(0.04),
+            normal: [0.96, 0.0, 0.28],
+            width_um: 7.0,
+            length_um: 70.0,
+            share: 0.0,
+        }),
+        "orthopyroxene" => Some(Exsolution {
+            mineral: "augite",
+            composition: None,
+            normal: X,
+            width_um: 1.0,
+            length_um: 120.0,
+            share: 0.0,
+        }),
+        _ => None,
+    };
     Crystal {
         faces,
+        fracture_spacing,
+        fracture_width_um,
+        exsolution,
         cleavages,
         twinning,
         fractures,

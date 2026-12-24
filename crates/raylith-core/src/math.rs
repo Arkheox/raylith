@@ -118,11 +118,17 @@ impl Rng {
     }
 }
 
+/// Integer part, rounded down. Much faster than `floor` on processors assumed to be old.
+fn whole(v: f64) -> i64 {
+    let i = v as i64;
+    i - i64::from(v < i as f64)
+}
+
 /// Gradient noise, about -1..1, one feature per unit length.
 pub fn noise(p: Vec3, seed: u64) -> f64 {
-    let base = p.map(f64::floor);
-    let f = sub(p, base);
-    let cell = base.map(|v| v as i64 as u64);
+    let floor = p.map(whole);
+    let f = std::array::from_fn::<f64, 3, _>(|k| p[k] - floor[k] as f64);
+    let cell = floor.map(|v| v as u64);
     let fade = f.map(|t| t * t * t * (t * (t * 6.0 - 15.0) + 10.0));
     // The part of the hash that depends on each axis is shared by the eight corners.
     let kx = [cell[0], cell[0].wrapping_add(1)].map(|v| v.wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -162,18 +168,16 @@ pub fn fractal(p: Vec3, octaves: u32, seed: u64) -> f64 {
 /// Edges of a random cell network: (signed distance to the nearest edge, unit normal of that edge,
 /// hash naming the edge). One cell per unit cube.
 pub fn nearest_edge(p: Vec3, seed: u64) -> (f64, Vec3, u64) {
-    let cell = p.map(|v| v.floor() as i64);
+    let cell = p.map(whole);
     let mut near = [(f64::MAX, [0.0; 3], 0u64); 2];
     for i in -1..=1 {
         for j in -1..=1 {
             for k in -1..=1 {
                 let c = [cell[0] + i, cell[1] + j, cell[2] + k];
                 let h = hash_cell(c, seed);
-                let q = [
-                    c[0] as f64 + unit(h),
-                    c[1] as f64 + unit(hash(h)),
-                    c[2] as f64 + unit(hash(h ^ 0x55)),
-                ];
+                // 21 bits of the hash place the point along each axis.
+                let place = |shift: u32| (h >> shift & 0x1F_FFFF) as f64 / 2_097_152.0;
+                let q = [c[0] as f64 + place(0), c[1] as f64 + place(21), c[2] as f64 + place(42)];
                 let d = sub(p, q);
                 let d2 = dot(d, d);
                 if d2 < near[0].0 {

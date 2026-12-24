@@ -92,3 +92,25 @@ def test_rock_errors_are_python_errors():
     ):
         with pytest.raises(ValueError):
             call()
+
+
+def test_folding_keeps_proportions_and_turns_the_crystals():
+    text = """
+name: slate
+matrix: {{ size_um: 60 }}
+{fold}
+phases:
+  - {{ mineral: muscovite, fraction: 0.4, habit: crystal, size_um: 200, alignment: 1.0 }}
+  - {{ mineral: garnet, fraction: 0.6 }}
+"""
+    flat = raylith.Rock.from_yaml(text.format(fold=""))
+    fold = "fold: { wavelength_um: 1000, amplitude_um: 150 }"
+    folded = raylith.Rock.from_yaml(text.format(fold=fold))
+    bright = []
+    for rock in (flat, folded):
+        section = rock.cut(200, 200, pixel_um=8, seed=2, supersample=1)
+        mica = section.mineral_map() == 0
+        assert abs(mica.mean() - 0.4) < 0.08
+        bright.append(section.image("xpl", 0, exposure=1.0)[mica].mean())
+    # Flat sheets are all extinct along the polarizer; on the limbs of the folds they are not.
+    assert bright[1] > 2 * bright[0]

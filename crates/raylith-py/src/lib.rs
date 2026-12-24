@@ -186,10 +186,11 @@ impl PyThinSection {
     /// so that views at several stage angles overlap exactly.
     ///
     /// mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
-    /// camera=False gives the ideal optical image.
+    /// camera=False gives the ideal optical image. tint is the colour of an empty field.
     #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, exposure=None, plate_nm=None,
                         analyzer_offset_deg=0.0, defocus_um=5.5, camera=true, blur_um=0.7,
-                        noise=0.006, vignetting=0.12, camera_seed=0))]
+                        noise=0.006, vignetting=0.12, tint=[1.0, 0.985, 0.95], contrast=1.0,
+                        camera_seed=0))]
     #[allow(clippy::too_many_arguments)]
     fn image<'py>(
         &self,
@@ -204,6 +205,8 @@ impl PyThinSection {
         blur_um: f64,
         noise: f64,
         vignetting: f64,
+        tint: [f64; 3],
+        contrast: f64,
         camera_seed: u64,
     ) -> PyResult<Bound<'py, PyArray3<u8>>> {
         let mode = match mode {
@@ -212,15 +215,21 @@ impl PyThinSection {
             "rl" => Mode::Rl,
             _ => return Err(PyValueError::new_err("mode must be 'ppl', 'xpl' or 'rl'")),
         };
-        if [blur_um, noise, exposure.unwrap_or(1.0)].iter().any(|v| !(*v >= 0.0 && v.is_finite())) {
-            return Err(PyValueError::new_err("blur, noise and exposure must be zero or more"));
+        if [blur_um, noise, contrast, exposure.unwrap_or(1.0)]
+            .iter()
+            .any(|v| !(*v >= 0.0 && v.is_finite()))
+        {
+            return Err(PyValueError::new_err(
+                "blur, noise, contrast and exposure must be zero or more",
+            ));
         }
         let camera = camera.then_some(Camera {
             blur_um,
             noise,
             vignetting,
+            tint,
+            contrast,
             seed: camera_seed,
-            ..Camera::default()
         });
         let view =
             View { mode, stage_deg, analyzer_offset_deg, plate_nm, exposure, defocus_um, camera };

@@ -4,7 +4,7 @@ use rayon::prelude::*;
 
 use crate::catalog::Catalog;
 use crate::math::*;
-use crate::rock::{Block, Grain, Hit, Material, Rock, RockError, MOUNT_INDEX, PORE};
+use crate::rock::{Block, Fold, Grain, Hit, Material, Rock, RockError, MOUNT_INDEX, PORE};
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
 const DEPTHS: usize = 6;
@@ -74,11 +74,12 @@ impl ThinSection {
             return fail("image too large: cut several smaller sections");
         }
         let step_um = options.pixel_um / ss as f64;
+        let folding = Folding::new(rock.fold, options.seed);
         let block = Block::new(
             rock,
             catalog,
             columns as f64 * step_um,
-            rows as f64 * step_um,
+            rows as f64 * step_um + 2.0 * folding.reach,
             options.thickness_um,
             options.seed,
         )?;
@@ -88,7 +89,7 @@ impl ThinSection {
                 (0..columns)
                     .map(|i| {
                         let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
-                        trace(&block, x, y, step_um, options.seed)
+                        trace(&block, &folding, rock.weathering, [x, y], step_um, options.seed)
                     })
                     .collect()
             })
@@ -149,7 +150,47 @@ fn local_thickness(nominal: f64, x: f64, y: f64, seed: u64) -> f64 {
     nominal * (1.0 + 0.03 * noise([x / 900.0, y / 900.0, 0.5], seed ^ 0x7417))
 }
 
-fn trace(block: &Block, x: f64, y: f64, step_um: f64, seed: u64) -> Column {
+/// Shear folds: columns of rock slide up and down, and crystals turn with the layers.
+struct Folding {
+    fold: Fold,
+    /// Largest displacement.
+    reach: f64,
+    seed: u64,
+}
+
+impl Folding {
+    fn new(fold: Option<Fold>, seed: u64) -> Self {
+        let fold = fold.unwrap_or(Fold { wavelength_um: 1.0, amplitude_um: 0.0 });
+        Self { fold, reach: 1.8 * fold.amplitude_um, seed: seed ^ 0xF01D }
+    }
+
+    fn shift(&self, x: f64, y: f64) -> f64 {
+        let l = self.fold.wavelength_um;
+        let drift = noise([x / (2.5 * l), y / (2.0 * l), 0.5], self.seed);
+        let wave = (std::f64::consts::TAU * (x / l + 0.6 * drift)).sin();
+        let small = 0.25 * noise([3.0 * x / l, y / l, 0.5], self.seed ^ 1);
+        self.fold.amplitude_um * (wave * (1.0 + 0.5 * drift) + small)
+    }
+
+    /// Position before folding, and rotation of the crystals in degrees.
+    fn undo(&self, x: f64, y: f64) -> (f64, f64) {
+        if self.fold.amplitude_um <= 0.0 {
+            return (y, 0.0);
+        }
+        let slope = (self.shift(x + 1.0, y) - self.shift(x - 1.0, y)) / 2.0;
+        (y + self.shift(x, y) + self.reach, -slope.atan().to_degrees())
+    }
+}
+
+fn trace(
+    block: &Block,
+    folding: &Folding,
+    weathering: f64,
+    [x, y]: [f64; 2],
+    step_um: f64,
+    seed: u64,
+) -> Column {
+    let (y, turned) = folding.undo(x, y);
     let nominal = block.thickness_um;
     let thickness = local_thickness(nominal, x, y, seed);
     let scale = nominal / thickness;
@@ -171,7 +212,7 @@ fn trace(block: &Block, x: f64, y: f64, step_um: f64, seed: u64) -> Column {
             let share = (top - bottom) / thickness;
             let cracks = cracks(grain, material, middle, top - bottom, step_um) * share;
             let cloud = cloudiness(material, grain, middle) * share;
-            for (d, tint) in dirt.iter_mut().zip([0.75, 0.88, 1.15]) {
+            for (d, tint) in dirt.iter_mut().zip([1.25, 0.95, 0.75]) {
                 *d += cracks + cloud * tint;
             }
             if let Some(flake) = secondary_mica(material, grain, middle, top - bottom) {
@@ -179,9 +220,16 @@ fn trace(block: &Block, x: f64, y: f64, step_um: f64, seed: u64) -> Column {
                 layers.push(flake);
             }
         }
-        let bend = strain(grain, material, middle);
+        let bend = turned + strain(grain, material, middle);
+        let halo = if material.phase.mineral == "biotite" { block.halo(middle) } else { 0.0 };
         for (hit, z0, z1) in run {
-            layers.push(layer(grain, *hit, bend, (z1 - z0) * (1.0 - taken)));
+            let mut layer = layer(grain, *hit, bend, (z1 - z0) * (1.0 - taken));
+            if halo > 0.0 {
+                let darker = 1.0 + 1.6 * halo as f32;
+                layer.density_slow = layer.density_slow.map(|d| d * darker);
+                layer.density_fast = layer.density_fast.map(|d| d * darker);
+            }
+            layers.push(layer);
         }
     };
 
@@ -213,6 +261,12 @@ fn trace(block: &Block, x: f64, y: f64, step_um: f64, seed: u64) -> Column {
     }
     run.push((hit, start, thickness));
     finish(&run);
+    if weathering > 0.0 {
+        let stain = weathering * staining([x, y, 0.5 * thickness], step_um, seed);
+        for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
+            *d += stain * tint;
+        }
+    }
     Column { layers, dirt: [dirt[2], dirt[1], dirt[0]].map(|v| v as f32), top: hit.grain }
 }
 
@@ -291,7 +345,11 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
         let normal = apply(&grain.rotation, cleavage.normal);
         let seed = grain.seed ^ (0x51 + c as u64);
         let s = dot(q, cleavage.normal)
-            + 0.8 * noise(q.map(|v| v / (6.0 * cleavage.spacing_um)), seed ^ 2);
+            + 0.8 * noise(q.map(|v| v / (6.0 * cleavage.spacing_um)), seed ^ 2)
+            + 3.2 * cleavage.width_um * fractal(q.map(|v| v / 90.0), 3, seed ^ 4);
+        let wide = cleavage.width_um > real_width;
+        let width = width.max(cleavage.width_um);
+        let gain = if wide { 1.35 * contrast } else { gain };
         let half = 0.5 * normal[2].abs() * depth + 0.5 * width;
         let spacing = cleavage.spacing_um;
         let first = ((s - half) / spacing).floor() as i64 - 1;
@@ -299,7 +357,9 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
         for k in first..=last {
             let h = hash_cell([k, 7, 7], seed);
             let plane = (k as f64 + unit(h)) * spacing;
-            let overlap = gap_overlap(s - plane, normal[2], depth, width);
+            // Wide cracks are pulled open upright by grinding.
+            let slope = if wide { 0.35 * normal[2] } else { normal[2] };
+            let overlap = gap_overlap(s - plane, slope, depth, width);
             if overlap <= 0.0 {
                 continue;
             }
@@ -318,12 +378,18 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
         (distance * scale, apply(&grain.rotation, normal)[2], name)
     };
     if crystal.fractures > 0.0 {
-        let scale = (grain.size_um * 0.17).clamp(25.0, 130.0);
+        let scale = (grain.size_um * crystal.fracture_spacing).clamp(25.0, 130.0);
         let (distance, slope, name) = edge(scale, 0.16, grain.seed ^ 0xF1);
         if unit(name) < crystal.fractures {
             // Those lying flat in the section stay closed and invisible.
             let upright = smoothstep(0.45, 0.8, (1.0 - slope * slope).max(0.0).sqrt());
-            let overlap = upright * gap_overlap(distance, 0.2 * slope, depth, 1.4 * width);
+            let overlap = upright
+                * gap_overlap(
+                    distance,
+                    0.2 * slope,
+                    depth,
+                    1.4 * width.max(crystal.fracture_width_um),
+                );
             let uneven = 0.75 + 0.9 * noise(q.map(|v| v / 28.0), grain.seed ^ 0xF3);
             let strength = 0.6 + 1.6 * unit(hash(name));
             density += strength * gain * overlap * uneven.max(0.0);
@@ -344,6 +410,28 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
     density
 }
 
+/// Hairline cracks that ignore grain boundaries, lined with iron oxides, and scattered specks.
+fn staining(p: Vec3, step_um: f64, seed: u64) -> f64 {
+    let mut density = 0.0;
+    for (scale, chance, seed) in [(420.0, 0.62, seed ^ 0x57A1), (150.0, 0.13, seed ^ 0x57A2)] {
+        let bent: Vec3 = std::array::from_fn(|k| {
+            p[k] / scale + 0.13 * fractal(p.map(|v| 2.5 * v / scale), 3, seed ^ (k as u64 + 1))
+        });
+        let (distance, _, name) = nearest_edge(bent, seed);
+        if unit(name) < chance {
+            let width = f64::max(1.3, step_um);
+            let core = (1.0 - distance * scale / width).max(0.0) * (1.3 / width).sqrt();
+            let broken = smoothstep(-0.55, 0.05, noise(p.map(|v| v / 70.0), name));
+            // Iron spreads a little on both sides.
+            let spread = 0.10 * (-(distance * scale) / 9.0).exp();
+            density += broken * (0.8 * core + spread);
+        }
+    }
+    let dirty = smoothstep(-0.1, 0.7, fractal(p.map(|v| v / 220.0), 2, seed ^ 0x57A5));
+    let speck = noise([p[0] / 5.0, p[1] / 5.0, 0.5], seed ^ 0x57A7);
+    density + 1.4 * dirty * smoothstep(0.50, 0.66, speck)
+}
+
 /// Brownish dust that clouds altered feldspars, as an optical density.
 fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
     let a = material.phase.alteration;
@@ -357,7 +445,7 @@ fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
 
 /// Tiny flakes of white mica grown inside altered feldspar. Takes its thickness from the host.
 fn secondary_mica(material: &Material, grain: &Grain, p: Vec3, depth: f64) -> Option<Layer> {
-    let a = material.phase.alteration;
+    let a = material.phase.sericite.unwrap_or(material.phase.alteration);
     if a <= 0.0 || material.phase.mineral != "plagioclase" {
         return None;
     }
