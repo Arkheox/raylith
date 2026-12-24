@@ -44,10 +44,10 @@ Fifteen rocks are included: `raylith.rocks()`. Write your own as a short recipe:
 ```python
 rock = raylith.Rock.from_yaml("""
 name: my_rock
-matrix: { size_um: 300, suture_um: 20 }
+mosaic: { size_um: 300, suture_um: 20 }
 phases:                      # from the first to crystallize to the last
   - { mineral: garnet, fraction: 0.1, habit: crystal, size_um: 800 }
-  - { mineral: quartz, fraction: 0.9 }
+  - { mineral: quartz, fraction: rest }
 """)
 ```
 
@@ -84,10 +84,10 @@ Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 - **Light**: birefringence, extinction, pleochroism, dispersion, accessory plate, reflected light.
 - **Grains**: crystal faces, cleavages, twins, zoning, strain, fractures, fluid inclusions, alteration,
   perthite, myrmekite, halos around zircon.
-- **Alteration**: a mineral that eats another from its edges and cracks (`replaced: { by: hornblende, edge_um: 60 }`),
+- **Alteration**: a mineral that eats another from its edges and cracks (`alteration: { replaced: { by: hornblende, edge_um: 60 } }`),
   with exact labels.
-- **Deformation**: tilted foliation (`tilt_deg`), cracked and crushed bands (`shear`), long breaks
-  (`breaks`), contacts turned into dark seams (`crushing`), veins (`vein: true`).
+- **Deformation**: tilted foliation (`foliation`); cracks, long breaks, crushed bands and contacts (`damage`);
+  veins (`placement: { vein: true }`).
 - **Fragments**: grains that are pieces of another rock (`rock: gabbro`), loose or packed, air bubbles.
 - **Rocks**: clustered minerals, folds, weathering stains, pits left by polishing.
 - **Microscope**: relief and Becke lines, uneven section thickness, objective blur, camera noise.

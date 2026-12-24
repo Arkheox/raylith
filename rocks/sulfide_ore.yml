@@ -1,11 +1,17 @@
 # Polished section of a hydrothermal ore, meant for reflected light.
+version: 1
 name: sulfide_ore
-matrix: { size_um: 420, size_spread: 0.7, suture_um: 25 }
-weathering: 0.7
+mosaic: { size_um: 420, size_spread: 0.7, suture_um: 25 }
+damage: { weathering: 0.7 }
 phases:
-  - { mineral: quartz, fraction: 0.05, habit: crystal, size_um: 230, size_spread: 0.5, roughness_um: 12, pits: 0.8 }
-  - { mineral: tennantite, fraction: 0.015, habit: anhedral, size_um: 75, size_spread: 0.4, clustering: 0.7 }
-  - { mineral: chalcopyrite, fraction: 0.02, habit: anhedral, size_um: 95, size_spread: 0.5, clustering: 0.7 }
-  - { mineral: pyrite, fraction: 0.05, habit: crystal, size_um: 120, size_spread: 0.5, roughness_um: 9, clustering: 0.5 }
-  - { mineral: pyrite, fraction: 0.40, habit: anhedral, size_um: 1500, size_spread: 0.4, roughness_um: 14, clustering: 0.2, pits: 0.12 }
-  - { mineral: sphalerite, fraction: 0.465, pits: 0.55 }
+  - { mineral: quartz, fraction: 0.05, habit: crystal, size_um: 230,
+      shape: { size_spread: 0.5, roughness_um: 12 }, inside: { pits: 0.8 } }
+  - { mineral: tennantite, fraction: 0.015, habit: anhedral, size_um: 75, shape: { size_spread: 0.4 },
+      placement: { clustering: 0.7 } }
+  - { mineral: chalcopyrite, fraction: 0.02, habit: anhedral, size_um: 95, shape: { size_spread: 0.5 },
+      placement: { clustering: 0.7 } }
+  - { mineral: pyrite, fraction: 0.05, habit: crystal, size_um: 120,
+      shape: { size_spread: 0.5, roughness_um: 9 }, placement: { clustering: 0.5 } }
+  - { mineral: pyrite, fraction: 0.40, habit: anhedral, size_um: 1500,
+      shape: { size_spread: 0.4, roughness_um: 14 }, inside: { pits: 0.12 }, placement: { clustering: 0.2 } }
+  - { mineral: sphalerite, fraction: 0.465, inside: { pits: 0.55 } }

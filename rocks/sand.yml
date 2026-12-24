@@ -1,83 +1,96 @@
 # Loose sand set in resin: broken crystals and pieces of gabbro and altered basalt.
 # Textures tuned by eye on photographs of ocean-floor cuttings, IODP Expedition 345.
+version: 1
 name: sand
-matrix: { size_um: 2500 }
-cracking: 1.0
-weathering: 0.6
+mosaic: { size_um: 2500 }
+damage: { cracks: 1.0, weathering: 0.6 }
 phases:
-  - { mineral: air, fraction: 0.002, habit: rounded, size_um: 190, size_spread: 0.3, loose: true }
-  - { mineral: air, fraction: 0.006, habit: rounded, size_um: 900, size_spread: 0.3, roughness_um: 20, loose: true }
-  - { rock: gabbro, fraction: 0.075, habit: angular, size_um: 1560.0, size_spread: 0.25, stretch: [1.0, 0.65, 0.85], roughness_um: 45, alteration: 0.8, loose: true }
+  - { mineral: air, fraction: 0.002, habit: rounded, size_um: 190, shape: { size_spread: 0.3 },
+      placement: { loose: true } }
+  - { mineral: air, fraction: 0.006, habit: rounded, size_um: 900,
+      shape: { size_spread: 0.3, roughness_um: 20 }, placement: { loose: true } }
+  - { rock: gabbro, fraction: 0.075, habit: angular, size_um: 1560.0,
+      shape: { size_spread: 0.25, stretch: [1.0, 0.65, 0.85], roughness_um: 45 }, alteration: { clouding: 0.8 },
+      placement: { loose: true } }
   - fraction: 0.07
     habit: angular
     size_um: 1190.0
-    size_spread: 0.3
-    stretch: [1.0, 0.6, 0.8]
-    roughness_um: 32
-    alteration: 1.0
-    loose: true
+    shape: { size_spread: 0.3, stretch: [1.0, 0.6, 0.8], roughness_um: 32 }
+    alteration: { clouding: 1.0 }
+    placement: { loose: true }
     rock:
       name: altered_basalt
-      matrix: { size_um: 28, size_spread: 0.6, suture_um: 4 }
+      mosaic: { size_um: 28, size_spread: 0.6, suture_um: 4 }
       phases:
-        - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 22, size_spread: 0.5 }
-        - { mineral: plagioclase, fraction: 0.4, habit: crystal, size_um: 120, size_spread: 0.5, stretch: [2.6, 0.6, 0.8], roughness_um: 3, composition: 0.55, alteration: 0.7, sericite: 0.3 }
-        - { mineral: plagioclase, fraction: 0.36, composition: 0.4, alteration: 0.9, sericite: 0.4 }
-        - { mineral: augite, fraction: 0.16, alteration: 0.8 }
+        - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 22, shape: { size_spread: 0.5 } }
+        - { mineral: plagioclase, fraction: 0.4, habit: crystal, size_um: 120,
+            shape: { size_spread: 0.5, stretch: [2.6, 0.6, 0.8], roughness_um: 3 }, composition: 0.55,
+            alteration: { clouding: 0.7, sericite: 0.3 } }
+        - { mineral: plagioclase, fraction: 0.36, composition: 0.4,
+            alteration: { clouding: 0.9, sericite: 0.4 } }
+        - { mineral: augite, fraction: 0.16, alteration: { clouding: 0.8 } }
         - { mineral: chlorite, fraction: 0.06 }
   # Green rock, wholly altered.
   - fraction: 0.025
     habit: angular
     size_um: 1000.0
-    size_spread: 0.35
-    stretch: [1.0, 0.6, 0.8]
-    roughness_um: 26
-    alteration: 0.7
-    loose: true
+    shape: { size_spread: 0.35, stretch: [1.0, 0.6, 0.8], roughness_um: 26 }
+    alteration: { clouding: 0.7 }
+    placement: { loose: true }
     rock:
       name: greenstone
-      matrix: { size_um: 34, size_spread: 0.7, suture_um: 6 }
+      mosaic: { size_um: 34, size_spread: 0.7, suture_um: 6 }
       phases:
-        - { mineral: plagioclase, fraction: 0.15, habit: crystal, size_um: 140, stretch: [2.0, 0.6, 0.8], roughness_um: 5, composition: 0.1, alteration: 0.9 }
+        - { mineral: plagioclase, fraction: 0.15, habit: crystal, size_um: 140,
+            shape: { stretch: [2.0, 0.6, 0.8], roughness_um: 5 }, composition: 0.1,
+            alteration: { clouding: 0.9 } }
         - { mineral: hornblende, fraction: 0.35 }
         - { mineral: chlorite, fraction: 0.5 }
   # Quenched lava, nearly black.
   - fraction: 0.025
     habit: angular
     size_um: 950.0
-    size_spread: 0.35
-    stretch: [1.0, 0.65, 0.8]
-    roughness_um: 24
-    alteration: 1.0
-    loose: true
+    shape: { size_spread: 0.35, stretch: [1.0, 0.65, 0.8], roughness_um: 24 }
+    alteration: { clouding: 1.0 }
+    placement: { loose: true }
     rock:
       name: dark_lava
-      matrix: { size_um: 12, size_spread: 0.6, suture_um: 2 }
+      mosaic: { size_um: 12, size_spread: 0.6, suture_um: 2 }
       phases:
-        - { mineral: plagioclase, fraction: 0.18, habit: crystal, size_um: 90, size_spread: 0.6, stretch: [3.2, 0.4, 0.7], roughness_um: 2, composition: 0.6 }
+        - { mineral: plagioclase, fraction: 0.18, habit: crystal, size_um: 90,
+            shape: { size_spread: 0.6, stretch: [3.2, 0.4, 0.7], roughness_um: 2 }, composition: 0.6 }
         - { mineral: magnetite, fraction: 0.42 }
-        - { mineral: augite, fraction: 0.4, alteration: 1.0 }
+        - { mineral: augite, fraction: 0.4, alteration: { clouding: 1.0 } }
   # Sheared rock with a fine foliation.
   - fraction: 0.025
     habit: angular
     size_um: 1120.0
-    size_spread: 0.3
-    stretch: [1.3, 0.55, 0.8]
-    roughness_um: 26
-    alteration: 0.8
-    loose: true
+    shape: { size_spread: 0.3, stretch: [1.3, 0.55, 0.8], roughness_um: 26 }
+    alteration: { clouding: 0.8 }
+    placement: { loose: true }
     rock:
       name: mylonite
-      matrix: { size_um: 30, size_spread: 0.6, suture_um: 5, flattening: 3.0 }
-      fold: { wavelength_um: 700, amplitude_um: 40 }
+      mosaic: { size_um: 30, size_spread: 0.6, suture_um: 5, flattening: 3.0 }
+      foliation: { fold: { wavelength_um: 700, amplitude_um: 40 } }
       phases:
-        - { mineral: plagioclase, fraction: 0.12, habit: rounded, size_um: 170, size_spread: 0.5, stretch: [1.4, 0.8, 1.0], composition: 0.5, undulose_deg: 8 }
-        - { mineral: plagioclase, fraction: 0.5, composition: 0.5, alteration: 0.7 }
+        - { mineral: plagioclase, fraction: 0.12, habit: rounded, size_um: 170,
+            shape: { size_spread: 0.5, stretch: [1.4, 0.8, 1.0] }, composition: 0.5,
+            inside: { undulose_deg: 8 } }
+        - { mineral: plagioclase, fraction: 0.5, composition: 0.5, alteration: { clouding: 0.7 } }
         - { mineral: hornblende, fraction: 0.3 }
         - { mineral: magnetite, fraction: 0.08 }
-  - { mineral: plagioclase, fraction: 0.14, habit: angular, size_um: 950.0, size_spread: 0.4, stretch: [1.0, 0.55, 0.8], roughness_um: 20, composition: 0.65, composition_spread: 0.05, twin_width_um: 35, fractures: 0.9, alteration: 1.0, sericite: 0.12, undulose_deg: 3, loose: true }
-  - { mineral: augite, fraction: 0.04, habit: angular, size_um: 780.0, size_spread: 0.4, stretch: [0.7, 0.6, 1.0], roughness_um: 18, alteration: 0.8, loose: true }
-  - { mineral: hornblende, fraction: 0.015, habit: angular, size_um: 650.0, size_spread: 0.4, stretch: [0.45, 0.5, 1.0], roughness_um: 12, loose: true }
-  - { mineral: olivine, fraction: 0.005, habit: angular, size_um: 520.0, size_spread: 0.4, roughness_um: 10, composition: 0.8, loose: true }
-  - { mineral: magnetite, fraction: 0.01, habit: angular, size_um: 520.0, size_spread: 0.4, roughness_um: 14, loose: true }
+  - { mineral: plagioclase, fraction: 0.14, habit: angular, size_um: 950.0,
+      shape: { size_spread: 0.4, stretch: [1.0, 0.55, 0.8], roughness_um: 20 },
+      composition: { mean: 0.65, spread: 0.05 }, twins: { width_um: 35 },
+      alteration: { clouding: 1.0, sericite: 0.12 }, inside: { fractures: 0.9, undulose_deg: 3 },
+      placement: { loose: true } }
+  - { mineral: augite, fraction: 0.04, habit: angular, size_um: 780.0,
+      shape: { size_spread: 0.4, stretch: [0.7, 0.6, 1.0], roughness_um: 18 }, alteration: { clouding: 0.8 },
+      placement: { loose: true } }
+  - { mineral: hornblende, fraction: 0.015, habit: angular, size_um: 650.0,
+      shape: { size_spread: 0.4, stretch: [0.45, 0.5, 1.0], roughness_um: 12 }, placement: { loose: true } }
+  - { mineral: olivine, fraction: 0.005, habit: angular, size_um: 520.0,
+      shape: { size_spread: 0.4, roughness_um: 10 }, composition: 0.8, placement: { loose: true } }
+  - { mineral: magnetite, fraction: 0.01, habit: angular, size_um: 520.0,
+      shape: { size_spread: 0.4, roughness_um: 14 }, placement: { loose: true } }
   - { mineral: pore, fraction: 0.562 }

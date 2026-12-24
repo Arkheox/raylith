@@ -52,7 +52,7 @@ def test_errors_are_python_errors():
 
 RECIPE = """
 name: test
-matrix: { size_um: 150, suture_um: 5 }
+mosaic: { size_um: 150, suture_um: 5 }
 phases:
   - { mineral: garnet, fraction: 0.2, habit: crystal, size_um: 200 }
   - { mineral: quartz, fraction: 0.8 }
@@ -97,14 +97,14 @@ def test_rock_errors_are_python_errors():
 def test_folding_keeps_proportions_and_turns_the_crystals():
     text = """
 name: slate
-matrix: {{ size_um: 60 }}
+mosaic: {{ size_um: 60 }}
 {fold}
 phases:
-  - {{ mineral: muscovite, fraction: 0.4, habit: crystal, size_um: 200, alignment: 1.0 }}
+  - {{ mineral: muscovite, fraction: 0.4, habit: crystal, size_um: 200, placement: {{ alignment: 1.0 }} }}
   - {{ mineral: garnet, fraction: 0.6 }}
 """
     flat = raylith.Rock.from_yaml(text.format(fold=""))
-    fold = "fold: { wavelength_um: 1000, amplitude_um: 150 }"
+    fold = "foliation: { fold: { wavelength_um: 1000, amplitude_um: 150 } }"
     folded = raylith.Rock.from_yaml(text.format(fold=fold))
     bright = []
     for rock in (flat, folded):
@@ -117,7 +117,7 @@ phases:
 
 
 def test_cracking_darkens_the_section_without_moving_the_grains():
-    text = "name: r\nmatrix: {{ size_um: 300 }}\ncracking: {}\nphases: [{{ mineral: quartz, fraction: 1 }}]"
+    text = "name: r\nmosaic: {{ size_um: 300 }}\ndamage: {{ cracks: {} }}\nphases: [{{ mineral: quartz, fraction: 1 }}]"
     sections = [
         raylith.Rock.from_yaml(text.format(c)).cut(150, 150, pixel_um=15, seed=4, supersample=1)
         for c in (0, 1)
@@ -129,18 +129,18 @@ def test_cracking_darkens_the_section_without_moving_the_grains():
 
 def test_twin_width_is_checked():
     text = (
-        "name: r\nmatrix: { size_um: 300 }\n"
-        "phases: [{ mineral: plagioclase, fraction: 1, twin_width_um: -5 }]"
+        "name: r\nmosaic: { size_um: 300 }\n"
+        "phases: [{ mineral: plagioclase, fraction: 1, twins: { width_um: -5 } }]"
     )
-    with pytest.raises(ValueError, match="twin width"):
+    with pytest.raises(ValueError, match="twins.width_um"):
         raylith.Rock.from_yaml(text)
 
 
 SAND = """
 name: sand
-matrix: {{ size_um: 900 }}
+mosaic: {{ size_um: 900 }}
 phases:
-  - {{ rock: {rock}, fraction: 0.3, habit: angular, size_um: 700, loose: true }}
+  - {{ rock: {rock}, fraction: 0.3, habit: angular, size_um: 700, placement: {{ loose: true }} }}
   - {{ mineral: pore, fraction: 0.7 }}
 """
 
@@ -168,8 +168,8 @@ def test_loose_grains_do_not_touch():
 def test_optics_turn_with_the_fragments():
     """Mica sheets are extinct along the polarizer, in a plain rock and in turned fragments."""
     slate = (
-        "{ name: slate, matrix: { size_um: 60 }, phases: ["
-        "{ mineral: muscovite, fraction: 0.3, habit: crystal, size_um: 220, alignment: ALIGNED },"
+        "{ name: slate, mosaic: { size_um: 60 }, phases: ["
+        "{ mineral: muscovite, fraction: 0.3, habit: crystal, size_um: 220, placement: { alignment: ALIGNED } },"
         "{ mineral: quartz, fraction: 0.7 }] }"
     )
     plain = raylith.Rock.from_yaml(slate.replace("ALIGNED", "0.0"))
@@ -210,14 +210,14 @@ def test_optics_turn_with_the_fragments():
 def test_bad_fragments_are_refused(phase, message):
     with pytest.raises(ValueError, match=message):
         raylith.Rock.from_yaml(
-            "{ name: r, matrix: { size_um: 300 }, phases: ["
+            "{ name: r, mosaic: { size_um: 300 }, phases: ["
             + phase
             + ", { mineral: pore, fraction: 0.5 }] }"
         )
 
 
 def mineral_share(phases, mineral, size_um=300, **options):
-    recipe = f"{{ name: r, matrix: {{ size_um: {size_um} }}, phases: [{phases}] }}"
+    recipe = f"{{ name: r, mosaic: {{ size_um: {size_um} }}, phases: [{phases}] }}"
     section = raylith.Rock.from_yaml(recipe).cut(200, 200, pixel_um=5, seed=4, **options)
     names = np.array(section.minerals)
     return (names[section.mineral_map()] == mineral).mean(), section
@@ -227,7 +227,7 @@ def mineral_share(phases, mineral, size_um=300, **options):
 def test_a_rim_replaces_the_edges_and_is_labelled(host):
     def rim(edge):
         return mineral_share(
-            f"{{ mineral: {host}, replaced: {{ by: hornblende, edge_um: {edge} }} }}", "hornblende"
+            f"{{ mineral: {host}, alteration: {{ replaced: {{ by: hornblende, edge_um: {edge} }} }} }}", "hornblende"
         )[0]
 
     assert rim(0) == 0
@@ -243,18 +243,18 @@ def test_domains_share_one_orientation():
         colors = [image.reshape(-1, 3)[labels == g].mean(0) for g in np.unique(labels)]
         return np.std(colors, axis=0).mean()
 
-    assert spread(", domain_um: 100000") < 0.4 * spread("")
+    assert spread(", placement: { domain_um: 100000 }") < 0.4 * spread("")
 
 
 def test_veins_are_left_out_of_fragments():
     vein = (
-        "{ vein: true, fraction: 0.2, habit: crystal, size_um: 300, rock: { name: v, "
-        "matrix: { size_um: 50 }, phases: [{ mineral: calcite, fraction: 1.0 }] } }"
+        "{ placement: { vein: true }, fraction: 0.2, habit: crystal, size_um: 300, rock: { name: v, "
+        "mosaic: { size_um: 50 }, phases: [{ mineral: calcite, fraction: 1.0 }] } }"
     )
     rock = f"{vein}, {{ mineral: quartz, fraction: 0.8 }}"
     share, _ = mineral_share(rock, "calcite")
     assert 0.05 < share < 0.4
-    piece = f"{{ name: p, matrix: {{ size_um: 60 }}, phases: [{rock}] }}"
+    piece = f"{{ name: p, mosaic: {{ size_um: 60 }}, phases: [{rock}] }}"
     phases = (
         f"{{ rock: {piece}, fraction: 0.5, habit: angular, size_um: 300 }}, "
         "{ mineral: pore, fraction: 0.5 }"
@@ -265,8 +265,8 @@ def test_veins_are_left_out_of_fragments():
 
 def test_shear_darkens_bands():
     section = raylith.Rock.from_yaml(
-        "{ name: r, matrix: { size_um: 300 }, cracking: 1.0, "
-        "shear: { spacing_um: 900, crushing: 0.6 }, "
+        "{ name: r, mosaic: { size_um: 300 }, damage: { cracks: 1.0, "
+        "shear: { spacing_um: 900, crushing: 0.6 } }, "
         "phases: [{ mineral: quartz, fraction: 1.0 }] }"
     ).cut(400, 400, pixel_um=20, seed=2)
     blocks = section.image("ppl", camera=False).reshape(40, 10, 40, -1).mean((1, 3))
@@ -288,15 +288,15 @@ def test_bireflectance_turns_with_the_stage():
 @pytest.mark.parametrize(
     "text",
     [
-        "shear: { spacing_um: 0, crushing: 0.5 }",
-        "shear: { spacing_um: 100, crushing: 2 }",
-        "tilt_deg: .nan",
+        "damage: { shear: { spacing_um: 0, crushing: 0.5 } }",
+        "damage: { shear: { spacing_um: 100, crushing: 2 } }",
+        "foliation: { tilt_deg: .nan }",
     ],
 )
 def test_bad_textures_are_refused(text):
     with pytest.raises(ValueError):
         raylith.Rock.from_yaml(
-            f"{{ name: r, matrix: {{ size_um: 300 }}, {text}, "
+            f"{{ name: r, mosaic: {{ size_um: 300 }}, {text}, "
             "phases: [{ mineral: quartz, fraction: 1.0 }] }"
         )
 
@@ -309,7 +309,7 @@ def test_glass_is_brown_and_black_between_crossed_polars():
 
 
 def test_breaks_cross_the_grains_and_only_darken():
-    text = "{{ name: r, matrix: {{ size_um: 600 }}, breaks: {}, phases: [{{ mineral: olivine, fraction: 1 }}] }}"
+    text = "{{ name: r, mosaic: {{ size_um: 600 }}, damage: {{ breaks: {} }}, phases: [{{ mineral: olivine, fraction: 1 }}] }}"
     whole, broken = (
         raylith.Rock.from_yaml(text.format(b)).cut(250, 250, pixel_um=6, seed=4)
         for b in (0, 0.9)
@@ -329,7 +329,7 @@ def test_breaks_cross_the_grains_and_only_darken():
 
 
 def test_crushing_darkens_the_contacts_only():
-    text = "{{ name: r, matrix: {{ size_um: 500 }}, crushing: {}, phases: [{{ mineral: quartz, fraction: 1 }}] }}"
+    text = "{{ name: r, mosaic: {{ size_um: 500 }}, damage: {{ crushed_contacts: {} }}, phases: [{{ mineral: quartz, fraction: 1 }}] }}"
     whole, crushed = (
         raylith.Rock.from_yaml(text.format(c)).cut(300, 300, pixel_um=4, seed=4) for c in (0, 1.0)
     )

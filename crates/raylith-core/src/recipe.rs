@@ -1,0 +1,747 @@
+//! Rock recipe: what a user writes, and the checks it goes through.
+
+use std::fmt;
+
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{self, Deserializer, MapAccess, Visitor};
+use serde::{Deserialize, Serialize, Serializer};
+use thiserror::Error;
+
+use crate::catalog::{Catalog, CatalogError};
+use crate::math::Rng;
+use crate::rock::{AIR, FRAGMENT, GLASS, PORE};
+
+/// Version of the file format.
+pub const VERSION: u32 = 1;
+/// Short names of the solid solutions, as petrographers write them: An25, Fo85, En70.
+const NOTATIONS: [(&str, &str); 3] =
+    [("An", "anorthite_content"), ("Fo", "forsterite_content"), ("En", "enstatite_content")];
+
+#[derive(Debug, Error)]
+pub enum RockError {
+    #[error("invalid rock recipe: {0}")]
+    Yaml(#[from] yaml_serde::Error),
+    #[error(transparent)]
+    Catalog(#[from] CatalogError),
+    #[error("{0}")]
+    Recipe(String),
+}
+
+fn fail<T>(message: String) -> Result<T, RockError> {
+    Err(RockError::Recipe(message))
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Habit {
+    /// Fills the space left by the others, as interlocking grains.
+    #[default]
+    Mosaic,
+    /// Shows its own crystal faces.
+    Crystal,
+    /// Worn or resorbed: a bumpy ellipsoid.
+    Rounded,
+    /// Lobed and embayed, without faces of its own.
+    Anhedral,
+    /// Broken chip with flat sides and blunt corners, different for every grain.
+    Angular,
+}
+
+/// Rock that a phase of fragments comes from.
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum Source {
+    Name(String),
+    Recipe(Box<Rock>),
+}
+
+impl<'de> Deserialize<'de> for Source {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Form;
+        impl<'de> Visitor<'de> for Form {
+            type Value = Source;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("the name of a rock or a recipe")
+            }
+            fn visit_str<E: de::Error>(self, name: &str) -> Result<Source, E> {
+                Ok(Source::Name(name.into()))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Source, A::Error> {
+                Rock::deserialize(MapAccessDeserializer::new(map))
+                    .map(|r| Source::Recipe(Box::new(r)))
+            }
+        }
+        deserializer.deserialize_any(Form)
+    }
+}
+
+impl Source {
+    pub fn rock(&self) -> Result<Rock, RockError> {
+        let mut rock = match self {
+            Self::Name(name) => Rock::builtin(name)?,
+            Self::Recipe(rock) => (**rock).clone(),
+        };
+        // A piece of rock is taken between the veins.
+        let veins: f64 = rock.phases.iter().filter(|p| p.placement.vein).map(|p| p.fraction).sum();
+        if veins > 0.0 && veins < 1.0 {
+            rock.phases.retain(|p| !p.placement.vein);
+            rock.phases.iter_mut().for_each(|p| p.fraction /= 1.0 - veins);
+        }
+        Ok(rock)
+    }
+}
+
+/// Outline of the grains.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Shape {
+    /// Spread of the logarithm of the size, 0..1.
+    pub size_spread: f64,
+    /// Stretch along a*, b and c.
+    pub stretch: [f64; 3],
+    /// How far the outline departs from the ideal shape.
+    pub roughness_um: f64,
+    /// Depth of the embayments of anhedral grains, relative to their size.
+    pub lobes: Option<f64>,
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self { size_spread: 0.3, stretch: [1.0; 3], roughness_um: 0.0, lobes: None }
+    }
+}
+
+/// A molar share, written as a number (0.25) or as petrographers do (An25).
+#[derive(Clone, Copy, Debug)]
+pub struct Amount {
+    pub value: f64,
+    /// What the notation measures, to check it against the mineral.
+    measures: Option<&'static str>,
+}
+
+struct AmountForm;
+
+impl Visitor<'_> for AmountForm {
+    type Value = Amount;
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a number between 0 and 1, or a notation such as An25, Fo85 or En70")
+    }
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Amount, E> {
+        Ok(Amount { value, measures: None })
+    }
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<Amount, E> {
+        self.visit_f64(value as f64)
+    }
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<Amount, E> {
+        self.visit_f64(value as f64)
+    }
+    fn visit_str<E: de::Error>(self, text: &str) -> Result<Amount, E> {
+        NOTATIONS
+            .iter()
+            .find_map(|(short, parameter)| {
+                let percent: f64 = text.strip_prefix(short)?.parse().ok()?;
+                Some(Amount { value: percent / 100.0, measures: Some(parameter) })
+            })
+            .ok_or_else(|| E::invalid_value(de::Unexpected::Str(text), &self))
+    }
+}
+
+impl<'de> Deserialize<'de> for Amount {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(AmountForm)
+    }
+}
+
+impl Serialize for Amount {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(self.value)
+    }
+}
+
+/// Composition of a solid solution. A single amount is its mean.
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct Composition {
+    /// `None` takes the usual composition of the mineral.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mean: Option<Amount>,
+    /// Grain-to-grain variation.
+    pub spread: f64,
+    /// Difference between core and rim.
+    pub zoning: f64,
+}
+
+impl Composition {
+    pub fn value(&self) -> Option<f64> {
+        self.mean.map(|a| a.value)
+    }
+}
+
+impl<'de> Deserialize<'de> for Composition {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Default, Deserialize)]
+        #[serde(default, deny_unknown_fields)]
+        struct Full {
+            mean: Option<Amount>,
+            spread: f64,
+            zoning: f64,
+        }
+        struct Form;
+        let alone = |mean| Composition { mean: Some(mean), ..Default::default() };
+        impl<'de> Visitor<'de> for Form {
+            type Value = Result<Amount, Full>;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                AmountForm.expecting(f)?;
+                f.write_str(", or { mean, spread, zoning }")
+            }
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+                AmountForm.visit_f64(v).map(Ok)
+            }
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+                AmountForm.visit_i64(v).map(Ok)
+            }
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+                AmountForm.visit_u64(v).map(Ok)
+            }
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                AmountForm.visit_str(v).map(Ok)
+            }
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                Full::deserialize(MapAccessDeserializer::new(map)).map(Err)
+            }
+        }
+        Ok(match deserializer.deserialize_any(Form)? {
+            Ok(mean) => alone(mean),
+            Err(f) => Composition { mean: f.mean, spread: f.spread, zoning: f.zoning },
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Twins {
+    /// Typical width of the lamellae. By default it follows the grain size.
+    pub width_um: Option<f64>,
+    /// How far lamellae taper and vanish, 0..1. High in deformed rocks.
+    pub taper: f64,
+}
+
+impl Default for Twins {
+    fn default() -> Self {
+        Self { width_um: None, taper: 0.25 }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Alteration {
+    /// Cloudiness and tiny secondary micas, 0..1.
+    pub clouding: f64,
+    /// White mica flakes in plagioclase, when they differ from the clouding.
+    pub sericite: Option<f64>,
+    /// Mineral that eats the grain from its edges and cracks.
+    pub replaced: Option<Replacement>,
+}
+
+/// Reaction rim or alteration.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Replacement {
+    pub by: String,
+    /// Width of the rim. It varies along the edge.
+    #[serde(default)]
+    pub edge_um: f64,
+    /// Width along the fractures of the grain.
+    #[serde(default)]
+    pub cracks_um: f64,
+    /// Share of the edges affected, 0..1.
+    #[serde(default = "one")]
+    pub share: f64,
+}
+
+/// What is seen inside a grain. `None` takes the usual value of the mineral.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Inside {
+    /// Undulose extinction: how far the crystal is bent.
+    pub undulose_deg: Option<f64>,
+    /// Fractures, 0..1.
+    pub fractures: Option<f64>,
+    /// Share of exsolved lamellae: perthite in potassic feldspar, augite in orthopyroxene.
+    pub exsolution: Option<f64>,
+    /// Worm-like quartz where plagioclase meets potassic feldspar, 0..1.
+    pub myrmekite: f64,
+    /// Holes torn out by polishing, seen in reflected light, 0..1.
+    pub pits: f64,
+}
+
+/// Where the grains sit and how they turn.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Placement {
+    /// 0 = random, 1 = all grains lie flat in the foliation.
+    pub alignment: f64,
+    /// Chance to grow against another clustered crystal, 0..1.
+    pub clustering: f64,
+    /// Grains less than this apart share one orientation: pieces of a single large crystal.
+    pub domain_um: Option<f64>,
+    /// Grains keep clear of each other, as sand set in resin.
+    pub loose: bool,
+    /// Cuts the whole rock. Left out when the rock is itself broken into fragments.
+    pub vein: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Phase {
+    /// Left out when the grains are pieces of a rock.
+    #[serde(default, skip_serializing_if = "is_fragment")]
+    pub mineral: String,
+    /// Each grain is a piece of this rock: the name of a recipe, or a recipe written in place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rock: Option<Source>,
+    /// Share of the rock volume, 0..1. One phase may say `rest`.
+    #[serde(deserialize_with = "fraction")]
+    pub fraction: f64,
+    #[serde(default)]
+    pub habit: Habit,
+    /// Longest dimension of a typical grain. Ignored for the mosaic.
+    #[serde(default = "default_size")]
+    pub size_um: f64,
+    #[serde(default)]
+    pub shape: Shape,
+    #[serde(default)]
+    pub composition: Composition,
+    #[serde(default)]
+    pub twins: Twins,
+    #[serde(default)]
+    pub alteration: Alteration,
+    #[serde(default)]
+    pub inside: Inside,
+    #[serde(default)]
+    pub placement: Placement,
+}
+
+fn is_fragment(mineral: &str) -> bool {
+    mineral == FRAGMENT
+}
+
+/// `rest` is read as NaN, then replaced by [`Rock::fill`].
+fn fraction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    struct Form;
+    impl Visitor<'_> for Form {
+        type Value = f64;
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a number between 0 and 1, or 'rest'")
+        }
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<f64, E> {
+            if v.is_nan() {
+                return Err(E::invalid_value(de::Unexpected::Float(v), &self));
+            }
+            Ok(v)
+        }
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<f64, E> {
+            Ok(v as f64)
+        }
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<f64, E> {
+            Ok(v as f64)
+        }
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<f64, E> {
+            if v == "rest" {
+                Ok(f64::NAN)
+            } else {
+                Err(E::invalid_value(de::Unexpected::Str(v), &self))
+            }
+        }
+    }
+    deserializer.deserialize_any(Form)
+}
+
+fn default_size() -> f64 {
+    300.0
+}
+fn default_spread() -> f64 {
+    0.3
+}
+fn one() -> f64 {
+    1.0
+}
+fn version() -> u32 {
+    VERSION
+}
+
+/// Interlocking grains that fill the space left by the others.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mosaic {
+    pub size_um: f64,
+    /// 0 = even-grained, 1 = strongly uneven.
+    #[serde(default = "default_spread")]
+    pub size_spread: f64,
+    /// Amplitude of the boundary waviness.
+    #[serde(default)]
+    pub suture_um: f64,
+    /// Horizontal over vertical size of the grains.
+    #[serde(default = "one")]
+    pub flattening: f64,
+}
+
+/// What bends or tilts the whole rock.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Foliation {
+    /// Slope of the foliation in the image.
+    pub tilt_deg: f64,
+    pub fold: Option<Fold>,
+}
+
+/// Folds the whole rock after the grains have grown.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fold {
+    pub wavelength_um: f64,
+    pub amplitude_um: f64,
+}
+
+/// What cracked, crushed or stained the whole rock. Shares go from 0 to 1.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Damage {
+    /// Brown-stained cracks crossing the grains and specks of dust.
+    pub weathering: f64,
+    /// Dark open cracks, bundled as in a strained rock.
+    pub cracks: f64,
+    /// Long, nearly straight breaks that run through several grains.
+    pub breaks: f64,
+    /// Contacts turned into seams of short dark cracks and powder, wide here and closed there.
+    pub crushed_contacts: f64,
+    pub shear: Option<Shear>,
+}
+
+/// Bands where the rock is cracked and crushed.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shear {
+    /// Direction of the bands, counted like the angles of the image.
+    #[serde(default)]
+    pub angle_deg: f64,
+    /// Typical distance between two bands.
+    pub spacing_um: f64,
+    /// 0..1: from cracked to crushed.
+    pub crushing: f64,
+}
+
+/// Phases are listed from the first to crystallize to the last: the earlier keeps its shape.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rock {
+    #[serde(default = "version")]
+    pub version: u32,
+    pub name: String,
+    pub mosaic: Mosaic,
+    #[serde(default)]
+    pub foliation: Foliation,
+    #[serde(default)]
+    pub damage: Damage,
+    pub phases: Vec<Phase>,
+}
+
+macro_rules! builtin {
+    ($($name:literal),*) => {
+        /// Recipes shipped with Raylith: (name, YAML).
+        pub const RECIPES: &[(&str, &str)] =
+            &[$(($name, include_str!(concat!("../../../rocks/", $name, ".yml")))),*];
+    };
+}
+builtin!(
+    "basalt",
+    "charnockite",
+    "dunite",
+    "gabbro",
+    "granite",
+    "lithic_sandstone",
+    "foliated_gabbro",
+    "marble",
+    "mica_schist",
+    "quartzite",
+    "sand",
+    "sandstone",
+    "sulfide_ore",
+    "muscovite_schist",
+    "tholeiitic_basalt"
+);
+
+/// Number of letters to change, add or remove to go from one word to the other.
+fn typos(a: &str, b: &str) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.bytes().enumerate() {
+        let mut corner = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.bytes().enumerate() {
+            let best = (corner + usize::from(x != y)).min(row[j].min(row[j + 1]) + 1);
+            corner = row[j + 1];
+            row[j + 1] = best;
+        }
+    }
+    row[b.len()]
+}
+
+/// ", did you mean ...?" when one of the names is close enough.
+fn hint<'a>(name: &str, names: impl Iterator<Item = &'a str>) -> String {
+    names
+        .map(|n| (typos(name, n), n))
+        .min()
+        .filter(|(count, _)| *count <= 2)
+        .map_or(String::new(), |(_, n)| format!(", did you mean '{n}'?"))
+}
+
+fn within(place: &str, value: f64, low: f64, high: f64) -> Result<(), RockError> {
+    if (low..=high).contains(&value) {
+        return Ok(());
+    }
+    fail(format!("{place} must be between {low} and {high}, got {value}"))
+}
+
+fn positive(place: &str, value: f64) -> Result<(), RockError> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(());
+    }
+    fail(format!("{place} must be more than 0, got {value}"))
+}
+
+fn zero_or_more(place: &str, value: f64) -> Result<(), RockError> {
+    if value.is_finite() && value >= 0.0 {
+        return Ok(());
+    }
+    fail(format!("{place} must be 0 or more, got {value}"))
+}
+
+fn finite(place: &str, value: f64) -> Result<(), RockError> {
+    if value.is_finite() {
+        return Ok(());
+    }
+    fail(format!("{place} must be a number, got {value}"))
+}
+
+impl Rock {
+    /// Reads a recipe, in YAML or JSON, and checks it against the minerals shipped with Raylith.
+    pub fn from_yaml(text: &str) -> Result<Self, RockError> {
+        Self::read(text, Catalog::shared())
+    }
+
+    /// The same with another catalogue.
+    pub fn read(text: &str, catalog: &Catalog) -> Result<Self, RockError> {
+        let mut rock: Self = yaml_serde::from_str(text)?;
+        rock.fill("")?;
+        rock.check(catalog)?;
+        Ok(rock)
+    }
+
+    /// The complete recipe, defaults included.
+    pub fn to_yaml(&self) -> Result<String, RockError> {
+        Ok(yaml_serde::to_string(self)?)
+    }
+
+    pub fn builtin(name: &str) -> Result<Self, RockError> {
+        let Some((_, text)) = RECIPES.iter().find(|r| r.0 == name) else {
+            return fail(format!(
+                "unknown rock '{name}'{}",
+                hint(name, RECIPES.iter().map(|r| r.0))
+            ));
+        };
+        Self::from_yaml(text)
+    }
+
+    /// Works out the share of the `rest`, and names the fragments.
+    fn fill(&mut self, place: &str) -> Result<(), RockError> {
+        for (i, p) in self.phases.iter_mut().enumerate() {
+            let place = format!("{place}phases[{i}]");
+            if p.mineral.is_empty() == p.rock.is_none() {
+                return fail(format!("{place} needs either a mineral or a rock"));
+            }
+            if let Some(source) = &mut p.rock {
+                p.mineral = FRAGMENT.into();
+                if let Source::Recipe(inner) = source {
+                    inner.fill(&format!("{place}.rock."))?;
+                }
+            }
+        }
+        let given: f64 = self.phases.iter().map(|p| p.fraction).filter(|f| !f.is_nan()).sum();
+        let mut open = self.phases.iter_mut().filter(|p| p.fraction.is_nan());
+        if let Some(last) = open.next() {
+            if open.next().is_some() {
+                return fail(format!("{place}phases: only one fraction can be 'rest'"));
+            }
+            if given >= 1.0 {
+                return fail(format!(
+                    "{place}phases: nothing is left for 'rest', the other fractions add up to {given}"
+                ));
+            }
+            last.fraction = 1.0 - given;
+        }
+        Ok(())
+    }
+
+    /// Same rock type, different sample: proportions, sizes and alteration drift by about `amount`
+    /// (0.2 = 20 %).
+    pub fn vary(&self, amount: f64, seed: u64) -> Self {
+        let mut rng = Rng::new(seed ^ 0x7A21);
+        let mut drift = || (amount * rng.normal().clamp(-2.0, 2.0)).exp();
+        let mut rock = self.clone();
+        rock.mosaic.size_um *= drift();
+        rock.mosaic.suture_um *= drift();
+        for p in &mut rock.phases {
+            p.fraction *= drift();
+            p.size_um *= drift();
+            p.alteration.clouding = (p.alteration.clouding * drift().powi(2)).min(1.0);
+            p.inside.undulose_deg = p.inside.undulose_deg.map(|u| u * drift());
+        }
+        let total: f64 = rock.phases.iter().map(|p| p.fraction).sum();
+        rock.phases.iter_mut().for_each(|p| p.fraction /= total);
+        rock
+    }
+
+    pub fn check(&self, catalog: &Catalog) -> Result<(), RockError> {
+        self.check_at(catalog, "")
+    }
+
+    /// `place` is where the recipe sits in the file, for the messages.
+    fn check_at(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+        let at = |name: &str| format!("{place}{name}");
+        if self.version != VERSION {
+            return fail(format!("{} must be {VERSION}, got {}", at("version"), self.version));
+        }
+        for (i, p) in self.phases.iter().enumerate() {
+            p.check(catalog, &at(&format!("phases[{i}]")))?;
+        }
+        let total: f64 = self.phases.iter().map(|p| p.fraction).sum();
+        if (total - 1.0).abs() > 1e-6 {
+            return fail(format!(
+                "{}: fractions add up to {total}, not 1; one of them can be 'rest'",
+                at("phases")
+            ));
+        }
+        if !self.phases.iter().any(|p| p.habit == Habit::Mosaic && p.fraction > 0.0) {
+            return fail(format!(
+                "{}: at least one phase must have the habit 'mosaic', to fill the space",
+                at("phases")
+            ));
+        }
+        let m = &self.mosaic;
+        positive(&at("mosaic.size_um"), m.size_um)?;
+        positive(&at("mosaic.flattening"), m.flattening)?;
+        within(&at("mosaic.size_spread"), m.size_spread, 0.0, 1.0)?;
+        zero_or_more(&at("mosaic.suture_um"), m.suture_um)?;
+        let d = &self.damage;
+        within(&at("damage.weathering"), d.weathering, 0.0, 1.0)?;
+        within(&at("damage.cracks"), d.cracks, 0.0, 1.0)?;
+        within(&at("damage.breaks"), d.breaks, 0.0, 1.0)?;
+        within(&at("damage.crushed_contacts"), d.crushed_contacts, 0.0, 1.0)?;
+        if let Some(s) = d.shear {
+            finite(&at("damage.shear.angle_deg"), s.angle_deg)?;
+            positive(&at("damage.shear.spacing_um"), s.spacing_um)?;
+            within(&at("damage.shear.crushing"), s.crushing, 0.0, 1.0)?;
+        }
+        finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg)?;
+        if let Some(f) = self.foliation.fold {
+            positive(&at("foliation.fold.wavelength_um"), f.wavelength_um)?;
+            zero_or_more(&at("foliation.fold.amplitude_um"), f.amplitude_um)?;
+        }
+        Ok(())
+    }
+}
+
+/// Checks that a mineral exists; the pseudo-minerals fill holes.
+fn known(catalog: &Catalog, place: &str, name: &str) -> Result<(), RockError> {
+    let fillings = [PORE, AIR, GLASS];
+    if fillings.contains(&name) || catalog.names().any(|n| n == name) {
+        return Ok(());
+    }
+    let hint = hint(name, catalog.names().chain(fillings));
+    fail(format!("{place}: unknown mineral '{name}'{hint}"))
+}
+
+impl Phase {
+    fn check(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+        let at = |name: &str| format!("{place}.{name}");
+        if let Some(source) = &self.rock {
+            if self.habit == Habit::Mosaic {
+                return fail(format!(
+                    "{place}: fragments of rock need a habit other than 'mosaic'"
+                ));
+            }
+            let inner = source.rock()?;
+            if inner.phases.iter().any(|q| q.rock.is_some()) {
+                return fail(format!("{}: fragments cannot hold fragments", at("rock")));
+            }
+            inner.check_at(catalog, &at("rock."))?;
+            if self.alteration.replaced.is_some() {
+                return fail(format!("{} works on minerals only", at("alteration.replaced")));
+            }
+            if self.composition.mean.is_some() {
+                return fail(format!("{} works on minerals only", at("composition")));
+            }
+        } else {
+            known(catalog, &at("mineral"), &self.mineral)?;
+            self.check_composition(catalog, &at("composition"))?;
+        }
+        within(&at("fraction"), self.fraction, 0.0, 1.0)?;
+        positive(&at("size_um"), self.size_um)?;
+        within(&at("shape.size_spread"), self.shape.size_spread, 0.0, 1.0)?;
+        for (i, v) in self.shape.stretch.iter().enumerate() {
+            positive(&at(&format!("shape.stretch[{i}]")), *v)?;
+        }
+        zero_or_more(&at("shape.roughness_um"), self.shape.roughness_um)?;
+        if let Some(width) = self.twins.width_um {
+            positive(&at("twins.width_um"), width)?;
+        }
+        let shares = [
+            ("shape.lobes", self.shape.lobes),
+            ("twins.taper", Some(self.twins.taper)),
+            ("alteration.clouding", Some(self.alteration.clouding)),
+            ("alteration.sericite", self.alteration.sericite),
+            ("inside.fractures", self.inside.fractures),
+            ("inside.exsolution", self.inside.exsolution),
+            ("inside.myrmekite", Some(self.inside.myrmekite)),
+            ("inside.pits", Some(self.inside.pits)),
+            ("placement.alignment", Some(self.placement.alignment)),
+            ("placement.clustering", Some(self.placement.clustering)),
+        ];
+        for (name, value) in shares {
+            within(&at(name), value.unwrap_or(0.0), 0.0, 1.0)?;
+        }
+        zero_or_more(&at("inside.undulose_deg"), self.inside.undulose_deg.unwrap_or(0.0))?;
+        if let Some(size) = self.placement.domain_um {
+            positive(&at("placement.domain_um"), size)?;
+        }
+        if let Some(r) = &self.alteration.replaced {
+            known(catalog, &at("alteration.replaced.by"), &r.by)?;
+            zero_or_more(&at("alteration.replaced.edge_um"), r.edge_um)?;
+            zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um)?;
+            within(&at("alteration.replaced.share"), r.share, 0.0, 1.0)?;
+        }
+        Ok(())
+    }
+
+    fn check_composition(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+        let c = &self.composition;
+        zero_or_more(&format!("{place}.spread"), c.spread)?;
+        finite(&format!("{place}.zoning"), c.zoning)?;
+        let Some(mean) = c.mean else { return Ok(()) };
+        let mineral = &self.mineral;
+        let range = if [PORE, AIR, GLASS].contains(&mineral.as_str()) {
+            None
+        } else {
+            catalog.composition_range(mineral)?
+        };
+        let Some((_, [low, high])) = range else {
+            return fail(format!("{place}: '{mineral}' has a fixed composition"));
+        };
+        let wanted = catalog.composition_name(mineral);
+        if mean.measures.is_some() && mean.measures != wanted {
+            let right = NOTATIONS.iter().find(|n| Some(n.1) == wanted);
+            let advice = right.map_or(String::new(), |n| format!(", write {}50 for example", n.0));
+            return fail(format!("{place}: wrong notation for '{mineral}'{advice}"));
+        }
+        within(place, mean.value, low, high)
+    }
+}

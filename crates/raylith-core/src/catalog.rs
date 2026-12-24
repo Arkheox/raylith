@@ -1,6 +1,7 @@
 //! Mineral catalogue: YAML in, optical models out.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use serde::Deserialize;
 use thiserror::Error;
@@ -60,6 +61,8 @@ struct Node {
 
 #[derive(Debug, Deserialize)]
 struct SolidSolution {
+    /// What the composition measures, for instance `anorthite_content`.
+    parameter: Option<String>,
     default: f64,
     #[serde(default = "full_range")]
     range: [f64; 2],
@@ -132,6 +135,12 @@ impl Catalog {
         Self::from_yaml(DEFAULT).expect("the shipped catalogue is valid")
     }
 
+    /// The same, read only once.
+    pub fn shared() -> &'static Self {
+        static SHARED: LazyLock<Catalog> = LazyLock::new(Catalog::builtin);
+        &SHARED
+    }
+
     pub fn from_yaml(text: &str) -> Result<Self, CatalogError> {
         let catalog: Self = yaml_serde::from_str(text)?;
         for (name, entry) in &catalog.minerals {
@@ -148,6 +157,11 @@ impl Catalog {
     /// Default composition and allowed range of a solid solution.
     pub fn composition_range(&self, name: &str) -> Result<Option<(f64, [f64; 2])>, CatalogError> {
         Ok(self.entry(name)?.solid_solution.as_ref().map(|s| (s.default, s.range)))
+    }
+
+    /// What the composition of a solid solution measures.
+    pub fn composition_name(&self, name: &str) -> Option<&str> {
+        self.minerals.get(name)?.solid_solution.as_ref()?.parameter.as_deref()
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {

@@ -474,13 +474,13 @@ impl ThinSection {
                 let phase = &self.block.materials[material].phase;
                 let x = (at % self.columns) as f64 * self.step_um;
                 let y = (at / self.columns) as f64 * self.step_um;
-                if phase.pits > 0.0 {
+                if phase.inside.pits > 0.0 {
                     // Angular holes, crowded in brittle patches, small ones everywhere.
                     let patch = fractal([x / 260.0, y / 260.0, 0.5], 2, seed);
                     let large = fractal([x / 34.0, y / 34.0, 0.5], 3, seed ^ 1);
                     let small = noise([x / 7.0, y / 7.0, 0.5], seed ^ 2);
-                    if large + 0.75 * patch > 1.12 - 0.80 * phase.pits
-                        || small + 0.25 * patch > 0.92 - 0.35 * phase.pits
+                    if large + 0.75 * patch > 1.12 - 0.80 * phase.inside.pits
+                        || small + 0.25 * patch > 0.92 - 0.35 * phase.inside.pits
                     {
                         return [0.12 * mount; 3];
                     }

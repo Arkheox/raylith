@@ -7,9 +7,8 @@ use rayon::prelude::*;
 use crate::breaks::dashes;
 use crate::catalog::Catalog;
 use crate::math::*;
-use crate::rock::{
-    Block, Fold, Grain, Hit, Material, Near, Rock, RockError, Shear, AIR, MOUNT_INDEX, PORE,
-};
+use crate::recipe::{Fold, Rock, RockError, Shear};
+use crate::rock::{Block, Grain, Hit, Material, Near, AIR, MOUNT_INDEX, PORE};
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
 const DEPTHS: usize = 6;
@@ -85,7 +84,7 @@ impl ThinSection {
             return fail("image too large: cut several smaller sections");
         }
         let step_um = options.pixel_um / ss as f64;
-        let folding = Folding::new(rock.fold, options.seed);
+        let folding = Folding::new(rock.foliation.fold, options.seed);
         let block = Block::new(
             rock,
             catalog,
@@ -117,7 +116,7 @@ impl ThinSection {
             dirt: Vec::with_capacity(count),
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
-            contacts: [rock.cracking, rock.breaks, rock.weathering],
+            contacts: [rock.damage.cracks, rock.damage.breaks, rock.damage.weathering],
         };
         section.first.push(0);
         let own = section.block.grains.len() as u32;
@@ -129,8 +128,8 @@ impl ThinSection {
             section.top_material.push(column.top_material);
         }
         section.adopt_fragments(own);
-        if rock.crushing > 0.0 {
-            section.crush_contacts(rock.crushing);
+        if rock.damage.crushed_contacts > 0.0 {
+            section.crush_contacts(rock.damage.crushed_contacts);
         }
         Ok(section)
     }
@@ -327,8 +326,8 @@ fn trace(
     // In crushed bands the rock is broken into turned splinters.
     let (mut turned, mut place) = (turned, [x, y]);
     let mut powder = 0.0;
-    let band = rock.shear.map(|s| band(s, x, y, seed));
-    if let (Some(shear), Some(band)) = (rock.shear, band) {
+    let band = rock.damage.shear.map(|s| band(s, x, y, seed));
+    if let (Some(shear), Some(band)) = (rock.damage.shear, band) {
         if band > 1.0 - 0.45 * shear.crushing {
             let (at, turn, edge) = splinter(x, y, seed);
             place = at;
@@ -458,10 +457,10 @@ fn trace(
             *d += dust;
         }
     }
-    if rock.weathering > 0.0 {
+    if rock.damage.weathering > 0.0 {
         let stain = solid
-            * rock.weathering
-            * staining([x, y, 0.5 * thickness], step_um, rock.weathering, seed);
+            * rock.damage.weathering
+            * staining([x, y, 0.5 * thickness], step_um, rock.damage.weathering, seed);
         for (d, tint) in dirt.iter_mut().zip([1.5, 1.05, 0.75]) {
             *d += stain * tint;
         }
@@ -472,10 +471,10 @@ fn trace(
             *d += dark * tint;
         }
     }
-    if rock.cracking > 0.0 {
+    if rock.damage.cracks > 0.0 {
         let crowd = band.map(|b| 0.12 + 1.3 * b);
         let cracks = rock_cracks([x, y, 0.5 * thickness], step_um, crowd, seed);
-        let dark = solid * (rock.cracking * cracks + powder);
+        let dark = solid * (rock.damage.cracks * cracks + powder);
         for (d, tint) in dirt.iter_mut().zip([1.0, 0.94, 0.88]) {
             *d += dark * tint;
         }
@@ -641,7 +640,9 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             density += strength * gain * overlap * uneven.max(0.0);
         }
     }
-    if let Some(r) = material.phase.replaced.as_ref().filter(|r| olivine && r.cracks_um > 0.0) {
+    if let Some(r) =
+        material.phase.alteration.replaced.as_ref().filter(|r| olivine && r.cracks_um > 0.0)
+    {
         // Serpentine leaves strings of tiny magnetites in the middle of its veins.
         let distance = material.fracture(grain, q).0;
         let grit = noise(p.map(|v| v / 4.5), grain.seed ^ 0xD8);
@@ -791,7 +792,7 @@ fn staining(p: Vec3, step_um: f64, amount: f64, seed: u64) -> f64 {
 
 /// Brownish dust that clouds altered feldspars, as an optical density.
 fn cloudiness(material: &Material, grain: &Grain, p: Vec3) -> f64 {
-    let a = material.phase.alteration;
+    let a = material.phase.alteration.clouding;
     if a <= 0.0 {
         return 0.0;
     }
@@ -832,12 +833,12 @@ fn weathered(material: &Material, fragment: &Grain, p: Vec3) -> f64 {
     let amount = unit(hash(fragment.seed ^ 0x3A)).powi(2);
     let patch = fractal(p.map(|v| v / 60.0), 3, fragment.seed ^ 0x3B);
     let dust = fractal(p.map(|v| v / 6.0), 2, fragment.seed ^ 0x3C);
-    material.phase.alteration * 3.0 * amount * (0.7 + 0.8 * patch + 0.6 * dust).max(0.0)
+    material.phase.alteration.clouding * 3.0 * amount * (0.7 + 0.8 * patch + 0.6 * dust).max(0.0)
 }
 
 /// Tiny flakes of white mica grown inside altered feldspar. Takes its thickness from the host.
 fn secondary_mica(material: &Material, grain: &Grain, p: Vec3, depth: f64) -> Option<Layer> {
-    let a = material.phase.sericite.unwrap_or(material.phase.alteration);
+    let a = material.phase.alteration.sericite.unwrap_or(material.phase.alteration.clouding);
     if a <= 0.0 || material.phase.mineral != "plagioclase" {
         return None;
     }

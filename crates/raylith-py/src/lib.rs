@@ -5,7 +5,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use raylith_core::color::Illuminant;
-use raylith_core::rock::{FRAGMENT, RECIPES};
+use raylith_core::recipe::RECIPES;
+use raylith_core::rock::FRAGMENT;
 use raylith_core::{
     Analyzer, Camera, Catalog, CatalogError, CutOptions, Microscope, Mode, Orientation, Rock,
     RockError, Section, ThinSection, View,

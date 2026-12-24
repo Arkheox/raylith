@@ -1,13 +1,17 @@
+version: 1
 name: mica_schist
-matrix: { size_um: 130, size_spread: 0.5, suture_um: 9, flattening: 1.7 }
-fold: { wavelength_um: 1700, amplitude_um: 130 }
-weathering: 0.25
+mosaic: { size_um: 130, size_spread: 0.5, suture_um: 9, flattening: 1.7 }
+foliation: { fold: { wavelength_um: 1700, amplitude_um: 130 } }
+damage: { weathering: 0.25 }
 phases:
   - { mineral: zircon, fraction: 0.0012, habit: crystal, size_um: 35 }
-  - { mineral: ilmenite, fraction: 0.008, habit: crystal, size_um: 130, alignment: 0.85 }
-  - { mineral: quartz, fraction: 0.01, habit: rounded, size_um: 70, size_spread: 0.4 }
-  - { mineral: garnet, fraction: 0.10, habit: crystal, size_um: 1100, size_spread: 0.3, roughness_um: 16 }
-  - { mineral: biotite, fraction: 0.17, habit: crystal, size_um: 330, size_spread: 0.6, stretch: [1.4, 1.4, 0.45], roughness_um: 9, alignment: 0.84 }
-  - { mineral: muscovite, fraction: 0.21, habit: crystal, size_um: 300, size_spread: 0.6, stretch: [1.4, 1.4, 0.65], roughness_um: 8, alignment: 0.84 }
-  - { mineral: quartz, fraction: 0.4208, undulose_deg: 5 }
-  - { mineral: plagioclase, fraction: 0.08, composition: 0.25, alteration: 0.2 }
+  - { mineral: ilmenite, fraction: 0.008, habit: crystal, size_um: 130, placement: { alignment: 0.85 } }
+  - { mineral: quartz, fraction: 0.01, habit: rounded, size_um: 70, shape: { size_spread: 0.4 } }
+  - { mineral: garnet, fraction: 0.10, habit: crystal, size_um: 1100,
+      shape: { size_spread: 0.3, roughness_um: 16 } }
+  - { mineral: biotite, fraction: 0.17, habit: crystal, size_um: 330,
+      shape: { size_spread: 0.6, stretch: [1.4, 1.4, 0.45], roughness_um: 9 }, placement: { alignment: 0.84 } }
+  - { mineral: muscovite, fraction: 0.21, habit: crystal, size_um: 300,
+      shape: { size_spread: 0.6, stretch: [1.4, 1.4, 0.65], roughness_um: 8 }, placement: { alignment: 0.84 } }
+  - { mineral: quartz, fraction: 0.4208, inside: { undulose_deg: 5 } }
+  - { mineral: plagioclase, fraction: 0.08, composition: 0.25, alteration: { clouding: 0.2 } }

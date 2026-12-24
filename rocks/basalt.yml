@@ -1,14 +1,22 @@
 # Clusters of plagioclase crystals and round bubbles in a felt of fine needles.
 # Textures tuned by eye on a photographed section of the South China Sea floor, IODP Expedition 367.
+version: 1
 name: basalt
-matrix: { size_um: 38, size_spread: 0.7, suture_um: 6 }
-weathering: 0.2
+mosaic: { size_um: 38, size_spread: 0.7, suture_um: 6 }
+damage: { weathering: 0.2 }
 phases:
-  - { mineral: pore, fraction: 0.02, habit: rounded, size_um: 480, size_spread: 0.3, roughness_um: 10 }
-  - { mineral: olivine, fraction: 0.01, habit: crystal, size_um: 420, size_spread: 0.4, roughness_um: 14, composition: 0.82, zoning: 0.12, replaced: { by: lizardite, edge_um: 25, cracks_um: 4 } }
-  - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 720, size_spread: 0.6, stretch: [1.6, 0.6, 1.0], roughness_um: 34, composition: 0.68, zoning: 0.2, twin_width_um: 40, clustering: 0.94 }
-  - { mineral: plagioclase, fraction: 0.42, habit: crystal, size_um: 230, size_spread: 0.6, stretch: [2.8, 0.26, 0.5], roughness_um: 5, composition: 0.55, composition_spread: 0.04, clustering: 0.35 }
-  - { mineral: magnetite, fraction: 0.018, habit: anhedral, size_um: 16, size_spread: 0.5 }
-  - { mineral: augite, fraction: 0.142, alteration: 1.0 }
-  - { mineral: glass, fraction: 0.26, alteration: 0.6 }
-  - { mineral: chlorite, fraction: 0.03, alteration: 0.5 }
+  - { mineral: pore, fraction: 0.02, habit: rounded, size_um: 480,
+      shape: { size_spread: 0.3, roughness_um: 10 } }
+  - { mineral: olivine, fraction: 0.01, habit: crystal, size_um: 420,
+      shape: { size_spread: 0.4, roughness_um: 14 }, composition: { mean: 0.82, zoning: 0.12 },
+      alteration: { replaced: { by: lizardite, edge_um: 25, cracks_um: 4 } } }
+  - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 720,
+      shape: { size_spread: 0.6, stretch: [1.6, 0.6, 1.0], roughness_um: 34 },
+      composition: { mean: 0.68, zoning: 0.2 }, twins: { width_um: 40 }, placement: { clustering: 0.94 } }
+  - { mineral: plagioclase, fraction: 0.42, habit: crystal, size_um: 230,
+      shape: { size_spread: 0.6, stretch: [2.8, 0.26, 0.5], roughness_um: 5 },
+      composition: { mean: 0.55, spread: 0.04 }, placement: { clustering: 0.35 } }
+  - { mineral: magnetite, fraction: 0.018, habit: anhedral, size_um: 16, shape: { size_spread: 0.5 } }
+  - { mineral: augite, fraction: 0.142, alteration: { clouding: 1.0 } }
+  - { mineral: glass, fraction: 0.26, alteration: { clouding: 0.6 } }
+  - { mineral: chlorite, fraction: 0.03, alteration: { clouding: 0.5 } }

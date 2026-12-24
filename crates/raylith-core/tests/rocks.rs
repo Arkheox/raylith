@@ -1,7 +1,8 @@
 //! Whole rocks: the assembly must respect its recipe and the laws of the single crystal.
 
-use raylith_core::rock::{Block, Habit, RECIPES};
-use raylith_core::{Catalog, CutOptions, Mode, Rock, RockError, ThinSection, View};
+use raylith_core::recipe::{Habit, RECIPES};
+use raylith_core::rock::Block;
+use raylith_core::{Catalog, CutOptions, Mode, Rock, ThinSection, View};
 
 fn cut(rock: &Rock, size: usize, pixel_um: f64, seed: u64) -> ThinSection {
     let options = CutOptions {
@@ -27,9 +28,9 @@ fn every_recipe_reaches_its_proportions() {
         let coarsest = rock
             .phases
             .iter()
-            .filter(|p| p.habit != Habit::Matrix && p.fraction > 0.05)
+            .filter(|p| p.habit != Habit::Mosaic && p.fraction > 0.05)
             .map(|p| p.size_um)
-            .fold(rock.matrix.size_um, f64::max);
+            .fold(rock.mosaic.size_um, f64::max);
         let side = coarsest * 14.0;
         let block = Block::new(&rock, &Catalog::builtin(), side, side, 30.0, 1).unwrap();
         let mut share = vec![0.0; rock.phases.len()];
@@ -65,8 +66,8 @@ fn a_quarter_turn_of_the_stage_changes_nothing_between_crossed_polars() {
         (section.linear_image(&view(25.0)), section.linear_image(&view(115.0)))
     };
     let quartz = Rock::from_yaml(
-        "name: q\nmatrix: { size_um: 330, suture_um: 26 }\nphases:\n\
-         - { mineral: quartz, fraction: 1.0, undulose_deg: 7 }\n",
+        "name: q\nmosaic: { size_um: 330, suture_um: 26 }\nphases:\n\
+         - { mineral: quartz, fraction: 1.0, inside: { undulose_deg: 7 } }\n",
     );
     let (a, b) = pair(&quartz.unwrap());
     let worst =
@@ -86,7 +87,7 @@ fn a_quarter_turn_of_the_stage_changes_nothing_between_crossed_polars() {
 #[test]
 fn garnet_and_pores_stay_dark_and_ores_are_opaque() {
     let rock = Rock::from_yaml(
-        "name: t\nmatrix: { size_um: 200 }\nphases:\n\
+        "name: t\nmosaic: { size_um: 200 }\nphases:\n\
          - { mineral: garnet, fraction: 0.4 }\n\
          - { mineral: pore, fraction: 0.3 }\n\
          - { mineral: pyrite, fraction: 0.3 }\n",
@@ -111,7 +112,7 @@ fn garnet_and_pores_stay_dark_and_ores_are_opaque() {
 
 #[test]
 fn bad_recipes_are_refused() {
-    let phase = |text: &str| format!("name: t\nmatrix: {{ size_um: 100 }}\nphases:\n- {text}\n");
+    let phase = |text: &str| format!("name: t\nmosaic: {{ size_um: 100 }}\nphases:\n- {text}\n");
     for text in [
         "{ mineral: quartz, fraction: 0.5 }",
         "{ mineral: quartz, fraction: 1.0, habit: crystal }",
@@ -120,7 +121,50 @@ fn bad_recipes_are_refused() {
     ] {
         assert!(Rock::from_yaml(&phase(text)).is_err(), "{text}");
     }
-    let unknown = Rock::from_yaml(&phase("{ mineral: kryptonite, fraction: 1.0 }")).unwrap();
-    let result = Block::new(&unknown, &Catalog::builtin(), 100.0, 100.0, 30.0, 0);
-    assert!(matches!(result, Err(RockError::Catalog(_))));
+}
+
+/// A message must say where the mistake is and what was expected.
+#[test]
+fn messages_say_where_and_what() {
+    let text = |phase: &str| format!("name: t\nmosaic: {{ size_um: 100 }}\nphases:\n- {phase}\n");
+    for (phase, expected) in [
+        (
+            "{ mineral: quarz, fraction: 1 }",
+            "phases[0].mineral: unknown mineral 'quarz', did you mean 'quartz'?",
+        ),
+        (
+            "{ mineral: quartz, fraction: 1, alteration: { clouding: 3 } }",
+            "phases[0].alteration.clouding must be between 0 and 1, got 3",
+        ),
+        ("{ mineral: quartz, fraction: 1, composition: 0.2 }", "'quartz' has a fixed composition"),
+        ("{ mineral: olivine, fraction: 1, composition: An20 }", "write Fo50 for example"),
+        (
+            "{ mineral: olivine, fraction: 1, composition: { mean: Fo85, sprea: 0.1 } }",
+            "unknown field `sprea`",
+        ),
+        ("{ mineral: quartz, fraction: half }", "'rest'"),
+        ("{ mineral: quartz, fraction: 0.6 }", "fractions add up to 0.6, not 1"),
+    ] {
+        let message = Rock::from_yaml(&text(phase)).unwrap_err().to_string();
+        assert!(message.contains(expected), "{message}");
+    }
+    assert!(Rock::builtin("granit").unwrap_err().to_string().contains("did you mean 'granite'?"));
+}
+
+#[test]
+fn rest_notations_and_round_trip() {
+    let rock = Rock::from_yaml(
+        "{ name: t, mosaic: { size_um: 100 }, phases: [\
+         { mineral: plagioclase, fraction: 0.3, composition: { mean: An22, spread: 0.1 } },\
+         { mineral: quartz, fraction: rest }] }",
+    )
+    .unwrap();
+    assert!((rock.phases[1].fraction - 0.7).abs() < 1e-12);
+    assert_eq!(rock.phases[0].composition.value(), Some(0.22));
+    for (name, _) in RECIPES {
+        let rock = Rock::builtin(name).unwrap();
+        let again = Rock::from_yaml(&rock.to_yaml().unwrap()).unwrap();
+        // The notation of an amount (An22) is written back as a number.
+        assert_eq!(rock.to_yaml().unwrap(), again.to_yaml().unwrap());
+    }
 }

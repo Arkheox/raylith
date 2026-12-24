@@ -1,13 +1,18 @@
 # Steep foliation of white mica between strained quartz grains.
 # Textures tuned by eye on a photographed section, RAMS dataset (Muscovite-Schist-2).
+version: 1
 name: muscovite_schist
-matrix: { size_um: 150, size_spread: 0.8, suture_um: 14 }
-tilt_deg: -76
-weathering: 1.0
+mosaic: { size_um: 150, size_spread: 0.8, suture_um: 14 }
+foliation: { tilt_deg: -76 }
+damage: { weathering: 1.0 }
 phases:
   - { mineral: apatite, fraction: 0.002, habit: crystal, size_um: 80 }
-  - { mineral: ilmenite, fraction: 0.003, habit: anhedral, size_um: 110, size_spread: 0.5, alignment: 0.8 }
-  - { mineral: biotite, fraction: 0.006, habit: crystal, size_um: 170, size_spread: 0.5, alignment: 0.85, roughness_um: 8 }
-  - { mineral: muscovite, fraction: 0.36, habit: crystal, size_um: 270, size_spread: 0.65, stretch: [2.0, 1.6, 1.5], roughness_um: 14, alignment: 0.86, clustering: 0.35 }
-  - { mineral: quartz, fraction: 0.559, undulose_deg: 4 }
+  - { mineral: ilmenite, fraction: 0.003, habit: anhedral, size_um: 110, shape: { size_spread: 0.5 },
+      placement: { alignment: 0.8 } }
+  - { mineral: biotite, fraction: 0.006, habit: crystal, size_um: 170,
+      shape: { size_spread: 0.5, roughness_um: 8 }, placement: { alignment: 0.85 } }
+  - { mineral: muscovite, fraction: 0.36, habit: crystal, size_um: 270,
+      shape: { size_spread: 0.65, stretch: [2.0, 1.6, 1.5], roughness_um: 14 },
+      placement: { alignment: 0.86, clustering: 0.35 } }
+  - { mineral: quartz, fraction: 0.559, inside: { undulose_deg: 4 } }
   - { mineral: plagioclase, fraction: 0.07, composition: 0.15 }
