@@ -817,7 +817,15 @@ mod tests {
     fn the_slide_does_not_change() {
         for name in ["granite", "basalt", "mica_schist", "sand", "sandstone", "gabbro"] {
             let rock = Rock::builtin(name).unwrap();
-            let block = Block::new(&rock, &Catalog::builtin(), 500.0, 400.0, 30.0, 5).unwrap();
+            let block = Block::new(
+                &rock,
+                &Catalog::builtin().with(&rock.minerals).unwrap(),
+                500.0,
+                400.0,
+                30.0,
+                5,
+            )
+            .unwrap();
             for depth in [None, Some(200.0)] {
                 let around = Around::new(&block, [500.0, 400.0], depth).unwrap();
                 let mut rng = Rng::new(3);

@@ -215,3 +215,33 @@ phases:
     assert np.mean(around.cut(200, 200, pixel_um=5, seed=2).pore_map() > 0) >= resin[2]
     with pytest.raises(ValueError, match="open_contacts_um"):
         raylith.Rock.from_yaml(text.format(-1))
+
+
+def test_a_mass_of_tiny_crystals_has_no_orientation():
+    def cut(size_um, **settings):
+        inside = {} if size_um is None else {"aggregate_um": size_um}
+        rock = {"name": "chert", "mosaic": {"size_um": 300}, "settings": {"aggregate": {"coarse": 0, **settings}},
+                "phases": [{"mineral": "quartz", "fraction": 1, "inside": inside}]}
+        return raylith.Rock.from_dict(rock).cut(150, 150, pixel_um=4, seed=1, supersample=2)
+
+    def light(section, stage=0.0):
+        return section.image("xpl", stage, camera=None, exposure=1).mean((1, 2)).mean()
+
+    plain, chert = cut(None), cut(2)
+    assert np.array_equal(plain.grain_map(), chert.grain_map())
+    assert np.array_equal(plain.mineral_map(), chert.mineral_map())
+    np.testing.assert_allclose(plain.thickness_map(), chert.thickness_map(), rtol=1e-4)
+    for name in ("orientation", "birefringence", "retardation", "extinction", "optic_axis", "misorientation"):
+        assert np.isnan(getattr(chert, f"{name}_map")()).all(), name
+    # No grain goes dark as the stage turns.
+    grain = chert.grain_map() == np.bincount(chert.grain_map().ravel()).argmax()
+    turns = [np.mean(chert.image("xpl", a, camera=None)[grain]) for a in (0, 15, 30, 45, 60, 75)]
+    assert np.ptp(turns) < 0.15 * np.mean(turns)
+    # Path differences add up as a random walk, so that light goes as the size of the crystals, and following fewer of
+    # them through the slide does not change it.
+    assert light(cut(1)) < light(chert) < light(cut(6)) < light(plain)
+    assert light(cut(2, most_layers=30)) == pytest.approx(light(cut(2, most_layers=6)), rel=0.1)
+    for wrong in ({"mineral": "pyrite"}, {"mineral": "pore"}, {"rock": "granite", "habit": "rounded"}):
+        phase = {**wrong, "fraction": 1, "inside": {"aggregate_um": 2}}
+        with pytest.raises(raylith.RaylithError, match="aggregate_um works on transparent"):
+            raylith.Rock.from_dict({"name": "a", "mosaic": {"size_um": 300}, "phases": [phase]}).cut(9, 9, pixel_um=9)

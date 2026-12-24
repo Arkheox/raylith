@@ -483,6 +483,18 @@ impl CrystalEntry {
 }
 
 impl Crystal {
+    /// A mass of tiny crystals shows none of what follows the lattice of a single one.
+    pub(crate) fn lose_unity(&mut self) {
+        self.cleavages.clear();
+        self.twinning = Twinning::None;
+        self.exsolution = None;
+        self.dashes = None;
+        self.fluid_inclusions = 0.0;
+        self.undulose_deg = 0.0;
+        self.halos = false;
+        self.sericite = false;
+    }
+
     /// Unit vector of a direction, in the crystal frame. Not a number for a plane or a row of a mineral whose cell is
     /// unknown.
     pub fn direction(&self, direction: Direction) -> Vec3 {

@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 410 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 415 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -136,7 +136,7 @@ Usual distance between two bands, in micrometres.
 
 ### `damage.shear.crushing`
 
-From cracked, 0, to crushed, 1.
+From cracked, 0, to crushed, 1: wider bands, and smaller splinters.
 
 ![damage.shear.crushing: 0.2, 0.6, 1](images/guide/damage_shear_crushing.jpg)
 
@@ -343,6 +343,12 @@ Holes torn out by polishing, 0 to 1. Seen in reflected light.
 Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite.
 
 ![phases.inside.cross: 0, 0.15, 0.3](images/guide/phase_inside_cross.jpg)
+
+### `phases.inside.aggregate_um`
+
+Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage.
+
+![phases.inside.aggregate_um: none, 20, 2](images/guide/phase_inside_aggregate_um.jpg)
 
 ## Crystals that line up
 

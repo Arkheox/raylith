@@ -126,7 +126,7 @@ chapters:
       - { set: version, text: "Version of the format, always 1. It can be left out." }
       - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
       - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
-          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 410 of them, with what they mean." }
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 415 of them, with what they mean." }
       - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
           text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
   - title: The mosaic
@@ -157,7 +157,7 @@ chapters:
       - { set: damage.open_contacts_um, rock: two_minerals, values: [0, 30, 80], view: { mode: xpl }, text: "Contacts that came apart and hold resin, black between crossed polars: largest width in micrometres. The resin takes its room from the grains, so the shares of the minerals drop." }
       - { set: damage.shear.angle_deg, rock: two_minerals, values: [0, 45, 90], view: { mode: xpl }, with: { damage.shear.spacing_um: 400, damage.shear.crushing: 0.8 }, text: "Direction of crushed bands, in degrees, counted like the angles of the image." }
       - { set: damage.shear.spacing_um, rock: two_minerals, values: [250, 500, 1000], view: { mode: xpl }, with: { damage.shear.angle_deg: 30, damage.shear.crushing: 0.8 }, text: "Usual distance between two bands, in micrometres." }
-      - { set: damage.shear.crushing, rock: two_minerals, values: [0.2, 0.6, 1], view: { mode: xpl }, with: { damage.shear.angle_deg: 30, damage.shear.spacing_um: 400 }, text: "From cracked, 0, to crushed, 1." }
+      - { set: damage.shear.crushing, rock: two_minerals, values: [0.2, 0.6, 1], view: { mode: xpl }, with: { damage.shear.angle_deg: 30, damage.shear.spacing_um: 400 }, text: "From cracked, 0, to crushed, 1: wider bands, and smaller splinters." }
   - title: "A phase: which mineral, how much, what shape"
     about: >-
       `phases` lists the minerals from the first to crystallize to the last: a phase grows over those that follow it. Below,
@@ -209,6 +209,7 @@ chapters:
       - { set: phases.0.inside.myrmekite, rock: granite, values: [0, 0.5, 1], text: "Worms of quartz where plagioclase meets potassic feldspar, 0 to 1." }
       - { set: phases.0.inside.pits, rock: ore, values: [0, 0.5, 1], text: "Holes torn out by polishing, 0 to 1. Seen in reflected light." }
       - { set: phases.0.inside.cross, rock: chiastolite, values: [0, 0.15, 0.3], text: "Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite." }
+      - { set: phases.0.inside.aggregate_um, rock: quartzite, values: [null, 20, 2], with: { mosaic.size_um: 400 }, text: "Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage." }
   - title: Crystals that line up
     about: >-
       `lattice` lists families of crystals turned alike. The images are between crossed polars with the 530 nm plate, which gives

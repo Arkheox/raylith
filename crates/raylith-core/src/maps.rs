@@ -57,8 +57,10 @@ impl ThinSection {
             .collect()
     }
 
-    fn is_opaque(&self, l: &Layer) -> bool {
-        self.block.materials[usize::from(l.material)].optics.is_none()
+    /// Opaque, or a mass of tiny crystals: there is no single crystal to describe.
+    fn has_no_section(&self, l: &Layer) -> bool {
+        let material = &self.block.materials[usize::from(l.material)];
+        material.optics.is_none() || material.is_aggregate()
     }
 
     /// Thickness of the slide, resin included, in micrometres.
@@ -69,7 +71,7 @@ impl ThinSection {
     /// Difference between the two indices of the crystal as it is cut, at 589 nm. NaN when opaque.
     pub fn birefringence_map(&self) -> Vec<f32> {
         self.per_pixel(|main, _| match main {
-            Some(l) if !self.is_opaque(l) => l.n_slow - l.n_fast,
+            Some(l) if !self.has_no_section(l) => l.n_slow - l.n_fast,
             _ => f32::NAN,
         })
     }
@@ -77,7 +79,7 @@ impl ThinSection {
     /// Path difference in nanometres gained in the grain, its twins added up. NaN when opaque.
     pub fn retardation_map(&self) -> Vec<f32> {
         self.per_pixel(|main, layers| match main {
-            Some(main) if !self.is_opaque(main) => layers
+            Some(main) if !self.has_no_section(main) => layers
                 .iter()
                 .filter(|l| l.grain == main.grain)
                 .map(|l| 1e3 * (l.n_slow - l.n_fast) * l.thickness_um)
@@ -90,7 +92,7 @@ impl ThinSection {
     /// is dark at every angle.
     pub fn extinction_map(&self) -> Vec<f32> {
         self.per_pixel(|main, _| match main {
-            Some(l) if !self.is_opaque(l) && l.n_slow - l.n_fast > NO_BIREFRINGENCE => {
+            Some(l) if !self.has_no_section(l) && l.n_slow - l.n_fast > NO_BIREFRINGENCE => {
                 // An angle just below zero can round up to 90.
                 (-l.angle.to_degrees()).rem_euclid(90.0) % 90.0
             }
@@ -101,7 +103,7 @@ impl ThinSection {
     /// Direction of the slow vibration, 0 to 180 degrees from x towards y. NaN when there is none.
     pub fn slow_map(&self) -> Vec<f32> {
         self.per_pixel(|main, _| match main {
-            Some(l) if !self.is_opaque(l) && l.n_slow - l.n_fast > NO_BIREFRINGENCE => {
+            Some(l) if !self.has_no_section(l) && l.n_slow - l.n_fast > NO_BIREFRINGENCE => {
                 l.angle.to_degrees().rem_euclid(180.0) % 180.0
             }
             _ => f32::NAN,
@@ -236,7 +238,7 @@ impl ThinSection {
     /// 90. NaN in resin, glass, opaque and isotropic crystals.
     pub fn optic_axis_map(&self) -> Vec<[f32; 2]> {
         self.per_pixel(|main, _| {
-            let Some(l) = main.filter(|l| !self.is_opaque(l)) else { return [f32::NAN; 2] };
+            let Some(l) = main.filter(|l| !self.has_no_section(l)) else { return [f32::NAN; 2] };
             let material = &self.block.materials[usize::from(l.material)];
             let grain = &self.block.grains[l.grain as usize];
             let composition =
@@ -320,7 +322,7 @@ impl ThinSection {
         let l = Self::main_layer(layers)?;
         let grain = &self.block.grains[l.grain as usize];
         let material = &self.block.materials[usize::from(l.material)];
-        if material.is_void() {
+        if material.is_void() || material.is_aggregate() {
             return None;
         }
         let own = usize::from(l.material) == grain.material;

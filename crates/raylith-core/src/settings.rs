@@ -406,6 +406,14 @@ settings! {
         coarse: f64,
         crowding: f64,
     }
+    aggregate: Aggregate {
+        draws: usize,
+        most_layers: usize,
+        bend: f64,
+        coarse: f64,
+        coarse_size: f64,
+        contact: f64,
+    }
     sericite: Sericite {
         patch_um: f64,
         turn_um: f64,
@@ -436,7 +444,7 @@ settings! {
         drift_height: f64,
     }
     shear: Shear {
-        crushed_share: f64,
+        crushed_limits: [f64; 2],
         powder: f64,
         cracks: [f64; 2],
         bend_length: [f64; 2],
@@ -446,7 +454,6 @@ settings! {
         limits: [f64; 2],
         swell: f64,
         splinter_um: [f64; 2],
-        splinter_scale_um: f64,
         splinter_shift_um: f64,
         splinter_turn_deg: f64,
         splinter_edge_um: f64,

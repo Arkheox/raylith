@@ -32,7 +32,15 @@ fn every_recipe_reaches_its_proportions() {
             .map(|p| p.size_um)
             .fold(rock.mosaic.size_um, f64::max);
         let side = coarsest * 14.0;
-        let block = Block::new(&rock, &Catalog::builtin(), side, side, 30.0, 1).unwrap();
+        let block = Block::new(
+            &rock,
+            &Catalog::builtin().with(&rock.minerals).unwrap(),
+            side,
+            side,
+            30.0,
+            1,
+        )
+        .unwrap();
         // Open contacts hold resin, which comes after the phases of the recipe.
         let mut share = vec![0.0; block.materials.len()];
         let n = 160;

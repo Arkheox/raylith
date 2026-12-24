@@ -37,7 +37,7 @@ phases:                      # from the first to crystallize to the last
 | `composition` | `An25`, `Fo85`, `En70`, 0.25, or `{ mean, spread, zoning }`: from grain to grain, from core to rim. Only for solid solutions |
 | `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
 | `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
-| `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light; `cross` 0 to 1, width of the dark cross of chiastolite (andalusite, 0.15) |
+| `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light; `cross` 0 to 1, width of the dark cross of chiastolite (andalusite, 0.15); `aggregate_um` size of the crystals when each grain is a mass of countless tiny ones: 1 for clay, 5 for chert (no orientation in the maps then) |
 | `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` gives a vein its stepped walls. The grain must also be a thin and long sheet: `size_um: 12000`, `shape: { stretch: [1, 0.006, 1], roughness_um: 100 }` |
 | `lattice` | families of crystals turned alike, see below |
 

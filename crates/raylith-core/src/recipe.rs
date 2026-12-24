@@ -292,6 +292,10 @@ pub struct Inside {
     /// Dark dust along the edges of the prism, as wide as this share of the crystal, 0..1: the cross of chiastolite.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cross: Option<f64>,
+    /// Size of the crystals, micrometres, when each grain is a mass of countless tiny ones turned at random: clay,
+    /// chert, fine serpentine. Such a grain has no cleavage, twin nor orientation of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aggregate_um: Option<f64>,
 }
 
 /// Where the grains sit and how they turn.
@@ -885,6 +889,14 @@ impl Phase {
             within(&at(name), value.unwrap_or(0.0), 0.0, 1.0)?;
         }
         zero_or_more(&at("inside.undulose_deg"), self.inside.undulose_deg.unwrap_or(0.0))?;
+        if let Some(size) = self.inside.aggregate_um {
+            let place = at("inside.aggregate_um");
+            positive(&place, size)?;
+            let filling = [PORE, AIR, GLASS].contains(&self.mineral.as_str());
+            if self.rock.is_some() || filling || !catalog.is_transparent(&self.mineral)? {
+                return fail(format!("{place} works on transparent minerals only"));
+            }
+        }
         if let Some(size) = self.placement.domain_um {
             positive(&at("placement.domain_um"), size)?;
         }

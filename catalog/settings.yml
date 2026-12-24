@@ -390,6 +390,15 @@ cloud:
   coarse: { value: 2.0, min: 0, about: "Darkness of the coarse specks." }
   crowding: { value: 0.5, min: 0, about: "How much specks gather." }
 
+aggregate:
+  about: "Grains made of countless tiny crystals (`inside.aggregate_um`)."
+  draws: { value: 256, min: 8, max: 65536, about: "Number of different orientations." }
+  most_layers: { value: 8, min: 1, max: 1000, about: "Largest number of crystals followed through the slide. Beyond it each stands for several, with their mean effect: more is slower, hardly different." }
+  bend: { value: 0.8, min: 0, about: "Irregularity of the crystals, over their size." }
+  coarse: { value: 0.02, min: 0, max: 1, about: "Share of the surface where a single crystal takes the whole thickness: bright dots between crossed polars." }
+  coarse_size: { value: 3.0, min: 0.001, about: "Size of these crystals, over that of the others." }
+  contact: { value: 0.0, min: 0, max: 1, about: "What is left of the dark line where two such grains meet." }
+
 sericite:
   about: "White mica flakes in plagioclase."
   patch_um: { value: 60.0, min: 0.001, about: "Size of the altered places." }
@@ -424,7 +433,7 @@ fold:
 
 shear:
   about: "Crushed bands."
-  crushed_share: { value: 0.45, min: 0, max: 1, about: "Part of a band that breaks into splinters when crushing is 1." }
+  crushed_limits: { value: [0.2, 1.3], about: "Levels of a band above which it breaks into splinters: when crushing is 1, and when it is close to 0." }
   powder: { value: 0.3, min: 0, about: "Darkness of the edges of splinters." }
   cracks: { value: [0.12, 1.3], min: 0, about: "Cracks outside the bands, and what their middle adds." }
   bend_length: { value: [2.7, 2.1], min: 0.001, about: "Length and width of the bends, in spacings." }
@@ -433,8 +442,7 @@ shear:
   ragged_um: { value: 130.0, min: 0.001, about: "Size of the ragged edges." }
   limits: { value: [-0.1, 1.1], about: "Levels where a band starts and is full." }
   swell: { value: 1.3, min: 0, about: "How much the bands swell and pinch." }
-  splinter_um: { value: [85.0, 60.0], min: 0.001, about: "Size of the splinters: mean, variation." }
-  splinter_scale_um: { value: 200.0, min: 0.001, about: "Distance over which their size varies." }
+  splinter_um: { value: [85.0, 60.0], min: 0.001, about: "Size of the splinters: mean, and what large ones have more and small ones less." }
   splinter_shift_um: { value: 90.0, min: 0.001, about: "How far splinters moved." }
   splinter_turn_deg: { value: 70.0, min: 0, about: "How far they turned." }
   splinter_edge_um: { value: 5.0, min: 0.001, about: "Width of their dark edges." }

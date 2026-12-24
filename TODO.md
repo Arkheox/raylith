@@ -16,10 +16,9 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 2. Installation and use
 
 - [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
-- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 3 s for `gabbro`, 4 s for
+- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 3 s for `gabbro`, 2 s for
       `lithic_sandstone`, 7 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
-      `lithic_sandstone` gained almost nothing from the last work on speed.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 410 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 415 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** Errors as data (`place`, `reason`, `given`, `hint`) beside the sentence, in Python and with `--json`.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
@@ -101,15 +100,15 @@ Maps, each aligned with the images:
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
 - [ ] **B** `charnockite`: cracks are too brown and too curved. Pyroxenes have fewer cleavages than the real ones, and
       stay grey between crossed polars where some should be orange.
-- [ ] **B** `granite`: biotite makes smooth ovals instead of ragged flakes, muscovite is missing, brown alteration is not
-      crowded enough. Tones between crossed polars are further from the photograph than before its contacts opened.
+- [ ] **B** `granite`: a few flakes of biotite are still smooth ovals, and brown alteration is not crowded enough. Tones between crossed polars are further from the photograph than before its contacts opened.
 - [ ] **B** Open contacts (`open_contacts_um`) take their room from the minerals, whose shares of the slide drop. All the resin
       is one grain of `pore`, and a contact opens by the same width whatever the minerals.
-- [ ] **B** `lithic_sandstone`: the clay between grains is too regular and too bright between crossed polars. Changes to
-      the recipe made it worse: the engine needs a very fine clay of low contrast.
-- [ ] **B** `basalt` and `lithic_sandstone` show too many edges (see the table).
-- [ ] **B** Crushed bands (`damage.shear`) draw rings like those of wood between crossed polars, and `crushing` changes little from 0.2
-      to 1. Seen in the guide.
+- [ ] **B** `lithic_sandstone`: the colours of its clay are chosen from the photograph, not measured, and the orange grains of the real
+      rock, thicker than the others, are missing. Pieces of schist are too striped in plane-polarized light.
+- [ ] **B** Masses of tiny crystals (`inside.aggregate_um`): their crystals are turned at random, never aligned as in a shale; a mineral
+      that replaces another cannot be one; the interference figure and true sizes of their crystals are not given.
+- [ ] **B** `basalt` shows too many edges (see the table).
+- [ ] **C** Splinters of crushed bands (`damage.shear`) have two sizes only, and are as long as wide.
 - [ ] **C** `placement.vein` does nothing without `shape.roughness_um` and a thin sheet, and nothing tells the user.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
@@ -132,10 +131,10 @@ The draw matters: over 12 draws of `charnockite`, tones between crossed polars g
 | `basalt` | 4.1 | 10.5 | 1.45 | 1.85 | 0.56 | 0.80 | 0.9 | 1.2 |
 | `charnockite` | 9.5 | 8.8 | 0.97 | 0.56 | 0.84 | 1.49 | 1.6 | 2.2 |
 | `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
-| `foliated_gabbro` | 3.6 | 5.2 | 0.91 | 1.18 | 0.71 | 0.57 | 0.7 | 0.8 |
+| `foliated_gabbro` | 3.3 | 5.0 | 0.93 | 1.22 | 0.79 | 0.54 | 0.9 | 0.8 |
 | `gabbro` | 3.0 | 13.4 | 1.57 | 1.30 | 0.56 | 0.72 | 1.0 | 1.1 |
-| `granite` | 3.1 | 17.7 | 1.35 | 0.79 | 1.21 | 0.74 | 1.4 | 2.0 |
-| `lithic_sandstone` | 4.7 | 7.8 | 2.01 | 1.96 | 0.41 | 0.81 | 1.2 | 1.2 |
+| `granite` | 2.3 | 12.1 | 1.66 | 1.42 | 1.05 | 0.67 | 1.4 | 2.0 |
+| `lithic_sandstone` | 5.5 | 6.9 | 1.23 | 1.15 | 0.59 | 1.06 | 1.2 | 1.1 |
 | `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
 | `sand` | 6.1 | 10.7 | 1.27 | 1.13 | 0.85 | 0.60 | 1.0 | 1.4 |
 | `tholeiitic_basalt` | 7.8 | 7.5 | 1.01 | 1.40 | 1.00 | 0.79 | 2.1 | 2.3 |

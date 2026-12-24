@@ -60,6 +60,8 @@ pub struct Material {
     pub crystal: Crystal,
     lamella: Option<(Exsolution, Transparent, Mat3)>,
     worm: Option<Transparent>,
+    /// Sections of the tiny crystals that a grain is made of, all with the same chance.
+    crumbs: Vec<State>,
     /// Replacing mineral, and its rank among the materials.
     rim: Option<(usize, Option<(Transparent, Mat3)>)>,
     tilt: f64,
@@ -275,12 +277,58 @@ impl Material {
         }
     }
 
+    /// Whether its grains are masses of tiny crystals.
+    pub(crate) fn is_aggregate(&self) -> bool {
+        !self.crumbs.is_empty()
+    }
+
+    /// Sections and thicknesses, in micrometres, of the tiny crystals that light meets in an aggregate, from `z0` to
+    /// `z1` at a place of the slide.
+    pub(crate) fn crumbs(
+        &self,
+        [x, y]: [f64; 2],
+        [z0, z1]: [f64; 2],
+        seed: u64,
+    ) -> impl Iterator<Item = (State, f64)> + '_ {
+        let set = &self.set.aggregate;
+        let size = self.phase.inside.aggregate_um.unwrap_or(1.0);
+        let crossed = ((z1 - z0) / size).max(1.0);
+        let count = crossed.ceil().min(set.most_layers as f64);
+        let together = crossed / count;
+        let place = move |scale: f64, k: u64| {
+            let q = [x / scale, y / scale, k as f64 + 0.5];
+            let bend = |axis: u64| set.bend * noise([q[0], q[1], 0.5], seed ^ axis);
+            hash_cell(
+                [(q[0] + bend(1)).floor() as i64, (q[1] + bend(2)).floor() as i64, k as i64],
+                seed,
+            )
+        };
+        // Here and there, one crystal is as thick as the grain.
+        let coarse = place(size * set.coarse_size, u64::from(u32::MAX));
+        let alone = unit(coarse) < set.coarse;
+        let first = (z0 / size).floor() as u64;
+        (0..if alone { 1 } else { count as u64 }).map(move |k| {
+            let h = if alone { hash(coarse) } else { place(size, first + k) };
+            let mut state = self.crumbs[(h % self.crumbs.len() as u64) as usize];
+            state.angle = (unit(hash(h)) * std::f64::consts::PI) as f32;
+            if alone {
+                return (state, z1 - z0);
+            }
+            // A layer stands for several crystals. Their path differences add up as the steps of a random walk: as
+            // the square root of their number.
+            let mean = 0.5 * (state.n_slow + state.n_fast);
+            let half = 0.5 * (state.n_slow - state.n_fast) / together.sqrt() as f32;
+            (state.n_slow, state.n_fast) = (mean + half, mean - half);
+            (state, (z1 - z0) / count)
+        })
+    }
+
     pub fn is_void(&self) -> bool {
         [PORE, AIR].contains(&self.phase.mineral.as_str())
     }
 
     pub(crate) fn is_crystal(&self) -> bool {
-        ![PORE, AIR, GLASS, FRAGMENT].contains(&self.phase.mineral.as_str())
+        ![PORE, AIR, GLASS, FRAGMENT].contains(&self.phase.mineral.as_str()) && !self.is_aggregate()
     }
 
     fn new(phase: &Phase, catalog: &Arc<Catalog>, set: &Arc<Settings>) -> Result<Self, RockError> {
@@ -325,6 +373,7 @@ impl Material {
                 crystal,
                 lamella: None,
                 worm: None,
+                crumbs: Vec::new(),
                 rim: None,
                 tilt: 0.0,
                 lineation: 0.0,
@@ -343,6 +392,16 @@ impl Material {
         } else {
             None
         };
+        let mut crumbs = Vec::new();
+        if let (Some(optics), Some(_)) = (&optics, phase.inside.aggregate_um) {
+            let axes = crystal.optical_axes(phase.composition.value());
+            let mut rng = Rng::new(0xA66);
+            crumbs = (0..set.aggregate.draws)
+                .map(|_| State::new(optics, &mul(&rng.rotation(), &axes)))
+                .collect();
+            crystal.lose_unity();
+            crystal.fractures = phase.inside.fractures.unwrap_or(0.0);
+        }
         let composition = catalog
             .composition_range(name)?
             .map(|(default, range)| (phase.composition.value().unwrap_or(default), range));
@@ -365,6 +424,7 @@ impl Material {
             optics,
             lamella,
             worm,
+            crumbs,
             rim: None,
             tilt: 0.0,
             lineation: 0.0,
@@ -2317,7 +2377,15 @@ mod tests {
         for name in ["gabbro", "granite", "charnockite", "sand", "mica_schist", "oolitic_limestone"]
         {
             let Ok(rock) = Rock::builtin(name) else { continue };
-            let block = Block::new(&rock, &Catalog::builtin(), 1500.0, 1500.0, 30.0, 5).unwrap();
+            let block = Block::new(
+                &rock,
+                &Catalog::builtin().with(&rock.minerals).unwrap(),
+                1500.0,
+                1500.0,
+                30.0,
+                5,
+            )
+            .unwrap();
             let mut rng = Rng::new(2);
             for _ in 0..400 {
                 let middle = [rng.range(100.0, 1400.0), rng.range(100.0, 1400.0)];
@@ -2345,7 +2413,15 @@ mod tests {
                  flattening: {flattening} }}\nphases:\n- {{ mineral: quartz, fraction: 1.0 }}\n"
             );
             let rock = Rock::from_yaml(&text).unwrap();
-            let block = Block::new(&rock, &Catalog::builtin(), 700.0, 500.0, 30.0, 9).unwrap();
+            let block = Block::new(
+                &rock,
+                &Catalog::builtin().with(&rock.minerals).unwrap(),
+                700.0,
+                500.0,
+                30.0,
+                9,
+            )
+            .unwrap();
             let mut rng = Rng::new(1);
             for _ in 0..3000 {
                 let p = [rng.range(0.0, 700.0), rng.range(0.0, 500.0), rng.range(0.0, 30.0)];
@@ -2370,7 +2446,15 @@ mod tests {
     fn rays_cross_crystals_where_every_point_says() {
         for name in ["granite", "mica_schist", "sand", "lithic_sandstone", "gabbro", "basalt"] {
             let rock = Rock::builtin(name).unwrap();
-            let block = Block::new(&rock, &Catalog::builtin(), 600.0, 600.0, 30.0, 4).unwrap();
+            let block = Block::new(
+                &rock,
+                &Catalog::builtin().with(&rock.minerals).unwrap(),
+                600.0,
+                600.0,
+                30.0,
+                4,
+            )
+            .unwrap();
             let mut rng = Rng::new(2);
             let mut met = 0;
             for _ in 0..400 {

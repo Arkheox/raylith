@@ -550,10 +550,12 @@ fn trace(
     // In crushed bands the rock is broken into turned splinters.
     let (mut turned, mut place) = (turned, [x, y]);
     let mut powder = 0.0;
-    let band = rock.damage.shear.map(|s| band(set, s, x, y, seed));
-    if let (Some(shear), Some(band)) = (rock.damage.shear, band) {
-        if band > 1.0 - set.shear.crushed_share * shear.crushing {
-            let (at, turn, edge) = splinter(set, x, y, seed);
+    let level = rock.damage.shear.map(|s| band(set, s, x, y, seed));
+    let band = level.map(|v| smoothstep(set.shear.limits[0], set.shear.limits[1], v));
+    if let (Some(shear), Some(level)) = (rock.damage.shear, level) {
+        let [most, least] = set.shear.crushed_limits;
+        if shear.crushing > 0.0 && level > least + (most - least) * shear.crushing {
+            let (at, turn, edge) = splinter(set, shear.crushing, x, y, seed);
             place = at;
             turned += turn;
             powder = set.shear.powder * edge;
@@ -655,6 +657,24 @@ fn trace(
                 let darker = 1.0 + (set.halo.darkening as f32) * halo as f32;
                 layer.density_slow = layer.density_slow.map(|d| d * darker);
                 layer.density_fast = layer.density_fast.map(|d| d * darker);
+            }
+            if material.is_aggregate() && spot.hit.twin < crate::rock::LAMELLA {
+                let place = [middle[0], middle[1]];
+                let turn = turned.to_radians() as f32;
+                for (state, thickness) in material.crumbs(place, [*z0, *z1], grain.seed) {
+                    let thickness = (thickness * (1.0 - taken)) as f32;
+                    let density = |mu: [f32; 3]| mu.map(|m| m * thickness * 1e-3);
+                    layers.push(Layer {
+                        thickness_um: thickness,
+                        angle: state.angle + turn,
+                        n_slow: state.n_slow,
+                        n_fast: state.n_fast,
+                        density_slow: density(state.absorption_slow),
+                        density_fast: density(state.absorption_fast),
+                        ..layer
+                    });
+                }
+                continue;
             }
             layers.push(layer);
         }
@@ -1072,7 +1092,7 @@ fn cracks(
     Lines { density, open, cleavage, inclusions }
 }
 
-/// 0 outside the sheared bands, 1 in their middle.
+/// Rises from the outside of the sheared bands to their middle.
 fn band(set: &Settings, shear: Shear, x: f64, y: f64, seed: u64) -> f64 {
     let (s, c) = shear.angle_deg.to_radians().sin_cos();
     let l = shear.spacing_um;
@@ -1091,25 +1111,29 @@ fn band(set: &Settings, shear: Shear, x: f64, y: f64, seed: u64) -> f64 {
     );
     let ragged = set.shear.ragged
         * fractal([x / set.shear.ragged_um, y / set.shear.ragged_um, 0.5], 3, seed ^ 0x5EA5);
-    smoothstep(set.shear.limits[0], set.shear.limits[1], ridge + set.shear.swell * swell + ragged)
+    ridge + set.shear.swell * swell + ragged
 }
 
 /// Where a point of a crushed band comes from, how much its splinter turned (degrees), and how
 /// close it is to the edge of the splinter.
-fn splinter(set: &Settings, x: f64, y: f64, seed: u64) -> ([f64; 2], f64, f64) {
-    let size = set.shear.splinter_um[0]
-        + set.shear.splinter_um[1]
-            * noise(
-                [x / set.shear.splinter_scale_um, y / set.shear.splinter_scale_um, 0.5],
-                seed ^ 0x5EB1,
-            );
-    let (distance, _, _, own) = nearest_cell([x / size, y / size, 0.5], seed ^ 0x5EB3);
+fn splinter(set: &Settings, crushing: f64, x: f64, y: f64, seed: u64) -> ([f64; 2], f64, f64) {
+    // Large splinters, some of them broken into small ones.
+    let [middle, vary] = set.shear.splinter_um;
+    let cell = |size: f64, seed: u64| {
+        let (distance, _, _, own) = nearest_cell([x / size, y / size, 0.5], seed);
+        (distance * size, own)
+    };
+    let (mut distance, mut own) = cell(middle + vary, seed ^ 0x5EB3);
+    if unit(hash(own ^ 2)) < crushing {
+        let (nearer, small) = cell((middle - vary).max(0.1 * middle), seed ^ 0x5EB1);
+        (distance, own) = (distance.min(nearer), hash(own ^ small));
+    }
     let away = |h: u64| set.shear.splinter_shift_um * (unit(h) - 0.5);
     let at = [(x + away(own)).abs(), (y + away(hash(own))).abs()];
     (
         at,
         set.shear.splinter_turn_deg * (unit(hash(own ^ 1)) - 0.5),
-        (1.0 - distance * size / set.shear.splinter_edge_um).max(0.0),
+        (1.0 - distance / set.shear.splinter_edge_um).max(0.0),
     )
 }
 

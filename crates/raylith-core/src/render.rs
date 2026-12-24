@@ -346,6 +346,11 @@ impl ThinSection {
             .map(|m| [PORE, AIR].contains(&m.phase.mineral.as_str()))
             .collect();
         filling.push(false);
+        // Two masses of tiny crystals merge rather than meet at a clean contact.
+        let mut massive: Vec<bool> =
+            self.block.materials.iter().map(|m| m.is_aggregate()).collect();
+        massive.push(false);
+        let soft = set.aggregate.contact as f32;
         // Boundary lines are about 2 um wide.
         let reach = (set.contact.line_um / self.step_um).round().max(1.0) as usize;
         // A closed contact thinner than a sample darkens it in proportion.
@@ -391,6 +396,7 @@ impl ThinSection {
                             + ((set.contact.index_gain as f32) * gap)
                                 .min(set.contact.index_max as f32);
                         let dark = if chipped > 0.0 { dark } else { dark * thin };
+                        let dark = if massive[a] && massive[b] { dark * soft } else { dark };
                         step = Some(step.unwrap_or(0.0f32).max(dark));
                     }
                 }

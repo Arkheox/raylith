@@ -175,7 +175,12 @@ def test_minerals_that_ignore_each_other_have_a_ratio_of_one():
         sum(found[a][b]["length_um"] for a, b in pairs))
     assert found["quartz"]["orthoclase"] == found["orthoclase"]["quartz"]
     # Chlorite comes from biotite.
-    granite = measure.contacts(raylith.Rock("granite").cut(300, 300, pixel_um=8, seed=2), leave_out=["quartz"])
+    altered = {"name": "altered", "mosaic": {"size_um": 200}, "phases": [
+        {"mineral": "biotite", "fraction": 0.1, "habit": "crystal", "size_um": 400,
+         "alteration": {"replaced": {"by": "chlorite", "edge_um": 30}}},
+        {"mineral": "orthoclase", "fraction": 0.5}, {"mineral": "quartz", "fraction": "rest"}]}
+    granite = measure.contacts(
+        raylith.Rock.from_dict(altered).cut(300, 300, pixel_um=8, seed=2), leave_out=["quartz"])
     assert granite["biotite"]["chlorite"]["ratio"] > 3 and "quartz" not in granite
 
 
