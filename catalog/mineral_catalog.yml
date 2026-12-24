@@ -58,6 +58,12 @@ minerals:
           two_v_z: 87.5
           indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
           reported: { alpha: [1.526, 1.53], beta: [1.531, 1.533], gamma: [1.534, 1.541], two_v_z: [85, 90] }
+        - name: oligoclase
+          x: 0.2
+          indices: { alpha: 1.539, beta: 1.5429, gamma: 1.547 }
+          two_v_z: 88.5
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.533, 1.545], beta: [1.537, 1.548], gamma: [1.542, 1.552], two_v_z: [84, 93] }
         - name: andesine
           x: 0.4
           indices: { alpha: 1.5505, beta: 1.5536, gamma: 1.5575 }
@@ -82,7 +88,7 @@ minerals:
           two_v_z: 99.5
           indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
           reported: { alpha: [1.573, 1.577], beta: [1.58, 1.585], gamma: [1.585, 1.59], two_v_z: [97, 102] }
-    todo: [optical_orientation, oligoclase_node, spectral_dispersion]
+    todo: [optical_orientation, spectral_dispersion]
   olivine:
     category: essential
     crystal_system: orthorhombic
@@ -99,12 +105,14 @@ minerals:
           indices: { alpha: 1.827, beta: 1.8701, gamma: 1.879 }
           two_v_z: 132
           indices_source: { alpha: hom, gamma: hom, two_v_z: hom, beta: derived }
+          beta_tolerance: 0.0015
           reported: { alpha: [1.827, 1.827], beta: [1.869, 1.869], gamma: [1.879, 1.879], two_v_z: [132, 132] }
         - name: forsterite
           x: 1.0
           indices: { alpha: 1.635, beta: 1.6498, gamma: 1.67 }
           two_v_z: 82
           indices_source: { alpha: hom, gamma: hom, two_v_z: hom, beta: derived }
+          beta_tolerance: 0.0015
           reported: { alpha: [1.635, 1.635], beta: [1.651, 1.651], gamma: [1.67, 1.67], two_v_z: [82, 82] }
     todo: [cleavage, spectral_dispersion]
   biotite:
@@ -192,8 +200,197 @@ minerals:
     variety: schorl
     pleochroism: { O: "yellow-brown", E: "pale yellow, pale brown", absorption: "O > E, very strong", source: hom }
     todo: [spectral_absorption, spectral_dispersion]
+  orthoclase:
+    category: essential
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.518, beta: 1.5235, gamma: 1.525 }
+    two_v_z: 125
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.518, 1.52], beta: [1.522, 1.524], gamma: [1.522, 1.525], two_v_z: [105, 145] }
+    orientation: { Z: b, X_to_a: [6, 14], Y_to_c: [-21, -13] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+      - { plane: [0, 1, 0], quality: perfect }
+    twinning: [carlsbad, baveno, manebach]
+    todo: [spectral_dispersion]
+  microcline:
+    category: essential
+    crystal_system: triclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.518, beta: 1.5218, gamma: 1.525 }
+    two_v_z: 95.5
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.514, 1.529], beta: [1.518, 1.533], gamma: [1.521, 1.539], two_v_z: [77, 114] }
+    orientation: { X_to_plane_001: 15 }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+      - { plane: [0, 1, 0], quality: perfect }
+    cleavage_angle: 90
+    twinning: [albite_pericline_grid, carlsbad, baveno, manebach]
+    todo: [full_optical_orientation, spectral_dispersion]
+  hornblende:
+    category: essential
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.64, beta: 1.6547, gamma: 1.666 }
+    two_v_z: 98
+    indices_source: { alpha: hom, gamma: hom, two_v_z: hom, beta: derived }
+    reported: { alpha: [1.638, 1.642], beta: [1.652, 1.656], gamma: [1.664, 1.668], two_v_z: [97, 99] }
+    orientation: { Y: b, Z_to_c: 18.2, X_to_a: 33.7 }
+    orientation_source: hom
+    cleavage:
+      - { plane: [1, 1, 0], quality: good }
+    variety: magnesio-hornblende
+    cleavage_angle: 56
+    twinning: ["(100)"]
+    pleochroism: { X: "pale yellow", Y: "bluish green", Z: "dark green", absorption: "Z > Y > X", source: hom }
+    todo: [spectral_absorption, spectral_dispersion]
+  orthopyroxene:
+    category: essential
+    crystal_system: orthorhombic
+    optical_class: biaxial
+    orientation: { X: b, Y: a, Z: c }
+    orientation_source: hom
+    cleavage:
+      - { plane: [2, 1, 0], quality: good }
+    cleavage_angle: 88
+    twinning: ["(100)"]
+    solid_solution:
+      parameter: enstatite_content
+      default: 0.70
+      # Alpha and gamma run linearly from the lowest enstatite values (x = 1) to the highest
+      # ferrosilite values (x = 0) of the Handbook. 2V is not linear and is only known here for
+      # x >= 0.7, so the model is limited to that range.
+      range: [0.7, 1.0]
+      interpolation: piecewise_linear
+      nodes:
+        - name: en70
+          x: 0.7
+          indices: { alpha: 1.6847, beta: 1.693, gamma: 1.6963 }
+          two_v_z: 116
+          indices_source: { alpha: hom_interpolated, gamma: hom_interpolated, two_v_z: spec, beta: derived }
+          reported: { alpha: [1.649, 1.768], beta: [1.653, 1.77], gamma: [1.657, 1.788], two_v_z: [55, 125] }
+        - name: enstatite
+          x: 1.0
+          indices: { alpha: 1.649, beta: 1.6518, gamma: 1.657 }
+          two_v_z: 72.5
+          indices_source: { alpha: hom_low, gamma: hom_low, two_v_z: hom_midpoint, beta: derived }
+          beta_tolerance: 0.0015
+          reported: { alpha: [1.649, 1.667], beta: [1.653, 1.671], gamma: [1.657, 1.68], two_v_z: [55, 90] }
+      unresolved:
+        ferrosilite: { alpha: [1.755, 1.768], beta: [1.763, 1.77], gamma: [1.772, 1.788], two_v: [55, 90], printed_sign: "-", source: hom }
+    todo: [fe_rich_side, spectral_absorption, spectral_dispersion]
+  garnet:
+    category: metamorphic
+    variety: almandine
+    crystal_system: cubic
+    optical_class: isotropic
+    n: 1.830
+    n_source: hom
+    todo: [spectral_absorption, spectral_dispersion]
+  kyanite:
+    category: metamorphic
+    crystal_system: triclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.713, beta: 1.7217, gamma: 1.728 }
+    two_v_z: 99.5
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.71, 1.718], beta: [1.719, 1.724], gamma: [1.724, 1.734], two_v_z: [97, 102] }
+    orientation: { X: "about normal to (100)", Zp_to_c_on_100: [27, 32], Zp_to_c_on_010: [5, 8], Xp_to_a_on_001: [0, 25] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [1, 0, 0], quality: perfect }
+      - { plane: [0, 1, 0], quality: good }
+    cleavage_angle: 79
+    twinning: ["(100) lamellar"]
+    pleochroism: { note: "weak, thick sections only", X: colorless, Y: "violet-blue", Z: "cobalt blue", source: hom }
+    todo: [spectral_dispersion]
+  sillimanite:
+    category: metamorphic
+    crystal_system: orthorhombic
+    optical_class: biaxial
+    optical_sign: "+"
+    indices: { alpha: 1.658, beta: 1.659, gamma: 1.679 }
+    two_v_z: 25.5
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.653, 1.661], beta: [1.657, 1.662], gamma: [1.672, 1.683], two_v_z: [21, 30] }
+    orientation: { X: a, Y: b, Z: c }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 1, 0], quality: perfect }
+    todo: [spectral_dispersion]
+  andalusite:
+    category: metamorphic
+    crystal_system: orthorhombic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.632, beta: 1.6386, gamma: 1.643 }
+    two_v_z: 101.5
+    indices_source: { alpha: hom, gamma: hom, two_v_z: hom_midpoint, optical_sign: spec, beta: derived }
+    beta_tolerance: 0.0026
+    reported: { alpha: [1.632, 1.632], beta: [1.636, 1.636], gamma: [1.643, 1.643], two_v_z: [94, 109] }
+    orientation: { X: c, Y: b, Z: a }
+    orientation_source: hom
+    cleavage:
+      - { plane: [1, 1, 0], quality: good }
+      - { plane: [1, 0, 0], quality: poor }
+    # The Handbook allows both signs. The common negative one is kept, which moves beta.
+    pleochroism: { note: weak, X: "reddish pink", Y: "greenish yellow", Z: "greenish yellow", source: hom }
+    todo: [spectral_absorption, spectral_dispersion]
+  staurolite:
+    category: metamorphic
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "+"
+    indices: { alpha: 1.739, beta: 1.7449, gamma: 1.752 }
+    two_v_z: 85
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.736, 1.747], beta: [1.742, 1.753], gamma: [1.748, 1.761], two_v_z: [80, 90] }
+    orientation: { X: b, Y: a, Z: c }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 1, 0], quality: distinct }
+    twinning: ["(231) at 60 degrees", "(031) at 90 degrees"]
+    pleochroism: { X: colorless, Y: "pale yellow", Z: "golden yellow", absorption: "Z > Y > X", source: hom }
+    todo: [spectral_absorption, spectral_dispersion]
+  chlorite:
+    category: metamorphic
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "+"
+    indices: { alpha: 1.58, beta: 1.5804, gamma: 1.588 }
+    two_v_z: 25
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.571, 1.588], beta: [1.571, 1.588], gamma: [1.576, 1.597], two_v_z: [0, 50] }
+    orientation: { Y: b, Z_to_c: [2, 9] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+    variety: clinochlore
+    pleochroism: { X: "light yellow-green to light blue-green", Y: "light greenish yellow to light blue-green", Z: "same as Y", source: hom }
+    todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
+  apatite:
+    category: accessory
+    crystal_system: hexagonal
+    optical_class: uniaxial
+    optical_sign: "-"
+    indices: { omega: 1.635, epsilon: 1.631 }
+    indices_source: { omega: spec, epsilon: spec }
+    reported: { omega: [1.631, 1.65], epsilon: [1.627, 1.646] }
+    variety: fluorapatite
+    cleavage:
+      - { plane: [0, 0, 1], quality: poor }
+      - { plane: [1, 0, 0], quality: poor }
+    todo: [spectral_dispersion]
   pyrite:
-    category: opaque
+    category: ore
     crystal_system: cubic
     optical_class: opaque
     reflected_color: "creamy white"
@@ -204,7 +401,7 @@ minerals:
       R: [38.2, 40.5, 42.8, 45.5, 48.5, 51.0, 52.6, 53.8, 54.6, 55.0, 55.2, 55.5, 56.0, 56.4, 56.8, 57.0]
     todo: []
   bornite:
-    category: opaque
+    category: ore
     crystal_system: orthorhombic
     optical_class: opaque
     reflected_color: "pinkish brown when fresh"
@@ -215,7 +412,7 @@ minerals:
       R: [19.9, 18.8, 17.9, 17.6, 18.0, 18.8, 20.0, 21.3, 22.9, 24.4, 26.0, 27.5, 28.8, 30.2, 31.6, 32.7]
     todo: [bireflectance]
   tennantite:
-    category: opaque
+    category: ore
     crystal_system: cubic
     optical_class: opaque
     reflected_color: "gray"
@@ -225,3 +422,63 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [31.5, 31.4, 31.4, 31.2, 31.0, 30.8, 30.6, 30.2, 29.7, 29.0, 28.3, 27.7, 27.1, 26.6, 26.2, 25.9]
     todo: []
+  magnetite:
+    category: ore
+    crystal_system: cubic
+    optical_class: opaque
+    reflected_color: "gray with brownish tint"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [22.3, 21.8, 21.3, 20.8, 20.5, 20.3, 20.3, 20.4, 20.5, 20.6, 20.6, 20.7, 20.8, 20.9, 21.0, 21.2]
+    todo: []
+  ilmenite:
+    category: ore
+    crystal_system: trigonal
+    optical_class: opaque
+    reflected_color: "gray with brownish tint"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R1: [20.0, 19.5, 19.0, 18.5, 18.1, 18.0, 18.0, 18.0, 18.0, 18.0, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6]
+      R2: [21.2, 20.8, 20.4, 20.1, 20.0, 19.8, 19.8, 19.7, 19.6, 19.8, 19.9, 19.9, 19.9, 20.0, 20.1, 20.4]
+    todo: []
+  chalcopyrite:
+    category: ore
+    crystal_system: tetragonal
+    optical_class: opaque
+    reflected_color: "brass-yellow"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      # R2 at 620 nm is printed "4.86" on the sheet, read as 48.6
+      R1: [16.0, 20.0, 24.8, 30.2, 34.9, 38.9, 41.9, 44.0, 45.4, 46.6, 47.1, 47.5, 47.6, 47.6, 47.6, 47.6]
+      R2: [17.3, 21.3, 26.1, 31.4, 35.9, 39.9, 42.7, 44.9, 46.4, 47.6, 48.3, 48.6, 48.7, 48.7, 48.6, 48.6]
+    todo: []
+  galena:
+    category: ore
+    crystal_system: cubic
+    optical_class: opaque
+    reflected_color: "white"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [51.9, 50.5, 49.1, 47.7, 46.6, 45.4, 44.4, 43.7, 43.1, 42.8, 42.7, 42.7, 42.8, 42.9, 42.9, 42.6]
+    todo: []
+  sphalerite:
+    category: ore
+    crystal_system: cubic
+    # Transparent to translucent in thin section unless iron-rich
+    optical_class: isotropic
+    n: 2.369
+    n_source: hom
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [19.6, 19.0, 18.3, 17.9, 17.5, 17.2, 16.9, 16.7, 16.5, 16.4, 16.3, 16.2, 16.1, 16.0, 15.9, 15.8]
+    todo: [spectral_absorption]

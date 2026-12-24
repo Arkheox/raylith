@@ -6,6 +6,8 @@ Every number carries its origin:
 |---|---|
 | `hom` | Published value, *Handbook of Mineralogy* |
 | `hom_midpoint` | Middle of the range published in the *Handbook of Mineralogy* |
+| `hom_low` | Lowest value of the published range, taken as the magnesium-rich end (orthopyroxene) |
+| `hom_interpolated` | Straight line between two published ends |
 | `ghosh1999` | Measured dispersion formula (quartz, calcite) |
 | `spec` | Value from the project specification, checked to lie inside the Handbook range |
 | `derived` | Computed from the other values of the entry |
@@ -14,17 +16,30 @@ Every number carries its origin:
 `reported` keeps the published range. `todo` lists what is still missing for a mineral.
 
 **Beta and 2V.** With three-decimal indices, an error of 0.001 on beta moves 2V by many degrees. The catalogue
-therefore keeps the measured 2V and derives beta from alpha, gamma and 2V. For the olivine end-members this moves
-beta by up to 0.0012 from the published value. Forsterite, fayalite: read through search extracts of the sheets.
+therefore keeps the measured 2V and derives beta from alpha, gamma and 2V. When that moves beta outside the published
+value, the entry says by how much (`beta_tolerance`): olivine end-members, enstatite, andalusite.
+The olivine values were read through search extracts of the sheets, all others from the sheets themselves.
 
-**Corrected against the specification:** biotite beta (1.630 to 1.6343, 2V was too large) and tourmaline
-(1.655 / 1.630 to 1.6655 / 1.6425, both indices were outside the published ranges).
+**Corrected against the specification**
 
-**Angles** such as `Z_to_c` use the Handbook sign convention: negative values lie in the obtuse angle beta.
+| Mineral | Specification | Catalogue |
+|---|---|---|
+| Tourmaline, omega / epsilon | 1.655 / 1.630 | 1.6655 / 1.6425 (both were outside the published ranges) |
+| Garnet (almandine), n | 1.790 | 1.830 |
+| Biotite, beta | 1.630 | 1.6343 (2V was 34, published 0-25) |
+| Hornblende, alpha / gamma | 1.650 / 1.673 | 1.640 / 1.666 (measured magnesio-hornblende) |
+| Orthopyroxene En70, alpha / gamma | 1.678 / 1.692 | 1.6847 / 1.6963 |
+| Olivine Fo85, alpha / gamma | 1.654 / 1.689 | 1.6638 / 1.7014 (linear model of the specification) |
 
-**Known gaps:** no spectral absorption, optical orientation missing for plagioclase, dispersion known only for quartz and calcite.
+**Angles.** Signed as in the Handbook. For `Z_to_c` and `Y_to_c`, negative lies in the obtuse angle beta; for
+`X_to_a`, positive lies in the obtuse angle beta. A pair of numbers is a published range.
 
-**Not yet included:** orthoclase, microcline, orthopyroxene, hornblende, garnet, kyanite, sillimanite, andalusite,
-staurolite, chlorite, apatite, magnetite, ilmenite, chalcopyrite, galena, sphalerite.
+**Known gaps**
+
+- Spectral absorption: colours are described in words only. Biotite has a rough estimate from the specification.
+- Optical orientation of plagioclase, needed for twin extinction angles; partial for microcline, epidote and kyanite.
+- Dispersion of the indices, except quartz and calcite. The anomalous colours of chlorite depend on it.
+- Iron-rich orthopyroxene (below En70): the ferrosilite sheet prints a negative sign that its own highest indices contradict.
+- Cleavage of olivine and calcite.
 
 Handbook sheets are copyrighted: cite them, never commit them.
