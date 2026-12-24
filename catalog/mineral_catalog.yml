@@ -1,0 +1,227 @@
+# Raylith mineral catalogue. Work in progress: see catalog/README.md.
+# Indices are at 589 nm. Angles are in degrees. two_v_z is the full optic angle measured
+# around Z (gamma): below 90 the mineral is optically positive, above 90 it is negative.
+schema_version: 1
+sources:
+  hom: "Anthony, Bideaux, Bladh & Nichols, Handbook of Mineralogy, Mineral Data Publishing (2001-2005), one sheet per mineral"
+  ghosh1999: "G. Ghosh, Opt. Commun. 163, 95-102 (1999), doi:10.1016/S0030-4018(99)00091-7"
+  spec: "Project specification v2.0 (December 2026), tables 3-5"
+  derived: "Computed from the other values of the entry"
+minerals:
+  quartz:
+    category: essential
+    crystal_system: trigonal
+    optical_class: uniaxial
+    optical_sign: "+"
+    indices: { omega: 1.5442, epsilon: 1.5533 }
+    indices_source: { omega: ghosh1999, epsilon: ghosh1999 }
+    # n^2 = 1 + A + B L^2/(L^2 - C) + D L^2/(L^2 - E), L in micrometres
+    dispersion:
+      model: ghosh
+      source: ghosh1999
+      omega: [0.28604141, 1.07044083, 0.0100585997, 1.10202242, 100.0]
+      epsilon: [0.28851804, 1.09509924, 0.0102101864, 1.15662475, 100.0]
+    todo: []
+  calcite:
+    category: essential
+    crystal_system: trigonal
+    optical_class: uniaxial
+    optical_sign: "-"
+    indices: { omega: 1.6583, epsilon: 1.4861 }
+    indices_source: { omega: ghosh1999, epsilon: ghosh1999 }
+    # n^2 = 1 + A + B L^2/(L^2 - C) + D L^2/(L^2 - E), L in micrometres
+    dispersion:
+      model: ghosh
+      source: ghosh1999
+      omega: [0.73358749, 0.96464345, 0.0194325203, 1.82831454, 120.0]
+      epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
+    todo: [cleavage, twinning]
+  plagioclase:
+    category: essential
+    crystal_system: triclinic
+    optical_class: biaxial
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+      - { plane: [0, 1, 0], quality: good }
+      - { plane: [1, 1, 0], quality: imperfect }
+    twinning: [albite, pericline, carlsbad]
+    solid_solution:
+      parameter: anorthite_content
+      default: 0.30
+      # Nodes sit at the middle of each Handbook composition interval. Interpolate alpha,
+      # gamma and two_v_z linearly (extrapolate to 0 and 1), then derive beta.
+      interpolation: piecewise_linear
+      nodes:
+        - name: albite
+          x: 0.05
+          indices: { alpha: 1.528, beta: 1.5325, gamma: 1.5375 }
+          two_v_z: 87.5
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.526, 1.53], beta: [1.531, 1.533], gamma: [1.534, 1.541], two_v_z: [85, 90] }
+        - name: andesine
+          x: 0.4
+          indices: { alpha: 1.5505, beta: 1.5536, gamma: 1.5575 }
+          two_v_z: 84.0
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.545, 1.556], beta: [1.548, 1.558], gamma: [1.552, 1.563], two_v_z: [78, 90] }
+        - name: labradorite
+          x: 0.6
+          indices: { alpha: 1.56, beta: 1.5635, gamma: 1.568 }
+          two_v_z: 82.5
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.555, 1.565], beta: [1.558, 1.569], gamma: [1.563, 1.573], two_v_z: [78, 87] }
+        - name: bytownite
+          x: 0.8
+          indices: { alpha: 1.569, beta: 1.5757, gamma: 1.5815 }
+          two_v_z: 94.5
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.565, 1.573], beta: [1.569, 1.58], gamma: [1.578, 1.585], two_v_z: [87, 102] }
+        - name: anorthite
+          x: 0.95
+          indices: { alpha: 1.575, beta: 1.5822, gamma: 1.5875 }
+          two_v_z: 99.5
+          indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
+          reported: { alpha: [1.573, 1.577], beta: [1.58, 1.585], gamma: [1.585, 1.59], two_v_z: [97, 102] }
+    todo: [optical_orientation, oligoclase_node, spectral_dispersion]
+  olivine:
+    category: essential
+    crystal_system: orthorhombic
+    optical_class: biaxial
+    orientation: { X: b, Y: c, Z: a }
+    orientation_source: hom
+    solid_solution:
+      parameter: forsterite_content
+      default: 0.85
+      interpolation: piecewise_linear
+      nodes:
+        - name: fayalite
+          x: 0.0
+          indices: { alpha: 1.827, beta: 1.8701, gamma: 1.879 }
+          two_v_z: 132
+          indices_source: { alpha: hom, gamma: hom, two_v_z: hom, beta: derived }
+          reported: { alpha: [1.827, 1.827], beta: [1.869, 1.869], gamma: [1.879, 1.879], two_v_z: [132, 132] }
+        - name: forsterite
+          x: 1.0
+          indices: { alpha: 1.635, beta: 1.6498, gamma: 1.67 }
+          two_v_z: 82
+          indices_source: { alpha: hom, gamma: hom, two_v_z: hom, beta: derived }
+          reported: { alpha: [1.635, 1.635], beta: [1.651, 1.651], gamma: [1.67, 1.67], two_v_z: [82, 82] }
+    todo: [cleavage, spectral_dispersion]
+  biotite:
+    category: essential
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.58, beta: 1.6343, gamma: 1.635 }
+    two_v_z: 167.5
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.565, 1.625], beta: [1.605, 1.696], gamma: [1.605, 1.696], two_v_z: [155, 180] }
+    orientation: { Y: b, X_to_c: [0, 3], Z_to_a: [0, 9] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+    pleochroism: { X: "gray-yellow to orange-brown", Y: "dark brown, green or red-brown", Z: "same as Y", absorption: "Y ~ Z >> X", source: hom }
+    # Estimate only: scalar coefficients of the specification, per mm. Not a measurement.
+    absorption_per_mm: { X: 8.0, Y: 42.0, Z: 55.0, source: spec, quality: estimate }
+    todo: [spectral_absorption, spectral_dispersion]
+  muscovite:
+    category: essential
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.558, beta: 1.5935, gamma: 1.598 }
+    two_v_z: 141.5
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.552, 1.576], beta: [1.582, 1.615], gamma: [1.587, 1.618], two_v_z: [133, 150] }
+    orientation: { Z: b, X_to_c: [0, 5], Y_to_a: [1, 3] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+    todo: [spectral_dispersion]
+  augite:
+    category: essential
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "+"
+    indices: { alpha: 1.688, beta: 1.6914, gamma: 1.714 }
+    two_v_z: 43
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.671, 1.735], beta: [1.672, 1.741], gamma: [1.703, 1.774], two_v_z: [25, 61] }
+    orientation: { Y: b, Z_to_c: [-50, -35], X_to_a: [-35, -20] }
+    orientation_source: hom
+    cleavage:
+      - { plane: [1, 1, 0], quality: good }
+    cleavage_angle: 87
+    twinning: ["(100)", "(001)"]
+    pleochroism: { X: "pale green to pale brown", Y: "pale brown, yellow-green, violet", Z: "pale green to violet", absorption: "weak, Y > Z > X", source: hom }
+    todo: [spectral_absorption, spectral_dispersion]
+  epidote:
+    category: metamorphic
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: "-"
+    indices: { alpha: 1.725, beta: 1.7462, gamma: 1.76 }
+    two_v_z: 103
+    indices_source: { alpha: spec, gamma: spec, two_v_z: hom_midpoint, beta: derived }
+    reported: { alpha: [1.715, 1.751], beta: [1.725, 1.784], gamma: [1.734, 1.797], two_v_z: [90, 116] }
+    orientation: { Y: b }
+    orientation_source: hom
+    cleavage:
+      - { plane: [0, 0, 1], quality: perfect }
+      - { plane: [1, 0, 0], quality: imperfect }
+    pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", source: hom }
+    todo: [extinction_angle, spectral_absorption, spectral_dispersion]
+  zircon:
+    category: accessory
+    crystal_system: tetragonal
+    optical_class: uniaxial
+    optical_sign: "+"
+    indices: { omega: 1.925, epsilon: 1.984 }
+    indices_source: { omega: spec, epsilon: spec }
+    reported: { omega: [1.925, 1.961], epsilon: [1.98, 2.015] }
+    pleochroism: { note: "very weak", source: hom }
+    todo: [spectral_dispersion]
+  tourmaline:
+    category: accessory
+    crystal_system: trigonal
+    optical_class: uniaxial
+    optical_sign: "-"
+    indices: { omega: 1.6655, epsilon: 1.6425 }
+    indices_source: { omega: hom_midpoint, epsilon: hom_midpoint }
+    reported: { omega: [1.66, 1.671], epsilon: [1.635, 1.65] }
+    variety: schorl
+    pleochroism: { O: "yellow-brown", E: "pale yellow, pale brown", absorption: "O > E, very strong", source: hom }
+    todo: [spectral_absorption, spectral_dispersion]
+  pyrite:
+    category: opaque
+    crystal_system: cubic
+    optical_class: opaque
+    reflected_color: "creamy white"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [38.2, 40.5, 42.8, 45.5, 48.5, 51.0, 52.6, 53.8, 54.6, 55.0, 55.2, 55.5, 56.0, 56.4, 56.8, 57.0]
+    todo: []
+  bornite:
+    category: opaque
+    crystal_system: orthorhombic
+    optical_class: opaque
+    reflected_color: "pinkish brown when fresh"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [19.9, 18.8, 17.9, 17.6, 18.0, 18.8, 20.0, 21.3, 22.9, 24.4, 26.0, 27.5, 28.8, 30.2, 31.6, 32.7]
+    todo: [bireflectance]
+  tennantite:
+    category: opaque
+    crystal_system: cubic
+    optical_class: opaque
+    reflected_color: "gray"
+    # Percent, in air
+    reflectance:
+      source: hom
+      wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
+      R: [31.5, 31.4, 31.4, 31.2, 31.0, 30.8, 30.6, 30.2, 29.7, 29.0, 28.3, 27.7, 27.1, 26.6, 26.2, 25.9]
+    todo: []
