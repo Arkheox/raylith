@@ -15,8 +15,6 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 2. Installation and use
 
-- [ ] **A** Build the Python objects, the simulation files and the command line described in
-      [`docs/interface.md`](docs/interface.md).
 - [ ] **A** Ready-made packages for Linux, Windows and macOS, so that `pip install raylith` needs no Rust.
 - [ ] **A** Automatic tests on each change; none run on GitHub yet.
 - [ ] **B** Speed: most 700 x 700 cuts take 2 to 10 s on 4 cores, `sand` 12 s, and fine-grained rocks such as
@@ -29,7 +27,6 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **B** Maps for each pixel: birefringence, crystal orientation, extinction angle, thickness, grain
       boundaries and distance to them. Only minerals, grains and particles are given today.
 - [ ] **B** Statistics of a section: measured proportions and grain sizes.
-- [ ] **B** A whole simulation in one file (rock, microscope, angles, outputs); a recipe describes the rock only.
 - [ ] **B** 16-bit images; HDF5 and Zarr output. Video of the turning stage and Parquet are less urgent.
 - [ ] **B** Conoscopy (interference figures).
 - [ ] **B** Anomalous colours of chlorite (Berlin blue): dispersion is known for quartz and calcite only.

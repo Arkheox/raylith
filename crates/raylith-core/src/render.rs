@@ -20,7 +20,7 @@ pub enum Mode {
 }
 
 /// What a real microscope and its camera add to the picture.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     /// Blur of the objective, standard deviation.
     pub blur_um: f64,

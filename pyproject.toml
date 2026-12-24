@@ -11,6 +11,9 @@ license = "Apache-2.0"
 dynamic = ["version"]
 dependencies = ["numpy>=1.26", "pillow>=10"]
 
+[project.scripts]
+raylith = "raylith.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest", "pyyaml"]
 

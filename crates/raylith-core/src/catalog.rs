@@ -33,7 +33,7 @@ pub enum CatalogError {
     Entry { mineral: String, problem: &'static str },
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum OpticalClass {
     Isotropic,
@@ -50,20 +50,20 @@ struct Indices {
     epsilon: Option<f64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct Ghosh {
     omega: [f64; 5],
     epsilon: [f64; 5],
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct Node {
     x: f64,
     indices: Indices,
     two_v_z: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct SolidSolution {
     /// What the composition measures, for instance `anorthite_content`.
     parameter: Option<String>,
@@ -77,7 +77,7 @@ fn full_range() -> [f64; 2] {
     [0.0, 1.0]
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct PerAxis<T> {
     #[serde(rename = "X")]
     x: T,
@@ -87,7 +87,7 @@ struct PerAxis<T> {
     z: T,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct Reflectance {
     wavelength_nm: Vec<f64>,
     #[serde(rename = "R")]
@@ -98,7 +98,7 @@ struct Reflectance {
     r2: Option<Vec<f64>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 struct Entry {
     optical_class: OpticalClass,
     n: Option<f64>,
@@ -114,7 +114,7 @@ struct Entry {
     crystal: CrystalEntry,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Catalog {
     minerals: BTreeMap<String, Entry>,
     /// The same as read, to change some values later.
@@ -127,7 +127,7 @@ struct File {
 }
 
 /// Puts `changes` over `base`, going down into groups.
-fn overlay(base: &mut Value, changes: &Value) {
+pub fn overlay(base: &mut Value, changes: &Value) {
     match (base, changes) {
         (Value::Mapping(base), Value::Mapping(changes)) => {
             for (name, value) in changes {
@@ -195,6 +195,11 @@ impl Catalog {
         overlay(&mut source, &Value::Mapping(changes.clone()));
         let Value::Mapping(source) = source else { unreachable!("a mapping stays one") };
         Self::read(source)
+    }
+
+    /// Everything the catalogue holds about a mineral, as written.
+    pub fn source(&self, name: &str) -> Result<&Value, CatalogError> {
+        self.source.get(name).ok_or_else(|| CatalogError::UnknownMineral(name.into()))
     }
 
     /// Faces, cleavages, twins and optical orientation of a mineral.

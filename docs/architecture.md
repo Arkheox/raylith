@@ -19,7 +19,9 @@ been run yet.
 | Rock | `rock.rs` | Builds the grains in 3D from a recipe (`rocks/*.yml`) |
 | Section | `section.rs` | Follows the light through 30 um: which grains, how thick, which cracks |
 | Render | `render.rs` | Polarizers, spectrum, relief, camera |
-| Dataset | `python/raylith/dataset.py` | Labelled images for machine learning |
+| Settings | `catalog/settings.yml`, `src/settings.rs` | Every tunable number of the engine |
+| Simulation | `python/raylith/simulation.py` | Many labelled sections from one file |
+| Command line | `python/raylith/cli.py` | The `raylith` command |
 
 `microscope.rs` is the slow reference for a single crystal. The fast renderer is tested against it.
 

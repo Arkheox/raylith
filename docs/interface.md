@@ -1,6 +1,6 @@
 # How Raylith is used
 
-**Being built, December 2026.** Steps 1 and 2 of the [order of work](#order-of-work) are done; the rest is a plan.
+**Being built, December 2026.** Steps 1 to 4 of the [order of work](#order-of-work) are done; the rest is a plan.
 The [README](../README.md) describes what works today.
 Raylith is not published, so names can still change freely. After 1.0 they cannot.
 
@@ -42,9 +42,13 @@ image = section.image("xpl", stage_deg=30)           # numpy array: height, widt
 | `Rock.open("my_rock.yml")` | recipe in a file, YAML or JSON |
 | `Rock.from_yaml(text)`, `Rock.from_dict(data)` | recipe built by a program |
 | `rock.to_dict()`, `rock.to_yaml()` | the complete recipe |
+| `rock.replace(damage={"cracks": 0.3})` | the same rock with some sections changed |
+| `rock.settings` | every setting of the engine, defaults included |
 | `rock.vary(0.2, seed=1)` | another sample of the same rock type |
 | `rock.cut(width, height, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2)` | a thin section |
-| `raylith.rocks()`, `raylith.minerals()` | what is available |
+| `raylith.rocks()`, `raylith.minerals()`, `raylith.settings()` | what is available |
+
+Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 
 ### ThinSection
 
@@ -57,8 +61,9 @@ image = section.image("xpl", stage_deg=30)           # numpy array: height, widt
 | `minerals`, `pixel_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `stats()` | measured shares, number and sizes of the grains |
 
-`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` gathers the six
-settings that `image` takes one by one today. `raylith.photo.fit_camera` will return one.
+`bits`, the physical maps, `boundary_map`, `distance_map` and `stats` are still to be written.
+`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
+instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
 ### Simulation
 
@@ -66,10 +71,8 @@ settings that `image` takes one by one today. `raylith.photo.fit_camera` will re
 simulation = raylith.Simulation.open("training.yml")
 simulation.run("out")                  # writes the files
 for sample in simulation:              # or feeds a model without writing anything
-    sample.images, sample.masks, sample.settings
+    sample.images, sample.maps, sample.settings
 ```
-
-It replaces `raylith.dataset`.
 
 ### Also
 
@@ -174,13 +177,13 @@ views:
   - { mode: xpl, stage_deg: 45, plate_nm: 530 }
 camera: { blur_um: { between: [0.4, 1.4] }, noise: { between: [0.003, 0.012] } }
 output:
-  format: folder           # folder, hdf5 or zarr
-  image: jpg               # jpg, png or tiff (16 bits)
-  maps: [mineral, grain, birefringence]
+  format: folder           # hdf5 and zarr to come
+  image: jpg               # or png; 16-bit tiff to come
+  maps: [mineral, grain]   # and particle; physical maps to come
   coco: true
 ```
 
-`between` draws a value for each section; all the views of a section share it. Paths are read from the place of the file.
+An optional `settings` section changes the engine for all the rocks. `between` draws a value for each section; all the views of a section share it. Paths are read from the place of the file.
 
 ## What is exposed, and what is not
 
@@ -196,16 +199,11 @@ output:
 **Same files, same results**: promised for one version on one system. Between systems, tiny rounding differences are
 possible until tests prove otherwise.
 
-## What fails today
-
-Found by trying: a recipe cannot be opened from its path; `vignetting: 9` and a negative tint are
-accepted; objects print as `<builtins.Rock object>`; editors get no types; there is no `raylith` command.
-
 ## Order of work
 
 1. Done: new names in the files, checks and messages. The images of the fifteen recipes did not change.
 2. Done: engine constants moved to `settings.yml`, properties of crystals to the catalogue. Same images.
-3. `Rock`, `Camera`, types and errors in Python.
-4. `Simulation`, then the command line on top of it.
+3. Done: `Rock`, `Camera`, types and errors in Python.
+4. Done: `Simulation`, then the command line on top of it.
 5. Packages for Linux, Windows and macOS, tested on each.
 6. Later, without changing any name above: physical maps, 16 bits, HDF5 and Zarr, conoscopy (`mode: "cono"`).

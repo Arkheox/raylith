@@ -1,48 +1,116 @@
 //! Python module `raylith`.
 
 use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
+use pyo3::types::{PyBytes, PyDict};
+use raylith_core::catalog::overlay;
 use raylith_core::color::Illuminant;
+use raylith_core::recipe::Source;
 use raylith_core::recipe::RECIPES;
 use raylith_core::rock::FRAGMENT;
+use raylith_core::settings::DEFAULTS;
 use raylith_core::{
     Analyzer, Camera, Catalog, CatalogError, CutOptions, Microscope, Mode, Orientation, Rock,
     RockError, Section, ThinSection, View,
 };
 use rayon::prelude::*;
+use std::path::PathBuf;
+use std::sync::Arc;
+use yaml_serde::{Mapping, Value};
+
+pyo3::create_exception!(
+    raylith,
+    RaylithError,
+    PyValueError,
+    "A recipe, a setting or an argument that Raylith cannot use. The message says where and why."
+);
+
+fn wrong(message: impl Into<String>) -> PyErr {
+    RaylithError::new_err(message.into())
+}
 
 fn invalid(e: CatalogError) -> PyErr {
-    PyValueError::new_err(e.to_string())
+    wrong(e.to_string())
 }
 
 fn invalid_rock(e: RockError) -> PyErr {
-    PyValueError::new_err(e.to_string())
+    wrong(e.to_string())
 }
 
 fn microscope(mode: &str, offset_deg: f64, plate_nm: Option<f64>) -> PyResult<Microscope> {
     let analyzer = match mode {
         "ppl" => Analyzer::Out,
         "xpl" => Analyzer::Crossed { offset_deg },
-        _ => return Err(PyValueError::new_err("mode must be 'ppl' or 'xpl'")),
+        _ => return Err(wrong("mode must be 'ppl' or 'xpl'")),
     };
     Ok(Microscope::new(analyzer, plate_nm, Illuminant::D65))
 }
 
+/// Python values to YAML, through JSON. Numpy numbers and arrays are accepted.
+fn from_python(data: &Bound<'_, PyAny>) -> PyResult<Value> {
+    let py = data.py();
+    let options = PyDict::new(py);
+    let plain = py.import("operator")?.call_method1("methodcaller", ("tolist",))?;
+    options.set_item("default", plain)?;
+    let text: String =
+        py.import("json")?.call_method("dumps", (data,), Some(&options))?.extract()?;
+    yaml_serde::from_str(&text).map_err(|e| wrong(e.to_string()))
+}
+
+fn mapping(data: &Bound<'_, PyAny>) -> PyResult<Mapping> {
+    match from_python(data)? {
+        Value::Mapping(m) => Ok(m),
+        _ => Err(wrong("expected a dict")),
+    }
+}
+
+fn to_python<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<'py, PyAny>> {
+    let text = serde_json::to_string(value).map_err(|e| wrong(e.to_string()))?;
+    py.import("json")?.call_method1("loads", (text,))
+}
+
+fn read_file(path: &PathBuf) -> PyResult<String> {
+    std::fs::read_to_string(path).map_err(|e| {
+        // With a number, Python picks the right class, such as FileNotFoundError.
+        PyOSError::new_err((e.raw_os_error(), e.to_string(), path.clone()))
+    })
+}
+
 /// Mineral catalogue. Without argument, the one shipped with Raylith.
-#[pyclass(name = "Catalog", frozen)]
-struct PyCatalog(Catalog);
+///
+/// `changes` gives only what differs: `{"biotite": {"crystal": {"fractures": 0.2}}}`.
+#[pyclass(name = "Catalog", module = "raylith", frozen)]
+struct PyCatalog(Arc<Catalog>);
+
+impl PyCatalog {
+    fn or_shared(catalog: Option<&Self>) -> Arc<Catalog> {
+        catalog.map_or_else(|| Arc::new(Catalog::shared().clone()), |c| c.0.clone())
+    }
+}
 
 #[pymethods]
 impl PyCatalog {
     #[new]
-    #[pyo3(signature = (path=None))]
-    fn new(path: Option<std::path::PathBuf>) -> PyResult<Self> {
-        Ok(Self(match path {
-            Some(path) => Catalog::from_yaml(&std::fs::read_to_string(path)?).map_err(invalid)?,
-            None => Catalog::builtin(),
-        }))
+    #[pyo3(signature = (path=None, *, changes=None))]
+    fn new(path: Option<PathBuf>, changes: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
+        let mut catalog = match path {
+            Some(path) => Catalog::from_yaml(&read_file(&path)?).map_err(invalid)?,
+            None => Catalog::shared().clone(),
+        };
+        if let Some(changes) = changes {
+            catalog = catalog.with(&mapping(changes)?).map_err(invalid)?;
+        }
+        Ok(Self(Arc::new(catalog)))
+    }
+
+    fn __repr__(&self) -> String {
+        format!("Catalog({} minerals)", self.0.names().count())
+    }
+
+    /// Everything the catalogue holds about a mineral.
+    fn entry<'py>(&self, py: Python<'py>, mineral: &str) -> PyResult<Bound<'py, PyAny>> {
+        to_python(py, self.0.source(mineral).map_err(invalid)?)
     }
 
     fn names(&self) -> Vec<String> {
@@ -93,7 +161,7 @@ impl PyCatalog {
         analyzer_offset_deg: f64,
     ) -> PyResult<Vec<[f64; 3]>> {
         if !(thickness_um.is_finite() && thickness_um >= 0.0) {
-            return Err(PyValueError::new_err("thickness_um must be zero or more"));
+            return Err(wrong("thickness_um must be zero or more"));
         }
         let mineral = self.0.transparent(mineral, composition).map_err(invalid)?;
         let scope = microscope(mode, analyzer_offset_deg, plate_nm)?;
@@ -109,25 +177,111 @@ impl PyCatalog {
 }
 
 /// A rock recipe: minerals, proportions, sizes and textures.
-#[pyclass(name = "Rock", frozen)]
-struct PyRock(Rock);
+#[pyclass(name = "Rock", module = "raylith", frozen, eq)]
+#[derive(Clone)]
+struct PyRock {
+    rock: Rock,
+    catalog: Arc<Catalog>,
+}
+
+impl PartialEq for PyRock {
+    fn eq(&self, other: &Self) -> bool {
+        yaml_serde::to_value(&self.rock).ok() == yaml_serde::to_value(&other.rock).ok()
+    }
+}
+
+impl PyRock {
+    fn value(&self) -> PyResult<Value> {
+        yaml_serde::to_value(&self.rock).map_err(|e| wrong(e.to_string()))
+    }
+
+    fn read(text: &str, catalog: Option<&PyCatalog>) -> PyResult<Self> {
+        let catalog = PyCatalog::or_shared(catalog);
+        let rock = Rock::read(text, &catalog).map_err(invalid_rock)?;
+        Ok(Self { rock, catalog })
+    }
+
+    fn from_value(value: &Value, catalog: Arc<Catalog>) -> PyResult<Self> {
+        let text = yaml_serde::to_string(value).map_err(|e| wrong(e.to_string()))?;
+        let rock = Rock::read(&text, &catalog).map_err(invalid_rock)?;
+        Ok(Self { rock, catalog })
+    }
+}
 
 #[pymethods]
 impl PyRock {
     /// One of the recipes shipped with Raylith, see `raylith.rocks()`.
     #[new]
-    fn new(name: &str) -> PyResult<Self> {
-        Rock::builtin(name).map(Self).map_err(invalid_rock)
+    #[pyo3(signature = (name, *, catalog=None))]
+    fn new(name: &str, catalog: Option<&PyCatalog>) -> PyResult<Self> {
+        let catalog = PyCatalog::or_shared(catalog);
+        Ok(Self { rock: Rock::builtin(name).map_err(invalid_rock)?, catalog })
+    }
+
+    /// Recipe in a file, YAML or JSON.
+    #[staticmethod]
+    #[pyo3(signature = (path, *, catalog=None))]
+    fn open(path: PathBuf, catalog: Option<&PyCatalog>) -> PyResult<Self> {
+        Self::read(&read_file(&path)?, catalog)
+            .map_err(|e| wrong(format!("{}: {e}", path.display()).replace("RaylithError: ", "")))
     }
 
     #[staticmethod]
-    fn from_yaml(text: &str) -> PyResult<Self> {
-        Rock::from_yaml(text).map(Self).map_err(invalid_rock)
+    #[pyo3(signature = (text, *, catalog=None))]
+    fn from_yaml(text: &str, catalog: Option<&PyCatalog>) -> PyResult<Self> {
+        Self::read(text, catalog)
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (data, *, catalog=None))]
+    fn from_dict(data: &Bound<'_, PyAny>, catalog: Option<&PyCatalog>) -> PyResult<Self> {
+        Self::from_value(&from_python(data)?, PyCatalog::or_shared(catalog))
     }
 
     #[getter]
     fn name(&self) -> &str {
-        &self.0.name
+        &self.rock.name
+    }
+
+    /// Every setting of the engine for this rock, defaults included.
+    #[getter]
+    fn settings<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        to_python(py, &Value::Mapping(self.rock.settings.values()))
+    }
+
+    /// The complete recipe, defaults included.
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        to_python(py, &self.value()?)
+    }
+
+    /// The complete recipe, defaults included.
+    fn to_yaml(&self) -> PyResult<String> {
+        self.rock.to_yaml().map_err(invalid_rock)
+    }
+
+    /// The same rock with some sections changed: `rock.replace(damage={"cracks": 0.3})`. Groups are
+    /// merged, lists such as `phases` are replaced whole.
+    #[pyo3(signature = (**changes))]
+    fn replace(&self, changes: Option<&Bound<'_, PyDict>>) -> PyResult<Self> {
+        let mut value = self.value()?;
+        if let Some(changes) = changes {
+            overlay(&mut value, &from_python(changes)?);
+        }
+        Self::from_value(&value, self.catalog.clone())
+    }
+
+    fn __repr__(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        for p in &self.rock.phases {
+            let what = match &p.rock {
+                Some(Source::Name(name)) => name,
+                Some(Source::Recipe(rock)) => &rock.name,
+                None => &p.mineral,
+            };
+            let digits = usize::from(p.fraction < 0.01);
+            parts.push(format!("{what} {:.digits$} %", 100.0 * p.fraction));
+        }
+        format!("Rock('{}': {})", self.rock.name, parts.join(", "))
     }
 
     /// Another sample of the same rock type: proportions, sizes and alteration drift by about
@@ -135,14 +289,14 @@ impl PyRock {
     #[pyo3(signature = (amount=0.2, seed=0))]
     fn vary(&self, amount: f64, seed: u64) -> PyResult<Self> {
         if !(0.0..=1.0).contains(&amount) {
-            return Err(PyValueError::new_err("amount must be between 0 and 1"));
+            return Err(wrong("amount must be between 0 and 1"));
         }
-        Ok(Self(self.0.vary(amount, seed)))
+        Ok(Self { rock: self.rock.vary(amount, seed), catalog: self.catalog.clone() })
     }
 
-    /// Builds the grains and cuts a thin section.
+    /// Builds the grains and cuts a thin section. The same seed always gives the same one.
     #[pyo3(signature = (width=1000, height=1000, *, pixel_um=2.0, seed=0, thickness_um=30.0,
-                        supersample=2, catalog=None))]
+                        supersample=2))]
     #[allow(clippy::too_many_arguments)]
     fn cut(
         &self,
@@ -153,16 +307,7 @@ impl PyRock {
         seed: u64,
         thickness_um: f64,
         supersample: usize,
-        catalog: Option<&PyCatalog>,
     ) -> PyResult<PyThinSection> {
-        let builtin;
-        let catalog = match catalog {
-            Some(c) => &c.0,
-            None => {
-                builtin = Catalog::builtin();
-                &builtin
-            }
-        };
         let options = CutOptions {
             width_px: width,
             height_px: height,
@@ -171,15 +316,115 @@ impl PyRock {
             supersample,
             seed,
         };
-        py.detach(|| ThinSection::cut(&self.0, catalog, options))
-            .map(PyThinSection)
-            .map_err(invalid_rock)
+        let section = py
+            .detach(|| ThinSection::cut(&self.rock, &self.catalog, options))
+            .map_err(invalid_rock)?;
+        Ok(PyThinSection { section, rock: self.clone() })
+    }
+}
+
+/// What the instrument adds to the ideal image.
+///
+/// blur_um: blur of the objective. noise: of the sensor, relative to full scale. vignetting:
+/// darkening of the corners. tint: colour of an empty field. contrast: above 1, shadows deepen.
+#[pyclass(name = "Camera", module = "raylith", frozen, eq, from_py_object)]
+#[derive(Clone, PartialEq)]
+struct PyCamera(Camera);
+
+#[pymethods]
+impl PyCamera {
+    #[new]
+    #[pyo3(signature = (*, blur_um=0.7, noise=0.006, vignetting=0.12, tint=[1.0, 0.985, 0.95],
+                        contrast=1.0, seed=0))]
+    fn new(
+        blur_um: f64,
+        noise: f64,
+        vignetting: f64,
+        tint: [f64; 3],
+        contrast: f64,
+        seed: u64,
+    ) -> PyResult<Self> {
+        let between = |name: &str, value: f64, low: f64, high: f64| {
+            if (low..=high).contains(&value) {
+                return Ok(());
+            }
+            Err(wrong(format!("{name} must be between {low} and {high}, got {value}")))
+        };
+        between("blur_um", blur_um, 0.0, 1000.0)?;
+        between("noise", noise, 0.0, 1.0)?;
+        between("vignetting", vignetting, 0.0, 1.0)?;
+        between("contrast", contrast, 0.05, 10.0)?;
+        for v in tint {
+            between("tint", v, 0.0, 10.0)?;
+        }
+        Ok(Self(Camera { blur_um, noise, vignetting, tint, contrast, seed }))
+    }
+
+    #[getter]
+    fn blur_um(&self) -> f64 {
+        self.0.blur_um
+    }
+    #[getter]
+    fn noise(&self) -> f64 {
+        self.0.noise
+    }
+    #[getter]
+    fn vignetting(&self) -> f64 {
+        self.0.vignetting
+    }
+    #[getter]
+    fn tint(&self) -> (f64, f64, f64) {
+        self.0.tint.into()
+    }
+    #[getter]
+    fn contrast(&self) -> f64 {
+        self.0.contrast
+    }
+    #[getter]
+    fn seed(&self) -> u64 {
+        self.0.seed
+    }
+
+    /// The same camera with some values changed.
+    #[pyo3(signature = (**changes))]
+    fn replace<'py>(
+        &self,
+        py: Python<'py>,
+        changes: Option<&Bound<'py, PyDict>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let all = self.to_dict(py)?;
+        if let Some(changes) = changes {
+            all.update(changes.as_mapping())?;
+        }
+        py.get_type::<Self>().call((), Some(&all))
+    }
+
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let all = PyDict::new(py);
+        all.set_item("blur_um", self.0.blur_um)?;
+        all.set_item("noise", self.0.noise)?;
+        all.set_item("vignetting", self.0.vignetting)?;
+        all.set_item("tint", self.0.tint)?;
+        all.set_item("contrast", self.0.contrast)?;
+        all.set_item("seed", self.0.seed)?;
+        Ok(all)
+    }
+
+    fn __repr__(&self) -> String {
+        let Camera { blur_um, noise, vignetting, tint: [r, g, b], contrast, seed } = self.0;
+        format!(
+            "Camera(blur_um={blur_um}, noise={noise}, vignetting={vignetting}, \
+             tint=({r}, {g}, {b}), contrast={contrast}, seed={seed})"
+        )
     }
 }
 
 /// A thin section on the stage of the microscope.
-#[pyclass(name = "ThinSection", frozen)]
-struct PyThinSection(ThinSection);
+#[pyclass(name = "ThinSection", module = "raylith", frozen)]
+struct PyThinSection {
+    section: ThinSection,
+    rock: PyRock,
+}
 
 #[pymethods]
 impl PyThinSection {
@@ -187,96 +432,107 @@ impl PyThinSection {
     /// so that views at several stage angles overlap exactly.
     ///
     /// mode: "ppl", "xpl" or "rl". exposure: None takes a usual setting for the mode.
-    /// camera=False gives the ideal optical image. tint is the colour of an empty field.
-    #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, exposure=None, plate_nm=None,
-                        analyzer_offset_deg=0.0, defocus_um=5.5, camera=true, blur_um=0.7,
-                        noise=0.006, vignetting=0.12, tint=[1.0, 0.985, 0.95], contrast=1.0,
-                        camera_seed=0))]
+    /// camera: None gives the ideal optical image.
+    #[pyo3(signature = (mode="xpl", stage_deg=0.0, *, plate_nm=None, analyzer_offset_deg=0.0,
+                        exposure=None, defocus_um=5.5, camera=Some(PyCamera(Camera::default()))),
+           text_signature = "($self, mode='xpl', stage_deg=0.0, *, plate_nm=None, \
+                             analyzer_offset_deg=0.0, exposure=None, defocus_um=5.5, \
+                             camera=...)")]
     #[allow(clippy::too_many_arguments)]
     fn image<'py>(
         &self,
         py: Python<'py>,
         mode: &str,
         stage_deg: f64,
-        exposure: Option<f64>,
         plate_nm: Option<f64>,
         analyzer_offset_deg: f64,
+        exposure: Option<f64>,
         defocus_um: f64,
-        camera: bool,
-        blur_um: f64,
-        noise: f64,
-        vignetting: f64,
-        tint: [f64; 3],
-        contrast: f64,
-        camera_seed: u64,
+        camera: Option<PyCamera>,
     ) -> PyResult<Bound<'py, PyArray3<u8>>> {
         let mode = match mode {
             "ppl" => Mode::Ppl,
             "xpl" => Mode::Xpl,
             "rl" => Mode::Rl,
-            _ => return Err(PyValueError::new_err("mode must be 'ppl', 'xpl' or 'rl'")),
+            _ => return Err(wrong("mode must be 'ppl', 'xpl' or 'rl'")),
         };
-        if [blur_um, noise, contrast, exposure.unwrap_or(1.0)]
-            .iter()
-            .any(|v| !(*v >= 0.0 && v.is_finite()))
-        {
-            return Err(PyValueError::new_err(
-                "blur, noise, contrast and exposure must be zero or more",
-            ));
+        let finite = [stage_deg, analyzer_offset_deg, defocus_um].iter().all(|v| v.is_finite());
+        let positive = |v: Option<f64>| v.is_none_or(|v| v >= 0.0 && v.is_finite());
+        if !finite {
+            return Err(wrong("stage_deg, analyzer_offset_deg and defocus_um must be finite"));
         }
-        let camera = camera.then_some(Camera {
-            blur_um,
-            noise,
-            vignetting,
-            tint,
-            contrast,
-            seed: camera_seed,
-        });
+        if !positive(exposure) || !positive(plate_nm) {
+            return Err(wrong("exposure and plate_nm must be zero or more"));
+        }
+        let camera = camera.map(|c| c.0);
         let view =
             View { mode, stage_deg, analyzer_offset_deg, plate_nm, exposure, defocus_um, camera };
-        let bytes = py.detach(|| self.0.image(&view));
-        let o = self.0.options;
+        let bytes = py.detach(|| self.section.image(&view));
+        let o = self.section.options;
         PyArray1::from_vec(py, bytes).reshape([o.height_px, o.width_px, 3])
     }
 
     /// Side of a pixel, in micrometres of rock.
     #[getter]
     fn pixel_um(&self) -> f64 {
-        self.0.options.pixel_um
+        self.section.options.pixel_um
+    }
+
+    /// Number that chose this section among all those of the same rock.
+    #[getter]
+    fn seed(&self) -> u64 {
+        self.section.options.seed
+    }
+
+    /// The recipe it was cut from.
+    #[getter]
+    fn rock(&self) -> PyRock {
+        self.rock.clone()
+    }
+
+    fn __repr__(&self) -> String {
+        let o = self.section.options;
+        format!(
+            "ThinSection('{}', {} x {} pixels of {} um, {} um thick, seed={})",
+            self.rock.rock.name, o.width_px, o.height_px, o.pixel_um, o.thickness_um, o.seed
+        )
     }
 
     /// Exact grain number of each pixel, (height, width) uint32.
     fn grain_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
-        let map = py.detach(|| self.0.grain_map());
-        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+        let map = py.detach(|| self.section.grain_map());
+        PyArray1::from_vec(py, map)
+            .reshape([self.section.options.height_px, self.section.options.width_px])
     }
 
     /// Like `grain_map`, with each fragment of rock counted as a single particle.
     fn particle_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
-        let map = py.detach(|| self.0.particle_map());
-        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+        let map = py.detach(|| self.section.particle_map());
+        PyArray1::from_vec(py, map)
+            .reshape([self.section.options.height_px, self.section.options.width_px])
     }
 
     /// Index in `minerals` of each pixel, (height, width) uint8.
     fn mineral_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
         let names = self.minerals();
         let index: Vec<u8> = self
-            .0
+            .section
             .block
             .materials
             .iter()
             .map(|m| names.iter().position(|n| *n == m.phase.mineral).unwrap_or(0) as u8)
             .collect();
         let map: Vec<u8> =
-            py.detach(|| self.0.mineral_map().iter().map(|&m| index[m as usize]).collect());
-        PyArray1::from_vec(py, map).reshape([self.0.options.height_px, self.0.options.width_px])
+            py.detach(|| self.section.mineral_map().iter().map(|&m| index[m as usize]).collect());
+        PyArray1::from_vec(py, map)
+            .reshape([self.section.options.height_px, self.section.options.width_px])
     }
 
     /// Mineral names, in the order of the recipe and without repetition.
     #[getter]
     fn minerals(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
-        for m in &self.0.block.materials {
+        for m in &self.section.block.materials {
             // Fragments of rock are described by the minerals they hold.
             if m.phase.mineral != FRAGMENT && !names.contains(&m.phase.mineral) {
                 names.push(m.phase.mineral.clone());
@@ -290,6 +546,52 @@ impl PyThinSection {
 #[pyfunction]
 fn rocks() -> Vec<&'static str> {
     RECIPES.iter().map(|r| r.0).collect()
+}
+
+/// Names of the minerals of the catalogue.
+#[pyfunction]
+fn minerals() -> Vec<&'static str> {
+    Catalog::shared().names().collect()
+}
+
+/// Settings of the engine: name, value, limits and meaning of each, by group.
+#[pyfunction]
+fn settings(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    let all: Value = yaml_serde::from_str(DEFAULTS).map_err(|e| wrong(e.to_string()))?;
+    to_python(py, &all)
+}
+
+/// Limits the processor cores used. Call it before the first calculation.
+#[pyfunction]
+fn set_threads(count: usize) -> PyResult<()> {
+    if count == 0 {
+        return Err(wrong("count must be at least 1"));
+    }
+    rayon::ThreadPoolBuilder::new().num_threads(count).build_global().map_err(|_| {
+        PyRuntimeError::new_err("set_threads must be called before the first calculation")
+    })
+}
+
+/// YAML or JSON text to Python values.
+#[pyfunction]
+fn _parse<'py>(py: Python<'py>, text: &str) -> PyResult<Bound<'py, PyAny>> {
+    let value: Value = yaml_serde::from_str(text).map_err(|e| wrong(e.to_string()))?;
+    to_python(py, &value)
+}
+
+/// Python values to YAML text.
+#[pyfunction]
+fn _dump(data: &Bound<'_, PyAny>) -> PyResult<String> {
+    yaml_serde::to_string(&from_python(data)?).map_err(|e| wrong(e.to_string()))
+}
+
+/// Text of a file shipped with Raylith: "settings", or the name of a rock.
+#[pyfunction]
+fn _source(name: &str) -> Option<&'static str> {
+    if name == "settings" {
+        return Some(DEFAULTS);
+    }
+    RECIPES.iter().find(|r| r.0 == name).map(|r| r.1)
 }
 
 /// Michel-Levy chart as RGB bytes, row by row: retardation grows to the right.
@@ -319,6 +621,14 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_class::<PyCatalog>()?;
     m.add_class::<PyRock>()?;
+    m.add_class::<PyCamera>()?;
+    m.add("RaylithError", m.py().get_type::<RaylithError>())?;
+    m.add_function(wrap_pyfunction!(minerals, m)?)?;
+    m.add_function(wrap_pyfunction!(settings, m)?)?;
+    m.add_function(wrap_pyfunction!(set_threads, m)?)?;
+    m.add_function(wrap_pyfunction!(_parse, m)?)?;
+    m.add_function(wrap_pyfunction!(_dump, m)?)?;
+    m.add_function(wrap_pyfunction!(_source, m)?)?;
     m.add_class::<PyThinSection>()?;
     m.add_function(wrap_pyfunction!(rocks, m)?)?;
     m.add_function(wrap_pyfunction!(michel_levy, m)?)

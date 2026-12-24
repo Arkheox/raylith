@@ -1,0 +1,15 @@
+# Labelled sections to train a model: raylith run examples/training.yml --out dataset
+version: 1
+rocks: [granite, gabbro, basalt, marble]
+count: 100                 # sections, going through the rocks in turn
+seed: 42
+vary: 0.2                  # each section is another sample of its rock
+cut: { width: 1000, height: 1000, pixel_um: { between: [2, 4] } }
+views:                     # all the views of a section overlap exactly
+  - { mode: ppl, defocus_um: { between: [3, 8] } }
+  - { mode: xpl, stage_deg: [0, 15, 30, 45, 60, 75, 90] }
+camera:                    # drawn once for each section
+  blur_um: { between: [0.4, 1.4] }
+  noise: { between: [0.003, 0.012] }
+  vignetting: { between: [0, 0.25] }
+output: { image: jpg, maps: [mineral, grain], coco: true }

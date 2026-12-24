@@ -1,7 +1,8 @@
 """Match a simulated section to a photograph, and measure how close they are."""
 import numpy as np
 
-KNEE = 0.75
+from . import Camera
+
 CONTRASTS = np.arange(0.7, 2.21, 0.1)
 
 
@@ -15,9 +16,9 @@ def _encode(v):
     return 255 * np.where(v <= 0.0031308, 12.92 * v, 1.055 * v ** (1 / 2.4) - 0.055)
 
 
-def _tone(v):
-    soft = KNEE + (1 - KNEE) * (1 - np.exp(-np.maximum(v - KNEE, 0) / (1 - KNEE)))
-    return np.where(v < KNEE, v, soft)
+def _tone(v, knee):
+    soft = knee + (1 - knee) * (1 - np.exp(-np.maximum(v - knee, 0) / (1 - knee)))
+    return np.where(v < knee, v, soft)
 
 
 def _quantiles(image, count=101):
@@ -37,13 +38,14 @@ def softness(image):
     return float(strongest(4) / max(strongest(1), 1e-6))
 
 
-def _fit_blur(section, photo, mode, stage_deg, camera):
+def _fit_blur(section, photo, mode, stage_deg, fitted):
     """Blur of the objective that gives the picture the softness of the photograph."""
     target = softness(photo)
     low, high = 0.0, 0.9 * section.pixel_um
     for _ in range(5):
         middle = 0.5 * (low + high)
-        image = section.image(mode, stage_deg, **{**camera, "blur_um": middle})
+        image = section.image(mode, stage_deg, exposure=fitted["exposure"],
+                              camera=fitted["camera"].replace(blur_um=middle))
         low, high = (middle, high) if softness(image) < target else (low, middle)
     return 0.5 * (low + high)
 
@@ -51,16 +53,14 @@ def _fit_blur(section, photo, mode, stage_deg, camera):
 def _fit_tones(section, photo, mode, stage_deg, blur_um):
     """Exposure, tint and contrast that give the picture the tones of the photograph."""
     target = _quantiles(photo)
+    knee = section.rock.settings["sensor"]["knee"]
     # Dim enough to stay on the straight part of the tone curve.
     dim = 0.3
     plain = section.image(
         mode,
         stage_deg,
         exposure=dim,
-        noise=0.0,
-        vignetting=0.0,
-        tint=[1.0, 1.0, 1.0],
-        blur_um=blur_um,
+        camera=Camera(blur_um=blur_um, noise=0, vignetting=0, tint=(1, 1, 1)),
     )
     tones = _quantiles(_linear(plain) / dim)
     best = None
@@ -69,30 +69,32 @@ def _fit_tones(section, photo, mode, stage_deg, blur_um):
         # Error of the mean tone grows with the gain: bisection, one gain per channel.
         for _ in range(40):
             gain = np.sqrt(low * high)
-            bright = _encode(_tone((tones * gain) ** contrast)).mean(0) > target.mean(0)
+            bright = _encode(_tone((tones * gain) ** contrast, knee)).mean(0) > target.mean(0)
             high, low = np.where(bright, gain, high), np.where(bright, low, gain)
-        error = np.abs(_encode(_tone((tones * gain) ** contrast)) - target).mean()
+        error = np.abs(_encode(_tone((tones * gain) ** contrast, knee)) - target).mean()
         if best is None or error < best[0]:
             best = error, contrast, gain
     _, contrast, gain = best
     exposure = float(gain.max())
     return {
         "exposure": exposure,
-        "tint": [float(g / exposure) for g in gain],
-        "contrast": float(contrast),
-        "blur_um": blur_um,
+        "camera": Camera(
+            blur_um=blur_um,
+            tint=[float(g / exposure) for g in gain],
+            contrast=float(contrast),
+        ),
     }
 
 
 def fit_camera(section, photo, mode="ppl", stage_deg=0.0):
-    """Exposure, tint, contrast and blur that bring `section.image(mode)` closest to the photograph.
+    """Exposure and camera (tint, contrast, blur) that bring `section.image(mode)` closest to the photograph.
 
     Compares the distributions of tones, not pixels: the two sections hold different grains.
-    Returns keyword arguments for `section.image`.
+    Returns the keyword arguments `exposure` and `camera` of `section.image`.
     """
-    camera = _fit_tones(section, photo, mode, stage_deg, 0.7)
+    fitted = _fit_tones(section, photo, mode, stage_deg, 0.7)
     # Blur mixes light and dark: the tones are fitted again after it.
-    blur_um = _fit_blur(section, photo, mode, stage_deg, camera)
+    blur_um = _fit_blur(section, photo, mode, stage_deg, fitted)
     return _fit_tones(section, photo, mode, stage_deg, blur_um)
 
 

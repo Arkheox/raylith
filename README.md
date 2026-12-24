@@ -70,18 +70,35 @@ minerals:
   biotite: { crystal: { fractures: 0.2 } }
 ```
 
-A wrong name or value is refused, with its place and the closest valid name.
+From Python: `rock.replace(settings={"light": {"lamp": "halogen"}})`. A wrong name or value is refused, with its
+place and the closest valid name.
 
 ## Make a dataset
 
 ```bash
-python -m raylith.dataset out --rocks granite gabbro --count 100 --coco
+raylith run examples/training.yml --out dataset
 ```
 
-Each sample is a new rock with its own proportions and grain sizes: one plane-polarized image, seven
-images between crossed polars at 0 to 90 degrees, and exact masks of minerals and grains, all
-pixel-aligned. The same seed always gives the same files.
-`--supersample 1` is faster, with harder edges.
+The file names the rocks, the cuts, the views and the camera; `between` draws a new value for each section
+([example](examples/training.yml)). Each section gives its images, exact maps of minerals and grains aligned to the
+pixel, and everything needed to compute it again. A stopped run goes on where it was. The same samples can feed a
+model without any file:
+
+```python
+simulation = raylith.Simulation.open("examples/training.yml")
+sample = simulation[0]     # sample.images, sample.maps, sample.settings
+```
+
+`supersample: 1` is faster, with harder edges.
+
+## Command line
+
+```bash
+raylith list rocks                       # or minerals
+raylith show granite > my_rock.yml       # a starting point; also a mineral, or settings
+raylith check my_rock.yml                # finds mistakes without computing
+raylith render my_rock.yml --mode ppl xpl --stage-deg 0 45 --set settings.light.lamp=halogen
+```
 
 ## Gallery
 

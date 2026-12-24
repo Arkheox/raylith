@@ -123,7 +123,7 @@ def test_cracking_darkens_the_section_without_moving_the_grains():
         for c in (0, 1)
     ]
     assert (sections[0].grain_map() == sections[1].grain_map()).all()
-    plain, cracked = (s.image("ppl", exposure=0.4, camera=False).mean() for s in sections)
+    plain, cracked = (s.image("ppl", exposure=0.4, camera=None).mean() for s in sections)
     assert cracked < plain - 2
 
 
@@ -178,7 +178,7 @@ def test_optics_turn_with_the_fragments():
         section = rock.cut(500, 500, pixel_um=6, seed=5, supersample=1)
         grains = section.grain_map()
         mica = section.mineral_map() == section.minerals.index("muscovite")
-        image = section.image("xpl", 22.5, camera=False, exposure=1.0).mean(axis=2)
+        image = section.image("xpl", 22.5, camera=None, exposure=1.0).mean(axis=2)
         angles, light = [], []
         for g in np.unique(grains[mica]):
             y, x = np.nonzero(grains == g)
@@ -238,7 +238,7 @@ def test_domains_share_one_orientation():
     def spread(domain):
         phase = f"{{ mineral: olivine, fraction: 1.0{domain} }}"
         _, section = mineral_share(phase, "olivine", size_um=120)
-        image = section.image("xpl", camera=False).astype(float)
+        image = section.image("xpl", camera=None).astype(float)
         labels = section.grain_map().ravel()
         colors = [image.reshape(-1, 3)[labels == g].mean(0) for g in np.unique(labels)]
         return np.std(colors, axis=0).mean()
@@ -269,7 +269,7 @@ def test_shear_darkens_bands():
         "shear: { spacing_um: 900, crushing: 0.6 } }, "
         "phases: [{ mineral: quartz, fraction: 1.0 }] }"
     ).cut(400, 400, pixel_um=20, seed=2)
-    blocks = section.image("ppl", camera=False).reshape(40, 10, 40, -1).mean((1, 3))
+    blocks = section.image("ppl", camera=None).reshape(40, 10, 40, -1).mean((1, 3))
     # Bands lie flat when no angle is given: brightness changes faster down than across.
     down, across = np.abs(blocks[3:] - blocks[:-3]), np.abs(blocks[:, 3:] - blocks[:, :-3])
     assert down.mean() > 1.3 * across.mean()
@@ -278,7 +278,7 @@ def test_shear_darkens_bands():
 def test_bireflectance_turns_with_the_stage():
     def change(mineral):
         _, section = mineral_share(f"{{ mineral: {mineral}, fraction: 1.0 }}", mineral)
-        a, b = (section.image("rl", angle, camera=False).astype(float) for angle in (0, 90))
+        a, b = (section.image("rl", angle, camera=None).astype(float) for angle in (0, 90))
         return np.abs(a - b).max()
 
     assert change("ilmenite") >= 2
@@ -303,7 +303,7 @@ def test_bad_textures_are_refused(text):
 
 def test_glass_is_brown_and_black_between_crossed_polars():
     _, section = mineral_share("{ mineral: glass, fraction: 1.0 }", "glass")
-    plain, crossed = (section.image(m, camera=False).mean((0, 1)) for m in ("ppl", "xpl"))
+    plain, crossed = (section.image(m, camera=None).mean((0, 1)) for m in ("ppl", "xpl"))
     assert 30 < plain[2] < plain[1] < plain[0] < 200
     assert crossed.max() < 3
 
@@ -315,7 +315,7 @@ def test_breaks_cross_the_grains_and_only_darken():
         for b in (0, 0.9)
     )
     assert (whole.grain_map() == broken.grain_map()).all()
-    a, b = (s.image("ppl", camera=False).astype(float).mean(2) for s in (whole, broken))
+    a, b = (s.image("ppl", camera=None).astype(float).mean(2) for s in (whole, broken))
     dark = b < 0.7 * a
     assert 0.02 < dark.mean() < 0.5
     # Inside the grains too, not only along their edges.
@@ -335,7 +335,7 @@ def test_crushing_darkens_the_contacts_only():
     )
     labels = whole.grain_map()
     assert (labels == crushed.grain_map()).all()
-    a, b = (s.image("ppl", camera=False).astype(float).mean(2) for s in (whole, crushed))
+    a, b = (s.image("ppl", camera=None).astype(float).mean(2) for s in (whole, crushed))
     contact = np.zeros(labels.shape, bool)
     contact[:, 1:] |= labels[:, 1:] != labels[:, :-1]
     contact[1:] |= labels[1:] != labels[:-1]
@@ -396,3 +396,66 @@ def test_finer_bands_only_refine_the_colours():
 def test_wrong_settings_are_refused(extra, message):
     with pytest.raises(ValueError, match=message):
         small(extra)
+
+
+def test_a_rock_survives_a_round_trip(tmp_path):
+    rock = raylith.Rock("granite").replace(damage={"cracks": 0.3}, settings={"halo": {"radius_um": 25}})
+    assert rock.to_dict()["damage"]["cracks"] == 0.3 and rock.to_dict()["damage"]["weathering"] == 0.8
+    assert rock.settings["halo"]["radius_um"] == 25 and rock != raylith.Rock("granite")
+    assert raylith.Rock.from_dict(rock.to_dict()) == raylith.Rock.from_yaml(rock.to_yaml()) == rock
+    (tmp_path / "a.yml").write_text(rock.to_yaml())
+    assert raylith.Rock.open(tmp_path / "a.yml") == rock
+    with pytest.raises(FileNotFoundError, match="b.yml"):
+        raylith.Rock.open(tmp_path / "b.yml")
+    (tmp_path / "c.yml").write_text("name: c")
+    with pytest.raises(raylith.RaylithError, match="c.yml: invalid rock recipe"):
+        raylith.Rock.open(tmp_path / "c.yml")
+
+
+def test_numpy_values_and_other_catalogues_are_accepted():
+    data = raylith.Rock("marble").to_dict()
+    data["mosaic"]["size_um"] = np.float32(500)
+    data["phases"][0]["mineral"] = "chalk"
+    catalog = raylith.Catalog(changes={"chalk": raylith.Catalog().entry("calcite")})
+    rock = raylith.Rock.from_dict(data, catalog=catalog)
+    section = rock.vary(0.1).cut(30, 30)
+    assert "chalk" in section.minerals and section.rock.name == "marble"
+    with pytest.raises(raylith.RaylithError, match="chalk"):
+        raylith.Rock.from_dict(data)
+
+
+def test_camera_values_are_checked():
+    camera = raylith.Camera(noise=0.0)
+    assert camera.replace(seed=3) == raylith.Camera(noise=0.0, seed=3) != camera
+    for wrong in ({"vignetting": 9}, {"tint": (-1, 0, 0)}, {"noise": float("nan")}):
+        with pytest.raises(raylith.RaylithError):
+            raylith.Camera(**wrong)
+
+
+def test_editors_see_the_same_names_as_python():
+    import ast
+    import inspect
+    from pathlib import Path
+
+    from raylith import _raylith
+
+    tree = ast.parse(Path(raylith.__file__).with_name("_raylith.pyi").read_text())
+    written = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            written[node.name] = node
+        elif isinstance(node, ast.ClassDef):
+            written |= {f"{node.name}.{n.name}": n for n in node.body if isinstance(n, ast.FunctionDef)}
+    real = {}
+    for name, value in vars(_raylith).items():
+        if inspect.isclass(value) and value is not raylith.RaylithError:
+            real |= {f"{name}.{k}": v for k, v in vars(value).items()
+                     if not k.startswith("__") or k == "__new__"}
+        elif inspect.isbuiltin(value):
+            real[name] = value
+    assert set(written) == set(real)
+    for name, node in written.items():
+        if callable(real[name]) and not name.endswith("__new__"):
+            a = node.args
+            names = [x.arg for x in a.args + a.kwonlyargs + [y for y in (a.kwarg,) if y]]
+            assert list(inspect.signature(real[name]).parameters)[-len(names):] == names or not names, name
