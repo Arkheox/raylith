@@ -1,6 +1,10 @@
 # Raylith mineral catalogue. Work in progress: see catalog/README.md.
 # Indices are at 589 nm. Angles are in degrees. two_v_z is the full optic angle measured
 # around Z (gamma): below 90 the mineral is optically positive, above 90 it is negative.
+# `crystal` describes what the microscope shows besides the indices: how the optical axes X, Y, Z sit in the crystal,
+# its faces, cleavages, twins and flaws. Directions are a, a*, b, c, c* or [x, y, z] with x along a*, y along b and
+# z along c. `beta_deg` is published (hom); the optical axes are too unless marked as an estimate; prisms and poles
+# follow from the cell; distances, spacings, widths, qualities and densities are estimates tuned by eye.
 schema_version: 1
 sources:
   hom: "Anthony, Bideaux, Bladh & Nichols, Handbook of Mineralogy, Mineral Data Publishing (2001-2005), one sheet per mineral"
@@ -22,6 +26,10 @@ minerals:
       omega: [0.28604141, 1.07044083, 0.0100585997, 1.10202242, 100.0]
       epsilon: [0.28851804, 1.09509924, 0.0102101864, 1.15662475, 100.0]
     todo: []
+    crystal:
+      fractures: 0.10
+      undulose_deg: 5.0
+      fluid_inclusions: 0.6
   calcite:
     category: essential
     crystal_system: trigonal
@@ -36,6 +44,11 @@ minerals:
       omega: [0.73358749, 0.96464345, 0.0194325203, 1.82831454, 120.0]
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
     todo: [cleavage, twinning]
+    crystal:
+      cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
+      twins: strain
+      twin_pole: [0.22154, 0.38371, 0.89649]  # {018}, 26.3 degrees from c, opposite a cleavage
+      fractures: 0.05
   plagioclase:
     category: essential
     crystal_system: triclinic
@@ -89,6 +102,27 @@ minerals:
           indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
           reported: { alpha: [1.573, 1.577], beta: [1.58, 1.585], gamma: [1.585, 1.59], two_v_z: [97, 102] }
     todo: [optical_orientation, spectral_dispersion]
+    crystal:
+      beta_deg: 116.3
+      # Estimate: feldspar-like frame, turned so that the extinction angle against (010) grows with
+      # anorthite the way the classic Michel-Levy curve does.
+      optics:
+        X: a
+        Z: b
+        turns:
+          - about: a
+            angle_deg: &tilt [[0, -16], [0.2, 0], [0.3, 10], [0.4, 20], [0.5, 27], [0.6, 32], [0.7, 37], [1, 47]]
+          - { about: c, angle_deg: *tilt, times: 0.4 }
+      faces:
+        - { on: b, distance: 0.27 }
+        - { on: c*, distance: 0.62 }
+        - { on: { prism_deg: 60 }, distance: 0.5 }
+        - { on: a*, distance: 0.55 }
+      cleavages:
+        - { on: c*, spacing_um: 70, quality: 0.45 }
+        - { on: b, spacing_um: 110, quality: 0.25 }
+      twins: albite
+      sericite: true
   olivine:
     category: essential
     crystal_system: orthorhombic
@@ -115,6 +149,20 @@ minerals:
           beta_tolerance: 0.0015
           reported: { alpha: [1.635, 1.635], beta: [1.651, 1.651], gamma: [1.67, 1.67], two_v_z: [82, 82] }
     todo: [cleavage, spectral_dispersion]
+    crystal:
+      optics: { X: b, Y: c }
+      faces:
+        - { on: { prism_deg: 47 }, distance: 0.45 }
+        - { on: b, distance: 0.48 }
+        - { on: [0, 0.6, 0.8], distance: 0.55 }
+        - { on: [0, -0.6, 0.8], distance: 0.55 }
+      fractures: 0.72
+      fracture_spacing: 0.15
+      fracture_width_um: 2.0
+      undulose_deg: 1.5
+      dashes: b
+      long_breaks: true
+      sheds_magnetite: true
   biotite:
     category: essential
     crystal_system: monoclinic
@@ -135,6 +183,15 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.93, 0.83, 0.58], Y: [0.47, 0.27, 0.12], Z: [0.42, 0.23, 0.1], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      beta_deg: 100.0
+      optics: { X: c*, Y: b }
+      faces: [{ on: c*, distance: 0.24 }, { on: { hexagon: c* }, distance: 0.55 }]
+      cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
+      fractures: 0.0
+      undulose_deg: 1.5
+      mottling_deg: 3.0
+      halos: true
   muscovite:
     category: essential
     crystal_system: monoclinic
@@ -149,6 +206,14 @@ minerals:
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     todo: [spectral_dispersion]
+    crystal:
+      beta_deg: 95.5
+      optics: { X: c*, Z: b }
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
+      cleavages: [{ on: c*, spacing_um: 15, quality: 0.66 }]
+      fractures: 0.0
+      undulose_deg: 1.5
+      mottling_deg: 3.0
   augite:
     category: essential
     crystal_system: monoclinic
@@ -169,6 +234,27 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.9, 0.91, 0.87], Y: [0.9, 0.885, 0.84], Z: [0.88, 0.9, 0.86], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      beta_deg: 106.97
+      optics: { Y: b, Z: { from_c_to_a_deg: 42.5 } }
+      faces:
+        - { on: { prism_deg: 46.4 }, distance: 0.45 }
+        - { on: a*, distance: 0.42 }
+        - { on: b, distance: 0.42 }
+        - { on: c*, distance: 0.7 }
+      cleavages:
+        - { on: { prism_deg: 46.4 }, spacing_um: 13, quality: 0.5 }
+        - { on: a*, spacing_um: 9, quality: 0.55 }  # parting and very fine lamellae
+        # Mostly streaked by its parting.
+        - { on: a*, spacing_um: 15, quality: 0.78, width_um: 1.0 }
+        - { on: { from_a_to_b_deg: 46 }, spacing_um: 60, quality: 0.5, width_um: 1.6 }
+        - { on: [0.12, 0.10, 0.98], spacing_um: 110, quality: 0.7, width_um: 2.4 }
+      twins: lamellar
+      fractures: 0.55
+      fracture_spacing: 0.13
+      fracture_width_um: 2.2
+      patchy_cleavage: true
+      streaked_dust: true
   epidote:
     category: metamorphic
     crystal_system: monoclinic
@@ -188,6 +274,12 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.97, 0.97, 0.88], Y: [0.93, 0.95, 0.68], Z: [0.88, 0.94, 0.72], quality: estimate }
     todo: [extinction_angle, spectral_absorption, spectral_dispersion]
+    crystal:
+      beta_deg: 115.38
+      optics: { Y: b, Z: { from_c_to_a_deg: 90 } }  # estimate: the sheet gives only Y = b; X is close to c
+      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
+      fractures: 0.35
   zircon:
     category: accessory
     crystal_system: tetragonal
@@ -201,6 +293,15 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.95, 0.93, 0.89], Y: [0.95, 0.93, 0.89], Z: [0.95, 0.93, 0.89], quality: estimate }
     todo: [spectral_dispersion]
+    crystal:
+      faces:
+        - { on: a*, distance: 0.3 }
+        - { on: b, distance: 0.3 }
+        - { on: [0.75, 0, 0.66], distance: 0.55 }
+        - { on: [-0.75, 0, 0.66], distance: 0.55 }
+        - { on: [0, 0.75, 0.66], distance: 0.55 }
+        - { on: [0, -0.75, 0.66], distance: 0.55 }
+      radioactive: true
   tourmaline:
     category: accessory
     crystal_system: trigonal
@@ -215,6 +316,8 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.45, 0.38, 0.18], Y: [0.45, 0.38, 0.18], Z: [0.93, 0.89, 0.72], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      faces: [{ on: { hexagon: c }, distance: 0.28 }, { on: c, distance: 0.9 }]
   orthoclase:
     category: essential
     crystal_system: monoclinic
@@ -231,6 +334,21 @@ minerals:
       - { plane: [0, 1, 0], quality: perfect }
     twinning: [carlsbad, baveno, manebach]
     todo: [spectral_dispersion]
+    crystal:
+      beta_deg: 116.07
+      optics:
+        X: { from_c_to_a_deg: 106.07 }  # 10 degrees from a
+        Z: b
+      faces:
+        - { on: b, distance: 0.4 }
+        - { on: c*, distance: 0.55 }
+        - { on: { prism_deg: 60 }, distance: 0.5 }
+      cleavages:
+        - { on: c*, spacing_um: 80, quality: 0.45 }
+        - { on: b, spacing_um: 120, quality: 0.3 }
+      twins: carlsbad
+      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 3.6, length_um: 42 }
+      grows_myrmekite: true
   microcline:
     category: essential
     crystal_system: triclinic
@@ -248,6 +366,23 @@ minerals:
     cleavage_angle: 90
     twinning: [albite_pericline_grid, carlsbad, baveno, manebach]
     todo: [full_optical_orientation, spectral_dispersion]
+    crystal:
+      beta_deg: 115.97
+      optics:
+        X: { from_c_to_a_deg: 105.97 }  # 10 degrees from a
+        Z: b
+        # On (001) it goes dark about 15 degrees from (010): this makes its crossed twins visible.
+        turns: [{ about: c*, angle_deg: 15 }]
+      faces:
+        - { on: b, distance: 0.4 }
+        - { on: c*, distance: 0.55 }
+        - { on: { prism_deg: 60 }, distance: 0.5 }
+      cleavages:
+        - { on: c*, spacing_um: 80, quality: 0.45 }
+        - { on: b, spacing_um: 120, quality: 0.3 }
+      twins: tartan
+      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 3.6, length_um: 42 }
+      grows_myrmekite: true
   hornblende:
     category: essential
     crystal_system: monoclinic
@@ -269,6 +404,15 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.9, 0.9, 0.66], Y: [0.52, 0.66, 0.42], Z: [0.36, 0.52, 0.36], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      beta_deg: 104.77
+      optics: { Y: b, Z: { from_c_to_a_deg: -18.2 } }
+      faces:
+        - { on: { prism_deg: 28 }, distance: 0.36 }
+        - { on: b, distance: 0.45 }
+        - { on: c*, distance: 0.75 }
+      cleavages: [{ on: { prism_deg: 28 }, spacing_um: 20, quality: 0.85 }]
+      fractures: 0.15
   orthopyroxene:
     category: essential
     crystal_system: orthorhombic
@@ -307,6 +451,26 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.96, 0.89, 0.85], Y: [0.95, 0.93, 0.85], Z: [0.89, 0.94, 0.87], quality: estimate }
     todo: [fe_rich_side, spectral_absorption, spectral_dispersion]
+    crystal:
+      optics: { X: b, Y: a* }
+      faces:
+        - { on: { prism_deg: 45.9 }, distance: 0.45 }
+        - { on: a*, distance: 0.42 }
+        - { on: b, distance: 0.42 }
+        - { on: c*, distance: 0.7 }
+      cleavages:
+        - { on: { prism_deg: 45.9 }, spacing_um: 13, quality: 0.5 }
+        - { on: a*, spacing_um: 9, quality: 0.55 }  # parting and very fine lamellae
+        # Broken in small blocks.
+        - { on: { from_a_to_b_deg: 46 }, spacing_um: 17, quality: 0.74, width_um: 2.3 }
+        - { on: { from_a_to_b_deg: -46 }, spacing_um: 21, quality: 0.66, width_um: 2.2 }
+        - { on: [0.12, 0.10, 0.98], spacing_um: 23, quality: 0.8, width_um: 2.8 }
+      fractures: 0.55
+      fracture_spacing: 0.13
+      fracture_width_um: 2.2
+      patchy_cleavage: true
+      streaked_dust: true
+      exsolution: { mineral: augite, pole: a*, width_um: 1.0, length_um: 120 }
   garnet:
     category: metamorphic
     variety: almandine
@@ -318,6 +482,16 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.95, 0.84, 0.82], Y: [0.95, 0.84, 0.82], Z: [0.95, 0.84, 0.82], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      faces:
+        - { on: [1, 1, 0], distance: 0.48 }
+        - { on: [1, -1, 0], distance: 0.48 }
+        - { on: [1, 0, 1], distance: 0.48 }
+        - { on: [1, 0, -1], distance: 0.48 }
+        - { on: [0, 1, 1], distance: 0.48 }
+        - { on: [0, 1, -1], distance: 0.48 }
+      fractures: 0.8
+      fracture_width_um: 2.2
   kyanite:
     category: metamorphic
     crystal_system: triclinic
@@ -336,6 +510,11 @@ minerals:
     twinning: ["(100) lamellar"]
     pleochroism: { note: "weak, thick sections only", X: colorless, Y: "violet-blue", Z: "cobalt blue", source: hom }
     todo: [spectral_dispersion]
+    crystal:
+      optics: { X: a*, Z: { from_c_to_b_deg: 30 } }
+      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
+      fractures: 0.35
   sillimanite:
     category: metamorphic
     crystal_system: orthorhombic
@@ -350,6 +529,10 @@ minerals:
     cleavage:
       - { plane: [0, 1, 0], quality: perfect }
     todo: [spectral_dispersion]
+    crystal:
+      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      cleavages: [{ on: b, spacing_um: 35, quality: 0.6 }]
+      fractures: 0.35
   andalusite:
     category: metamorphic
     crystal_system: orthorhombic
@@ -371,6 +554,11 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.97, 0.88, 0.87], Y: [0.96, 0.97, 0.92], Z: [0.96, 0.97, 0.92], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      optics: { X: c, Y: b }
+      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
+      fractures: 0.35
   staurolite:
     category: metamorphic
     crystal_system: monoclinic
@@ -390,6 +578,11 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.98, 0.97, 0.9], Y: [0.97, 0.93, 0.72], Z: [0.95, 0.83, 0.45], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      optics: { X: b, Y: a* }
+      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      cleavages: [{ on: b, spacing_um: 35, quality: 0.6 }]
+      fractures: 0.35
   chlorite:
     category: metamorphic
     crystal_system: monoclinic
@@ -409,6 +602,14 @@ minerals:
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.9, 0.95, 0.8], Y: [0.72, 0.86, 0.68], Z: [0.72, 0.86, 0.68], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
+    crystal:
+      beta_deg: 96.35
+      optics: { Y: b, Z: c* }
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
+      cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
+      fractures: 0.0
+      undulose_deg: 1.5
+      mottling_deg: 3.0
   lizardite:
     category: metamorphic
     crystal_system: hexagonal
@@ -424,6 +625,12 @@ minerals:
     # words of the sheet ("colorless to pale green in thin section"), not measured.
     thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
+      cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
+      fractures: 0.0
+      undulose_deg: 1.5
+      mottling_deg: 3.0
   antigorite:
     category: metamorphic
     crystal_system: monoclinic
@@ -442,6 +649,14 @@ minerals:
     # Same origin as lizardite.
     thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
+    crystal:
+      beta_deg: 91.14
+      optics: { X: c*, Y: b }
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
+      cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
+      fractures: 0.0
+      undulose_deg: 1.5
+      mottling_deg: 3.0
   apatite:
     category: accessory
     crystal_system: hexagonal
@@ -455,6 +670,8 @@ minerals:
       - { plane: [0, 0, 1], quality: poor }
       - { plane: [1, 0, 0], quality: poor }
     todo: [spectral_dispersion]
+    crystal:
+      faces: [{ on: { hexagon: c }, distance: 0.28 }, { on: c, distance: 0.9 }]
   pyrite:
     category: ore
     crystal_system: cubic
@@ -466,6 +683,12 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [38.2, 40.5, 42.8, 45.5, 48.5, 51.0, 52.6, 53.8, 54.6, 55.0, 55.2, 55.5, 56.0, 56.4, 56.8, 57.0]
     todo: []
+    crystal:
+      faces:
+        - { on: [1, 1, 1], distance: 0.42 }
+        - { on: [1, -1, 1], distance: 0.42 }
+        - { on: [-1, 1, 1], distance: 0.42 }
+        - { on: [-1, -1, 1], distance: 0.42 }
   bornite:
     category: ore
     crystal_system: orthorhombic
@@ -488,6 +711,12 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [31.5, 31.4, 31.4, 31.2, 31.0, 30.8, 30.6, 30.2, 29.7, 29.0, 28.3, 27.7, 27.1, 26.6, 26.2, 25.9]
     todo: []
+    crystal:
+      faces:
+        - { on: [1, 1, 1], distance: 0.42 }
+        - { on: [1, -1, 1], distance: 0.42 }
+        - { on: [-1, 1, 1], distance: 0.42 }
+        - { on: [-1, -1, 1], distance: 0.42 }
   magnetite:
     category: ore
     crystal_system: cubic
@@ -499,6 +728,12 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [22.3, 21.8, 21.3, 20.8, 20.5, 20.3, 20.3, 20.4, 20.5, 20.6, 20.6, 20.7, 20.8, 20.9, 21.0, 21.2]
     todo: []
+    crystal:
+      faces:
+        - { on: [1, 1, 1], distance: 0.42 }
+        - { on: [1, -1, 1], distance: 0.42 }
+        - { on: [-1, 1, 1], distance: 0.42 }
+        - { on: [-1, -1, 1], distance: 0.42 }
   ilmenite:
     category: ore
     crystal_system: trigonal
@@ -511,6 +746,8 @@ minerals:
       R1: [20.0, 19.5, 19.0, 18.5, 18.1, 18.0, 18.0, 18.0, 18.0, 18.0, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6]
       R2: [21.2, 20.8, 20.4, 20.1, 20.0, 19.8, 19.8, 19.7, 19.6, 19.8, 19.9, 19.9, 19.9, 20.0, 20.1, 20.4]
     todo: []
+    crystal:
+      faces: [{ on: c, distance: 0.2 }, { on: { hexagon: c }, distance: 0.5 }]
   chalcopyrite:
     category: ore
     crystal_system: tetragonal
@@ -535,6 +772,12 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [51.9, 50.5, 49.1, 47.7, 46.6, 45.4, 44.4, 43.7, 43.1, 42.8, 42.7, 42.7, 42.8, 42.9, 42.9, 42.6]
     todo: []
+    crystal:
+      faces:
+        - { on: [1, 1, 1], distance: 0.42 }
+        - { on: [1, -1, 1], distance: 0.42 }
+        - { on: [-1, 1, 1], distance: 0.42 }
+        - { on: [-1, -1, 1], distance: 0.42 }
   sphalerite:
     category: ore
     crystal_system: cubic

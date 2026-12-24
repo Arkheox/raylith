@@ -5,12 +5,9 @@ use rayon::prelude::*;
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
 use crate::math::{apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
 use crate::optics::{band_mix, Transparent};
-use crate::rock::{AIR, MOUNT_INDEX, PORE};
+use crate::rock::{AIR, PORE};
 use crate::section::{Layer, ThinSection};
-
-/// Neighbouring wavelengths merged into one: 27 bands of 15 nm.
-const MERGE: usize = 3;
-const BANDS: usize = crate::cie::COUNT / MERGE;
+use crate::settings::Settings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -81,22 +78,27 @@ impl View {
     }
 }
 
-struct Spectrum {
-    weights: [[f32; 3]; BANDS],
+/// `N` bands, each made of neighbouring wavelengths of the CIE tables.
+struct Spectrum<const N: usize> {
+    weights: [[f32; 3]; N],
     /// 2 pi / wavelength, per micrometre of path difference.
-    wave: [f32; BANDS],
-    lambda: [f64; BANDS],
+    wave: [f32; N],
+    lambda: [f64; N],
 }
 
-impl Spectrum {
-    fn new() -> Self {
-        let colorimeter = Colorimeter::new(Illuminant::D65);
+impl<const N: usize> Spectrum<N> {
+    const MERGE: usize = crate::cie::COUNT / N;
+
+    fn new(light: Illuminant) -> Self {
+        let colorimeter = Colorimeter::new(light);
         let lambdas: Vec<f64> = wavelengths().collect();
-        let lambda: [f64; BANDS] = std::array::from_fn(|b| lambdas[b * MERGE + 1]);
+        let lambda: [f64; N] = std::array::from_fn(|b| lambdas[b * Self::MERGE + Self::MERGE / 2]);
         Self {
             weights: std::array::from_fn(|b| {
                 std::array::from_fn(|c| {
-                    (0..MERGE).map(|k| colorimeter.weights()[b * MERGE + k][c] as f32).sum()
+                    (0..Self::MERGE)
+                        .map(|k| colorimeter.weights()[b * Self::MERGE + k][c] as f32)
+                        .sum()
                 })
             }),
             wave: lambda.map(|l| (std::f64::consts::TAU / (l * 1e-3)) as f32),
@@ -105,7 +107,7 @@ impl Spectrum {
     }
 
     /// Birefringence at each wavelength over that at 589 nm.
-    fn dispersion(&self, mineral: Option<&Transparent>) -> [f32; BANDS] {
+    fn dispersion(&self, mineral: Option<&Transparent>) -> [f32; N] {
         let spread = |l: f64| {
             mineral.map_or(0.0, |m| {
                 let n = m.principal_indices(l);
@@ -134,15 +136,15 @@ struct Analysis {
     plate_um: f32,
 }
 
-fn transmitted(
+fn transmitted<const N: usize>(
     layers: &[Layer],
-    ratios: &[[f32; BANDS]],
-    spectrum: &Spectrum,
+    ratios: &[[f32; N]],
+    spectrum: &Spectrum<N>,
     optics: &Analysis,
 ) -> [f32; 3] {
     let mut rgb = [0.0f32; 3];
     // Field at each wavelength: x and y, real and imaginary.
-    let mut field = [[1.0f32, 0.0, 0.0, 0.0]; BANDS];
+    let mut field = [[1.0f32, 0.0, 0.0, 0.0]; N];
     for l in layers {
         if l.density_slow[0] > 30.0 {
             return rgb;
@@ -151,7 +153,7 @@ fn transmitted(
         let path = (l.n_slow - l.n_fast) * l.thickness_um;
         let absorbing = l.density_slow != [0.0; 3] || l.density_fast != [0.0; 3];
         let ratio = &ratios[usize::from(l.material).min(ratios.len() - 1)];
-        for b in 0..BANDS {
+        for b in 0..N {
             let (ps, pc) = (path * ratio[b] * spectrum.wave[b]).sin_cos();
             let [xr, xi, yr, yi] = field[b];
             let (mut sr, mut si) = (xr * c + yr * s, xi * c + yi * s);
@@ -229,11 +231,12 @@ fn blur<const N: usize>(data: &mut Vec<[f32; N]>, columns: usize, sigma: f64) {
 impl ThinSection {
     /// sRGB bytes, row by row.
     pub fn image(&self, view: &View) -> Vec<u8> {
+        let set = &*self.block.set;
         let linear = self.linear_image(view);
         let gain = view.exposure.unwrap_or(match view.mode {
-            Mode::Ppl => 0.68,
-            Mode::Xpl => 1.1,
-            Mode::Rl => 1.25,
+            Mode::Ppl => set.exposure.ppl,
+            Mode::Xpl => set.exposure.xpl,
+            Mode::Rl => set.exposure.rl,
         }) as f32;
         let camera = view.camera;
         let (width, height) = (self.options.width_px, self.options.height_px);
@@ -253,14 +256,16 @@ impl ThinSection {
                             v = std::array::from_fn(|k| {
                                 let v = v[k] * c.tint[k];
                                 // Shot noise grows with light; read noise does not.
-                                let sigma = c.noise * (0.15 + v.clamp(0.0, 1.0)).sqrt();
+                                let sigma =
+                                    c.noise * (set.sensor.read_noise + v.clamp(0.0, 1.0)).sqrt();
                                 v * shade + sigma * rng.normal()
                             });
                         }
                         let mut rgb = into_gamut(v);
                         if let Some(c) = camera {
                             // The brightest tones approach white without reaching it at once.
-                            rgb = rgb.map(|v| shoulder(v.max(0.0).powf(c.contrast)));
+                            rgb =
+                                rgb.map(|v| shoulder(v.max(0.0).powf(c.contrast), set.sensor.knee));
                         }
                         encode_srgb(rgb).map(|v| (v * 255.0).round() as u8)
                     })
@@ -271,8 +276,11 @@ impl ThinSection {
 
     /// Linear RGB per pixel, before exposure. An empty field in plane light is 1.
     pub fn linear_image(&self, view: &View) -> Vec<[f32; 3]> {
-        let mut samples =
-            if view.mode == Mode::Rl { self.reflected(view) } else { self.transmitted(view) };
+        let mut samples = match (view.mode, self.block.set.precision.bands) {
+            (Mode::Rl, _) => self.reflected(view),
+            (_, 81) => self.transmitted::<81>(view),
+            _ => self.transmitted::<27>(view),
+        };
         let blur_um = view.camera.map_or(0.0, |c| c.blur_um);
         blur(&mut samples, self.columns, blur_um / self.step_um);
         let ss = self.options.supersample;
@@ -295,11 +303,12 @@ impl ThinSection {
             .collect()
     }
 
-    fn transmitted(&self, view: &View) -> Vec<[f32; 3]> {
-        let spectrum = Spectrum::new();
-        let mut ratios: Vec<[f32; BANDS]> =
+    fn transmitted<const N: usize>(&self, view: &View) -> Vec<[f32; 3]> {
+        let set = &*self.block.set;
+        let spectrum = Spectrum::<N>::new(set.light.lamp.illuminant());
+        let mut ratios: Vec<[f32; N]> =
             self.block.materials.iter().map(|m| spectrum.dispersion(m.optics.as_ref())).collect();
-        ratios.push([1.0; BANDS]);
+        ratios.push([1.0; N]);
         let offset = view.analyzer_offset_deg.to_radians();
         let optics = Analysis {
             stage: view.stage_deg.to_radians() as f32,
@@ -312,9 +321,9 @@ impl ThinSection {
             .block
             .materials
             .iter()
-            .map(|m| m.optics.map_or(1.54, |o| o.principal_indices(589.3)[1]) as f32)
+            .map(|m| m.optics.map_or(set.mount.index, |o| o.principal_indices(589.3)[1]) as f32)
             .collect();
-        index.push(1.54);
+        index.push(set.mount.index as f32);
         let [cracked, broken, stained] = self.contacts;
         let opened = cracked.max(broken);
         let seed = self.options.seed ^ 0xED6E;
@@ -326,11 +335,13 @@ impl ThinSection {
             .collect();
         filling.push(false);
         // Boundary lines are about 2 um wide.
-        let reach = (2.0 / self.step_um).round().max(1.0) as usize;
+        let reach = (set.contact.line_um / self.step_um).round().max(1.0) as usize;
         // A closed contact thinner than a sample darkens it in proportion.
-        let thin = (2.5 / (reach as f64 * self.step_um)).min(1.0) as f32;
+        let thin = (set.contact.closed_um / (reach as f64 * self.step_um)).min(1.0) as f32;
         // Against resin they are wider: the edge is chipped and beveled.
-        let wide = ((5.0 + 5.0 * self.contacts[0].max(self.contacts[1])) / self.step_um)
+        let wide = ((set.contact.resin_um[0]
+            + set.contact.resin_um[1] * self.contacts[0].max(self.contacts[1]))
+            / self.step_um)
             .round()
             .max(1.0) as usize;
         (0..self.top.len())
@@ -350,9 +361,12 @@ impl ThinSection {
                             continue;
                         }
                         // The edge of a grain set in resin chips and holds polishing powder.
-                        let chipped = if filling[a] != filling[b] { 0.24 } else { 0.0 };
+                        let chipped =
+                            if filling[a] != filling[b] { set.contact.chipped as f32 } else { 0.0 };
                         let gap = (index[a] - index[b]).abs().max(chipped);
-                        let dark = 0.12 + (2.6 * gap).min(0.6);
+                        let dark = (set.contact.dark as f32)
+                            + ((set.contact.index_gain as f32) * gap)
+                                .min(set.contact.index_max as f32);
                         let dark = if chipped > 0.0 { dark } else { dark * thin };
                         step = Some(step.unwrap_or(0.0f32).max(dark));
                     }
@@ -362,7 +376,7 @@ impl ThinSection {
                     other.is_some_and(|f| f != filling[usize::from(self.top_material[at])])
                 };
                 if edge(at + wide) || edge(at + wide * self.columns) {
-                    step = Some(step.unwrap_or(0.0).max(0.43));
+                    step = Some(step.unwrap_or(0.0).max(set.contact.resin_edge as f32));
                 }
                 let kept = relief[at] * step.map_or(1.0, |dark| 1.0 - dark);
                 // Contacts of a cracked or weathered rock are open and dirty, here and there.
@@ -372,20 +386,39 @@ impl ThinSection {
                     if other(at + wide) || other(at + wide * self.columns) {
                         let x = (at % self.columns) as f64 * self.step_um;
                         let y = (at / self.columns) as f64 * self.step_um;
-                        let patch = fractal([x / 170.0, y / 170.0, 0.5], 2, seed);
-                        let open = 3.6
+                        let patch = fractal(
+                            [x / set.contact.patch_um, y / set.contact.patch_um, 0.5],
+                            2,
+                            seed,
+                        );
+                        let open = set.contact.open
                             * opened
-                            * smoothstep(-0.45 - 0.5 * broken, 0.15 - 0.3 * broken, patch);
+                            * smoothstep(
+                                set.contact.open_limits[0] - 0.5 * broken,
+                                set.contact.open_limits[1] - 0.3 * broken,
+                                patch,
+                            );
                         // Iron oxides come in grains.
-                        let grit = 0.8 * fractal([x / 19.0, y / 19.0, 0.5], 3, seed ^ 3);
-                        let stain = 1.1 * stained * smoothstep(-0.15, 0.35, -patch);
-                        let stain = stain * (0.5 + 1.6 * grit).max(0.0);
-                        contact = [0.75, 1.0, 1.3].map(|t| (-(open + stain * t)).exp() as f32);
+                        let grit = set.contact.grit
+                            * fractal(
+                                [x / set.contact.grit_um, y / set.contact.grit_um, 0.5],
+                                3,
+                                seed ^ 3,
+                            );
+                        let stain = set.contact.stain
+                            * stained
+                            * smoothstep(
+                                set.contact.stain_limits[0],
+                                set.contact.stain_limits[1],
+                                -patch,
+                            );
+                        let stain = stain * (0.5 + set.contact.grit_gain * grit).max(0.0);
+                        contact = set.tint.contacts.map(|t| (-(open + stain * t)).exp() as f32);
                     }
                 }
                 // Lenses and strain let a trace of light through crossed polars.
                 let leak = if optics.crossed && view.camera.is_some() {
-                    [0.0018, 0.0026, 0.0052]
+                    set.light.leak.map(|v| v as f32)
                 } else {
                     [0.0; 3]
                 };
@@ -400,6 +433,7 @@ impl ThinSection {
     /// its gradient: a defocused image brightens where rays converge (Becke line, transport of
     /// intensity equation), and steep edges throw light outside the objective.
     fn relief(&self, view: &View) -> Vec<f32> {
+        let set = &*self.block.set;
         let stage = view.stage_deg.to_radians() as f32;
         let seed = self.options.seed ^ 0x5463;
         let columns = self.columns;
@@ -407,7 +441,7 @@ impl ThinSection {
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
-                let mount = MOUNT_INDEX as f32;
+                let mount = self.block.set.mount.index as f32;
                 let mut sum = 0.0;
                 let mut last = 0.0;
                 for l in self.layers_at(at) {
@@ -419,12 +453,20 @@ impl ThinSection {
                 let x = (at % columns) as f64 * self.step_um;
                 let y = (at / columns) as f64 * self.step_um;
                 // Grinding leaves the surface slightly rough ("shagreen").
-                let rough = 0.30 * noise([x / 7.0, y / 7.0, 0.5], seed)
-                    + 0.16 * noise([x / 3.1, y / 3.1, 0.5], seed ^ 1);
+                let rough = set.slide.rough[0]
+                    * noise(
+                        [x / set.slide.rough_scale_um[0], y / set.slide.rough_scale_um[0], 0.5],
+                        seed,
+                    )
+                    + set.slide.rough[1]
+                        * noise(
+                            [x / set.slide.rough_scale_um[1], y / set.slide.rough_scale_um[1], 0.5],
+                            seed ^ 1,
+                        );
                 [sum + last * rough as f32]
             })
             .collect();
-        blur(&mut path, columns, (0.9 / self.step_um).max(0.8));
+        blur(&mut path, columns, (set.focus.blur_um / self.step_um).max(0.8));
         let step = self.step_um as f32;
         let defocus = view.defocus_um as f32;
         let rows = self.rows;
@@ -440,8 +482,13 @@ impl ThinSection {
                 let laplacian = (w + e + n + s - 4.0 * here) / (step * step);
                 let slope = ((e - w).powi(2) + (s - n).powi(2)) / (4.0 * step * step);
                 // Rays bent beyond about 0.35 rad are lost.
-                let lost = (-slope / (0.35 * 0.35)).exp().max(0.25);
-                lost * (-defocus * laplacian).clamp(-0.6, 0.35).exp()
+                let lost = (-slope
+                    / ((set.focus.acceptance_rad as f32) * (set.focus.acceptance_rad as f32)))
+                    .exp()
+                    .max(set.focus.darkest as f32);
+                lost * (-defocus * laplacian)
+                    .clamp(set.focus.limits[0] as f32, set.focus.limits[1] as f32)
+                    .exp()
             })
             .collect()
     }
@@ -462,10 +509,11 @@ impl ThinSection {
                 )
             })
             .collect();
+        let set = &*self.block.set;
         let stage = view.stage_deg.to_radians();
         let vibration = [stage.cos(), -stage.sin(), 0.0];
         let seed = self.options.seed ^ 0x9175;
-        let mount = ((MOUNT_INDEX - 1.0) / (MOUNT_INDEX + 1.0)).powi(2) as f32;
+        let mount = ((set.mount.index - 1.0) / (set.mount.index + 1.0)).powi(2) as f32;
         (0..self.top.len())
             .into_par_iter()
             .with_min_len(1024)
@@ -476,18 +524,40 @@ impl ThinSection {
                 let y = (at / self.columns) as f64 * self.step_um;
                 if phase.inside.pits > 0.0 {
                     // Angular holes, crowded in brittle patches, small ones everywhere.
-                    let patch = fractal([x / 260.0, y / 260.0, 0.5], 2, seed);
-                    let large = fractal([x / 34.0, y / 34.0, 0.5], 3, seed ^ 1);
-                    let small = noise([x / 7.0, y / 7.0, 0.5], seed ^ 2);
-                    if large + 0.75 * patch > 1.12 - 0.80 * phase.inside.pits
-                        || small + 0.25 * patch > 0.92 - 0.35 * phase.inside.pits
+                    let patch = fractal(
+                        [x / set.reflected.pit_patch_um, y / set.reflected.pit_patch_um, 0.5],
+                        2,
+                        seed,
+                    );
+                    let large = fractal(
+                        [x / set.reflected.pit_large_um, y / set.reflected.pit_large_um, 0.5],
+                        3,
+                        seed ^ 1,
+                    );
+                    let small = noise(
+                        [x / set.reflected.pit_small_um, y / set.reflected.pit_small_um, 0.5],
+                        seed ^ 2,
+                    );
+                    if large + set.reflected.pit_crowding[0] * patch
+                        > set.reflected.pit_large[0]
+                            - set.reflected.pit_large[1] * phase.inside.pits
+                        || small + set.reflected.pit_crowding[1] * patch
+                            > set.reflected.pit_small[0]
+                                - set.reflected.pit_small[1] * phase.inside.pits
                     {
-                        return [0.12 * mount; 3];
+                        return [(set.reflected.pit_light as f32) * mount; 3];
                     }
                 }
                 // Hard and soft grains polish to different heights: a thin dark step.
                 // The harder the contact, the wider the material torn from it.
-                let torn = 1.2 + 6.0 * (fractal([x / 40.0, y / 40.0, 0.5], 3, seed ^ 3)).max(0.0);
+                let torn = set.reflected.torn_um[0]
+                    + set.reflected.torn_um[1]
+                        * (fractal(
+                            [x / set.reflected.torn_scale_um, y / set.reflected.torn_scale_um, 0.5],
+                            3,
+                            seed ^ 3,
+                        ))
+                        .max(0.0);
                 let reach = (torn / self.step_um).round().max(1.0) as usize;
                 let step = [at + reach, at + reach * self.columns]
                     .iter()
@@ -495,21 +565,35 @@ impl ThinSection {
                     .any(|&other| {
                         self.block.materials[usize::from(other)].phase.mineral != phase.mineral
                     });
-                let kept = if step { 0.12 } else { 1.0 };
+                let kept = if step { set.reflected.torn_light as f32 } else { 1.0 };
                 // Cracks are black here, whatever lines them.
-                let open = (-7.0 * (self.dirt[at][1] - 0.12).max(0.0)).exp();
+                let open = (-(set.reflected.crack_gain as f32)
+                    * (self.dirt[at][1] - (set.reflected.crack_level as f32)).max(0.0))
+                .exp();
                 // Bireflectance: the colour follows the axis of the crystal.
                 let grain = &self.block.grains[self.top[at] as usize];
                 let along = apply_inverse(&grain.rotation, vibration)[2].powi(2) as f32;
                 let [across, axis] = colors[material];
-                let polish = scratches(x, y, self.step_um, seed) * open;
+                let polish = scratches(set, x, y, self.step_um, seed) * open;
                 // Light that enters a translucent ore comes back coloured, from flaws inside.
                 let glow = if self.block.materials[material].optics.is_some() {
-                    smoothstep(0.42, 0.7, fractal([x / 24.0, y / 24.0, 0.5], 3, seed ^ 5)) as f32
+                    smoothstep(
+                        set.reflected.glow_limits[0],
+                        set.reflected.glow_limits[1],
+                        fractal(
+                            [x / set.reflected.glow_um, y / set.reflected.glow_um, 0.5],
+                            3,
+                            seed ^ 5,
+                        ),
+                    ) as f32
                 } else {
                     0.0
                 };
-                let inner = if across[0] > 0.1 { [0.10, 0.045, 0.012] } else { [0.02; 3] };
+                let inner = if across[0] > 0.1 {
+                    set.reflected.glow_color.map(|v| v as f32)
+                } else {
+                    set.reflected.glow_color_dark.map(|v| v as f32)
+                };
                 std::array::from_fn(|c| {
                     let surface = across[c] + (axis[c] - across[c]) * along;
                     (surface * polish + glow * inner[c]) * kept
@@ -520,30 +604,33 @@ impl ThinSection {
 }
 
 /// Soft end of the tone curve.
-fn shoulder(v: f64) -> f64 {
-    const KNEE: f64 = 0.75;
-    if v < KNEE {
+fn shoulder(v: f64, knee: f64) -> f64 {
+    if v < knee {
         v
     } else {
-        KNEE + (1.0 - KNEE) * (1.0 - (-(v - KNEE) / (1.0 - KNEE)).exp())
+        knee + (1.0 - knee) * (1.0 - (-(v - knee) / (1.0 - knee)).exp())
     }
 }
 
 /// Fine lines left by polishing: long, straight, in a few directions. 1 on a clean surface.
-fn scratches(x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
-    const SPACING_UM: f64 = 260.0;
-    let width = f64::max(0.9, step_um);
+fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
+    let width = f64::max(set.scratch.width_um, step_um);
     let mut dark = 0.0;
     for k in 0..4u64 {
         let h = hash(seed ^ (0x5C0 + k));
         let (s, c) = (std::f64::consts::PI * unit(h)).sin_cos();
         let (across, along) = (c * x + s * y, c * y - s * x);
-        let line = (across / SPACING_UM).floor();
+        let line = (across / set.scratch.spacing_um).floor();
         let own = hash_cell([line as i64, k as i64, 3], seed);
-        let away = (across - (line + 0.1 + 0.8 * unit(own)) * SPACING_UM).abs();
+        let away = (across - (line + 0.1 + 0.8 * unit(own)) * set.scratch.spacing_um).abs();
         if away < width {
-            let present = smoothstep(0.0, 0.3, noise([along / 900.0, unit(own) * 99.0, 0.5], own));
-            dark += 0.22 * present * (1.0 - away / width) * (0.9 / width);
+            let present = smoothstep(
+                0.0,
+                set.scratch.fade,
+                noise([along / set.scratch.length_um, unit(own) * 99.0, 0.5], own),
+            );
+            dark +=
+                set.scratch.dark * present * (1.0 - away / width) * (set.scratch.width_um / width);
         }
     }
     (1.0 - dark).max(0.5) as f32
@@ -571,7 +658,7 @@ mod tests {
     #[test]
     fn matches_the_reference_microscope() {
         let catalog = Catalog::builtin();
-        let spectrum = Spectrum::new();
+        let spectrum = Spectrum::<27>::new(Illuminant::D65);
         for (name, tolerance) in
             [("quartz", 1e-3), ("olivine", 4e-3), ("biotite", 4e-3), ("calcite", 2e-2)]
         {

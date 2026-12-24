@@ -6,10 +6,12 @@ use serde::de::value::MapAccessDeserializer;
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
 use thiserror::Error;
+use yaml_serde::Mapping;
 
 use crate::catalog::{Catalog, CatalogError};
 use crate::math::Rng;
 use crate::rock::{AIR, FRAGMENT, GLASS, PORE};
+use crate::settings::Settings;
 
 /// Version of the file format.
 pub const VERSION: u32 = 1;
@@ -443,6 +445,12 @@ pub struct Rock {
     #[serde(default)]
     pub damage: Damage,
     pub phases: Vec<Phase>,
+    /// Settings of the engine that differ from those shipped with Raylith.
+    #[serde(default, skip_serializing_if = "Settings::is_default")]
+    pub settings: Settings,
+    /// Entries of the catalogue changed or added for this rock.
+    #[serde(default, skip_serializing_if = "Mapping::is_empty")]
+    pub minerals: Mapping,
 }
 
 macro_rules! builtin {
@@ -486,7 +494,7 @@ fn typos(a: &str, b: &str) -> usize {
 }
 
 /// ", did you mean ...?" when one of the names is close enough.
-fn hint<'a>(name: &str, names: impl Iterator<Item = &'a str>) -> String {
+pub(crate) fn hint<'a>(name: &str, names: impl Iterator<Item = &'a str>) -> String {
     names
         .map(|n| (typos(name, n), n))
         .min()
@@ -601,7 +609,11 @@ impl Rock {
     }
 
     pub fn check(&self, catalog: &Catalog) -> Result<(), RockError> {
-        self.check_at(catalog, "")
+        if self.minerals.is_empty() {
+            self.check_at(catalog, "")
+        } else {
+            self.check_at(&catalog.with(&self.minerals)?, "")
+        }
     }
 
     /// `place` is where the recipe sits in the file, for the messages.
@@ -609,6 +621,12 @@ impl Rock {
         let at = |name: &str| format!("{place}{name}");
         if self.version != VERSION {
             return fail(format!("{} must be {VERSION}, got {}", at("version"), self.version));
+        }
+        // A section has one microscope, one mount and one catalogue.
+        if !place.is_empty() && !(self.settings.is_default() && self.minerals.is_empty()) {
+            return fail(format!(
+                "{place}settings and {place}minerals: write them in the main rock, not in a fragment"
+            ));
         }
         for (i, p) in self.phases.iter().enumerate() {
             p.check(catalog, &at(&format!("phases[{i}]")))?;

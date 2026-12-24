@@ -5,8 +5,10 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 use thiserror::Error;
+use yaml_serde::{Mapping, Value};
 
 use crate::color::{decode_srgb, encode_srgb, wavelengths, Colorimeter, Illuminant};
+use crate::crystal::{Crystal, CrystalEntry};
 use crate::optics::{beta_from_2v, Dispersion, Transparent};
 
 const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
@@ -15,6 +17,8 @@ const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
 pub enum CatalogError {
     #[error("invalid catalogue: {0}")]
     Yaml(#[from] yaml_serde::Error),
+    #[error("'{0}': {1}")]
+    Invalid(String, yaml_serde::Error),
     #[error("unknown mineral '{0}'")]
     UnknownMineral(String),
     #[error("'{0}' is opaque: it has no transmitted-light model")]
@@ -106,11 +110,32 @@ struct Entry {
     absorption_per_mm: Option<PerAxis<f64>>,
     thin_section_color: Option<PerAxis<[f64; 3]>>,
     reflectance: Option<Reflectance>,
+    #[serde(default)]
+    crystal: CrystalEntry,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 pub struct Catalog {
     minerals: BTreeMap<String, Entry>,
+    /// The same as read, to change some values later.
+    source: Mapping,
+}
+
+#[derive(Deserialize)]
+struct File {
+    minerals: Mapping,
+}
+
+/// Puts `changes` over `base`, going down into groups.
+fn overlay(base: &mut Value, changes: &Value) {
+    match (base, changes) {
+        (Value::Mapping(base), Value::Mapping(changes)) => {
+            for (name, value) in changes {
+                overlay(base.entry(name.clone()).or_insert(Value::Null), value);
+            }
+        }
+        (base, changes) => *base = changes.clone(),
+    }
 }
 
 /// Blue, green and red absorption per mm giving an sRGB colour through 30 um.
@@ -120,7 +145,7 @@ fn absorption_from_color(srgb: [f64; 3]) -> [f64; 3] {
 }
 
 /// Piecewise-linear interpolation, extended in a straight line past both ends.
-fn interpolate(points: &[(f64, f64)], x: f64) -> f64 {
+pub(crate) fn interpolate(points: &[(f64, f64)], x: f64) -> f64 {
     if points.len() == 1 {
         return points[0].1;
     }
@@ -142,11 +167,39 @@ impl Catalog {
     }
 
     pub fn from_yaml(text: &str) -> Result<Self, CatalogError> {
-        let catalog: Self = yaml_serde::from_str(text)?;
-        for (name, entry) in &catalog.minerals {
+        let file: File = yaml_serde::from_str(text)?;
+        Self::read(file.minerals)
+    }
+
+    fn read(source: Mapping) -> Result<Self, CatalogError> {
+        let mut minerals = BTreeMap::new();
+        for (name, value) in &source {
+            let name = name.as_str().unwrap_or_default();
+            let entry: Entry = yaml_serde::from_value(value.clone())
+                .map_err(|e| CatalogError::Invalid(name.into(), e))?;
             entry.check(name)?;
+            minerals.insert(name.to_owned(), entry);
         }
-        Ok(catalog)
+        for (name, entry) in &minerals {
+            if entry.crystal.guest().is_some_and(|guest| !minerals.contains_key(guest)) {
+                let problem = "crystal.exsolution names an unknown mineral";
+                return Err(CatalogError::Entry { mineral: name.clone(), problem });
+            }
+        }
+        Ok(Self { minerals, source })
+    }
+
+    /// The same catalogue with entries changed or added: only what differs has to be given.
+    pub fn with(&self, changes: &Mapping) -> Result<Self, CatalogError> {
+        let mut source = Value::Mapping(self.source.clone());
+        overlay(&mut source, &Value::Mapping(changes.clone()));
+        let Value::Mapping(source) = source else { unreachable!("a mapping stays one") };
+        Self::read(source)
+    }
+
+    /// Faces, cleavages, twins and optical orientation of a mineral.
+    pub fn crystal(&self, name: &str) -> Result<Crystal, CatalogError> {
+        Ok(self.entry(name)?.crystal.build())
     }
 
     /// Whether the mineral transmits light in a thin section.
@@ -279,6 +332,6 @@ impl Entry {
                 return fail("reflectance needs one value per wavelength");
             }
         }
-        Ok(())
+        self.crystal.check().or_else(fail)
     }
 }

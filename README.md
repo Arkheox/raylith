@@ -51,6 +51,27 @@ phases:                      # from the first to crystallize to the last
 """)
 ```
 
+## Change anything
+
+Numbers that shape the images are not hidden in the code. They are in two files, each with its meaning and origin:
+
+- [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
+  cleavages, twins and flaws.
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 367 settings such as the lamp, the resin, the halos,
+  the look of cracks and dust, and the precision of the calculation.
+
+A recipe gives only what differs:
+
+```yaml
+settings:
+  light: { lamp: halogen }
+  halo: { radius_um: 25 }
+minerals:
+  biotite: { crystal: { fractures: 0.2 } }
+```
+
+A wrong name or value is refused, with its place and the closest valid name.
+
 ## Make a dataset
 
 ```bash

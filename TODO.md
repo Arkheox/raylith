@@ -15,8 +15,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 2. Installation and use
 
-- [ ] **A** Settle the names used in Python, on the command line and in the files, before anything is published:
-      proposal in [`docs/interface.md`](docs/interface.md).
+- [ ] **A** Build the Python objects, the simulation files and the command line described in
+      [`docs/interface.md`](docs/interface.md).
 - [ ] **A** Ready-made packages for Linux, Windows and macOS, so that `pip install raylith` needs no Rust.
 - [ ] **A** Automatic tests on each change; none run on GitHub yet.
 - [ ] **B** Speed: most 700 x 700 cuts take 2 to 10 s on 4 cores, `sand` 12 s, and fine-grained rocks such as
@@ -36,7 +36,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **B** Crystal orientations chosen by the user or drawn from a measured fabric; only `alignment` exists.
 - [ ] **B** Mylonite: large worn crystals between ribbons of quartz.
 - [ ] **C** Chiastolite cross in andalusite, crossed twins of staurolite.
-- [ ] **C** Choice of the lamp (halogen, D65), quartz wedge, numerical aperture of the lens.
+- [ ] **C** Quartz wedge, numerical aperture of the lens.
 
 ## 4. Realism: minerals and grains
 

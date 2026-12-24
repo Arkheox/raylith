@@ -34,6 +34,12 @@ The olivine values were read through search extracts of the sheets, all others f
 **Angles.** Signed as in the Handbook. For `Z_to_c` and `Y_to_c`, negative lies in the obtuse angle beta; for
 `X_to_a`, positive lies in the obtuse angle beta. A pair of numbers is a published range.
 
+**Crystals.** The `crystal` section of a mineral says what the microscope shows besides the indices: position of the
+optical axes, faces, cleavages, twins, fractures, strain. A mineral without it gets a plain crystal without cleavage.
+The keys are explained in `crates/raylith-core/src/crystal.rs`.
+
+`settings.yml` holds the settings of the engine, which belong to no mineral.
+
 **Known gaps**
 
 - Spectral absorption: colours are described in words only. Biotite has a rough estimate from the specification.

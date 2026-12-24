@@ -1,6 +1,7 @@
 # How Raylith is used
 
-**Proposal, December 2026. Not implemented yet:** the [README](../README.md) describes what works today.
+**Being built, December 2026.** Steps 1 and 2 of the [order of work](#order-of-work) are done; the rest is a plan.
+The [README](../README.md) describes what works today.
 Raylith is not published, so names can still change freely. After 1.0 they cannot.
 
 ## Rules
@@ -81,7 +82,7 @@ It replaces `raylith.dataset`.
 | Command | Use |
 |---|---|
 | `raylith list rocks`, `raylith list minerals` | what is available |
-| `raylith show granite` | prints a recipe or a mineral; `> my_rock.yml` gives a starting point |
+| `raylith show granite` | prints a recipe, a mineral or the `settings`; `> my_rock.yml` gives a starting point |
 | `raylith check my_rock.yml` | checks a rock or simulation file without computing |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
 | `raylith run training.yml --out dataset` | a whole simulation; run again to continue after a stop |
@@ -131,7 +132,7 @@ phases:
   - { mineral: quartz, fraction: rest }
 ```
 
-| Today | Proposed | Why |
+| Before | Now | Why |
 |---|---|---|
 | `matrix:` and `habit: matrix` | `mosaic:` and `habit: mosaic` | in a granite, a petrographer does not call the last quartz a matrix |
 | shares must add up to exactly 1 | the same, and one phase may say `rest` | no arithmetic by hand |
@@ -144,6 +145,19 @@ phases:
 | `alteration`, `sericite`, `replaced` | `alteration: { clouding, sericite, replaced }` | |
 | `undulose_deg`, `fractures`, `exsolution`, `myrmekite`, `pits` | `inside: {...}` | what is seen inside a grain |
 | `clustering`, `domain_um`, `loose`, `vein` | `placement: {...}` | where the grains sit |
+
+Two optional sections change the engine and the catalogue. Only what differs is written:
+
+```yaml
+settings:
+  light: { lamp: halogen }
+  mount: { index: 1.55 }
+minerals:
+  biotite: { crystal: { fractures: 0.2 } }
+  my_mineral: { optical_class: isotropic, n: 1.7 }
+```
+
+A section has one microscope and one catalogue: a fragment of another rock takes those of the main recipe.
 
 ### A simulation
 
@@ -172,7 +186,11 @@ output:
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Not exposed**: internal constants (halo size, number of cleavage lines). They are physics or tuning, not choices.
+- **Exposed for researchers**: the 367 settings of the engine (`catalog/settings.yml`) and the full description of each
+  mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
+  change when an effect is rewritten; the version of Raylith is saved with every output.
+- **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that
+  only make sense inside one formula (octaves of a noise, seeds, safety margins of a search).
 - **Rust**: `raylith-core` stays private until 1.0; only Python and the command line are promised.
 
 **Same files, same results**: promised for one version on one system. Between systems, tiny rounding differences are
@@ -180,14 +198,14 @@ possible until tests prove otherwise.
 
 ## What fails today
 
-Found by trying: a misspelt mineral is accepted when the recipe is read and refused only when it is cut; "shares must be
-between 0 and 1" does not say which one; a recipe cannot be opened from its path; `vignetting: 9` and a negative tint are
+Found by trying: a recipe cannot be opened from its path; `vignetting: 9` and a negative tint are
 accepted; objects print as `<builtins.Rock object>`; editors get no types; there is no `raylith` command.
 
 ## Order of work
 
-1. New names in the files, checks and messages. The fifteen recipes are converted, and their images must not change.
-2. `Rock`, `Camera`, types and errors in Python.
-3. `Simulation`, then the command line on top of it.
-4. Packages for Linux, Windows and macOS, tested on each.
-5. Later, without changing any name above: physical maps, 16 bits, HDF5 and Zarr, conoscopy (`mode: "cono"`).
+1. Done: new names in the files, checks and messages. The images of the fifteen recipes did not change.
+2. Done: engine constants moved to `settings.yml`, properties of crystals to the catalogue. Same images.
+3. `Rock`, `Camera`, types and errors in Python.
+4. `Simulation`, then the command line on top of it.
+5. Packages for Linux, Windows and macOS, tested on each.
+6. Later, without changing any name above: physical maps, 16 bits, HDF5 and Zarr, conoscopy (`mode: "cono"`).

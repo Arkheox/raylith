@@ -14,6 +14,7 @@ pub mod recipe;
 pub mod render;
 pub mod rock;
 pub mod section;
+pub mod settings;
 
 pub use catalog::{Catalog, CatalogError};
 pub use microscope::{Analyzer, Microscope};
@@ -22,3 +23,4 @@ pub use optics::{Orientation, Section, Transparent};
 pub use recipe::{Rock, RockError};
 pub use render::{Camera, Mode, View};
 pub use section::{CutOptions, ThinSection};
+pub use settings::Settings;

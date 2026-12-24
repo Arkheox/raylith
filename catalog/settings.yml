@@ -1,0 +1,497 @@
+# Settings of the engine. Every number that shapes the images and is not a property of a mineral is here.
+#
+# Change only what you need, in the `settings` section of a rock file or from Python:
+#
+#   settings:
+#     light: { lamp: halogen }
+#     halo: { radius_um: 25 }
+#
+# Origin: tuned by eye against photographs of real sections, unless `source` says otherwise.
+# Units: `_um` micrometres, `_deg` degrees, `_rad` radians, `_per_mm` and `_per_um` natural log of intensity.
+# Darkness is an optical density (natural log). Noise goes from about -1 to 1. Shares go from 0 to 1.
+# Where a value has two parts, the first is fixed and the second is multiplied by a draw, unless it says otherwise.
+# Seeds, the number of octaves of the noise and the formulas themselves belong to the code.
+
+precision:
+  about: "Precision of the calculation: slower and finer, or faster."
+  largest_fragment_um: { value: 6000.0, min: 500, max: 50000, about: "Largest piece of parent rock built for fragments; longer ones repeat it." }
+  bands: { value: 27, choices: [27, 81], about: "Wavelengths computed for each pixel: 27, or 81 for reference images, three times slower." }
+  depths: { value: 6, min: 1, max: 64, about: "Depths probed through the thickness to find the grains crossed." }
+  bisections: { value: 5, min: 0, max: 30, about: "Halvings used to place each contact between two depths." }
+  zones: { value: 48, min: 2, max: 1000, about: "Steps of composition in a zoned crystal." }
+  fill_turns: { value: 6, min: 1, max: 50, about: "Rounds of placement used to reach the shares of the recipe." }
+
+exposure:
+  about: "Brightness when the view does not say."
+  ppl: { value: 0.68, min: 0, about: "Plane-polarized light." }
+  xpl: { value: 1.1, min: 0, about: "Crossed polars." }
+  rl: { value: 1.25, min: 0, about: "Reflected light." }
+
+light:
+  about: "Light path of the microscope."
+  leak: { value: [0.0018, 0.0026, 0.0052], min: 0, max: 1, about: "Light that crosses the closed polars, from strain in the lenses: red, green, blue." }
+  lamp: { value: daylight, choices: [daylight, halogen], about: "daylight (CIE D65) or halogen (CIE A). White balance keeps an empty field white in both cases.", source: "CIE 15" }
+
+focus:
+  about: "Relief and Becke lines."
+  blur_um: { value: 0.9, min: 0.001, about: "Smoothing of the relief." }
+  acceptance_rad: { value: 0.35, min: 0.001, max: 1.57, about: "Largest angle that the objective collects." }
+  darkest: { value: 0.25, min: 0, max: 1, about: "Light kept on the steepest edges." }
+  limits: { value: [-0.6, 0.35], about: "Strongest dark and bright lines (natural log)." }
+
+sensor:
+  about: "Response of the camera."
+  read_noise: { value: 0.15, min: 0, about: "Noise left in the dark, relative to that of a bright field." }
+  knee: { value: 0.75, min: 0, max: 0.99, about: "Brightness from which highlights saturate softly." }
+
+mount:
+  about: "Resin that holds the section."
+  index: { value: 1.54, min: 1, max: 3, about: "Refractive index of the resin that holds the section.", source: "usual epoxy and Canada balsam, 1.54" }
+
+resin:
+  about: "Dust in the resin."
+  dust_size_um: { value: 5.0, min: 0.001, about: "Size of the specks." }
+  dust_patch_um: { value: 240.0, min: 0.001, about: "Size of the dusty patches." }
+  dust: { value: 1.3, min: 0, about: "Darkness of the specks." }
+  dust_limits: { value: [0.62, 0.8], about: "Noise levels where a speck starts and is full." }
+  dust_crowding: { value: 0.4, min: 0, about: "How much specks gather." }
+
+slide:
+  about: "Grinding of the section."
+  wedge: { value: 0.04, min: 0, max: 0.3, about: "Thickness change from one end of the slide to the other, as a share of the thickness." }
+  wedge_scale_um: { value: 9000.0, min: 0.001, about: "Distance over which it happens." }
+  uneven: { value: 0.03, min: 0, max: 0.3, about: "Local unevenness of the thickness, as a share." }
+  uneven_scale_um: { value: 900.0, min: 0.001, about: "Size of the uneven patches." }
+  rough: { value: [0.3, 0.16], min: 0, about: "Roughness of the ground surface: coarse, fine (um)." }
+  rough_scale_um: { value: [7.0, 3.1], min: 0.001, about: "Size of that roughness: coarse, fine." }
+
+scratch:
+  about: "Scratches seen in reflected light."
+  spacing_um: { value: 260.0, min: 0.001, about: "Distance between scratches of one direction." }
+  width_um: { value: 0.9, min: 0.001, about: "Their width." }
+  fade: { value: 0.3, min: 0.001, about: "Noise level where a scratch is full." }
+  length_um: { value: 900.0, min: 0.001, about: "Length of their stretches." }
+  dark: { value: 0.22, min: 0, about: "Their darkness." }
+
+reflected:
+  about: "Polished surface in reflected light."
+  absorption_per_um: { value: 20.0, min: 0.001, about: "Absorption of opaque minerals." }
+  pit_patch_um: { value: 260.0, min: 0.001, about: "Size of the brittle patches." }
+  pit_large_um: { value: 34.0, min: 0.001, about: "Size of the large holes." }
+  pit_small_um: { value: 7.0, min: 0.001, about: "Size of the small holes." }
+  pit_crowding: { value: [0.75, 0.25], min: 0, about: "How much holes gather in patches: large, small." }
+  pit_large: { value: [1.12, 0.8], min: 0, about: "Noise level of the large holes, and how far pits lower it." }
+  pit_small: { value: [0.92, 0.35], min: 0, about: "The same for the small holes." }
+  pit_light: { value: 0.12, min: 0, about: "Light sent back by a hole, relative to resin." }
+  torn_um: { value: [1.2, 6.0], min: 0.001, about: "Width torn along contacts: fixed part, irregular part." }
+  torn_scale_um: { value: 40.0, min: 0.001, about: "Distance over which it varies." }
+  torn_light: { value: 0.12, min: 0, about: "Light kept there." }
+  crack_gain: { value: 7.0, min: 0, about: "Darkness of the cracks." }
+  crack_level: { value: 0.12, about: "Optical density below which cracks do not show." }
+  glow_limits: { value: [0.42, 0.7], about: "Noise levels where an internal reflection starts and is full." }
+  glow_um: { value: 24.0, min: 0.001, about: "Size of the internal reflections." }
+  glow_color: { value: [0.1, 0.045, 0.012], min: 0, about: "Their colour in ores: red, green, blue." }
+  glow_color_dark: { value: [0.02, 0.02, 0.02], min: 0, about: "Their colour in minerals that reflect little." }
+
+contact:
+  about: "Contacts between grains."
+  closed_um: { value: 2.5, min: 0.001, about: "Width of a closed contact." }
+  resin_um: { value: [5.0, 5.0], min: 0.001, about: "Dark edge against resin: width, extra width in a cracked rock." }
+  chipped: { value: 0.24, min: 0, about: "Index difference that a chipped edge counts for." }
+  dark: { value: 0.12, min: 0, about: "Darkness of a contact between grains of equal index." }
+  index_gain: { value: 2.6, min: 0, about: "Darkness added by each unit of index difference." }
+  index_max: { value: 0.6, min: 0, about: "Most that can be added." }
+  resin_edge: { value: 0.43, min: 0, about: "Darkness of the edge against resin." }
+  patch_um: { value: 170.0, min: 0.001, about: "Distance between open and closed contacts." }
+  open: { value: 3.6, min: 0, about: "Darkness of the open contacts." }
+  open_limits: { value: [-0.45, 0.15], about: "Noise levels of closed and open contacts." }
+  grit: { value: 0.8, min: 0, about: "Contrast of the iron oxide grains." }
+  grit_um: { value: 19.0, min: 0.001, about: "Their size." }
+  stain: { value: 1.1, min: 0, about: "Darkness of the stained contacts." }
+  stain_limits: { value: [-0.15, 0.35], about: "Noise levels of clean and stained contacts." }
+  grit_gain: { value: 1.6, min: 0, about: "How much grains show in the stain." }
+  line_um: { value: 2.0, min: 0.01, about: "Width of the line drawn between two grains." }
+
+tint:
+  about: "Tints of the dark materials: weight of each colour in the absorption."
+  fragments: { value: [1.2, 1.0, 0.85], min: 0, about: "Dust in fragments of rock: red, green, blue." }
+  streaks: { value: [1.06, 1.0, 0.92], min: 0, about: "Streaked dust, as in pyroxene: red, green, blue." }
+  clouds: { value: [1.35, 1.0, 0.75], min: 0, about: "Clouds in the other minerals: red, green, blue." }
+  stains: { value: [1.5, 1.05, 0.75], min: 0, about: "Iron stains: red, green, blue." }
+  breaks: { value: [1.25, 1.0, 0.85], min: 0, about: "Long breaks and their dust: red, green, blue." }
+  cracks: { value: [1.0, 0.94, 0.88], min: 0, about: "Open cracks: red, green, blue." }
+  contacts: { value: [0.75, 1.0, 1.3], min: 0, about: "Stained contacts: red, green, blue." }
+
+line:
+  about: "Darkness of thin cracks inside a grain."
+  contrast: { value: [0.55, 9.0], min: 0, about: "Darkness of a thin crack: fixed part, part for each unit of index difference with the resin." }
+  width_um: { value: 0.7, min: 0.001, about: "Real width of a clean crack." }
+
+cleavage:
+  about: "Look of the cleavages. Their planes and spacings belong to the mineral."
+  waver_um: { value: 0.8, min: 0.001, about: "How far cleavages stray from a plane." }
+  waver_length: { value: 6.0, min: 0.001, about: "Length of these waves, in spacings." }
+  jagged: { value: 3.2, min: 0, about: "Jaggedness, in widths of the crack." }
+  jagged_scale_um: { value: 90.0, min: 0.001, about: "Size of the jags." }
+  patch_size: { value: 0.38, min: 0.001, about: "Size of the parts with and without cracks, in grain sizes." }
+  patchy: { value: 0.7, min: 0, about: "How bare the parts without cracks are, in minerals with patchy cleavage." }
+  patchy_limits: { value: [-0.4, 0.2], about: "Noise levels that separate these parts." }
+  flat_limits: { value: [0.75, 0.95], about: "Tilt from which wide cracks stay closed (0 upright, 1 flat)." }
+  bend: { value: 0.03, min: 0, about: "Bend of the wide cracks, in grain sizes." }
+  bend_length: { value: 0.45, min: 0.001, about: "Length of the bends, in grain sizes." }
+  wide_waver_um: { value: 5.0, min: 0.001, about: "How far wide cracks waver." }
+  wide_waver_scale_um: { value: 45.0, min: 0.001, about: "Length of these waves." }
+  wide_strength: { value: 1.7, min: 0, about: "Darkness of the wide cracks." }
+  blend_limits: { value: [1.3, 3.0], min: 0.001, about: "Samples between two lines, below which they blend into a shade." }
+  wide_chance: { value: 0.8, min: 0, max: 1, about: "Share of the wide cracks that are present." }
+  blend: { value: 0.35, min: 0, about: "Darkness of that shade." }
+  wide_slope: { value: 0.35, min: 0, about: "Slope of the wide cracks, over that of their plane." }
+  dash_length: { value: 5.0, min: 0.001, about: "Length of a stretch of crack, in spacings." }
+  dash_min_um: { value: 12.0, min: 0.001, about: "Smallest spacing counted for that length." }
+  open_limits: { value: [-0.05, 0.12], about: "Noise levels where a crack starts and is open." }
+  open_level: { value: 0.55, about: "Quality needed for an unbroken line." }
+  strength: { value: [0.4, 0.6], min: 0, about: "Darkness of each crack: fixed part, random part." }
+
+fracture:
+  about: "Look of the fractures of a grain."
+  upright_limits: { value: [0.45, 0.8], about: "Uprightness from which fractures are open." }
+  slope: { value: 0.2, min: 0, about: "Slope of the fractures, over that of their plane." }
+  width: { value: 1.4, min: 0, about: "Visible width over the real one." }
+  uneven: { value: [0.75, 0.9], min: 0, about: "Changes along a fracture: mean, amplitude." }
+  uneven_um: { value: 28.0, min: 0.001, about: "Distance between these changes." }
+  strength: { value: [0.6, 1.6], min: 0, about: "Darkness: fixed part, random part." }
+  spacing_um: { value: [25.0, 130.0], min: 0.001, about: "Smallest and largest distance between fractures." }
+  bend: { value: 0.16, min: 0, about: "How curved they are." }
+  bend_rate: { value: 2.2, min: 0, about: "Number of bends." }
+
+fluid:
+  about: "Planes of fluid inclusions."
+  plane_um: { value: [60.0, 300.0], min: 0.001, about: "Smallest and largest distance between planes of inclusions." }
+  bend: { value: 0.12, min: 0, about: "How curved the planes are." }
+  width_um: { value: 7.0, min: 0.001, about: "Thickness of the planes." }
+  bubble_um: { value: 2.6, min: 0.001, about: "Size of the bubbles." }
+  strength: { value: 0.9, min: 0, about: "Their darkness." }
+  limits: { value: [0.34, 0.55], about: "Noise levels where a bubble starts and is full." }
+
+flaw:
+  about: "Dashes, long breaks and magnetites of the minerals that have them, such as olivine."
+  magnetite_um: { value: 4.5, min: 0.001, about: "Size of the magnetites in serpentine veins." }
+  magnetite: { value: 2.6, min: 0, about: "Their darkness." }
+  magnetite_reach: { value: 0.8, min: 0, about: "How far from the middle of the vein they are found, in widths." }
+  magnetite_limits: { value: [0.05, 0.3], about: "Noise levels where a magnetite starts and is full." }
+  dash_tilt: { value: 0.4, min: 0, about: "Tilt of (010) from which its dashes are seen." }
+  break_size: { value: 0.42, min: 0.001, about: "Distance between long breaks, in grain sizes." }
+  break_min_um: { value: 60.0, min: 0.001, about: "Smallest such distance." }
+  break_bend: { value: 0.1, min: 0, about: "How curved they are." }
+  break_chance: { value: 0.8, min: 0, max: 1, about: "Share of them that is open when fractures are 1." }
+  break_width_um: { value: 5.0, min: 0.001, about: "Their width." }
+  break_strength: { value: 1.6, min: 0, about: "Their darkness." }
+  break_slope: { value: 0.2, min: 0, about: "Their slope, over that of their plane." }
+  dash_cell_um: { value: [46.0, 11.0], min: 0.001, about: "Grid that holds the dashes along (010): length, width." }
+  dash_patch_um: { value: 170.0, min: 0.001, about: "Size of the places with dashes." }
+  dash_chance: { value: 0.55, min: 0, max: 1, about: "Share of the grid that holds one." }
+  dash_half_um: { value: [4.0, 13.0], min: 0.001, max: 23, about: "Half length: fixed part, random part." }
+  dash_width_um: { value: [0.8, 1.5], min: 0.001, about: "Width: fixed part, random part." }
+  dash_strength: { value: 1.6, min: 0, about: "Darkness." }
+
+strain:
+  about: "Undulose extinction."
+  wave_size: { value: 0.4, min: 0.001, about: "Size of the waves of undulose extinction, in grain sizes." }
+  wave_length: { value: 2.5, min: 0.001, about: "Their length over their width." }
+  amount: { value: [0.4, 1.2], min: 0, about: "Strength in each grain: fixed part, random part." }
+  ripple: { value: 0.14, min: 0, about: "Sharp steps between subgrains." }
+  ripple_rate: { value: 7.0, min: 0, about: "Number of steps." }
+  mottling_um: { value: 6.0, min: 0.001, about: "Size of the mottling of micas." }
+
+twin:
+  about: "Twins."
+  albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
+  lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites with twins." }
+  strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
+  tartan_um: { value: [5.0, 9.0], min: 0.001, about: "Smallest and largest lamellae of microcline." }
+  lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite, in grain sizes." }
+  width: { value: 0.013, min: 0, about: "Lamellae of plagioclase when the recipe does not say, in grain sizes." }
+  width_limits_um: { value: [2.5, 20.0], min: 0.001, about: "Smallest and largest of these." }
+  width_spread: { value: 0.45, min: 0, about: "Spread of the logarithm of the width, from grain to grain." }
+  fade_size: { value: 0.28, min: 0.001, about: "Distance over which lamellae vanish, in grain sizes." }
+  fade: { value: 1.5, min: 0, about: "How much taper acts." }
+  waver: { value: 1.6, min: 0, about: "How far lamellae stray, in widths." }
+  waver_length: { value: 5.0, min: 0.001, about: "Distance between these deviations, in widths." }
+  split: { value: [0.6, 0.08, 0.5, 0.4, 0.55], min: 0, about: "Mix of thin and wide lamellae: share of thin ones, their base and slope, base and slope of the others." }
+  stop_size: { value: 0.42, min: 0.001, about: "Length of the lamellae that stop inside the crystal, in grain sizes." }
+  stop_level: { value: 0.34, about: "Noise level where they stop: higher gives fewer stops." }
+  wide_length: { value: 9.0, min: 0.001, about: "Distance between wide and thin parts, in widths." }
+  wide: { value: 0.8, min: 0, about: "Contrast between these parts." }
+  bend_um: { value: 0.6, min: 0.001, about: "Bend of the lamellae." }
+  bend_size: { value: 0.3, min: 0.001, about: "Length of the bends, in grain sizes." }
+  pericline_size: { value: 0.35, min: 0.001, about: "Size of the parts with pericline twins, in grain sizes." }
+  pericline_level: { value: 0.16, about: "Noise level where they appear: higher gives fewer." }
+  pericline_width: { value: 0.3, min: 0.001, about: "Their width, over that of albite lamellae." }
+  carlsbad_offset: { value: [0.2, 0.3], about: "How far the Carlsbad plane is from the middle, in grain sizes: plagioclase, orthoclase." }
+  tartan_length: { value: [5.0, 22.0], min: 0.001, about: "Size of the crossed lamellae across and along, in widths." }
+  tartan_bend: { value: 2.4, min: 0, about: "Their irregularity." }
+  tartan_share: { value: 1.3, min: 0, about: "How much one set takes over the other in places." }
+  tartan_patch: { value: 14.0, min: 0.001, about: "Size of these places, in widths." }
+  strain_spacing: { value: 4.0, min: 0.001, about: "Distance between calcite lamellae, in widths." }
+  strain_present: { value: 0.6, min: 0, about: "Share of them that is present." }
+  strain_width: { value: 0.13, min: 0.001, about: "Their width, over the distance between them." }
+  carlsbad_chance: { value: [0.5, 0.5], min: 0, max: 1, about: "Share of the crystals with a Carlsbad twin: plagioclase, orthoclase." }
+  pericline_chance: { value: 0.3, min: 0, max: 1, about: "Share of the plagioclases with pericline twins." }
+  pericline_plane: { value: [0.28, 0.96], min: 0, about: "Pole of the pericline lamellae, along a* and c." }
+
+exsolution:
+  about: "Exsolved lamellae."
+  width: { value: [0.45, 0.9], min: 0, about: "Width of the lamellae: fixed part, random part." }
+  crowd: { value: 0.25, min: 0, about: "How much they gather." }
+  crowd_um: { value: 160.0, min: 0.001, about: "Size of these gatherings." }
+  level: { value: [0.42, 0.9], about: "Noise level of the lamellae, and how far their share lowers it." }
+
+zoning:
+  about: "Growth zones."
+  rhythm: { value: 0.16, min: 0, about: "Strength of the fine oscillations." }
+  rhythm_rate: { value: 14.0, min: 0, about: "Number of oscillations." }
+
+myrmekite:
+  about: "Worm-like quartz."
+  patch_um: { value: 90.0, min: 0.001, about: "Distance between bulbs." }
+  depth_um: { value: 260.0, min: 0.001, about: "Depth of the bulbs when myrmekite is 1." }
+  level: { value: 0.12, about: "Noise level of the bulbs: higher gives fewer." }
+  bend_um: { value: 26.0, min: 0.001, about: "Length of the bends of the worms." }
+  worm_um: { value: 4.0, min: 0.001, about: "Width of the worms." }
+  worm_length_um: { value: 20.0, min: 0.001, about: "Their length." }
+  worm_level: { value: 0.16, about: "Noise level of the worms: higher gives fewer." }
+
+replacement:
+  about: "Mineral that eats another."
+  wobble_rad: { value: 0.12, min: 0, about: "Misfit between the replacing mineral and its host." }
+  wave_min_um: { value: 6.0, min: 0.001, about: "Smallest size of the irregular front." }
+  spot_um: { value: 110.0, min: 0.001, about: "Distance between fresh and replaced edges." }
+  limits: { value: [-0.15, 0.15], about: "Noise levels of fresh and replaced edges." }
+  share_gain: { value: 0.75, min: 0, about: "How strongly the share of the recipe acts." }
+  edge: { value: [0.75, 0.9], min: 0, about: "Width of the rim: mean, irregular part." }
+  crack_uneven: { value: 1.1, min: 0, about: "Irregularity along the cracks." }
+  grid_um: { value: 14.0, min: 0.001, about: "Size of the replacing crystals along a thin rim." }
+  grid_gain: { value: 0.4, min: 0, about: "How much wider rims have larger crystals." }
+  grid_bend: { value: 0.45, min: 0, about: "Irregularity of these crystals." }
+  grid_rate: { value: 1.7, min: 0, about: "Number of irregularities." }
+
+halo:
+  about: "Dark halos around zircon in biotite."
+  darkening: { value: 1.6, min: 0, about: "How much darker the halo is than the mica." }
+  radius_um: { value: 32.0, min: 0.001, about: "Range of the alpha particles that darken biotite around zircon.", source: "range of alpha particles of the uranium and thorium series in mica" }
+  core: { value: 0.3, min: 0, about: "Part of the zircon from which the distance is counted, in grain sizes." }
+  edge: { value: [0.55, 0.95], min: 0, about: "Where the halo starts to fade and ends, over its radius." }
+
+mica:
+  about: "Shape of the sheets."
+  curl: { value: 0.05, min: 0, max: 0.5, about: "Bow of the sheets, in grain sizes." }
+  curl_length: { value: 0.6, min: 0.001, about: "Length of the bow, in grain sizes." }
+  wedge_radius: { value: 0.57, min: 0.1, about: "Distance at which sheets wedge out, in grain sizes." }
+  wedge_blunt: { value: 2.6, min: 0, about: "How many sheets end squarely." }
+  frill_um: { value: [60.0, 60.0, 8.0], min: 0.001, about: "Size of the frayed ends along a*, b and c*." }
+  fray_um: { value: 45.0, min: 0.001, about: "Size of the broader notches." }
+  frill: { value: 1.2, min: 0, max: 3, about: "Strength of the frayed ends." }
+  fray: { value: 1.6, min: 0, max: 3, about: "Strength of the notches." }
+
+shape:
+  about: "Outline of the grains."
+  lobes: { value: 0.11, min: 0, max: 0.5, about: "Depth of the embayments of anhedral grains when the recipe does not say, in grain sizes." }
+  domain_wobble_rad: { value: 0.03, min: 0, about: "Misfit between grains of one domain." }
+  bump_rate: { value: 1.3, min: 0, about: "Number of bumps of rounded grains." }
+  bump: { value: 0.28, min: 0, max: 0.3, about: "Height of these bumps." }
+  chip_flat: { value: 1.1, min: 0, about: "How flat angular grains can be." }
+  chip_side: { value: [0.24, 0.32], min: 0.19, max: 0.5, about: "Distance of the sides of angular grains: fixed part, random part." }
+  lobe_size: { value: 0.3, min: 0.001, about: "Size of the lobes, in grain sizes." }
+  rough_size: { value: 0.16, min: 0.001, about: "Size of the roughness, in grain sizes." }
+  rough_min: { value: 3.0, min: 0, about: "Smallest size, over the height." }
+  side_size: { value: 0.6, min: 0.001, about: "Length of the smooth and rough sides, in grain sizes." }
+  side_smooth: { value: 0.4, min: 0, about: "Roughness left on the smooth sides." }
+  side_limits: { value: [-0.35, 0.4], about: "Noise levels of smooth and rough sides." }
+
+vein:
+  about: "Walls of the veins."
+  jog_length: { value: [0.1, 0.3], min: 0.001, about: "Length of the jogs: fixed part, random part." }
+  fine_um: { value: 9.0, min: 0.001, about: "Fine irregularity of the walls." }
+  fine_scale_um: { value: 45.0, min: 0.001, about: "Its size." }
+  jog_um: { value: [1100.0, 210.0], min: 0.001, about: "Distance between jogs: large, small." }
+  jog_small: { value: 0.16, min: 0, about: "Height of the small jogs over the large ones." }
+
+cluster:
+  about: "Grains that grow together."
+  gap: { value: [0.45, 0.85], min: 0, about: "Smallest and largest distance to the neighbour, over the sum of the radii." }
+  depth: { value: 0.3, min: 0, about: "Spread in depth, in radii." }
+
+mosaic:
+  about: "Contacts of the mosaic."
+  suture_size: { value: 0.35, min: 0.001, about: "Size of the waves of contacts, in grain sizes." }
+  suture_min_um: { value: 8.0, min: 0.001, about: "Smallest size of these waves." }
+
+glass:
+  about: "Volcanic glass."
+  index: { value: 1.59, min: 1, max: 3, about: "Refractive index of volcanic glass." }
+  absorption_per_mm: { value: [63.0, 50.0, 40.0], min: 0.001, about: "Its absorption: blue, green, red." }
+
+cloud:
+  about: "Dust in altered grains."
+  streak_patch: { value: 0.35, min: 0, about: "In streaks: strength of the broad patches." }
+  streak_patch_um: { value: 420.0, min: 0.001, about: "In streaks: their size." }
+  streak: { value: 1.1, min: 0, about: "In streaks: strength of the streaks." }
+  streak_um: { value: [30.0, 45.0, 900.0], min: 0.001, about: "In streaks: size of the streaks along a*, b and c." }
+  patch_um: { value: 130.0, min: 0.001, about: "Size of the clouds." }
+  grain: { value: [0.3, 1.6], min: 0, about: "Alteration of each crystal: fixed part, random part." }
+  streak_dust_um: { value: 5.0, min: 0.001, about: "In streaks: size of the dust." }
+  crowd_um: { value: 34.0, min: 0.001, about: "Size of the crowds of specks." }
+  fine_um: { value: 3.6, min: 0.001, about: "Size of the fine specks." }
+  coarse_um: { value: 8.5, min: 0.001, about: "Size of the coarse specks." }
+  level: { value: 0.42, about: "Noise level of the specks: lower gives more." }
+  fine: { value: 1.6, min: 0, about: "Darkness of the fine specks." }
+  fine_step: { value: 0.25, min: 0, about: "Softness of their edge." }
+  coarse_steps: { value: [0.12, 0.4], min: 0, about: "Start and end of the edge of coarse specks, above the level." }
+  offset: { value: 0.05, about: "Darkness removed between specks." }
+  dense_index: { value: 1.6, min: 1, max: 4, about: "Refractive index from which dust gathers more." }
+  dense_gain: { value: 1.7, min: 0, about: "How much more." }
+  strength: { value: 0.55, min: 0, about: "Overall darkness." }
+  patch_limits: { value: [-0.45, 0.6], about: "Noise levels that separate clear and cloudy places." }
+  dust: { value: [0.4, 1.5], min: 0, about: "Even haze, and weight of the specks." }
+  coarse: { value: 2.0, min: 0, about: "Darkness of the coarse specks." }
+  crowding: { value: 0.5, min: 0, about: "How much specks gather." }
+
+sericite:
+  about: "White mica flakes in plagioclase."
+  patch_um: { value: 60.0, min: 0.001, about: "Size of the altered places." }
+  turn_um: { value: 45.0, min: 0.001, about: "Distance between places where flakes change direction." }
+  flake_um: { value: [15.0, 3.5, 6.0], min: 0.001, about: "Size of the flakes along the first cleavage." }
+  cross_um: { value: [3.0, 6.0, 9.0], min: 0.001, about: "Size of the flakes along the second one." }
+  bend: { value: 0.35, min: 0, about: "Irregularity of the flakes." }
+  bend_um: { value: 5.0, min: 0.001, about: "Size of these irregularities." }
+  density: { value: 0.7, min: 0, about: "Share of the flakes present when sericite is 1." }
+  patch_limit: { value: 0.7, min: 0.001, about: "Noise level where a place is fully altered." }
+  max_share: { value: 0.35, min: 0, max: 1, about: "Largest part of the thickness a flake can take." }
+  thickness_um: { value: [2.0, 8.0], min: 0.001, about: "Thickness of a flake: fixed part, random part." }
+  index: { value: 1.575, min: 1, max: 3, about: "Slow refractive index of the flakes." }
+  birefringence: { value: 0.036, min: 0, max: 0.5, about: "Their largest birefringence." }
+
+fragment:
+  about: "Brown products in fragments of rock."
+  patch_um: { value: 60.0, min: 0.001, about: "Size of the dark patches." }
+  dust_um: { value: 6.0, min: 0.001, about: "Size of the dust." }
+  strength: { value: 3.0, min: 0, about: "Darkness." }
+  haze: { value: 0.7, min: 0, about: "Even part." }
+  patch: { value: 0.8, min: 0, about: "Weight of the patches." }
+  dust: { value: 0.6, min: 0, about: "Weight of the dust." }
+
+fold:
+  about: "Shape of the folds."
+  drift_length: { value: 2.5, min: 0.001, about: "Distance between irregular folds, in wavelengths." }
+  drift: { value: 0.6, min: 0, about: "Irregularity of the folds." }
+  small_share: { value: 0.25, min: 0, max: 1, about: "Height of the small folds, over that of the large ones." }
+  small_rate: { value: 3.0, min: 0, about: "Number of small folds in a large one." }
+
+shear:
+  about: "Crushed bands."
+  crushed_share: { value: 0.45, min: 0, max: 1, about: "Part of a band that breaks into splinters when crushing is 1." }
+  powder: { value: 0.3, min: 0, about: "Darkness of the edges of splinters." }
+  cracks: { value: [0.12, 1.3], min: 0, about: "Cracks outside the bands, and what their middle adds." }
+  bend_length: { value: [2.7, 2.1], min: 0.001, about: "Length and width of the bends, in spacings." }
+  bend: { value: 0.9, min: 0, about: "How much the bands undulate." }
+  swell_length: { value: [2.3, 1.1], min: 0.001, about: "Length and width of the swells, in spacings." }
+  ragged_um: { value: 130.0, min: 0.001, about: "Size of the ragged edges." }
+  limits: { value: [-0.1, 1.1], about: "Levels where a band starts and is full." }
+  swell: { value: 1.3, min: 0, about: "How much the bands swell and pinch." }
+  splinter_um: { value: [85.0, 60.0], min: 0.001, about: "Size of the splinters: mean, variation." }
+  splinter_scale_um: { value: 200.0, min: 0.001, about: "Distance over which their size varies." }
+  splinter_shift_um: { value: 90.0, min: 0.001, about: "How far splinters moved." }
+  splinter_turn_deg: { value: 70.0, min: 0, about: "How far they turned." }
+  splinter_edge_um: { value: 5.0, min: 0.001, about: "Width of their dark edges." }
+
+cracks:
+  about: "Open cracks of the whole rock."
+  width_um: { value: 8.0, min: 0.001, about: "Typical width." }
+  patch_limits: { value: [-0.35, 0.45], about: "Noise levels that separate bare and cracked places." }
+  patch_um: { value: 1500.0, min: 0.001, about: "Size of these places." }
+  powder: { value: 0.35, min: 0, about: "Darkness of the powder between cracks." }
+  powder_limits: { value: [0.1, 0.8], about: "Noise levels where powder starts and is full." }
+  powder_um: { value: 60.0, min: 0.001, about: "Size of the powder patches." }
+  levels: { value: [[900.0, 0.8], [380.0, 0.75], [170.0, 0.6]], min: 0.001, about: "Sizes of cracks: distance between them (um), share that is open." }
+  bend: { value: 0.07, min: 0, about: "How curved they are." }
+  bend_rate: { value: 2.2, min: 0, about: "Number of bends." }
+  width_range: { value: [0.4, 1.2], min: 0, about: "Width of each: fixed part, random part." }
+  strength: { value: 5.0, min: 0, about: "Darkness." }
+  open_limits: { value: [-0.55, -0.1], about: "Noise levels where a crack starts and is open." }
+  open_um: { value: 420.0, min: 0.001, about: "Length of the open stretches." }
+
+breaks:
+  about: "Long breaks through several grains."
+  cell_um: { value: [1000.0, 380.0, 130.0], min: 1, about: "Three sizes of breaks, large to small: size of the grid that holds them." }
+  width_um: { value: [[5.0, 12.0], [2.5, 6.0], [1.2, 2.6]], min: 0.001, about: "Smallest and largest width of each size." }
+  length_share: { value: [[0.45, 1.0], [0.3, 1.0], [0.2, 0.95]], min: 0, max: 1, about: "Smallest and largest half length, over the grid." }
+  stray_deg: { value: [14.0, 22.0, 30.0], min: 0, about: "How far each size strays from the main directions." }
+  bundled: { value: [0.0, 0.75, 1.0], min: 0, about: "Share of each size found only in bundles." }
+  directions_deg: { value: [0.0, 8.0, 62.0, 105.0], min: -360, max: 360, about: "Main directions, from the first one." }
+  patch_limits: { value: [-0.3, 0.45], about: "Noise levels that separate bare and broken places." }
+  patch_um: { value: 900.0, min: 0.001, about: "Size of these places." }
+  waver_um: { value: [34.0, 9.0, 2.6], min: 0.001, about: "How far breaks waver: broad, medium, fine." }
+  waver_scale_um: { value: [260.0, 60.0, 14.0], min: 0.001, about: "Length of these waves." }
+  sag: { value: 0.13, min: 0, about: "Bow of a break, over its half length." }
+  open: { value: [0.75, 0.8], min: 0, about: "Opening along a break: mean, variation." }
+  open_um: { value: 90.0, min: 0.001, about: "Distance over which it varies." }
+  halo: { value: 0.1, min: 0, about: "Stain on both sides." }
+  halo_width: { value: 1.5, min: 0.001, about: "Reach of that stain, in widths." }
+  strength: { value: [0.7, 1.5], min: 0, about: "Darkness: fixed part, random part." }
+  core: { value: 1.3, min: 0, about: "Darkness of the middle." }
+  net_stretch: { value: 1.9, min: 0.001, about: "Fine net between the breaks: length over width." }
+  net_bend: { value: 0.09, min: 0, about: "How curved it is." }
+  net_rate: { value: 3.0, min: 0, about: "Number of bends." }
+  net_width_um: { value: [1.2, 1.8], min: 0.001, about: "Its width: fixed part, random part." }
+  net_open: { value: 0.6, min: 0, about: "Its mean opening." }
+  net_open_um: { value: 40.0, min: 0.001, about: "Length of its stretches." }
+  net_strength: { value: 1.5, min: 0, about: "Its darkness." }
+  cloud_um: { value: 80.0, min: 0.001, about: "Size of the brown clouds." }
+  grit_um: { value: 6.0, min: 0.001, about: "Size of the dust in them." }
+  veil: { value: 0.1, min: 0, about: "Even grey in broken places." }
+  cloud: { value: 0.45, min: 0, about: "Darkness of the clouds." }
+  cloud_limits: { value: [-0.05, 0.55], about: "Noise levels where a cloud starts and is full." }
+  grit: { value: [0.7, 0.7], min: 0, about: "Weight of the haze and of the dust in the clouds." }
+  darkest: { value: 4.0, min: 0, about: "Largest optical density." }
+  per_cell: { value: [3, 6, 5], min: 0, max: 30, about: "Breaks drawn in each cell of the grid, for each size." }
+  net_levels: { value: [[150.0, 0.75], [62.0, 0.5]], min: 0.001, about: "Sizes of the fine net: distance between its lines (um), share that is open." }
+
+seam:
+  about: "Crushed contacts."
+  swell_um: { value: 420.0, min: 0.001, about: "Distance between wide and closed places." }
+  reach_um: { value: 75.0, min: 0.001, about: "Half width of a wide seam." }
+  swell_limits: { value: [-0.35, 0.65], about: "Noise levels of closed and wide places." }
+  min_reach_um: { value: 3.0, min: 0.001, about: "Half width of a closed seam." }
+  core: { value: 0.35, min: 0, about: "Part of the half width that is fully crushed." }
+  bend: { value: 0.16, min: 0, about: "How curved the cracks are." }
+  bend_rate: { value: 2.3, min: 0, about: "Number of bends." }
+  width_um: { value: [1.8, 3.2], min: 0.001, about: "Width of the cracks: fixed part, random part." }
+  knot_um: { value: 13.0, min: 0.001, about: "Size of the dark knots." }
+  knot: { value: [0.75, 1.3], min: 0, about: "Darkness along a crack: mean, variation." }
+  spot: { value: 1.5, min: 0, about: "Darkness of the knots." }
+  spot_limits: { value: [0.28, 0.55], about: "Noise levels where a knot starts and is full." }
+  spot_um: { value: 6.5, min: 0.001, about: "Reach of the knots around the crack." }
+  warm_level: { value: 0.35, about: "Share of the cracks with a cold tint." }
+  powder_um: { value: 4.2, min: 0.001, about: "Size of the powder." }
+  powder_limits: { value: [0.3, 0.6], about: "Noise levels where powder starts and is full." }
+  veil: { value: 0.05, min: 0, about: "Even grey in the seam." }
+  strength: { value: [0.7, 3.0], min: 0, about: "Darkness: fixed part, part that grows with the amount." }
+  levels: { value: [[95.0, 0.8], [40.0, 0.55]], min: 0.001, about: "Sizes of cracks: distance between them (um), share that is open." }
+
+stain:
+  about: "Weathering stains."
+  bend: { value: 0.13, min: 0, about: "How curved the hairlines are." }
+  bend_rate: { value: 2.5, min: 0, about: "Number of bends." }
+  min_share: { value: 0.15, min: 0, max: 1, about: "Share of the hairlines left in a nearly fresh rock." }
+  width_um: { value: 1.3, min: 0.001, about: "Width of the hairlines." }
+  open_limits: { value: [-0.55, 0.05], about: "Noise levels where a hairline starts and is full." }
+  open_um: { value: 70.0, min: 0.001, about: "Length of its stretches." }
+  halo: { value: 0.1, min: 0, about: "Iron spread on both sides." }
+  halo_um: { value: 9.0, min: 0.001, about: "Reach of that spread." }
+  strength: { value: 0.8, min: 0, about: "Darkness of the hairlines." }
+  patch_limits: { value: [-0.1, 0.7], about: "Noise levels that separate clean and dirty places." }
+  patch_um: { value: 220.0, min: 0.001, about: "Size of these places." }
+  speck_um: { value: 5.0, min: 0.001, about: "Size of the specks." }
+  speck: { value: 1.4, min: 0, about: "Darkness of the specks." }
+  speck_limits: { value: [0.5, 0.66], about: "Noise levels where a speck starts and is full." }
+  levels: { value: [[420.0, 0.62], [150.0, 0.13]], min: 0.001, about: "Sizes of hairlines: distance between them (um), share that is stained." }

@@ -350,3 +350,49 @@ def test_crushing_darkens_the_contacts_only():
     assert dark[near].mean() > 5 * max(dark[~wide].mean(), 0.1)
     with pytest.raises(ValueError):
         raylith.Rock.from_yaml(text.format(1.5))
+
+
+SMALL = """
+name: small
+mosaic: { size_um: 200 }
+phases:
+  - { mineral: biotite, fraction: 0.4, habit: crystal, size_um: 300 }
+  - { mineral: quartz, fraction: rest }
+"""
+
+
+def small(extra="", mode="ppl"):
+    rock = raylith.Rock.from_yaml(SMALL + extra)
+    return rock.cut(120, 120, pixel_um=4, seed=3).image(mode, 20)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "settings: { light: { lamp: halogen } }",
+        "settings: { mount: { index: 1.62 } }",
+        "minerals: { biotite: { crystal: { cleavages: [] } } }",
+        "minerals: { biotite: { thin_section_color: { X: [0.5, 0.9, 0.5] } } }",
+    ],
+)
+def test_a_recipe_can_change_the_engine_and_the_catalogue(extra):
+    assert (small(extra) != small()).any()
+
+
+def test_finer_bands_only_refine_the_colours():
+    gap = np.abs(small("settings: { precision: { bands: 81 } }", "xpl").astype(int) - small("", "xpl"))
+    assert 0 < gap.max() and gap.mean() < 1
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ("settings: { halos: {} }", "did you mean 'halo'"),
+        ("settings: { mount: { index: 9 } }", "settings.mount.index must be at most 3"),
+        ("minerals: { biotite: { crystal: { fractures: 3 } } }", "'biotite': crystal: fractures"),
+        ("minerals: { biotite: { crystal: { cleavage: [] } } }", "unknown field `cleavage`"),
+    ],
+)
+def test_wrong_settings_are_refused(extra, message):
+    with pytest.raises(ValueError, match=message):
+        small(extra)

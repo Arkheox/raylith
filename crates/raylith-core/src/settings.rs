@@ -1,0 +1,704 @@
+//! Settings of the engine: their defaults, limits and explanations are in `catalog/settings.yml`.
+
+use std::sync::LazyLock;
+
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use yaml_serde::{Mapping, Value};
+
+use crate::color::Illuminant;
+use crate::recipe::{hint, RockError};
+
+/// The settings shipped with Raylith, with an explanation of each.
+pub const DEFAULTS: &str = include_str!("../../../catalog/settings.yml");
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Lamp {
+    Daylight,
+    Halogen,
+}
+
+impl Lamp {
+    pub fn illuminant(self) -> Illuminant {
+        match self {
+            Lamp::Daylight => Illuminant::D65,
+            Lamp::Halogen => Illuminant::A,
+        }
+    }
+}
+
+macro_rules! settings {
+    ($($group:ident: $Group:ident { $($name:ident: $kind:ty,)* })*) => {
+        $(
+            #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+            #[serde(deny_unknown_fields)]
+            pub struct $Group { $(pub $name: $kind,)* }
+        )*
+
+        /// Every value, resolved. Written and read as the difference with the defaults.
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Settings { $(pub $group: $Group,)* }
+
+        impl Settings {
+            fn from_values(values: &Mapping) -> Result<Self, yaml_serde::Error> {
+                let group = |name: &str| values.get(name).cloned().unwrap_or(Value::Null);
+                Ok(Self { $($group: yaml_serde::from_value(group(stringify!($group)))?,)* })
+            }
+
+            /// All values, group by group.
+            pub fn values(&self) -> Mapping {
+                let mut out = Mapping::new();
+                $(out.insert(
+                    stringify!($group).into(),
+                    yaml_serde::to_value(&self.$group).expect("plain numbers"),
+                );)*
+                out
+            }
+        }
+    };
+}
+
+settings! {
+    precision: Precision {
+        largest_fragment_um: f64,
+        bands: usize,
+        depths: usize,
+        bisections: usize,
+        zones: usize,
+        fill_turns: usize,
+    }
+    exposure: Exposure {
+        ppl: f64,
+        xpl: f64,
+        rl: f64,
+    }
+    light: Light {
+        leak: [f64; 3],
+        lamp: Lamp,
+    }
+    focus: Focus {
+        blur_um: f64,
+        acceptance_rad: f64,
+        darkest: f64,
+        limits: [f64; 2],
+    }
+    sensor: Sensor {
+        read_noise: f64,
+        knee: f64,
+    }
+    mount: Mount {
+        index: f64,
+    }
+    resin: Resin {
+        dust_size_um: f64,
+        dust_patch_um: f64,
+        dust: f64,
+        dust_limits: [f64; 2],
+        dust_crowding: f64,
+    }
+    slide: Slide {
+        wedge: f64,
+        wedge_scale_um: f64,
+        uneven: f64,
+        uneven_scale_um: f64,
+        rough: [f64; 2],
+        rough_scale_um: [f64; 2],
+    }
+    scratch: Scratch {
+        spacing_um: f64,
+        width_um: f64,
+        fade: f64,
+        length_um: f64,
+        dark: f64,
+    }
+    reflected: Reflected {
+        absorption_per_um: f64,
+        pit_patch_um: f64,
+        pit_large_um: f64,
+        pit_small_um: f64,
+        pit_crowding: [f64; 2],
+        pit_large: [f64; 2],
+        pit_small: [f64; 2],
+        pit_light: f64,
+        torn_um: [f64; 2],
+        torn_scale_um: f64,
+        torn_light: f64,
+        crack_gain: f64,
+        crack_level: f64,
+        glow_limits: [f64; 2],
+        glow_um: f64,
+        glow_color: [f64; 3],
+        glow_color_dark: [f64; 3],
+    }
+    contact: Contact {
+        closed_um: f64,
+        resin_um: [f64; 2],
+        chipped: f64,
+        dark: f64,
+        index_gain: f64,
+        index_max: f64,
+        resin_edge: f64,
+        patch_um: f64,
+        open: f64,
+        open_limits: [f64; 2],
+        grit: f64,
+        grit_um: f64,
+        stain: f64,
+        stain_limits: [f64; 2],
+        grit_gain: f64,
+        line_um: f64,
+    }
+    tint: Tint {
+        fragments: [f64; 3],
+        streaks: [f64; 3],
+        clouds: [f64; 3],
+        stains: [f64; 3],
+        breaks: [f64; 3],
+        cracks: [f64; 3],
+        contacts: [f64; 3],
+    }
+    line: Line {
+        contrast: [f64; 2],
+        width_um: f64,
+    }
+    cleavage: Cleavage {
+        waver_um: f64,
+        waver_length: f64,
+        jagged: f64,
+        jagged_scale_um: f64,
+        patch_size: f64,
+        patchy: f64,
+        patchy_limits: [f64; 2],
+        flat_limits: [f64; 2],
+        bend: f64,
+        bend_length: f64,
+        wide_waver_um: f64,
+        wide_waver_scale_um: f64,
+        wide_strength: f64,
+        blend_limits: [f64; 2],
+        wide_chance: f64,
+        blend: f64,
+        wide_slope: f64,
+        dash_length: f64,
+        dash_min_um: f64,
+        open_limits: [f64; 2],
+        open_level: f64,
+        strength: [f64; 2],
+    }
+    fracture: Fracture {
+        upright_limits: [f64; 2],
+        slope: f64,
+        width: f64,
+        uneven: [f64; 2],
+        uneven_um: f64,
+        strength: [f64; 2],
+        spacing_um: [f64; 2],
+        bend: f64,
+        bend_rate: f64,
+    }
+    fluid: Fluid {
+        plane_um: [f64; 2],
+        bend: f64,
+        width_um: f64,
+        bubble_um: f64,
+        strength: f64,
+        limits: [f64; 2],
+    }
+    flaw: Flaw {
+        magnetite_um: f64,
+        magnetite: f64,
+        magnetite_reach: f64,
+        magnetite_limits: [f64; 2],
+        dash_tilt: f64,
+        break_size: f64,
+        break_min_um: f64,
+        break_bend: f64,
+        break_chance: f64,
+        break_width_um: f64,
+        break_strength: f64,
+        break_slope: f64,
+        dash_cell_um: [f64; 2],
+        dash_patch_um: f64,
+        dash_chance: f64,
+        dash_half_um: [f64; 2],
+        dash_width_um: [f64; 2],
+        dash_strength: f64,
+    }
+    strain: Strain {
+        wave_size: f64,
+        wave_length: f64,
+        amount: [f64; 2],
+        ripple: f64,
+        ripple_rate: f64,
+        mottling_um: f64,
+    }
+    twin: Twin {
+        albite_chance: f64,
+        lamellar_chance: f64,
+        strain_chance: f64,
+        tartan_um: [f64; 2],
+        lamellar_size: [f64; 2],
+        width: f64,
+        width_limits_um: [f64; 2],
+        width_spread: f64,
+        fade_size: f64,
+        fade: f64,
+        waver: f64,
+        waver_length: f64,
+        split: [f64; 5],
+        stop_size: f64,
+        stop_level: f64,
+        wide_length: f64,
+        wide: f64,
+        bend_um: f64,
+        bend_size: f64,
+        pericline_size: f64,
+        pericline_level: f64,
+        pericline_width: f64,
+        carlsbad_offset: [f64; 2],
+        tartan_length: [f64; 2],
+        tartan_bend: f64,
+        tartan_share: f64,
+        tartan_patch: f64,
+        strain_spacing: f64,
+        strain_present: f64,
+        strain_width: f64,
+        carlsbad_chance: [f64; 2],
+        pericline_chance: f64,
+        pericline_plane: [f64; 2],
+    }
+    exsolution: Exsolution {
+        width: [f64; 2],
+        crowd: f64,
+        crowd_um: f64,
+        level: [f64; 2],
+    }
+    zoning: Zoning {
+        rhythm: f64,
+        rhythm_rate: f64,
+    }
+    myrmekite: Myrmekite {
+        patch_um: f64,
+        depth_um: f64,
+        level: f64,
+        bend_um: f64,
+        worm_um: f64,
+        worm_length_um: f64,
+        worm_level: f64,
+    }
+    replacement: Replacement {
+        wobble_rad: f64,
+        wave_min_um: f64,
+        spot_um: f64,
+        limits: [f64; 2],
+        share_gain: f64,
+        edge: [f64; 2],
+        crack_uneven: f64,
+        grid_um: f64,
+        grid_gain: f64,
+        grid_bend: f64,
+        grid_rate: f64,
+    }
+    halo: Halo {
+        darkening: f64,
+        radius_um: f64,
+        core: f64,
+        edge: [f64; 2],
+    }
+    mica: Mica {
+        curl: f64,
+        curl_length: f64,
+        wedge_radius: f64,
+        wedge_blunt: f64,
+        frill_um: [f64; 3],
+        fray_um: f64,
+        frill: f64,
+        fray: f64,
+    }
+    shape: Shape {
+        lobes: f64,
+        domain_wobble_rad: f64,
+        bump_rate: f64,
+        bump: f64,
+        chip_flat: f64,
+        chip_side: [f64; 2],
+        lobe_size: f64,
+        rough_size: f64,
+        rough_min: f64,
+        side_size: f64,
+        side_smooth: f64,
+        side_limits: [f64; 2],
+    }
+    vein: Vein {
+        jog_length: [f64; 2],
+        fine_um: f64,
+        fine_scale_um: f64,
+        jog_um: [f64; 2],
+        jog_small: f64,
+    }
+    cluster: Cluster {
+        gap: [f64; 2],
+        depth: f64,
+    }
+    mosaic: Mosaic {
+        suture_size: f64,
+        suture_min_um: f64,
+    }
+    glass: Glass {
+        index: f64,
+        absorption_per_mm: [f64; 3],
+    }
+    cloud: Cloud {
+        streak_patch: f64,
+        streak_patch_um: f64,
+        streak: f64,
+        streak_um: [f64; 3],
+        patch_um: f64,
+        grain: [f64; 2],
+        streak_dust_um: f64,
+        crowd_um: f64,
+        fine_um: f64,
+        coarse_um: f64,
+        level: f64,
+        fine: f64,
+        fine_step: f64,
+        coarse_steps: [f64; 2],
+        offset: f64,
+        dense_index: f64,
+        dense_gain: f64,
+        strength: f64,
+        patch_limits: [f64; 2],
+        dust: [f64; 2],
+        coarse: f64,
+        crowding: f64,
+    }
+    sericite: Sericite {
+        patch_um: f64,
+        turn_um: f64,
+        flake_um: [f64; 3],
+        cross_um: [f64; 3],
+        bend: f64,
+        bend_um: f64,
+        density: f64,
+        patch_limit: f64,
+        max_share: f64,
+        thickness_um: [f64; 2],
+        index: f64,
+        birefringence: f64,
+    }
+    fragment: Fragment {
+        patch_um: f64,
+        dust_um: f64,
+        strength: f64,
+        haze: f64,
+        patch: f64,
+        dust: f64,
+    }
+    fold: Fold {
+        drift_length: f64,
+        drift: f64,
+        small_share: f64,
+        small_rate: f64,
+    }
+    shear: Shear {
+        crushed_share: f64,
+        powder: f64,
+        cracks: [f64; 2],
+        bend_length: [f64; 2],
+        bend: f64,
+        swell_length: [f64; 2],
+        ragged_um: f64,
+        limits: [f64; 2],
+        swell: f64,
+        splinter_um: [f64; 2],
+        splinter_scale_um: f64,
+        splinter_shift_um: f64,
+        splinter_turn_deg: f64,
+        splinter_edge_um: f64,
+    }
+    cracks: Cracks {
+        width_um: f64,
+        patch_limits: [f64; 2],
+        patch_um: f64,
+        powder: f64,
+        powder_limits: [f64; 2],
+        powder_um: f64,
+        levels: [[f64; 2]; 3],
+        bend: f64,
+        bend_rate: f64,
+        width_range: [f64; 2],
+        strength: f64,
+        open_limits: [f64; 2],
+        open_um: f64,
+    }
+    breaks: Breaks {
+        cell_um: [f64; 3],
+        width_um: [[f64; 2]; 3],
+        length_share: [[f64; 2]; 3],
+        stray_deg: [f64; 3],
+        bundled: [f64; 3],
+        directions_deg: [f64; 4],
+        patch_limits: [f64; 2],
+        patch_um: f64,
+        waver_um: [f64; 3],
+        waver_scale_um: [f64; 3],
+        sag: f64,
+        open: [f64; 2],
+        open_um: f64,
+        halo: f64,
+        halo_width: f64,
+        strength: [f64; 2],
+        core: f64,
+        net_stretch: f64,
+        net_bend: f64,
+        net_rate: f64,
+        net_width_um: [f64; 2],
+        net_open: f64,
+        net_open_um: f64,
+        net_strength: f64,
+        cloud_um: f64,
+        grit_um: f64,
+        veil: f64,
+        cloud: f64,
+        cloud_limits: [f64; 2],
+        grit: [f64; 2],
+        darkest: f64,
+        per_cell: [usize; 3],
+        net_levels: [[f64; 2]; 2],
+    }
+    seam: Seam {
+        swell_um: f64,
+        reach_um: f64,
+        swell_limits: [f64; 2],
+        min_reach_um: f64,
+        core: f64,
+        bend: f64,
+        bend_rate: f64,
+        width_um: [f64; 2],
+        knot_um: f64,
+        knot: [f64; 2],
+        spot: f64,
+        spot_limits: [f64; 2],
+        spot_um: f64,
+        warm_level: f64,
+        powder_um: f64,
+        powder_limits: [f64; 2],
+        veil: f64,
+        strength: [f64; 2],
+        levels: [[f64; 2]; 2],
+    }
+    stain: Stain {
+        bend: f64,
+        bend_rate: f64,
+        min_share: f64,
+        width_um: f64,
+        open_limits: [f64; 2],
+        open_um: f64,
+        halo: f64,
+        halo_um: f64,
+        strength: f64,
+        patch_limits: [f64; 2],
+        patch_um: f64,
+        speck_um: f64,
+        speck: f64,
+        speck_limits: [f64; 2],
+        levels: [[f64; 2]; 2],
+    }
+}
+
+/// `settings.yml` as read, and its values alone.
+struct Shipped {
+    entries: Mapping,
+    values: Mapping,
+    settings: Settings,
+}
+
+static SHIPPED: LazyLock<Shipped> = LazyLock::new(|| {
+    let entries: Mapping = yaml_serde::from_str(DEFAULTS).expect("settings.yml is valid");
+    let mut values = Mapping::new();
+    for (group, items) in &entries {
+        let items = items.as_mapping().expect("a group of settings");
+        let plain: Mapping = items
+            .iter()
+            .filter(|(name, _)| name.as_str() != Some("about"))
+            .map(|(name, item)| (name.clone(), item["value"].clone()))
+            .collect();
+        values.insert(group.clone(), plain.into());
+    }
+    let settings = Settings::from_values(&values).expect("settings.yml matches the engine");
+    Shipped { entries, values, settings }
+});
+
+impl Default for Settings {
+    fn default() -> Self {
+        SHIPPED.settings.clone()
+    }
+}
+
+fn names(map: &Mapping) -> impl Iterator<Item = &str> {
+    map.keys().filter_map(Value::as_str).filter(|n| *n != "about")
+}
+
+/// Checks a value against its default (same shape) and its limits.
+fn check(place: &str, value: &Value, model: &Value, item: &Value) -> Result<(), String> {
+    if let Some(choices) = item.get("choices").and_then(Value::as_sequence) {
+        if choices.contains(value) {
+            return Ok(());
+        }
+        let list: Vec<String> = choices.iter().map(text).collect();
+        return Err(format!("{place} must be one of {}, got {}", list.join(", "), text(value)));
+    }
+    if let Some(models) = model.as_sequence() {
+        let list = value.as_sequence().filter(|v| v.len() == models.len());
+        let Some(list) = list else {
+            return Err(format!("{place} must be a list of {} values", models.len()));
+        };
+        for (i, (v, m)) in list.iter().zip(models).enumerate() {
+            check(&format!("{place}[{i}]"), v, m, item)?;
+        }
+        return Ok(());
+    }
+    let whole = model.is_u64() || model.is_i64();
+    let Some(v) = value.as_f64().filter(|v| v.is_finite() && (!whole || value.is_u64())) else {
+        let kind = if whole { "a whole number" } else { "a number" };
+        return Err(format!("{place} must be {kind}, got {}", text(value)));
+    };
+    let limit = |name: &str| item.get(name).and_then(Value::as_f64);
+    if let Some(min) = limit("min").filter(|m| v < *m) {
+        return Err(format!("{place} must be at least {min}, got {v}"));
+    }
+    if let Some(max) = limit("max").filter(|m| v > *m) {
+        return Err(format!("{place} must be at most {max}, got {v}"));
+    }
+    Ok(())
+}
+
+fn text(value: &Value) -> String {
+    yaml_serde::to_string(value).unwrap_or_default().trim().to_owned()
+}
+
+impl Settings {
+    /// These settings with some values replaced: `changes` holds groups of names.
+    pub fn with(&self, changes: &Mapping) -> Result<Self, RockError> {
+        self.merge(changes).map_err(RockError::Recipe)
+    }
+
+    fn merge(&self, changes: &Mapping) -> Result<Self, String> {
+        let mut values = self.values();
+        for (group, items) in changes {
+            let group = group.as_str().unwrap_or_default();
+            let Some(entries) = SHIPPED.entries.get(group).and_then(Value::as_mapping) else {
+                let near = hint(group, names(&SHIPPED.entries));
+                return Err(format!("settings: unknown group '{group}'{near}"));
+            };
+            let place = format!("settings.{group}");
+            let Some(items) = items.as_mapping() else {
+                return Err(format!("{place} must hold names and values"));
+            };
+            for (name, value) in items {
+                let name = name.as_str().unwrap_or_default();
+                let Some(item) = entries.get(name).filter(|_| name != "about") else {
+                    let near = hint(name, names(entries));
+                    return Err(format!("{place}: unknown setting '{name}'{near}"));
+                };
+                let place = format!("{place}.{name}");
+                check(&place, value, &item["value"], item)?;
+                let ends = value.as_sequence().map(|v| v.iter().filter_map(Value::as_f64));
+                if name.ends_with("limits") && ends.is_some_and(|v| !v.is_sorted_by(|a, b| a < b)) {
+                    return Err(format!("{place} must be in increasing order"));
+                }
+                values[group][name] = value.clone();
+            }
+        }
+        Self::from_values(&values).map_err(|e| format!("settings: {e}"))
+    }
+
+    /// What differs from the settings shipped with Raylith.
+    pub fn changes(&self) -> Mapping {
+        let mut out = Mapping::new();
+        for (group, items) in self.values() {
+            let shipped = &SHIPPED.values[&group];
+            let changed: Mapping = items
+                .as_mapping()
+                .into_iter()
+                .flatten()
+                .filter(|(name, value)| shipped[*name] != **value)
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect();
+            if !changed.is_empty() {
+                out.insert(group, changed.into());
+            }
+        }
+        out
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == SHIPPED.settings
+    }
+}
+
+impl<'de> Deserialize<'de> for Settings {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let changes = Mapping::deserialize(deserializer)?;
+        Self::default().merge(&changes).map_err(D::Error::custom)
+    }
+}
+
+impl Serialize for Settings {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.changes().serialize(serializer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(text: &str) -> Result<Settings, String> {
+        yaml_serde::from_str(text).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn defaults_respect_their_own_limits() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.with(&SHIPPED.values).unwrap(), defaults);
+        assert!(defaults.changes().is_empty());
+        for (group, items) in &SHIPPED.entries {
+            for (name, item) in items.as_mapping().unwrap() {
+                let about = if name == "about" { Some(item) } else { item.get("about") };
+                assert!(about.is_some_and(Value::is_string), "{group:?} {name:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_changes_are_written() {
+        let text = "light:\n  lamp: halogen\nhalo:\n  radius_um: 25.0\n";
+        let changed = read(text).unwrap();
+        assert_eq!(changed.light.lamp, Lamp::Halogen);
+        assert_eq!(changed.halo.radius_um, 25.0);
+        assert_eq!(changed.mount, Settings::default().mount);
+        let again = read(&yaml_serde::to_string(&changed).unwrap()).unwrap();
+        assert_eq!(again, changed);
+        assert_eq!(changed.changes().len(), 2);
+    }
+
+    #[test]
+    fn mistakes_are_located() {
+        for (text, expected) in [
+            ("halos: { radius_um: 25 }", "unknown group 'halos', did you mean 'halo'?"),
+            ("halo: { radius: 25 }", "settings.halo: unknown setting 'radius'"),
+            ("halo: { radius_um: wide }", "settings.halo.radius_um must be a number, got wide"),
+            ("mount: { index: 0.5 }", "settings.mount.index must be at least 1, got 0.5"),
+            ("light: { lamp: candle }", "must be one of daylight, halogen, got candle"),
+            ("halo: { edge: 0.5 }", "settings.halo.edge must be a list of 2 values"),
+            ("stain: { patch_limits: [0.5, 0.5] }", "must be in increasing order"),
+            ("precision: { depths: 2.5 }", "must be a whole number"),
+            ("precision: { bands: 40 }", "must be one of 27, 81, got 40"),
+        ] {
+            let message = read(text).unwrap_err();
+            assert!(message.contains(expected), "{message}");
+        }
+    }
+}
