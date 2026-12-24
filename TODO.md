@@ -8,16 +8,14 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 
 ## 1. Minerals (`crystal.rs`)
 
-- [ ] **A** Pyroxene cracks form a grid that is too regular. Real ones are bundled, curved and stop at random.
-      Better: families are now broken up by patches. In `charnockite` they are still paler and longer
-      than the real ones.
+- [x] **A** Pyroxene cracks form a grid that is too regular. Real ones are bundled, curved and stop at random.
 - [x] **A** Pyroxene edges are fresh. Real ones are replaced by green or brown amphibole (uralite).
 - [x] **B** Fine parallel lines (exsolution, parting) that streak real augite are missing.
 - [x] **B** Plagioclase twins are too even. Real ones mix wide and thin lamellae, stop inside the
       crystal, and cross a second set (pericline).
 - [ ] **B** Olivine lacks its serpentine veins with magnetite, and its iddingsite rims.
       Veins exist, but filled with chlorite: serpentine is not in the catalogue yet.
-- [ ] **C** Myrmekite forms continuous fringes; it should be isolated bulbs.
+- [x] **C** Myrmekite forms continuous fringes; it should be isolated bulbs.
 - [ ] **B** Perthite lenses in potassic feldspar are too large, too numerous and too alike.
 - [x] **B** Biotite is too often a neat rectangle, without bent or altered sheets.
 - [ ] **C** White mica flakes in plagioclase are all alike and spread like confetti.
@@ -26,9 +24,9 @@ Priority: **A** visible at first glance, **B** visible to a petrographer, **C** 
 
 - [ ] **A** Some plagioclase is still too rectangular. Neighbours that grow together should share
       irregular boundaries.
-- [ ] **A** `charnockite` pyroxenes are too blocky. Real ones are ragged and enclose rounded quartz.
-- [ ] **B** Outlines show the same roughness everywhere; real ones alternate straight and jagged parts.
-- [ ] **B** Broken grains (`angular`) are a little too round and compact. Real sand also has splinters
+- [x] **A** `charnockite` pyroxenes are too blocky. Real ones are ragged and enclose rounded quartz.
+- [x] **B** Outlines show the same roughness everywhere; real ones alternate straight and jagged parts.
+- [x] **B** Broken grains (`angular`) are a little too round and compact. Real sand also has splinters
       and hollow shapes.
 - [ ] **B** Rounded grains bite into each other in `sandstone`. They should touch at points, or be
       pressed together with sutured contacts.
@@ -85,14 +83,14 @@ simulated over real, 1 is perfect. One pair of views each, so read them as hints
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL |
 |---|---|---|---|---|---|---|
-| `charnockite` | 15.8 | 21.0 | 1.93 | 1.03 | 1.20 | 0.68 |
-| `dunite` | 10.3 | 18.4 | 1.05 | 1.29 | 0.42 | 0.89 |
-| `foliated_gabbro` | 5.6 | 4.7 | 0.95 | 1.43 | 0.93 | 0.43 |
-| `gabbro` | 3.5 | 8.8 | 2.53 | 1.80 | 0.44 | 0.61 |
-| `granite` | 6.5 | 17.9 | 1.03 | 2.15 | 3.00 | 0.81 |
+| `charnockite` | 11.4 | 9.9 | 2.39 | 0.98 | 1.03 | 0.56 |
+| `dunite` | 10.8 | 18.3 | 1.05 | 1.30 | 0.42 | 0.89 |
+| `foliated_gabbro` | 4.7 | 5.3 | 0.94 | 1.38 | 0.57 | 0.39 |
+| `gabbro` | 4.0 | 12.6 | 2.28 | 1.39 | 0.56 | 0.83 |
+| `granite` | 6.6 | 17.9 | 1.04 | 2.16 | 3.00 | 0.80 |
 | `muscovite_schist` | 2.4 | 9.5 | 1.61 | 0.89 | 0.36 | 0.93 |
-| `sand` | 7.9 | 16.0 | 1.31 | 1.10 | 0.77 | 0.53 |
-| `tholeiitic_basalt` | 8.5 | 5.4 | 1.06 | 1.16 | 1.00 | 1.00 |
+| `sand` | 7.1 | 17.5 | 1.42 | 1.16 | 0.77 | 0.47 |
+| `tholeiitic_basalt` | 8.5 | 5.4 | 1.06 | 1.17 | 1.00 | 1.00 |
 
 ## 7. Speed
 
@@ -101,6 +99,5 @@ simulated over real, 1 is perfect. One pair of views each, so read them as hints
 ## Order of work
 
 1. `gabbro` and `granite`: fewer, larger crystals and fewer fine edges.
-2. `charnockite`: darker, denser pyroxene cracks, enclosed quartz.
-3. `dunite`: crack network of olivine.
-4. The blind test.
+2. `dunite`: crack network of olivine.
+3. The blind test.

@@ -499,9 +499,20 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             s
         };
         let width = width.max(cleavage.width_um);
-        let gain = if wide { 1.0 * cleavage.width_um * contrast } else { gain };
+        // A crack thinner than a sample darkens it in proportion.
+        let gain = if wide {
+            1.7 * cleavage.width_um * contrast * cleavage.width_um / width
+        } else {
+            gain
+        };
         let half = 0.5 * normal[2].abs() * depth + 0.5 * width;
         let spacing = cleavage.spacing_um;
+        // Lines closer than the samples can tell apart blend into an even shade.
+        let resolved = smoothstep(1.3, 3.0, spacing / step_um);
+        if wide && resolved < 1.0 {
+            let shade = 0.8 * smoothstep(0.5, -0.1, calm) * width / spacing;
+            density += (1.0 - resolved) * 0.35 * gain * shade;
+        }
         let first = ((s - half) / spacing).floor() as i64 - 1;
         let last = ((s + half) / spacing).floor() as i64;
         for k in first..=last {
@@ -519,7 +530,7 @@ fn cracks(grain: &Grain, material: &Material, p: Vec3, depth: f64, step_um: f64)
             // Cracks stop and start along their own plane.
             let along = noise(q.map(|v| v / (5.0 * spacing.max(12.0)) + (k % 97) as f64 * 1.7), h);
             let open = smoothstep(-0.05, 0.12, along + cleavage.quality - 0.55 - calm);
-            density += gain * overlap * open * (0.4 + 0.6 * unit(hash(h)));
+            density += resolved * gain * overlap * open * (0.4 + 0.6 * unit(hash(h)));
         }
     }
 
@@ -591,7 +602,7 @@ fn splinter(x: f64, y: f64, seed: u64) -> ([f64; 2], f64, f64) {
 
 /// Open cracks of a strained rock: several sizes, bundled in some places and absent in others.
 fn rock_cracks(p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
-    const WIDTH_UM: f64 = 11.0;
+    const WIDTH_UM: f64 = 8.0;
     let bundle = crowd.unwrap_or_else(|| {
         smoothstep(-0.35, 0.45, fractal(p.map(|v| v / 1500.0), 3, seed ^ 0xC2A0))
     });
@@ -601,7 +612,7 @@ fn rock_cracks(p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
     {
         let seed = seed ^ (0xC2B0 + k as u64);
         let bent: Vec3 = std::array::from_fn(|k| {
-            p[k] / scale + 0.16 * fractal(p.map(|v| 2.2 * v / scale), 3, seed ^ (k as u64 + 1))
+            p[k] / scale + 0.07 * fractal(p.map(|v| 2.2 * v / scale), 3, seed ^ (k as u64 + 1))
         });
         let (distance, _, name) = nearest_edge(bent, seed);
         if unit(name) < chance * bundle {
@@ -609,7 +620,7 @@ fn rock_cracks(p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> f64 {
             // A crack thinner than a sample darkens it in proportion.
             let seen = width.max(step_um);
             let line = (1.0 - 2.0 * distance * scale / seen).max(0.0) * (width / seen);
-            density += 5.0 * line * smoothstep(-0.5, 0.0, noise(p.map(|v| v / 260.0), name));
+            density += 5.0 * line * smoothstep(-0.55, -0.1, noise(p.map(|v| v / 420.0), name));
         }
     }
     density

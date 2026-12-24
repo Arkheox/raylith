@@ -322,7 +322,7 @@ pub fn crystal(mineral: &str) -> Crystal {
         let families = if mineral == "augite" {
             [(X, 15.0, 0.78, 1.0), (p, 60.0, 0.5, 1.6), (across, 110.0, 0.7, 2.4)]
         } else {
-            [(p, 21.0, 0.72, 2.3), (q, 30.0, 0.62, 2.0), (across, 32.0, 0.76, 2.8)]
+            [(p, 17.0, 0.74, 2.3), (q, 21.0, 0.66, 2.2), (across, 23.0, 0.8, 2.8)]
         };
         for (normal, spacing_um, quality, width_um) in families {
             cleavages.push(Cleavage { normal: normalize(normal), spacing_um, quality, width_um });

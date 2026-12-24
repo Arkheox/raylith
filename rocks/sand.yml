@@ -7,10 +7,10 @@ weathering: 0.6
 phases:
   - { mineral: air, fraction: 0.002, habit: rounded, size_um: 190, size_spread: 0.3, loose: true }
   - { mineral: air, fraction: 0.006, habit: rounded, size_um: 900, size_spread: 0.3, roughness_um: 20, loose: true }
-  - { rock: gabbro, fraction: 0.075, habit: angular, size_um: 1250, size_spread: 0.25, stretch: [1.0, 0.65, 0.85], roughness_um: 45, alteration: 0.8, loose: true }
+  - { rock: gabbro, fraction: 0.075, habit: angular, size_um: 1560.0, size_spread: 0.25, stretch: [1.0, 0.65, 0.85], roughness_um: 45, alteration: 0.8, loose: true }
   - fraction: 0.07
     habit: angular
-    size_um: 950
+    size_um: 1190.0
     size_spread: 0.3
     stretch: [1.0, 0.6, 0.8]
     roughness_um: 32
@@ -28,7 +28,7 @@ phases:
   # Green rock, wholly altered.
   - fraction: 0.025
     habit: angular
-    size_um: 800
+    size_um: 1000.0
     size_spread: 0.35
     stretch: [1.0, 0.6, 0.8]
     roughness_um: 26
@@ -44,7 +44,7 @@ phases:
   # Quenched lava, nearly black.
   - fraction: 0.025
     habit: angular
-    size_um: 760
+    size_um: 950.0
     size_spread: 0.35
     stretch: [1.0, 0.65, 0.8]
     roughness_um: 24
@@ -60,7 +60,7 @@ phases:
   # Sheared rock with a fine foliation.
   - fraction: 0.025
     habit: angular
-    size_um: 900
+    size_um: 1120.0
     size_spread: 0.3
     stretch: [1.3, 0.55, 0.8]
     roughness_um: 26
@@ -75,9 +75,9 @@ phases:
         - { mineral: plagioclase, fraction: 0.5, composition: 0.5, alteration: 0.7 }
         - { mineral: hornblende, fraction: 0.3 }
         - { mineral: magnetite, fraction: 0.08 }
-  - { mineral: plagioclase, fraction: 0.14, habit: angular, size_um: 760, size_spread: 0.4, stretch: [1.0, 0.55, 0.8], roughness_um: 20, composition: 0.65, composition_spread: 0.05, twin_width_um: 35, fractures: 0.9, alteration: 1.0, sericite: 0.12, undulose_deg: 3, loose: true }
-  - { mineral: augite, fraction: 0.04, habit: angular, size_um: 620, size_spread: 0.4, stretch: [0.7, 0.6, 1.0], roughness_um: 18, alteration: 0.8, loose: true }
-  - { mineral: hornblende, fraction: 0.015, habit: angular, size_um: 520, size_spread: 0.4, stretch: [0.45, 0.5, 1.0], roughness_um: 12, loose: true }
-  - { mineral: olivine, fraction: 0.005, habit: angular, size_um: 420, size_spread: 0.4, roughness_um: 10, composition: 0.8, loose: true }
-  - { mineral: magnetite, fraction: 0.01, habit: angular, size_um: 420, size_spread: 0.4, roughness_um: 14, loose: true }
+  - { mineral: plagioclase, fraction: 0.14, habit: angular, size_um: 950.0, size_spread: 0.4, stretch: [1.0, 0.55, 0.8], roughness_um: 20, composition: 0.65, composition_spread: 0.05, twin_width_um: 35, fractures: 0.9, alteration: 1.0, sericite: 0.12, undulose_deg: 3, loose: true }
+  - { mineral: augite, fraction: 0.04, habit: angular, size_um: 780.0, size_spread: 0.4, stretch: [0.7, 0.6, 1.0], roughness_um: 18, alteration: 0.8, loose: true }
+  - { mineral: hornblende, fraction: 0.015, habit: angular, size_um: 650.0, size_spread: 0.4, stretch: [0.45, 0.5, 1.0], roughness_um: 12, loose: true }
+  - { mineral: olivine, fraction: 0.005, habit: angular, size_um: 520.0, size_spread: 0.4, roughness_um: 10, composition: 0.8, loose: true }
+  - { mineral: magnetite, fraction: 0.01, habit: angular, size_um: 520.0, size_spread: 0.4, roughness_um: 14, loose: true }
   - { mineral: pore, fraction: 0.562 }

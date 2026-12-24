@@ -894,6 +894,9 @@ impl Material {
             // A ball cut by planes spread around it, each at its own distance. A norm rather than
             // the largest value blunts the corners.
             let blunt = |v: f64| v.max(0.0).powi(20);
+            // Some are splinters: never longer than the phase allows, but thinner.
+            let thin = |k: u64| 1.0 + 1.1 * unit(hash(seed ^ (0x5B1 + k))).powi(2);
+            let q = [q[0], q[1] * thin(1), q[2] * thin(2)];
             let ball = blunt(2.0 * dot(q, q).sqrt());
             let mut sides = 0.0;
             for (k, n) in CHIP.iter().enumerate() {
