@@ -15,6 +15,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 2. Installation and use
 
+- [ ] **A** Settle the names used in Python, on the command line and in the files, before anything is published:
+      proposal in [`docs/interface.md`](docs/interface.md).
 - [ ] **A** Ready-made packages for Linux, Windows and macOS, so that `pip install raylith` needs no Rust.
 - [ ] **A** Automatic tests on each change; none run on GitHub yet.
 - [ ] **B** Speed: most 700 x 700 cuts take 2 to 10 s on 4 cores, `sand` 12 s, and fine-grained rocks such as
@@ -78,7 +80,7 @@ The draw matters: over 12 draws of `charnockite`, tones between crossed polars g
 
 ## Order of work
 
-1. Packages and automatic tests, so that others can try Raylith.
+1. The interface, then packages and automatic tests, so that others can try Raylith.
 2. The blind test: only it can tell which defects matter.
 3. Maps for each pixel and faster cuts, then the training proof.
 4. The rest of the specification, then the details.
