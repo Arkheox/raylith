@@ -508,7 +508,7 @@ With each image come up to 27 maps: the true answer for every pixel. Nothing is 
 
 ![Thickness, birefringence, retardation, extinction angle and crystal directions, beside the image](docs/images/plates/maps_light.jpg)
 
-![Twins, composition, cleavage, inclusions, alteration and intergrowths, beside the image](docs/images/plates/maps_inside.jpg)
+![Six grains under the microscope, each beside its map: twins, composition, cleavage, inclusions, alteration and a mineral replaced by another](docs/images/plates/maps_inside.jpg)
 
 <details>
 <summary><b>The 27 maps, and what each is good for</b></summary>

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import raylith
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = Path(__file__).parent
 DOCS = HERE.parent / "docs" / "images"
@@ -530,31 +530,58 @@ def maps_light():
         ("Orientation, four numbers", "quaternion_map", turned, "The same, as quaternions: easier to compute with." + way, hole)], 2060)
 
 
+def one_grain(section, grain, photo, painted):
+    """A grain in the photo, then its map alone, both framed on it, with its outline in red."""
+    mask = section.grain_map() == grain
+    y, x = np.nonzero(mask)
+    side = max(np.ptp(y), np.ptp(x)) + 24
+    top, left = (int(np.clip((v.min() + v.max() - side) // 2, 0, len(mask) - side)) for v in (y, x))
+    part = np.s_[top : top + side, left : left + side]
+    wide = Image.fromarray(mask[part]).resize((600, 600), Image.NEAREST)
+    line = (np.asarray(wide.convert("L").filter(ImageFilter.MaxFilter(7))) > 0) & ~np.asarray(wide)
+    out = []
+    for image, how in ((photo, Image.BICUBIC), (np.where(mask[..., None], painted, 235).astype(np.uint8), Image.NEAREST)):
+        image = np.array(Image.fromarray(np.ascontiguousarray(image[part])).resize((600, 600), how))
+        image[line] = rgb("#e0004d")
+        out += [image, np.full((600, 12, 3), rgb("#fbf8f2"), np.uint8)]
+    return np.concatenate(out[:3], 1)
+
+
 def maps_inside():
-    s = raylith.Rock.from_yaml("""
-name: granite that shows everything
-mosaic: { size_um: 700, size_spread: 0.4, suture_um: 20 }
-damage: { weathering: 0.4, cracks: 0.1 }
-phases:
-  - { mineral: biotite, fraction: 0.1, habit: crystal, size_um: 520, alteration: { replaced: { by: chlorite, edge_um: 50, cracks_um: 20 } } }
-  - { mineral: plagioclase, fraction: 0.32, habit: crystal, size_um: 900, composition: { mean: 0.2, zoning: 0.15 },
-      alteration: { clouding: 0.2, sericite: 0.5 }, inside: { myrmekite: 0.8 } }
-  - { mineral: microcline, fraction: 0.16 }
-  - { mineral: orthoclase, fraction: 0.22, alteration: { clouding: 0.8 }, inside: { exsolution: 0.25 } }
-  - { mineral: quartz, fraction: rest, inside: { undulose_deg: 5 } }
-""").cut(420, 420, pixel_um=4, seed=5)
-    family("maps_inside", "Inside the grains", "Another granite, made to show it all.", 4, [
-        ("The image, plain light", "", s.image("ppl"), "", ""),
-        ("The image, crossed polars", "", s.image("xpl", 30), "", ""),
-        ("Twins", "twin_map", classes(np.array([1, 2, 3, 4], np.uint8)[s.twin_map()]), "Parts of one crystal that grew turned over.",
-         key(("#e9b44c", "the crystal"), ("#a3195b", "1st family"), ("#4aa37a", "2nd"), ("#8c6bb1", "both"))),
-        ("Composition", "composition_map", scale(s.composition_map(), 0, 0.3), "Plagioclase, from sodium to calcium. Its zones show.",
-         ramp("0", "30 % Ca") + key(("#ebebeb", "other minerals"))),
-        ("Cleavage", "cleavage_map", scale(s.cleavage_map(), 0, 0.3, INK), "Fine parallel breaks.", ramp("none", "dark", INK)),
-        ("Inclusions", "inclusion_map", scale(s.inclusion_map(), 0, 0.15, INK), "Bubbles and specks caught in the crystals.", ramp("none", "dark", INK)),
-        ("Alteration", "alteration_map", scale(s.alteration_map(), 0, 0.6, RUST), "Clouds and brown stains.", ramp("none", "strong", RUST)),
-        ("Intergrowths", "intergrowth_map", classes(np.array([8, 1, 2, 9, 3], np.uint8)[s.intergrowth_map()]), "A second mineral inside the first.",
-         key(("#2a1420", "none"), ("#e9b44c", "lamellae"), ("#a3195b", "myrmekite"), ("#5ec4d8", "replaced"), ("#4aa37a", "white mica")))], 1155)
+    def crystals(phase, around, size_um=120):
+        return raylith.Rock.from_yaml(f"name: large crystals\nmosaic: {{ size_um: {size_um}, size_spread: 0.5 }}\n"
+                                      f"phases:\n  - {{ {phase} }}\n  - {{ mineral: {around}, fraction: rest }}\n")
+
+    def look(rock, pixel_um, seed, grain, mode, name, paint, contrast=1):
+        s = rock.cut(560, 560, pixel_um=pixel_um, seed=seed)
+        photo = s.image(mode, 20).astype(float)
+        photo = np.clip(photo.mean((0, 1)) + contrast * (photo - photo.mean((0, 1))), 0, 255).astype(np.uint8)
+        return one_grain(s, grain, photo, paint(getattr(s, name)()))
+
+    bubbles = raylith.Rock.from_yaml("name: quartz\nmosaic: { size_um: 420, size_spread: 0.4, suture_um: 10 }\n"
+                                     "phases: [{ mineral: quartz, fraction: rest }]\n")
+    zoned = crystals("mineral: plagioclase, fraction: 0.35, habit: crystal, size_um: 700, "
+                     "composition: { mean: 0.5, zoning: 0.4 }, twins: { share: 0.3 }", "augite", 90)
+    split = crystals("mineral: hornblende, fraction: 0.4, habit: crystal, size_um: 650", "plagioclase", 200)
+    worn = crystals("mineral: orthoclase, fraction: 0.4, habit: crystal, size_um: 750, alteration: { clouding: 0.8 }", "quartz")
+    changed = crystals("mineral: biotite, fraction: 0.4, habit: crystal, size_um: 600, "
+                       "alteration: { replaced: { by: chlorite, edge_um: 40, cracks_um: 14 } }", "quartz")
+    family("maps_inside", "Look inside one grain",
+           "Left: the microscope. Right: Raylith's answer, for the grain outlined in red.", 2, [
+        ("Did it grow in bands?", "twin_map", look(raylith.Rock("gabbro"), 3, 4, 58, "xpl", "twin_map", lambda m: classes(
+            np.array([1, 2, 3, 4], np.uint8)[m])), "Yes. The red bands grew turned over: they are called twins.",
+         key(("#e9b44c", "the crystal"), ("#a3195b", "turned over"))),
+        ("Did it change while it grew?", "composition_map", look(zoned, 3, 8, 27, "xpl", "composition_map", lambda m: scale(m, 0.2, 0.7)),
+         "Yes. Like the rings of a tree: more calcium in the middle.", ramp("20 % calcium", "70 %")),
+        ("Where does it split?", "cleavage_map", look(split, 2, 3, 19, "ppl", "cleavage_map", lambda m: scale(m, 0, 0.3, INK)),
+         "Along fine parallel lines, in two directions: its cleavage.", ramp("none", "dark", INK)),
+        ("What is trapped in it?", "inclusion_map", look(bubbles, 1, 2, 5, "ppl", "inclusion_map", lambda m: scale(m, 0, 0.15, INK), 2.5),
+         "Tiny bubbles, in rows: its inclusions. Contrast of the photo raised.", ramp("none", "dark", INK)),
+        ("Is it worn?", "alteration_map", look(worn, 2.5, 1, 93, "ppl", "alteration_map", lambda m: scale(m, 0, 0.6, RUST), 2),
+         "Yes. It turned cloudy and brown: its alteration. Contrast of the photo raised.", ramp("fresh", "worn", RUST)),
+        ("Is there another mineral in it?", "intergrowth_map", look(changed, 2, 2, 7, "ppl", "intergrowth_map", lambda m: classes(
+            np.array([11, 1, 2, 3, 9], np.uint8)[m])), "Yes. This brown mica is turning into a green mineral, chlorite.",
+         key(("#8d6e47", "still mica"), ("#4aa37a", "replaced by chlorite")))], 1560)
 
 
 def details():
