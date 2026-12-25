@@ -14,6 +14,7 @@ from ._raylith import (
     set_threads,
     settings,
 )
+from .angles import euler_to_quaternion, quaternion_to_euler
 from .ebsd import read_ebsd, save_ebsd
 from .schema import schema
 from .simulation import Sample, Simulation
@@ -30,10 +31,12 @@ __all__ = [
     "ThinSection",
     "__version__",
     "conoscopy",
+    "euler_to_quaternion",
     "fabrics",
     "measure",
     "michel_levy",
     "minerals",
+    "quaternion_to_euler",
     "read_ebsd",
     "rocks",
     "save_ebsd",

@@ -13,7 +13,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `settings` | settings of the engine for all the rocks | |
 | `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample` | 1000, 1000, 2, 30, 2 |
 | `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list; `plate_nm: [0, 1600]` is a quartz wedge | ppl, and xpl at 7 angles |
-| `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast` | |
+| `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast`, `aperture` of the objective (0.25 for a usual 10x, 0.65 for a 40x) | |
 | `conoscopy` | interference figures, see below | none |
 | `output` | see below | |
 
@@ -30,7 +30,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 |---|---|---|
 | `format` | `folder`, or one file: `hdf5`, `zarr` | folder |
 | `image`, `bits`, `quality` | `jpg`, `png` or `tif`; 8 or 16 bits (not jpg); quality of the jpg | jpg, 8, 95 |
-| `maps` | `mineral`, `grain`, `particle`, `pore`, `fracture`, `structure`, `boundary`, `outline`, `distance`, `purity`, `thickness`, `birefringence`, `retardation`, `extinction`, `slow`, `optic_axis`, `orientation`, `misorientation`, `composition`, `twin`, `intergrowth`, `cleavage`, `crack`, `inclusion`, `alteration` | mineral, grain |
+| `maps` | `mineral`, `grain`, `particle`, `pore`, `fracture`, `structure`, `boundary`, `outline`, `distance`, `purity`, `thickness`, `birefringence`, `retardation`, `extinction`, `slow`, `optic_axis`, `orientation`, `quaternion`, `misorientation`, `composition`, `twin`, `intergrowth`, `cleavage`, `crack`, `inclusion`, `alteration` | mineral, grain |
 | `coco`, `coco_least_px` | instances for detection (needs `mineral` and `grain`); smaller grains left out | false, 16 |
 | `stats`, `table` | summary in the manifest and one table of grains per section, `csv` or `parquet` | false, csv |
 | `measures` | such as `{ point_count: { points: 500 }, pores: }`, in the manifest | |

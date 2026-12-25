@@ -46,7 +46,7 @@ VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "def
 CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample", "per_mineral", "size_px"}
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
-        "retardation", "extinction", "slow", "optic_axis", "orientation", "misorientation", "composition", "twin",
+        "retardation", "extinction", "slow", "optic_axis", "orientation", "quaternion", "misorientation", "composition", "twin",
         "intergrowth", "cleavage", "crack", "inclusion", "alteration")
 
 

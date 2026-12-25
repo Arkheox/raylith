@@ -80,6 +80,8 @@ def _simulation() -> dict[str, Any]:
         "camera": _group({
             "blur_um": _drawn("Blur of the lens."), "noise": _drawn("Noise of the sensor."),
             "vignetting": _drawn("Darkening of the corners."), "contrast": _drawn("1 as it is."),
+            "aperture": {"anyOf": [_drawn("Number engraved on the objective, such as 0.25 on a 10x.",
+                                          minimum=0.01, maximum=0.95), {"type": "null"}]},
             "tint": {"type": "array", "items": _drawn("Red, green, blue."), "minItems": 3, "maxItems": 3},
         }),
         "conoscopy": {"anyOf": [{"type": "null"}, _group({

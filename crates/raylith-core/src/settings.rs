@@ -83,6 +83,7 @@ settings! {
     focus: Focus {
         blur_um: f64,
         acceptance_rad: f64,
+        wavelength_nm: f64,
         darkest: f64,
         limits: [f64; 2],
     }
@@ -264,6 +265,7 @@ settings! {
         albite_chance: f64,
         lamellar_chance: f64,
         strain_chance: f64,
+        cross_chance: f64,
         tartan_um: [f64; 2],
         lamellar_size: [f64; 2],
         width: f64,

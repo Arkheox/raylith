@@ -1,3 +1,5 @@
+import sys
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -43,8 +45,36 @@ def test_the_rock_turns_with_the_stage(section, tmp_path):
     assert abs(np.rot90(first, -1) - second).mean() < 3 < abs(first - second).mean()
 
 
+def test_a_film_shows_the_images(section, tmp_path):
+    ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    path = tmp_path / "turn.mp4"
+    clean = {"turn_image": False, "camera": None, "quality": 100}
+    # 81 x 61: films want even sides, a black line fills them.
+    odd = Rock("granite").cut(81, 61, pixel_um=8, seed=2)
+    raylith.save_turn(path, odd, step_deg=30, turn_deg=90, frame_ms=100, **clean)
+    film = ffmpeg.read_frames(str(path))
+    about = next(film)
+    assert about["size"] == (82, 62) and about["fps"] == 10 and "h264" in about["codec"] and "yuv420p" in about["pix_fmt"]
+    frames = [np.frombuffer(f, np.uint8).reshape(62, 82, 3) for f in film]
+    assert len(frames) == 3
+    for k, frame in enumerate(frames):
+        wanted = odd.image("xpl", 30.0 * k, camera=None).astype(int)
+        # Films keep one colour for four pixels: tones are compared, not each pixel.
+        assert abs(frame[:61, :81].mean((0, 1)) - wanted.mean((0, 1))).max() < 3
+        assert abs(frame[:61, :81].mean(2) - wanted.mean(2)).mean() < 6
+        assert frame[61].max() < 40
+    assert [p.name for p in tmp_path.iterdir()] == ["turn.mp4"]
+
+
+def test_without_the_package_a_film_says_what_to_install(section, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "imageio_ffmpeg", None)
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(RaylithError, match=r"raylith\[mp4\]"):
+        raylith.save_turn(tmp_path / "a.mp4", section)
+
+
 def test_wrong_films_are_refused(section, tmp_path):
-    for name, more, message in [("a.mp4", {}, "must end with"), ("a.gif", {"step_deg": 0}, "above 0"),
+    for name, more, message in [("a.avi", {}, "must end with"), ("a.gif", {"step_deg": 0}, "above 0"),
                                 ("a.gif", {"plate_nm": [0, 900]}, "wedge")]:
         with pytest.raises(RaylithError, match=message):
             raylith.save_turn(tmp_path / name, section, **more)

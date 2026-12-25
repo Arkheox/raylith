@@ -37,7 +37,8 @@ light:
 focus:
   about: "Relief and Becke lines."
   blur_um: { value: 0.9, min: 0.001, about: "Smoothing of the relief." }
-  acceptance_rad: { value: 0.35, min: 0.001, max: 1.57, about: "Largest angle that the objective collects." }
+  acceptance_rad: { value: 0.35, min: 0.001, max: 1.57, about: "Largest angle that the objective collects, when the camera gives no aperture." }
+  wavelength_nm: { value: 550.0, min: 380, max: 780, about: "Light for which the aperture sets the finest detail." }
   darkest: { value: 0.25, min: 0, max: 1, about: "Light kept on the steepest edges." }
   limits: { value: [-0.6, 0.35], about: "Strongest dark and bright lines (natural log)." }
 
@@ -235,6 +236,7 @@ twin:
   albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
   lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites with twins." }
   strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
+  cross_chance: { value: 0.3, min: 0, max: 1, about: "Share of the staurolites that are two crystals grown through each other.", source: "estimate" }
   tartan_um: { value: [5.0, 9.0], min: 0.001, about: "Smallest and largest lamellae of microcline." }
   lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite, in grain sizes." }
   width: { value: 0.013, min: 0, about: "Lamellae of plagioclase when the recipe does not say, in grain sizes." }

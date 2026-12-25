@@ -1,6 +1,6 @@
 //! Python module `raylith`.
 
-use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods};
+use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray2};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
@@ -425,6 +425,8 @@ impl PyRock {
 ///
 /// blur_um: blur of the objective. noise: of the sensor, relative to full scale. vignetting:
 /// darkening of the corners. tint: colour of an empty field. contrast: above 1, shadows deepen.
+/// aperture: number engraved on the objective, such as 0.25 on a 10x. It sets the finest detail, the blur of what is out of
+/// focus and the light lost on steep edges; `blur_um` then adds the faults of the lens.
 #[pyclass(name = "Camera", module = "raylith", frozen, eq, from_py_object)]
 #[derive(Clone, PartialEq)]
 struct PyCamera(Camera);
@@ -433,13 +435,14 @@ struct PyCamera(Camera);
 impl PyCamera {
     #[new]
     #[pyo3(signature = (*, blur_um=0.7, noise=0.006, vignetting=0.12, tint=[1.0, 0.985, 0.95],
-                        contrast=1.0, seed=0))]
+                        contrast=1.0, aperture=None, seed=0))]
     fn new(
         blur_um: f64,
         noise: f64,
         vignetting: f64,
         tint: [f64; 3],
         contrast: f64,
+        aperture: Option<f64>,
         seed: u64,
     ) -> PyResult<Self> {
         let between = |name: &str, value: f64, low: f64, high: f64| {
@@ -455,7 +458,11 @@ impl PyCamera {
         for v in tint {
             between("tint", v, 0.0, 10.0)?;
         }
-        Ok(Self(Camera { blur_um, noise, vignetting, tint, contrast, seed }))
+        if let Some(aperture) = aperture {
+            // Beyond, the lens needs oil, and light no longer goes straight up the slide.
+            between("aperture", aperture, 0.01, 0.95)?;
+        }
+        Ok(Self(Camera { blur_um, noise, vignetting, tint, contrast, aperture, seed }))
     }
 
     #[getter]
@@ -477,6 +484,10 @@ impl PyCamera {
     #[getter]
     fn contrast(&self) -> f64 {
         self.0.contrast
+    }
+    #[getter]
+    fn aperture(&self) -> Option<f64> {
+        self.0.aperture
     }
     #[getter]
     fn seed(&self) -> u64 {
@@ -504,15 +515,18 @@ impl PyCamera {
         all.set_item("vignetting", self.0.vignetting)?;
         all.set_item("tint", self.0.tint)?;
         all.set_item("contrast", self.0.contrast)?;
+        all.set_item("aperture", self.0.aperture)?;
         all.set_item("seed", self.0.seed)?;
         Ok(all)
     }
 
     fn __repr__(&self) -> String {
-        let Camera { blur_um, noise, vignetting, tint: [r, g, b], contrast, seed } = self.0;
+        let Camera { blur_um, noise, vignetting, tint: [r, g, b], contrast, aperture, seed } =
+            self.0;
+        let aperture = aperture.map_or("None".into(), |a| a.to_string());
         format!(
             "Camera(blur_um={blur_um}, noise={noise}, vignetting={vignetting}, \
-             tint=({r}, {g}, {b}), contrast={contrast}, seed={seed})"
+             tint=({r}, {g}, {b}), contrast={contrast}, aperture={aperture}, seed={seed})"
         )
     }
 }
@@ -764,6 +778,14 @@ impl PyThinSection {
         PyArray1::from_vec(py, map).reshape([o.height_px, o.width_px, 3])
     }
 
+    /// The same orientations as quaternions, (height, width, 4) float32: w, x, y, z, of length 1 with w zero or more. They take
+    /// the crystal to the map, as in MTEX; some programs want the opposite turn, which changes the sign of x, y and z.
+    fn quaternion_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray3<f32>>> {
+        let map = py.detach(|| self.section.quaternion_map().into_flattened());
+        let o = self.section.options;
+        PyArray1::from_vec(py, map).reshape([o.height_px, o.width_px, 4])
+    }
+
     /// Pixels that touch another grain, on both sides of each contact, (height, width) bool.
     fn boundary_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<bool>>> {
         self.map(py, |s| s.boundary_map())
@@ -776,7 +798,8 @@ impl PyThinSection {
     }
 
     /// Twins, (height, width) uint8: 0 the crystal itself, 1 and 2 its two families of twins, 3 both at once.
-    /// Plagioclase: 1 albite and pericline, 2 Carlsbad. Always 0 in minerals without twins.
+    /// Plagioclase: 1 albite and pericline, 2 Carlsbad. Staurolite: the second crystal of a cross, 1 at 60 degrees, 2 at 90.
+    /// Always 0 in minerals without twins.
     fn twin_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
         self.map(py, |s| s.twin_map())
     }
@@ -1188,6 +1211,36 @@ fn settings(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     to_python(py, &all)
 }
 
+/// Rows of three Euler angles to rows of w, x, y, z.
+#[pyfunction]
+fn _quaternions<'py>(
+    py: Python<'py>,
+    euler_deg: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let rows: Vec<[f64; 4]> = euler_deg
+        .as_array()
+        .rows()
+        .into_iter()
+        .map(|r| Orientation::from_euler_deg(r[0], r[1], r[2]).quaternion())
+        .collect();
+    PyArray1::from_vec(py, rows.into_flattened()).reshape([euler_deg.as_array().nrows(), 4])
+}
+
+/// Rows of w, x, y, z to rows of three Euler angles.
+#[pyfunction]
+fn _eulers<'py>(
+    py: Python<'py>,
+    quaternions: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let rows: Vec<[f64; 3]> = quaternions
+        .as_array()
+        .rows()
+        .into_iter()
+        .map(|r| Orientation::from_quaternion([r[0], r[1], r[2], r[3]]).euler_deg())
+        .collect();
+    PyArray1::from_vec(py, rows.into_flattened()).reshape([quaternions.as_array().nrows(), 3])
+}
+
 /// Limits the processor cores used. Call it before the first calculation.
 #[pyfunction]
 fn set_threads(count: usize) -> PyResult<()> {
@@ -1327,6 +1380,8 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(settings, m)?)?;
     m.add_function(wrap_pyfunction!(fabrics, m)?)?;
     m.add_function(wrap_pyfunction!(set_threads, m)?)?;
+    m.add_function(wrap_pyfunction!(_quaternions, m)?)?;
+    m.add_function(wrap_pyfunction!(_eulers, m)?)?;
     m.add_function(wrap_pyfunction!(_parse, m)?)?;
     m.add_function(wrap_pyfunction!(_dump, m)?)?;
     m.add_function(wrap_pyfunction!(_refusal, m)?)?;

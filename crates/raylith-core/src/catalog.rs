@@ -429,6 +429,12 @@ impl Entry {
                 return fail("reflectance needs one value per wavelength");
             }
         }
-        self.crystal.check().or_else(fail)
+        self.crystal.check().or_else(fail)?;
+        let mut crystal = self.crystal.build(Laue::default());
+        crystal.cell = self.cell;
+        if crystal.crosses.iter().any(|c| !crystal.direction(c.on).iter().all(|v| v.is_finite())) {
+            return fail("crystal.crosses: not a direction, or a plane or a row without the cell of the mineral");
+        }
+        Ok(())
     }
 }

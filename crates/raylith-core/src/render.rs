@@ -32,7 +32,23 @@ pub struct Camera {
     pub tint: [f64; 3],
     /// Exponent of the tone curve: above 1, shadows deepen.
     pub contrast: f64,
+    /// Numerical aperture of the objective, as engraved on it: sets the finest detail, the blur of what is out of focus and
+    /// the light lost on steep edges. Without it, `blur_um` and the settings of `focus` stand for the lens.
+    pub aperture: Option<f64>,
     pub seed: u64,
+}
+
+impl Camera {
+    /// Standard deviation of the whole blur, in micrometres, for light of a wavelength and a distance to exact focus.
+    pub fn whole_blur_um(&self, wavelength_nm: f64, defocus_um: f64) -> f64 {
+        let Some(aperture) = self.aperture else { return self.blur_um };
+        // Gaussian closest to the Airy disc: Zhang, Zerubia and Olivo-Marin, Applied Optics 46, 1819 (2007).
+        let airy =
+            std::f64::consts::SQRT_2 * wavelength_nm * 1e-3 / (std::f64::consts::TAU * aperture);
+        // Out of focus, a point becomes a disc as wide as the cone of light; half its radius is its spread along an axis.
+        let disc = 0.5 * defocus_um.abs() * aperture / (1.0 - aperture * aperture).sqrt();
+        (self.blur_um.powi(2) + airy * airy + disc * disc).sqrt()
+    }
 }
 
 impl Default for Camera {
@@ -43,6 +59,7 @@ impl Default for Camera {
             vignetting: 0.12,
             tint: [1.0, 0.985, 0.95],
             contrast: 1.0,
+            aperture: None,
             seed: 0,
         }
     }
@@ -292,7 +309,10 @@ impl ThinSection {
             (_, 81) => self.transmitted::<81>(view),
             _ => self.transmitted::<27>(view),
         };
-        let blur_um = view.camera.map_or(0.0, |c| c.blur_um);
+        let light_nm = self.block.set.focus.wavelength_nm;
+        // The surface of a polished section is in focus.
+        let defocus_um = if view.mode == Mode::Rl { 0.0 } else { view.defocus_um };
+        let blur_um = view.camera.map_or(0.0, |c| c.whole_blur_um(light_nm, defocus_um));
         blur(&mut samples, self.columns, blur_um / self.step_um);
         let ss = self.options.supersample;
         let share = 1.0 / (ss * ss) as f32;
@@ -500,6 +520,9 @@ impl ThinSection {
         let step = self.step_um as f32;
         let defocus = view.defocus_um as f32;
         let rows = self.rows;
+        // The slope of the optical path is the sine of the angle in air: what the aperture bounds.
+        let aperture = view.camera.and_then(|c| c.aperture).unwrap_or(set.focus.acceptance_rad);
+        let widest = (aperture as f32) * (aperture as f32);
         (0..path.len())
             .into_par_iter()
             .with_min_len(1024)
@@ -511,11 +534,8 @@ impl ThinSection {
                 let here = path[at][0];
                 let laplacian = (w + e + n + s - 4.0 * here) / (step * step);
                 let slope = ((e - w).powi(2) + (s - n).powi(2)) / (4.0 * step * step);
-                // Rays bent beyond about 0.35 rad are lost.
-                let lost = (-slope
-                    / ((set.focus.acceptance_rad as f32) * (set.focus.acceptance_rad as f32)))
-                    .exp()
-                    .max(set.focus.darkest as f32);
+                // Rays bent beyond it are lost.
+                let lost = (-slope / widest).exp().max(set.focus.darkest as f32);
                 lost * (-defocus * laplacian)
                     .clamp(set.focus.limits[0] as f32, set.focus.limits[1] as f32)
                     .exp()

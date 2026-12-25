@@ -24,6 +24,8 @@ class Camera:
 
     blur_um: blur of the objective. noise: of the sensor, relative to full scale. vignetting:
     darkening of the corners. tint: colour of an empty field. contrast: above 1, shadows deepen.
+    aperture: number engraved on the objective, such as 0.25 on a 10x. It sets the finest detail, the blur of what is out of
+    focus and the light lost on steep edges; `blur_um` then adds the faults of the lens.
     """
 
     def __new__(
@@ -34,6 +36,7 @@ class Camera:
         vignetting: float = 0.12,
         tint: tuple[float, float, float] | list[float] = (1.0, 0.985, 0.95),
         contrast: float = 1.0,
+        aperture: float | None = None,
         seed: int = 0,
     ) -> Camera: ...
     @property
@@ -46,6 +49,8 @@ class Camera:
     def tint(self) -> tuple[float, float, float]: ...
     @property
     def contrast(self) -> float: ...
+    @property
+    def aperture(self) -> float | None: ...
     @property
     def seed(self) -> int: ...
     def replace(self, **changes: Any) -> Camera:
@@ -225,6 +230,9 @@ class ThinSection:
         """Orientation of the crystals, (height, width, 3): Euler angles in degrees that take the crystal
         (x along a*, y along b, z along c) to the map (x right, y down, z along the light),
         `Rz(first) * Rx(second) * Rz(third)`. Each twin has its own. NaN in resin and glass."""
+    def quaternion_map(self) -> npt.NDArray[np.float32]:
+        """The same orientations as quaternions, (height, width, 4) float32: w, x, y, z, of length 1 with w zero or more. They
+        take the crystal to the map, as in MTEX; some programs want the opposite turn, which changes the sign of x, y and z."""
     def boundary_map(self) -> npt.NDArray[np.bool_]:
         """Pixels that touch another grain, on both sides of each contact."""
     def distance_map(self) -> npt.NDArray[np.float32]:
@@ -232,7 +240,8 @@ class ThinSection:
         the edge of the image is not a contact."""
     def twin_map(self) -> npt.NDArray[np.uint8]:
         """Twins, (height, width) uint8: 0 the crystal itself, 1 and 2 its two families of twins, 3 both at once.
-        Plagioclase: 1 albite and pericline, 2 Carlsbad. Always 0 in minerals without twins."""
+        Plagioclase: 1 albite and pericline, 2 Carlsbad. Staurolite: the second crystal of a cross, 1 at 60 degrees, 2 at 90.
+        Always 0 in minerals without twins."""
 
     def intergrowth_map(self) -> npt.NDArray[np.uint8]:
         """Other minerals grown inside the grains, (height, width) uint8: 0 none, 1 lamellae that separated on
@@ -412,6 +421,8 @@ def set_threads(count: int) -> None:
 def michel_levy(width: int, height: int, max_retardation_nm: float = 2200.0) -> bytes:
     """Michel-Levy chart as RGB bytes, row by row: retardation grows to the right."""
 
+def _quaternions(euler_deg: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]: ...
+def _eulers(quaternions: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]: ...
 def _parse(text: str) -> Any: ...
 def _refusal(problems: list[dict[str, Any]]) -> RaylithError: ...
 def _number_hint(text: str) -> str | None: ...

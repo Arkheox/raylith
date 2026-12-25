@@ -25,6 +25,8 @@ pub enum Twinning {
     Lamellar,
     /// Thin lamellae made by strain, parallel to the plane whose pole is `twin_pole`.
     Strain,
+    /// Two whole crystals grown through each other, by one of the laws of `crosses`.
+    Cross,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
@@ -186,6 +188,16 @@ struct Faces {
     distance: f64,
 }
 
+/// How two crystals grow through each other: one is the other after half a turn about this direction, the pole of the plane
+/// that they share.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cross {
+    pub on: Direction,
+    /// How often this law is met, compared with the others.
+    pub share: f64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cleavages {
@@ -244,6 +256,7 @@ pub(crate) struct CrystalEntry {
     cleavages: Vec<Cleavages>,
     twins: Twinning,
     twin_pole: Option<Vec3>,
+    crosses: Vec<Cross>,
     fractures: f64,
     fracture_spacing: f64,
     fracture_width_um: f64,
@@ -282,6 +295,7 @@ pub struct Crystal {
     pub cleavages: Vec<Cleavage>,
     pub twinning: Twinning,
     pub twin_pole: Vec3,
+    pub crosses: Vec<Cross>,
     /// Density of irregular fractures, 0..1.
     pub fractures: f64,
     /// Fracture spacing, as a fraction of the grain size.
@@ -409,6 +423,14 @@ impl CrystalEntry {
         if self.twin_pole.is_some_and(|p| (dot(p, p) - 1.0).abs() > 1e-3) {
             return Err("crystal.twin_pole must have a length of 1");
         }
+        if (self.twins == Twinning::Cross) != matches!(self.crosses.len(), 1 | 2) {
+            return Err(
+                "crystal.crosses: 'twins: cross' needs one or two laws, and only it takes some",
+            );
+        }
+        if self.crosses.iter().any(|c| !positive(c.share)) {
+            return Err("crystal.crosses: share must be more than 0");
+        }
         if let Some(e) = &self.exsolution {
             if !positive(e.width_um) || !positive(e.length_um) || !share(e.share) {
                 return Err(
@@ -447,6 +469,7 @@ impl CrystalEntry {
             cleavages: cleavages.collect(),
             twinning: self.twins,
             twin_pole: self.twin_pole.unwrap_or([0.0, 0.0, 1.0]),
+            crosses: self.crosses.clone(),
             fractures: self.fractures,
             fracture_spacing: self.fracture_spacing,
             fracture_width_um: self.fracture_width_um,
@@ -519,6 +542,22 @@ impl Crystal {
         }
     }
 
+    /// Half turn that takes one crystal of a cross to the other, by the law of this rank.
+    pub(crate) fn cross(&self, law: usize) -> Mat3 {
+        rotation(self.direction(self.crosses[law].on), std::f64::consts::PI)
+    }
+
+    /// Angle between the c axes of the two crystals of a cross, 0 to 90 degrees.
+    pub fn cross_deg(&self, law: usize) -> f64 {
+        self.cross(law)[2][2].abs().min(1.0).acos().to_degrees()
+    }
+
+    /// Law whose crosses have this angle, give or take 5 degrees.
+    pub(crate) fn nearest_cross(&self, angle_deg: f64) -> Option<usize> {
+        let gap = |k: &usize| (self.cross_deg(*k) - angle_deg).abs();
+        (0..self.crosses.len()).filter(|k| gap(k) <= 5.0).min_by(|a, b| gap(a).total_cmp(&gap(b)))
+    }
+
     /// Lattice of a twin: 0 is the crystal itself, 1 and 2 are half turns of it, 3 is both.
     pub fn twin(&self, lattice: &Mat3, twin: u8) -> Mat3 {
         let (a, b, c) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
@@ -526,6 +565,9 @@ impl Crystal {
             Twinning::Albite | Twinning::Tartan => [b, c],
             Twinning::Lamellar => [a, c],
             Twinning::Strain => [self.twin_pole; 2],
+            Twinning::Cross => {
+                [0, self.crosses.len() - 1].map(|k| self.direction(self.crosses[k].on))
+            }
             Twinning::Carlsbad | Twinning::None => [c, c],
         };
         let mut turned = *lattice;

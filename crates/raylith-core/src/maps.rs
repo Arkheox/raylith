@@ -32,14 +32,7 @@ pub const WHITE_MICA: u8 = 4;
 
 /// `Rz(phi1) * Rx(phi) * Rz(phi2)` in degrees, see [`crate::Orientation::from_euler_deg`].
 pub(crate) fn euler_deg(m: &Mat3) -> [f32; 3] {
-    let tilt = m[2][2].clamp(-1.0, 1.0).acos();
-    let (first, second) = if tilt.sin() < 1e-7 {
-        (m[1][0].atan2(m[0][0]), 0.0)
-    } else {
-        (m[0][2].atan2(-m[1][2]), m[2][0].atan2(m[2][1]))
-    };
-    let turn = |angle: f64| angle.to_degrees().rem_euclid(360.0) as f32;
-    [turn(first), tilt.to_degrees() as f32, turn(second)]
+    Orientation(*m).euler_deg().map(|v| v as f32)
 }
 
 /// The crystal seen at a pixel, see [`ThinSection::crystal_at`].
@@ -249,14 +242,25 @@ impl ThinSection {
     /// to the frame of the map. Each twin has its own. NaN in resin and glass.
     pub fn orientation_map(&self) -> Vec<[f32; 3]> {
         self.per_pixel(|main, _| {
-            let Some(l) = main else { return [f32::NAN; 3] };
-            let grain = &self.block.grains[l.grain as usize];
-            let materials = &self.block.materials;
-            if !materials[usize::from(l.material)].is_crystal() {
-                return [f32::NAN; 3];
-            }
+            main.and_then(|l| self.turned_lattice(l)).map_or([f32::NAN; 3], |m| euler_deg(&m))
+        })
+    }
+
+    /// The same orientations as quaternions, see [`Orientation::quaternion`].
+    pub fn quaternion_map(&self) -> Vec<[f32; 4]> {
+        self.per_pixel(|main, _| {
+            main.and_then(|l| self.turned_lattice(l))
+                .map_or([f32::NAN; 4], |m| Orientation(m).quaternion().map(|v| v as f32))
+        })
+    }
+
+    /// Crystal frame to that of the map. None in resin and glass.
+    fn turned_lattice(&self, l: &Layer) -> Option<Mat3> {
+        let grain = &self.block.grains[l.grain as usize];
+        let materials = &self.block.materials;
+        materials[usize::from(l.material)].is_crystal().then(|| {
             let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
-            euler_deg(&mul(&bend, &grain.lattice(l.twin, &materials[grain.material].crystal)))
+            mul(&bend, &grain.lattice(l.twin, &materials[grain.material].crystal))
         })
     }
 

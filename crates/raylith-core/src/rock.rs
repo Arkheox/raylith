@@ -136,6 +136,8 @@ pub struct Grain {
     outline: Option<Mat3>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
+    /// Second crystal of a cross: its value of [`Hit::twin`], and the half turn that takes the first to it.
+    other: Option<(u8, Mat3)>,
     /// Mean composition, for a solid solution.
     pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
@@ -454,14 +456,28 @@ impl Material {
         let mean = self.composition.map(|(c, range)| {
             (c + self.phase.composition.spread * rng.normal()).clamp(range[0], range[1])
         });
+        let twins = self.phase.twins;
+        let mut chance = |usual: f64| rng.uniform() < twins.share.unwrap_or(usual);
         let twinned = match self.crystal.twinning {
             Twinning::None => false,
-            Twinning::Albite => rng.uniform() < set.twin.albite_chance,
-            Twinning::Tartan => true,
-            Twinning::Carlsbad => rng.uniform() < set.twin.carlsbad_chance[1],
-            Twinning::Lamellar => rng.uniform() < set.twin.lamellar_chance,
-            Twinning::Strain => rng.uniform() < set.twin.strain_chance,
+            Twinning::Albite => chance(set.twin.albite_chance),
+            Twinning::Tartan => twins.share.is_none() || chance(1.0),
+            Twinning::Carlsbad => chance(set.twin.carlsbad_chance[1]),
+            Twinning::Lamellar => chance(set.twin.lamellar_chance),
+            Twinning::Strain => chance(set.twin.strain_chance),
+            Twinning::Cross => self.phase.can_cross() && chance(set.twin.cross_chance),
         };
+        let other = (twinned && self.crystal.twinning == Twinning::Cross).then(|| {
+            let laws = &self.crystal.crosses;
+            let mut left = rng.uniform() * laws.iter().map(|l| l.share).sum::<f64>();
+            let drawn = laws.iter().position(|l| {
+                left -= l.share;
+                left < 0.0
+            });
+            let asked = twins.cross_deg.and_then(|angle| self.crystal.nearest_cross(angle));
+            let law = asked.or(drawn).unwrap_or(0);
+            (law as u8 + 1, self.crystal.cross(law))
+        });
         let lamella_um = match self.crystal.twinning {
             Twinning::Tartan => rng.range(set.twin.tartan_um[0], set.twin.tartan_um[1]),
             Twinning::Lamellar => {
@@ -536,6 +552,7 @@ impl Material {
             lamella_um,
             lamella,
             worm,
+            other,
             mean,
             states: OnceLock::new(),
         }
@@ -740,11 +757,13 @@ impl Material {
             return (self.depth_in(p, grain) - 1.0) * size_um * self.closest_face;
         }
         let stretch = self.phase.shape.stretch;
-        let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
-        let q = self.lens(q, seed);
-        let signed =
-            self.crystal.faces.iter().fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - d));
-        signed * size_um * stretch[0].min(stretch[1]).min(stretch[2])
+        let signed = |p: Vec3| {
+            let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
+            let q = self.lens(q, seed);
+            self.crystal.faces.iter().fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - d))
+        };
+        let other = grain.other.map_or(f64::MAX, |(_, turn)| signed(apply(&turn, p)));
+        signed(p).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
     }
 
     /// Rank of the material met at a hit: the grain's own, or the mineral that replaces it.
@@ -818,8 +837,31 @@ impl Material {
             let q = [q[0], q[1] * chip.thin[0], q[2] * chip.thin[1]];
             return self.chipped(q, chip).powf(1.0 / corner as f64);
         }
-        let q = self.lens(q, seed);
-        self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / d))
+        let [own, other] = self.depths(p, grain);
+        own.min(other)
+    }
+
+    /// The same for each crystal of a cross. Infinite for the second when there is only one.
+    fn depths(&self, p: Vec3, grain: &Grain) -> [f64; 2] {
+        let depth = |p: Vec3| {
+            let q = std::array::from_fn(|k| p[k] / (grain.size_um * self.phase.shape.stretch[k]));
+            let q = self.lens(q, grain.seed);
+            self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / d))
+        };
+        [depth(p), grain.other.map_or(f64::INFINITY, |(_, turn)| depth(apply(&turn, p)))]
+    }
+
+    /// Which twin a point (crystal frame) belongs to. In a cross, the crystal that holds it the deepest.
+    fn twin(&self, grain: &Grain, q: Vec3) -> u8 {
+        let Some((other, _)) = grain.other else {
+            return grain.twin(&self.set, &self.crystal, self.phase.twins.taper, q);
+        };
+        let [own, second] = self.depths(q, grain);
+        if second < own {
+            other
+        } else {
+            0
+        }
     }
 
     /// Where a point is, for an outline that may move by `reach`. Same answer as comparing
@@ -908,6 +950,17 @@ impl Grain {
         })
     }
 
+    /// Frame of the faces to that of the microscope, for each crystal of a cross.
+    fn outlines(&self) -> impl Iterator<Item = Mat3> {
+        let own = self.outline_rotation();
+        std::iter::once(own).chain(self.other.map(|(_, turn)| mul(&own, &turn)))
+    }
+
+    /// Half turn that takes the first crystal of a cross to the one that a twin number names.
+    pub(crate) fn turn_of(&self, twin: u8) -> Option<Mat3> {
+        self.other.filter(|(own, _)| *own == twin).map(|(_, turn)| turn)
+    }
+
     pub fn to_crystal(&self, p: Vec3) -> Vec3 {
         let mut q = apply_inverse(&self.rotation, sub(p, self.center));
         if let Some(curl) = &self.curl {
@@ -979,7 +1032,8 @@ impl Grain {
             u8::from(s - k < (split + set.twin.wide * wide + fade).clamp(0.0, 1.0))
         };
         match crystal.twinning {
-            Twinning::None => 0,
+            // Those of a cross are told by their faces: see [`Material::twin`].
+            Twinning::None | Twinning::Cross => 0,
             Twinning::Albite => {
                 let draw = (hash(self.seed) % 10) as f64;
                 let carlsbad = draw < 10.0 * set.twin.carlsbad_chance[0];
@@ -1782,11 +1836,13 @@ impl Block {
         let size = material.phase.shape.stretch.map(|s| s * grain.size_um);
         let shortest = size[0].min(size[1]).min(size[2]);
         let more = (Self::reach(material, grain.size_um).1 + self.lining_um) / shortest + 1e-6;
-        let turn = grain.outline_rotation();
-        material.crystal.faces.iter().any(|(n, d)| {
-            let n = apply(&turn, std::array::from_fn(|k| n[k] / size[k]));
-            let spread = half * (n[0].abs() + n[1].abs()) + 0.5 * self.thickness_um * n[2].abs();
-            dot(n, middle) - spread > d + more
+        grain.outlines().all(|turn| {
+            material.crystal.faces.iter().any(|(n, d)| {
+                let n = apply(&turn, std::array::from_fn(|k| n[k] / size[k]));
+                let spread =
+                    half * (n[0].abs() + n[1].abs()) + 0.5 * self.thickness_um * n[2].abs();
+                dot(n, middle) - spread > d + more
+            })
         })
     }
 
@@ -1903,6 +1959,17 @@ impl Block {
                 })
             });
             return if far || chipped { Meets::Never } else { Meets::Maybe };
+        }
+        if grain.other.is_some() {
+            // Out of both crystals of a cross, or no answer.
+            let out = |turn: Mat3| {
+                material.crystal.faces.iter().any(|(n, d)| {
+                    let n = apply(&turn, std::array::from_fn(|k| n[k] / size[k]));
+                    let extent = radius * n[0].hypot(n[1]) + half * n[2].abs();
+                    dot(n, middle) - extent > d + reach / shortest + lining + 1e-6
+                })
+            };
+            return if grain.outlines().all(out) { Meets::Never } else { Meets::Maybe };
         }
         // With the outline displaced by `shift`, give or take `more`.
         let ball = (aside + radius).hypot(middle[2].abs() + half) < shape.radius;
@@ -2035,6 +2102,10 @@ impl Block {
         if material.crystal.mottling_deg > 0.0 {
             near.outer = sheet_heights(near.outer, grain, material, size, start, climb, more);
             near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
+            return near;
+        }
+        if grain.other.is_some() {
+            // A cross is not cut by planes alone: each height is asked, see [`Self::holds`].
             return near;
         }
         // Only what the slide holds matters.
@@ -2641,7 +2712,7 @@ impl Block {
         let grain = &self.grains[id as usize];
         let material = &self.materials[grain.material];
         let q = grain.to_crystal(p);
-        let mut twin = grain.twin(set, &material.crystal, material.phase.twins.taper, q);
+        let mut twin = material.twin(grain, q);
         if let Some((e, ..)) = &material.lamella {
             // Long flat lenses, more or less crowded from place to place.
             let across = dot(q, e.normal);
@@ -2706,6 +2777,18 @@ impl Block {
 mod tests {
     use super::*;
 
+    /// A recipe by its name, and a schist full of crosses of staurolite, that no shipped rock holds.
+    fn shipped(name: &str) -> Result<Rock, RockError> {
+        if name != "crosses" {
+            return Rock::builtin(name);
+        }
+        Rock::from_yaml(
+            "{name: crosses, mosaic: {size_um: 80}, phases: [{mineral: staurolite, fraction: 0.3, habit: crystal, \
+             size_um: 400, shape: {roughness_um: 10, stretch: [1, 1, 1.4]}, twins: {share: 0.8}}, \
+             {mineral: quartz, fraction: rest}]}",
+        )
+    }
+
     /// The list shared by a tile of rays is a shortcut too: each ray must find the same grains.
     #[test]
     fn a_tile_of_rays_finds_the_same_grains_as_each_ray() {
@@ -2717,8 +2800,9 @@ mod tests {
             "lithic_sandstone",
             "oolitic_limestone",
             "mylonite",
+            "crosses",
         ] {
-            let Ok(rock) = Rock::builtin(name) else { continue };
+            let Ok(rock) = shipped(name) else { continue };
             let block = Block::new(
                 &rock,
                 &Catalog::builtin().with(&rock.minerals).unwrap(),
@@ -2786,8 +2870,10 @@ mod tests {
     /// Rays cross each crystal at the heights where a test of every point finds it, whatever its shape.
     #[test]
     fn rays_cross_crystals_where_every_point_says() {
-        for name in ["granite", "mica_schist", "sand", "lithic_sandstone", "gabbro", "basalt"] {
-            let rock = Rock::builtin(name).unwrap();
+        for name in
+            ["granite", "mica_schist", "sand", "lithic_sandstone", "gabbro", "basalt", "crosses"]
+        {
+            let rock = shipped(name).unwrap();
             let block = Block::new(
                 &rock,
                 &Catalog::builtin().with(&rock.minerals).unwrap(),

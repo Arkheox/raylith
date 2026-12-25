@@ -623,7 +623,9 @@ fn trace(
         }
         if material.optics.is_some() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             let share = (top - bottom) / thickness;
-            let lines = cracks(set, grain, material, middle, top - bottom, step_um);
+            let widest = run.iter().max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)));
+            let widest = widest.map_or(0, |part| part.0.hit.twin);
+            let lines = cracks(set, grain, material, widest, middle, top - bottom, step_um);
             let cracks = lines.density * share;
             cracked += lines.open * share;
             cleavage += lines.cleavage * share;
@@ -880,6 +882,7 @@ fn cracks(
     set: &Settings,
     grain: &Grain,
     material: &Material,
+    twin: u8,
     p: Vec3,
     depth: f64,
     step_um: f64,
@@ -896,18 +899,25 @@ fn cracks(
     let (mut density, mut open) = (0.0, 0.0);
     let broken = crystal.patchy_cleavage;
 
+    // In a cross, each crystal has its own cleavages.
+    let (rotation, own) = grain
+        .turn_of(twin)
+        .map_or((grain.rotation, q), |turn| (mul(&grain.rotation, &turn), apply(&turn, q)));
     for (c, cleavage) in crystal.cleavages.iter().enumerate() {
-        let normal = apply(&grain.rotation, cleavage.normal);
+        let normal = apply(&rotation, cleavage.normal);
         let seed = grain.seed ^ (0x51 + c as u64);
-        let s = dot(q, cleavage.normal)
+        let s = dot(own, cleavage.normal)
             + set.cleavage.waver_um
-                * noise(q.map(|v| v / (set.cleavage.waver_length * cleavage.spacing_um)), seed ^ 2)
+                * noise(
+                    own.map(|v| v / (set.cleavage.waver_length * cleavage.spacing_um)),
+                    seed ^ 2,
+                )
             + set.cleavage.jagged
                 * cleavage.width_um
-                * fractal(q.map(|v| v / set.cleavage.jagged_scale_um), 3, seed ^ 4);
+                * fractal(own.map(|v| v / set.cleavage.jagged_scale_um), 3, seed ^ 4);
         let wide = cleavage.width_um > real_width;
         // Each family of cracks is strong in some parts of the grain and absent in others.
-        let part = noise(q.map(|v| v / (set.cleavage.patch_size * grain.size_um)), seed ^ 6);
+        let part = noise(own.map(|v| v / (set.cleavage.patch_size * grain.size_um)), seed ^ 6);
         let calm = if broken {
             set.cleavage.patchy
                 * (1.0
@@ -933,9 +943,9 @@ fn cracks(
         let s = if wide {
             s + set.cleavage.bend
                 * grain.size_um
-                * noise(q.map(|v| v / (set.cleavage.bend_length * grain.size_um)), seed ^ 8)
+                * noise(own.map(|v| v / (set.cleavage.bend_length * grain.size_um)), seed ^ 8)
                 + set.cleavage.wide_waver_um
-                    * noise(q.map(|v| v / set.cleavage.wide_waver_scale_um), seed ^ 10)
+                    * noise(own.map(|v| v / set.cleavage.wide_waver_scale_um), seed ^ 10)
         } else {
             s
         };
@@ -977,7 +987,7 @@ fn cracks(
             }
             // Cracks stop and start along their own plane.
             let along = noise(
-                q.map(|v| {
+                own.map(|v| {
                     v / (set.cleavage.dash_length * spacing.max(set.cleavage.dash_min_um))
                         + (k % 97) as f64 * 1.7
                 }),

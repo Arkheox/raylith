@@ -631,8 +631,13 @@ minerals:
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: b, Y: a* }
-      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
+      # Prism {110}, its poles 25.4 degrees from a* as the cell gives, cut by {010} and {001}: six sides across c.
+      faces: [{ on: { prism_deg: 25.4 }, distance: 0.3 }, { on: b, distance: 0.45 }, { on: c, distance: 0.9 }]
       cleavages: [{ on: b, spacing_um: 35, quality: 0.6 }]
+      twins: cross
+      # The planes are those of the sheet; the cell gives 59 and 89 degrees between the c axes. The slanted cross is the most
+      # frequent; by how much is an estimate.
+      crosses: [{ on: { plane: [2, 3, 1] }, share: 0.7 }, { on: { plane: [0, 3, 1] }, share: 0.3 }]
       fractures: 0.35
   chlorite:
     category: metamorphic

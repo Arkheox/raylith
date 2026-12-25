@@ -91,6 +91,10 @@ def _check(a: argparse.Namespace) -> int:
     return 2 if wrong else 0
 
 
+def _camera(a: argparse.Namespace) -> Camera | None:
+    return None if a.ideal else Camera(seed=a.seed, aperture=a.aperture)
+
+
 def _render(a: argparse.Namespace) -> None:
     # Told before anything is computed.
     measures = [(name, measure.check(name, _parse(options) if options else {}, "--measure"))
@@ -113,7 +117,7 @@ def _render(a: argparse.Namespace) -> None:
         for angle in a.stage_deg:
             view = {"mode": mode, "stage_deg": angle, "plate_nm": plate_nm,
                     "exposure": a.exposure, "defocus_um": a.defocus_um}
-            camera = None if a.ideal else Camera(seed=a.seed)
+            camera = _camera(a)
             # The picture carries what is needed to make it again.
             note = json.dumps({
                 "raylith": __version__, "cut": cut, "view": view,
@@ -127,7 +131,7 @@ def _render(a: argparse.Namespace) -> None:
             path = out / f"{rock.name}_{mode}_turn.{kind}"
             save_turn(path, section, mode, step_deg=a.turn_step_deg, turn_image=not isinstance(plate_nm, list),
                       plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
-                      camera=None if a.ideal else Camera(seed=a.seed))
+                      camera=_camera(a))
             print(path)
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
@@ -178,7 +182,7 @@ def _render(a: argparse.Namespace) -> None:
         print(path)
     for kind in () if a.solid is None else a.solid or ("html",):
         path = out / f"{rock.name}_solid.{kind}"
-        save_solid(path, section, camera=None if a.ideal else Camera(seed=a.seed))
+        save_solid(path, section, camera=_camera(a))
         print(path)
 
 
@@ -283,8 +287,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--defocus-um", type=float, default=5.5)
     c.add_argument("--bits", type=int, choices=(8, 16), default=8, help="levels of the images")
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
-    c.add_argument("--turn", nargs="*", choices=("gif", "webp", "png"), metavar="FORMAT",
-                   help="the stage that turns, as a moving picture: gif (default), webp or png")
+    c.add_argument("--aperture", type=float, metavar="NA",
+                   help="number engraved on the objective, such as 0.10 (4x), 0.25 (10x) or 0.65 (40x)")
+    c.add_argument("--turn", nargs="*", choices=("mp4", "gif", "webp", "png"), metavar="FORMAT",
+                   help="the stage that turns, as a moving picture: gif (default), webp, png, or mp4 (pip install \"raylith[mp4]\")")
     c.add_argument("--turn-step-deg", type=float, default=5.0)
     c.add_argument("--conoscopy", nargs=2, type=int, action="append", default=[], metavar=("COLUMN", "ROW"),
                    help="interference figure of the crystal at a pixel; can be repeated")

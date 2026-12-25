@@ -6,7 +6,7 @@ run() { name=$1; shift; timeout 600 "$@" > "$logs/$name.log" 2>&1; echo $? > "$l
 tests() { name=$1; shift; run "$name" python -m pytest -q "${@/#/tests/test_}"; }
 tests light conoscopy.py simulation.py &
 tests engine engine.py ebsd.py &
-tests inputs agents.py problems.py lattice.py catalog.py photo.py turn.py &
+tests inputs agents.py problems.py lattice.py catalog.py photo.py turn.py twins.py angles.py aperture.py &
 tests maps guide.py maps.py &
 wait
 tests measure measure.py &

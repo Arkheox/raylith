@@ -80,6 +80,9 @@ pub struct Preferred {
     /// each crystal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub euler_deg: Vec<Vec3>,
+    /// The same as quaternions `[w, x, y, z]`, as `quaternion_map` gives them. Their length does not matter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quaternions: Vec<[f64; 4]>,
     /// Scatter: standard deviation of the turn about each direction.
     #[serde(default = "spread")]
     pub spread_deg: f64,
@@ -140,11 +143,20 @@ impl Preferred {
     pub(crate) fn check(&self, crystal: &Crystal) -> Result<(), (&'static str, &'static str)> {
         let unusable = |v: Vec3| !v.iter().all(|x| x.is_finite()) || dot(v, v) < 1e-12;
         let axis = |d: Direction| crystal.direction(d);
-        match (&self.axis, &self.along, self.euler_deg.is_empty()) {
-            (Some(_), Some(_), true) | (None, None, false) => {}
-            _ => return Err(("", "needs an axis and along, or euler_deg alone")),
+        let measured = !self.euler_deg.is_empty() || !self.quaternions.is_empty();
+        match (&self.axis, &self.along, measured) {
+            (Some(_), Some(_), false) | (None, None, true) => {}
+            _ => {
+                return Err((
+                    "",
+                    "needs an axis and along, or euler_deg alone, or quaternions alone",
+                ))
+            }
         }
-        if self.euler_deg.is_empty() {
+        if !self.euler_deg.is_empty() && !self.quaternions.is_empty() {
+            return Err((".quaternions", "cannot go with euler_deg: write two families"));
+        }
+        if !measured {
             let laid = [self.axis.map(axis), self.along.map(Along::vector)];
             if laid.into_iter().flatten().any(unusable) {
                 return Err((
@@ -154,7 +166,12 @@ impl Preferred {
                 ));
             }
         } else if self.then.is_some() || self.angle_deg != 0.0 {
-            return Err((".euler_deg", "cannot go with then or angle_deg"));
+            let field = if self.quaternions.is_empty() { ".euler_deg" } else { ".quaternions" };
+            return Err((field, "cannot go with then or angle_deg"));
+        }
+        let lengths = self.quaternions.iter().map(|q| q.iter().map(|v| v * v).sum::<f64>());
+        if lengths.into_iter().any(|l| !l.is_finite() || l < 1e-12) {
+            return Err((".quaternions", "must hold numbers, not all 0"));
         }
         if !self.euler_deg.iter().flatten().all(|v| v.is_finite()) {
             return Err((".euler_deg", "must hold numbers"));
@@ -202,6 +219,10 @@ impl Preferred {
                         mul(&spin, &mul(&to, &transpose(&frame(axis, aside(axis)))))
                     }
                 }
+            }
+            _ if !self.quaternions.is_empty() => {
+                let k = (rng.uniform() * self.quaternions.len() as f64) as usize;
+                Orientation::from_quaternion(self.quaternions[k]).0
             }
             _ => {
                 let k = (rng.uniform() * self.euler_deg.len() as f64) as usize;

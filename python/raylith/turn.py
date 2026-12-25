@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,7 +12,39 @@ from PIL import Image
 
 from ._raylith import Camera, RaylithError, ThinSection
 
-FORMATS = (".gif", ".webp", ".png")
+FORMATS = (".mp4", ".gif", ".webp", ".png")
+
+
+def _ffmpeg() -> str:
+    """The program that writes films: the one of the package `imageio-ffmpeg`, or the one of the computer."""
+    try:
+        from imageio_ffmpeg import get_ffmpeg_exe
+        return get_ffmpeg_exe()
+    except (ImportError, RuntimeError):
+        found = shutil.which("ffmpeg")
+    if not found:
+        raise RaylithError("films in .mp4 need a package: pip install \"raylith[mp4]\". Without it, choose .webp or .gif")
+    return found
+
+
+def _save_mp4(path: Path, frames: list[Image.Image], program: str, frame_ms: int, quality: int) -> None:
+    """H.264 in a file that every player and slide show opens."""
+    width, height = frames[0].size
+    command = [program, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+               "-r", f"1000/{frame_ms}", "-i", "-",
+               # Players want even sides, and colours told in the usual way for films.
+               "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+               "-c:v", "libx264", "-crf", str(round(51 - 0.39 * quality)), "-movflags", "+faststart", "-f", "mp4"]
+    # Written aside first: a failure leaves no broken film, nor takes the place of a good one.
+    part = path.with_name(path.name + ".part")
+    try:
+        done = subprocess.run([*command, str(part.absolute())], input=b"".join(f.tobytes() for f in frames), capture_output=True)
+        if done.returncode:
+            raise RaylithError(f"the film could not be written: {done.stderr.decode(errors='replace').strip()}")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def save_turn(
@@ -26,7 +60,8 @@ def save_turn(
     quality: int = 85,
     **view: Any,
 ) -> None:
-    """Turns the stage and writes what the eyepiece shows: `.webp` (light, full colours), `.gif` (opens everywhere, 256
+    """Turns the stage and writes what the eyepiece shows: `.mp4` (a film, for slides and phones; needs
+    `pip install "raylith[mp4]"`), `.webp` (light, full colours), `.gif` (opens everywhere, 256
     colours) or `.png` (animated, exact, heavy).
 
     One picture every `step_deg`, over `turn_deg`, each shown `frame_ms`. With `turn_image`, the rock turns in a round field, as
@@ -42,6 +77,7 @@ def save_turn(
         raise RaylithError(f"quality must be from 1 to 100, got {quality}")
     if turn_image and isinstance(view.get("plate_nm"), (list, tuple)):
         raise RaylithError("a wedge stays still while the rock turns: take turn_image=False, or a plate")
+    program = _ffmpeg() if path.suffix == ".mp4" else ""  # told before computing
     frames = []
     for angle in np.arange(0, abs(turn_deg) - 1e-6, step_deg) * np.sign(turn_deg):
         frame = Image.fromarray(section.image(mode, float(angle), camera=camera, **view))
@@ -55,6 +91,9 @@ def save_turn(
             field[np.hypot(x, y) > side / 2] = 0
             frame = Image.fromarray(field)
         frames.append(frame)
+    if program:
+        _save_mp4(path, frames, program, frame_ms, quality)
+        return
     more: dict[str, Any] = {"quality": quality} if path.suffix == ".webp" else {}
     if path.suffix == ".gif":  # one palette for all, or colours would flicker
         sheet = Image.fromarray(np.hstack([np.asarray(f)[::4, ::4] for f in frames]))

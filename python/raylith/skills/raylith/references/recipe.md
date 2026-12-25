@@ -35,7 +35,7 @@ phases:                      # from the first to crystallize to the last
 | `size_um` | longest dimension of a usual grain. Ignored for `mosaic`, whose size is that of the mosaic |
 | `shape` | `size_spread` of the logarithm of the size (0.3; 0.1 well sorted, 0.6 badly); `stretch: [1, 1, 1]` along a*, b, c; `roughness_um`; `lobes` depth of the embayments of `anhedral`, over the size; `alignment` 0 to 1 lays the outline flat in the foliation whatever the crystal inside (`rounded`, `angular`, `anhedral`) |
 | `composition` | `An25`, `Fo85`, `En70`, 0.25, or `{ mean, spread, zoning }`: from grain to grain, from core to rim. Only for solid solutions |
-| `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks |
+| `twins` | `width_um` of the lamellae; `taper` 0 to 1, high in deformed rocks; `share` of the crystals that are twinned, 0 to 1. Staurolite grows in crosses: `twins: { share: 1, cross_deg: 60 }`, or 90 (`crystal` and `anhedral` only; 3 crystals in 10 by default) |
 | `alteration` | `clouding` 0 to 1; `sericite` white mica in feldspar, 0 to 1; `replaced: { by, edge_um, cracks_um, share }` another mineral eats it, over `edge_um` from its edges and `cracks_um` from its cracks, on that `share` of the edges (0 to 1) |
 | `inside` | `undulose_deg` strain; `fractures`; `exsolution` lamellae (perthite); `myrmekite`; `pits` left by polishing, in reflected light; `cross` 0 to 1, width of the dark cross of chiastolite (andalusite, 0.15); `aggregate_um` size of the crystals when each grain is a mass of countless tiny ones: 1 for clay, 5 for chert (no orientation in the maps then) |
 | `placement` | `alignment` 1 when grains lie flat in the foliation; `clustering`; `domain_um` neighbours that share one orientation (pieces of one large crystal); `loose: true` grains that do not touch, as sand in resin; `vein: true` gives a vein its stepped walls. The grain must also be a thin and long sheet: `size_um: 12000`, `shape: { stretch: [1, 0.006, 1], roughness_um: 100 }` |
@@ -70,6 +70,7 @@ lattice:
   - { euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5, share: 0.1 }            # measured by EBSD
 ```
 
+- `quaternions: [[w, x, y, z]]` instead of `euler_deg`, crystal to slide as in MTEX.
 - Published fabrics have a name: `lattice: olivine_a`. `raylith list fabrics`, then `raylith show olivine_a`.
 - `raylith ebsd measured.ctf Quartz` writes the `euler_deg` family from a real EBSD file.
 - `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or `{ from_c_to_a_deg: 30 }`, `{ from_c_to_b_deg: 30 }`,

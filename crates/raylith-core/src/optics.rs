@@ -127,6 +127,50 @@ impl Orientation {
         ])
     }
 
+    /// From a quaternion `[w, x, y, z]`, of any length: it takes the crystal to the microscope.
+    pub fn from_quaternion(q: [f64; 4]) -> Self {
+        let length = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let [w, x, y, z] = q.map(|v| v / length);
+        Self([
+            [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - w * z), 2.0 * (x * z + w * y)],
+            [2.0 * (x * y + w * z), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - w * x)],
+            [2.0 * (x * z - w * y), 2.0 * (y * z + w * x), 1.0 - 2.0 * (x * x + y * y)],
+        ])
+    }
+
+    /// The same turn as a quaternion `[w, x, y, z]` of length 1, with w zero or more.
+    pub fn quaternion(&self) -> [f64; 4] {
+        let m = &self.0;
+        // The four squares, times 4: the largest one is safe to divide by.
+        let squares = [
+            1.0 + m[0][0] + m[1][1] + m[2][2],
+            1.0 + m[0][0] - m[1][1] - m[2][2],
+            1.0 - m[0][0] + m[1][1] - m[2][2],
+            1.0 - m[0][0] - m[1][1] + m[2][2],
+        ];
+        let most = (0..4).fold(0, |a, b| if squares[b] > squares[a] { b } else { a });
+        let (wx, wy, wz) = (m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]);
+        let (xy, xz, yz) = (m[0][1] + m[1][0], m[0][2] + m[2][0], m[1][2] + m[2][1]);
+        let own = squares[most];
+        let q = [[own, wx, wy, wz], [wx, own, xy, xz], [wy, xy, own, yz], [wz, xz, yz, own]][most];
+        let length = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let sign = if q[0] < 0.0 { -1.0 } else { 1.0 };
+        q.map(|v| sign * v / length)
+    }
+
+    /// Angles that [`Self::from_euler_deg`] takes back.
+    pub fn euler_deg(&self) -> [f64; 3] {
+        let m = &self.0;
+        let tilt = m[2][2].clamp(-1.0, 1.0).acos();
+        let (first, second) = if tilt.sin() < 1e-7 {
+            (m[1][0].atan2(m[0][0]), 0.0)
+        } else {
+            (m[0][2].atan2(-m[1][2]), m[2][0].atan2(m[2][1]))
+        };
+        let turn = |angle: f64| angle.to_degrees().rem_euclid(360.0);
+        [turn(first), tilt.to_degrees(), turn(second)]
+    }
+
     /// In-plane part of `R diag(d) R^T`, as (xx, yy, xy).
     fn in_plane(&self, d: [f64; 3]) -> (f64, f64, f64) {
         let sum = |i: usize, j: usize| (0..3).map(|k| self.0[i][k] * d[k] * self.0[j][k]).sum();

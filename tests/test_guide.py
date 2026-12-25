@@ -13,7 +13,7 @@ import guide  # noqa: E402
 GUIDE = guide.load()
 SETTINGS = [item for chapter in GUIDE["chapters"] for item in chapter["settings"]]
 # Groups whose content is not a fixed list of fields, or is shown as a whole.
-WHOLE = {"settings", "minerals", "phases.lattice.euler_deg", "phases.lattice.axis", "phases.lattice.then.axis"}
+WHOLE = {"settings", "minerals", "phases.lattice.euler_deg", "phases.lattice.quaternions", "phases.lattice.axis", "phases.lattice.then.axis"}
 
 
 def places(schema, node, prefix=""):

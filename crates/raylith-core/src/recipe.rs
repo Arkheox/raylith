@@ -13,7 +13,7 @@ use thiserror::Error;
 use yaml_serde::Mapping;
 
 use crate::catalog::{Catalog, CatalogError};
-use crate::crystal::Crystal;
+use crate::crystal::{Crystal, Twinning};
 use crate::lattice::{Preferred, NAMED};
 use crate::math::Rng;
 use crate::problem::{meant, Guide, Problem, Problems};
@@ -247,11 +247,15 @@ pub struct Twins {
     pub width_um: Option<f64>,
     /// How far lamellae taper and vanish, 0..1. High in deformed rocks.
     pub taper: f64,
+    /// Share of the crystals that are twinned, 0..1. By default, the usual one of the mineral.
+    pub share: Option<f64>,
+    /// Angle of the crosses of staurolite: 60 or 90 degrees. By default, both are met.
+    pub cross_deg: Option<f64>,
 }
 
 impl Default for Twins {
     fn default() -> Self {
-        Self { width_um: None, taper: 0.25 }
+        Self { width_um: None, taper: 0.25, share: None, cross_deg: None }
     }
 }
 
@@ -940,6 +944,7 @@ impl Phase {
         let shares = [
             ("shape.lobes", self.shape.lobes),
             ("twins.taper", Some(self.twins.taper)),
+            ("twins.share", self.twins.share),
             ("alteration.clouding", Some(self.alteration.clouding)),
             ("alteration.sericite", self.alteration.sericite),
             ("inside.fractures", self.inside.fractures),
@@ -967,6 +972,7 @@ impl Phase {
             found.positive(&at("placement.domain_um"), size);
         }
         let crystal = catalog.crystal(&self.mineral).unwrap_or_else(|_| Crystal::default());
+        self.check_twins(&crystal, &at("twins"), found);
         if let Some(alignment) = self.shape.alignment {
             found.within(&at("shape.alignment"), alignment, 0.0, 1.0);
             let own = matches!(self.habit, Habit::Rounded | Habit::Angular | Habit::Anhedral);
@@ -992,6 +998,48 @@ impl Phase {
             found.zero_or_more(&at("alteration.replaced.edge_um"), r.edge_um);
             found.zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um);
             found.within(&at("alteration.replaced.share"), r.share, 0.0, 1.0);
+        }
+    }
+
+    /// Whether two of its crystals can grow through each other: it takes faces, that go around both.
+    pub(crate) fn can_cross(&self) -> bool {
+        matches!(self.habit, Habit::Crystal | Habit::Anhedral)
+            && self.shape.alignment.is_none()
+            && !self.placement.vein
+    }
+
+    fn check_twins(&self, crystal: &Crystal, place: &str, found: &mut Problems) {
+        let cross = crystal.twinning == Twinning::Cross;
+        // An unknown mineral is told already.
+        if self.mineral.is_empty() {
+            return;
+        }
+        if self.twins.share.is_some_and(|s| s > 0.0) && crystal.twinning == Twinning::None {
+            let reason = format!("'{}' has no twins", self.mineral);
+            found.push(Problem::new(format!("{place}.share"), reason));
+        }
+        if let Some(angle) = self.twins.cross_deg {
+            let angles = (0..crystal.crosses.len()).map(|k| crystal.cross_deg(k).round());
+            if !cross {
+                let reason =
+                    format!("'{}' does not grow in crosses: staurolite does", self.mineral);
+                found.push(Problem::new(format!("{place}.cross_deg"), reason));
+            } else if crystal.nearest_cross(angle).is_none() {
+                let angles: Vec<String> = angles.map(|a| a.to_string()).collect();
+                let reason = format!(
+                    "the crosses of {} are at {} degrees",
+                    self.mineral,
+                    angles.join(" or ")
+                );
+                found.push(Problem::new(format!("{place}.cross_deg"), reason));
+            }
+        }
+        let asked = self.twins.cross_deg.is_some() || self.twins.share.is_some_and(|s| s > 0.0);
+        if cross && asked && !self.can_cross() {
+            found.push(Problem::new(
+                place,
+                "crosses need whole crystals: habit 'crystal' or 'anhedral', without shape.alignment nor vein",
+            ));
         }
     }
 
