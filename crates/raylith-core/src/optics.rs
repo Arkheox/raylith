@@ -58,6 +58,51 @@ impl Transparent {
     }
 }
 
+/// Optic axes of a crystal, for one wavelength.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpticAxes {
+    /// Along X, Y and Z: none when isotropic, one when uniaxial, two when biaxial.
+    pub axes: Vec<[f64; 3]>,
+    /// Whether the acute angle opens around the slow direction.
+    pub positive: bool,
+    /// Acute angle between the two axes, 0 to 90.
+    pub two_v_deg: f64,
+}
+
+impl OpticAxes {
+    pub fn new(indices: [f64; 3]) -> Self {
+        // For some minerals Z is not the slow direction.
+        let square = indices.map(|n| n.powi(-2));
+        let mut order = [0, 1, 2];
+        order.sort_by(|&a, &b| square[a].total_cmp(&square[b]));
+        let [slow, middle, fast] = order.map(|k| square[k]);
+        // Half the angle between the axes, around the slow direction.
+        let half = (fast - middle).max(0.0).sqrt().atan2((middle - slow).max(0.0).sqrt());
+        let positive = half < std::f64::consts::FRAC_PI_4;
+        let axis = |side: f64| {
+            let mut v = [0.0; 3];
+            v[order[0]] = half.cos();
+            v[order[2]] = side * half.sin();
+            v
+        };
+        const SAME: f64 = 1e-9;
+        let axes = if fast - slow < SAME {
+            Vec::new()
+        } else if (fast - middle).min(middle - slow) < SAME {
+            vec![axis(1.0)]
+        } else {
+            vec![axis(1.0), axis(-1.0)]
+        };
+        let two_v = 2.0 * half.to_degrees();
+        let two_v_deg = match axes.len() {
+            2 if positive => two_v,
+            2 => 180.0 - two_v,
+            _ => 0.0,
+        };
+        Self { axes, positive, two_v_deg }
+    }
+}
+
 /// Beta index from alpha, gamma and the optic angle 2V measured around Z, in degrees.
 pub fn beta_from_2v(alpha: f64, gamma: f64, two_v_z_deg: f64) -> f64 {
     let t = (two_v_z_deg.to_radians() / 2.0).tan().powi(2);

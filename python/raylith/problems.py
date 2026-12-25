@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import difflib
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -81,6 +81,29 @@ class Problems:
     def tell(self) -> None:
         if self.found:
             raise _refusal(self.found)
+
+
+def _join(place: str, name: str) -> str:
+    return f"{place}.{name}" if place and name else place or name
+
+
+def told(place: str, function: Callable[..., Any], **values: Any) -> Any:
+    """Calls the engine; its errors say where the wrong value is."""
+    found = Problems()
+    try:
+        return function(**values)
+    except RaylithError as e:
+        name, _, reason = str(e).partition(" ")
+        with found.at(_join(place, name) if name in values else place):
+            raise RaylithError(reason) if name in values else e
+    except (TypeError, ValueError, OverflowError) as e:
+        # The engine notes which argument it was reading.
+        notes = " ".join(getattr(e, "__notes__", []))
+        name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), "")
+        reason = str(e).replace("must be real number, not str", "must be a number")
+        found.add(_join(place, name), f"{reason}, got {values[name]!r}" if name else reason,
+                  values.get(name))
+    return found.tell()
 
 
 def located(error: RaylithError, text: str, file: str | None = None) -> RaylithError:

@@ -20,7 +20,7 @@ from ._raylith import (
     minerals,
     rocks,
 )
-from . import measure
+from . import conoscopy, measure
 from .ebsd import read_ebsd, save_ebsd
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .problems import located, problem
@@ -134,6 +134,19 @@ def _render(a: argparse.Namespace) -> None:
             path = out / f"{rock.name}_figure_{column}_{row}_{angle:g}.png"
             save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits), "")
             print(path)
+    if a.figures:
+        plate = None if isinstance(plate_nm, list) else plate_nm
+        truths = []
+        made = conoscopy.figures(section, pick=a.figures, stage_deg=a.stage_deg, plate_nm=plate, exposure=a.exposure,
+                                 seed=a.seed, bits=a.bits)
+        for k, figure in enumerate(conoscopy.renumbered(made, section.grain_map()), start=1):
+            path = out / f"{rock.name}_figure_{k}.png"
+            save_image(path, figure.image)
+            truths.append({"file": path.name, **figure.truth})
+            print(path)
+        path = out / f"{rock.name}_figures.json"
+        path.write_text(json.dumps(truths, indent=1) + "\n", encoding="utf-8")
+        print(path)
     if a.ebsd:
         path = out / f"{rock.name}.ctf"
         save_ebsd(path, section)
@@ -275,6 +288,9 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--turn-step-deg", type=float, default=5.0)
     c.add_argument("--conoscopy", nargs=2, type=int, action="append", default=[], metavar=("COLUMN", "ROW"),
                    help="interference figure of the crystal at a pixel; can be repeated")
+    c.add_argument("--figures", nargs="?", const="random", choices=conoscopy.PICKS, metavar="PICK",
+                   help="interference figure of a grain of each mineral, with its sign, 2V and optic axes in a .json: "
+                        "random (as a rule), largest, or optic_axis for the most telling")
     c.add_argument("--ebsd", action="store_true", help="orientation of the crystals as a .ctf file, for MTEX")
     c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")

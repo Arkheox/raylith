@@ -13,8 +13,8 @@ from typing import Any
 import numpy as np
 
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
-from . import measure
-from .problems import Problems, located, meant
+from . import conoscopy, measure
+from .problems import Problems, located, meant, told
 from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
 DEFAULTS: dict[str, Any] = {
@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "cut": {"width": 1000, "height": 1000, "pixel_um": 2.0, "thickness_um": 30.0, "supersample": 2},
     "views": [{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [0, 15, 30, 45, 60, 75, 90]}],
     "camera": {},
+    "conoscopy": None,
     "output": {
         "format": "folder",
         "image": "jpg",
@@ -43,7 +44,7 @@ DEFAULTS: dict[str, Any] = {
 }
 VIEW = {"mode", "stage_deg", "plate_nm", "analyzer_offset_deg", "exposure", "defocus_um"}
 CAMERA = set(Camera().to_dict()) - {"seed"}
-WHOLE = {"width", "height", "supersample"}
+WHOLE = {"width", "height", "supersample", "per_mineral", "size_px"}
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
         "retardation", "extinction", "slow", "optic_axis", "orientation", "misorientation", "composition", "twin",
         "intergrowth", "cleavage", "crack", "inclusion", "alteration")
@@ -68,6 +69,8 @@ class Sample:
     settings: dict[str, Any]
     #: Results of `output.measures`, by name. See `raylith.measure`.
     measures: dict[str, Any] = field(default_factory=dict)
+    #: Interference figures of `conoscopy`, with their truth; `grain` as in `maps["grain"]`.
+    figures: list[conoscopy.Figure] = field(default_factory=list)
 
 
 def _draw(value: Any, place: str, key: str) -> Any:
@@ -101,25 +104,6 @@ def _end(value: Any, end: int, place: str) -> Any:
     return [_end(v, end, f"{place}[{i}]") for i, v in enumerate(value)] if isinstance(value, list) else value
 
 
-def _told(place: str, function, **values: Any) -> Any:
-    """Calls the engine; its errors say where the wrong value is."""
-    found = Problems()
-    try:
-        return function(**values)
-    except RaylithError as e:
-        name, _, reason = str(e).partition(" ")
-        with found.at(f"{place}.{name}" if name in values else place):
-            raise RaylithError(reason) if name in values else e
-    except (TypeError, ValueError, OverflowError) as e:
-        # The engine notes which argument it was reading.
-        notes = " ".join(getattr(e, "__notes__", []))
-        name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), "")
-        reason = str(e).replace("must be real number, not str", "must be a number")
-        found.add(f"{place}.{name}" if name else place, f"{reason}, got {values[name]!r}" if name else reason,
-                  values.get(name))
-    return found.tell()
-
-
 class Simulation:
     """Rocks, cuts, views and outputs, for one section or a million.
 
@@ -137,6 +121,8 @@ class Simulation:
             given = self.data[group] if found.names(group, self.data[group], DEFAULTS[group]) else {}
             self.data[group] = {**DEFAULTS[group], **given}
         found.names("camera", self.data["camera"], CAMERA)
+        if self.data["conoscopy"] is not None and found.names("conoscopy", self.data["conoscopy"], conoscopy.OPTIONS):
+            self.data["conoscopy"] = {**conoscopy.OPTIONS, **self.data["conoscopy"]}
         self._check(found)
         self.rocks = self._read_rocks(Path(folder), found)
         self._try(found)
@@ -196,11 +182,15 @@ class Simulation:
                 if name in NUMBERED:
                     maps[name] = ranks(maps[name])
         grains = section.grains()
+        figures: list[conoscopy.Figure] = []
+        if s["conoscopy"]:
+            figures = conoscopy.figures(section, **s["conoscopy"], seed=s["seed"], bits=self.data["output"]["bits"])
+            figures = conoscopy.renumbered(figures, grains["grain"])
         # Every grain of the map has a row, so that the ranks are the same.
         grains["grain"] = ranks(grains["grain"])
         return Sample(s["name"], s["rock"], images, maps, grains, section.stats(), s,
                       {name: measure.run(section, name, options)
-                       for name, options in self.data["output"]["measures"].items()})
+                       for name, options in self.data["output"]["measures"].items()}, figures)
 
     def run(self, out: str | os.PathLike[str], progress=None, *, seconds: float | None = None) -> int:
         """Writes every sample in the folder `out`; run again, it goes on where it stopped.
@@ -325,12 +315,16 @@ class Simulation:
             if not found.wrong("cut", "vary"):
                 for rock in rocks:
                     with found.at(""):
-                        section = _told("cut", rock.vary(d["vary"], 0).cut, **{**cut, "width": 1, "height": 1})
+                        section = told("cut", rock.vary(d["vary"], 0).cut, **{**cut, "width": 1, "height": 1})
             section = section or rocks[0].cut(1, 1, supersample=1)
             camera = Camera()
             if not found.wrong("camera"):
                 with found.at(""):
-                    camera = _told("camera", Camera, **_end(d["camera"], end, "camera"))
+                    camera = told("camera", Camera, **_end(d["camera"], end, "camera"))
+            if isinstance(d["conoscopy"], dict):
+                with found.at(""):
+                    asked = {k: v for k, v in d["conoscopy"].items() if k in conoscopy.OPTIONS}
+                    conoscopy.check(_end(asked, end, "conoscopy"), found, "conoscopy.")
             for i, view in enumerate(d["views"] if isinstance(d["views"], list) else []):
                 place = f"views[{i}]"
                 if found.wrong(place):
@@ -339,7 +333,7 @@ class Simulation:
                     view = _end(view, end, place)
                     angles = view.pop("stage_deg", 0.0)
                     for angle in angles if isinstance(angles, list) else [angles]:
-                        _told(place, section.image, **view, stage_deg=angle, camera=camera)
+                        told(place, section.image, **view, stage_deg=angle, camera=camera)
 
     def _read_rocks(self, folder: Path, found: Problems) -> dict[str, Rock]:
         read: dict[str, Rock] = {}
@@ -372,6 +366,8 @@ class Simulation:
         needed = sorted(
             {m for rock in self.rocks.values() for m in rock.cut(1, 1, supersample=1).minerals}
         )
+        if isinstance(self.data["conoscopy"], dict) and not found.wrong("conoscopy.minerals", "rocks"):
+            conoscopy.check_names(self.data["conoscopy"]["minerals"], needed, found, "conoscopy.")
         labels = self.data["output"]["labels"]
         if not labels or not isinstance(labels, dict):
             solid = [name for name in needed if name not in VOIDS]
@@ -405,6 +401,7 @@ class Simulation:
             "cut": _draw(self.data["cut"], "cut", key),
             "views": views,
             "camera": camera,
+            "conoscopy": _draw(self.data["conoscopy"], "conoscopy", key),
         }
 
     # ---- files

@@ -75,6 +75,8 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
 | `solid(grain=None, depth_um=None, points=128)` | surfaces of the rock around the slide, or of one whole grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
+| `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
+| `raylith.conoscopy.figures(section, per_mineral=1, minerals=(), pick="random", least_um=50, least_purity=0.9, stage_deg=0, ..., seed=0)` | figures of grains chosen by the engine, each with its truth |
 | `check()` | holes and overlaps between grains, none in a sound section |
 
 `bits=16` gives 65536 levels instead of 256, for measurements and for training.
@@ -192,6 +194,7 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith check my_rock.yml` | checks files of rocks or simulations without computing: every mistake with its line; `--json` for programs |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
 | `raylith render granite --turn --conoscopy 300 200 --ebsd` | the turning stage as a film, an interference figure, the crystals for MTEX |
+| `raylith render granite --figures optic_axis` | an interference figure for each mineral, with sign, 2V and optic axes in a .json |
 | `raylith ebsd measured.ctf Quartz` | orientations of a real rock, as the `lattice` of a recipe |
 | `raylith list fabrics`, `raylith show olivine_a` | published orientations of crystals |
 | `raylith run training.yml --out dataset` | a whole simulation; run again to continue after a stop |
@@ -316,6 +319,17 @@ views:
   - { mode: xpl, stage_deg: [0, 15, 30, 45, 60, 75, 90] }
   - { mode: xpl, stage_deg: 45, plate_nm: 530 }
 camera: { blur_um: { between: [0.4, 1.4] }, noise: { between: [0.003, 0.012] } }
+conoscopy:                 # interference figures; none without this group
+  per_mineral: 1           # grains of each mineral, in each section
+  minerals: []             # all but the opaque and isotropic ones
+  pick: random             # or largest, or optic_axis: an axis closest to the light
+  least_um: 50             # a disc of this width must fit in the grain
+  least_purity: 0.9        # share of the thickness that belongs to the grain
+  stage_deg: [0, 45]
+  plate_nm: null           # 530 to read the sign
+  aperture: 0.85
+  size_px: 200
+  exposure: null
 output:
   format: folder           # or hdf5, zarr: everything in one file
   image: jpg               # or png, tif
@@ -331,12 +345,17 @@ output:
   coco: true
 ```
 
+Each figure has a line in `manifest.jsonl`, under `figures`: its file, `mineral`, `grain`, `column` and `row` of the spot, `stage_deg`,
+`optic_class`, `optic_sign`, `two_v_deg`, `optic_axes_deg`, and `optic_axes_px`, where each axis comes out in the image (null outside the
+disc). A mineral without a grain wide and pure enough gives none.
+
 With `format: hdf5` or `zarr`, `samples.h5` or `samples.zarr` holds a group for each section:
 
 ```python
 root = h5py.File("out/samples.h5")                    # or zarr.open_group("out/samples.zarr")
 section = root["granite_42_000000"]
 section["images"][0]                                   # first view, (height, width, 3)
+section["figures"][0]                                  # first interference figure; section.attrs["figures"]: their truth
 section["maps/mineral"][...]                           # codes of json.loads(root.attrs["labels"])
 section["grains/area_um2"][...]                        # with stats: true
 json.loads(section.attrs["settings"])                  # what is needed to compute it again

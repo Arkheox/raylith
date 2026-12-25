@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Literal, get_args, get_origin, get_type_hints
 
-from . import measure
+from . import conoscopy, measure
 from ._raylith import RaylithError, _rock_schema
 from .files import STORES
 from .simulation import DEFAULTS, MAPS
@@ -82,6 +82,20 @@ def _simulation() -> dict[str, Any]:
             "vignetting": _drawn("Darkening of the corners."), "contrast": _drawn("1 as it is."),
             "tint": {"type": "array", "items": _drawn("Red, green, blue."), "minItems": 3, "maxItems": 3},
         }),
+        "conoscopy": {"anyOf": [{"type": "null"}, _group({
+            "per_mineral": _drawn("Grains of each mineral, in each section.", "integer", minimum=0),
+            "minerals": {"type": "array", "items": {"type": "string"}, "description":
+                         "Only these; without any, all but the opaque and isotropic ones."},
+            "pick": {"enum": list(conoscopy.PICKS), "description":
+                     "Which grains: by chance, those with the most room, or those with an optic axis closest to the light."},
+            "least_um": _drawn("Grains where a disc of this width does not fit are left out.", minimum=0),
+            "least_purity": _drawn("Share of the thickness that belongs to the grain, at least.", minimum=0, maximum=1),
+            "stage_deg": {"anyOf": [angle, {"type": "array", "items": {"type": "number"}}]},
+            "plate_nm": {"anyOf": [_drawn("Accessory plate: 530 for the red tint."), {"type": "null"}]},
+            "aperture": _drawn("Of the objective, seen at the edge of the disc.", exclusiveMinimum=0, maximum=1),
+            "size_px": _drawn("Side of the image.", "integer", minimum=1, maximum=8192),
+            "exposure": {"anyOf": [_drawn("Brightness."), {"type": "null"}]},
+        })], "description": "Interference figures of some grains, with their optic class, sign, 2V and axes in the manifest."},
         "output": _group({
             "format": {"enum": list(STORES)}, "image": {"enum": ["jpg", "png", "tif"]}, "bits": {"enum": [8, 16]},
             "quality": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Of the jpg images."},
@@ -95,6 +109,8 @@ def _simulation() -> dict[str, Any]:
             "measures": _group(measures, "Measures written in the manifest, with their options."),
         }),
     }
+    for name, value in conoscopy.OPTIONS.items():
+        properties["conoscopy"]["anyOf"][1]["properties"][name]["default"] = value
     for name, value in DEFAULTS.items():
         if isinstance(value, dict) and value:
             for inside, usual in value.items():

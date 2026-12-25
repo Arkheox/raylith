@@ -139,6 +139,12 @@ class Folder:
             path, name = self._place("images", f"{sample.name}_{k}.{self.output['image']}")
             save_image(path, image, quality=self.output["quality"])
             files["images"].append(name)
+        if sample.figures:
+            files["figures"] = []
+        for k, figure in enumerate(sample.figures, start=1):
+            path, name = self._place("figures", f"{sample.name}_{k}.{self.output['image']}")
+            save_image(path, figure.image, quality=self.output["quality"])
+            files["figures"].append({"file": name, **figure.truth})
         for kind, values in sample.maps.items():
             path, files["maps"][kind] = self._place(kind, f"{sample.name}.{map_kind(kind)}")
             save_map(path, kind, values)
@@ -152,8 +158,8 @@ class Folder:
 
 
 class _Tree:
-    """One file with a group for each sample: `images` (views, height, width, 3), `maps/<name>`, and
-    `grains/<column>`, where the minerals are the codes of the attribute `labels` of the file. The
+    """One file with a group for each sample: `images` (views, height, width, 3), `figures` (number, size, size, 3) with
+    their truth in JSON as an attribute of the group, `maps/<name>`, and `grains/<column>`, where the minerals are the codes of the attribute `labels` of the file. The
     attribute `settings` of a group, in JSON, tells how to compute it again."""
 
     file: str
@@ -196,6 +202,12 @@ class _Tree:
         for kind, values in sample.maps.items():
             self._add(maps, kind, values, values.shape)
         files = {"images": f"{name}/images", "maps": {k: f"{name}/maps/{k}" for k in sample.maps}}
+        if sample.figures:
+            drawn = np.stack([figure.image for figure in sample.figures])
+            self._add(group, "figures", drawn, (1, *drawn.shape[1:]))
+            files["figures"] = [{"file": f"{name}/figures", "index": k, **figure.truth}
+                                for k, figure in enumerate(sample.figures)]
+            group.attrs["figures"] = json.dumps([figure.truth for figure in sample.figures])
         if self.output["stats"]:
             group.attrs["stats"] = json.dumps(sample.stats)
             table = group.create_group("grains")

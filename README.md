@@ -140,7 +140,10 @@ Conoscopy shows the optic axes of any grain, or of a crystal of the catalogue:
 ```python
 section.interference_figure(column=120, row=80)
 raylith.Catalog().interference_figure("quartz", euler_deg=(0, 0, 0), plate_nm=530)
+raylith.conoscopy.figures(section, pick="optic_axis")      # the most telling grain of each mineral, with its sign and 2V
 ```
+
+![Figures of grains found in sections of four rocks, stage at 0 and 45 degrees; red circles: optic axes as given by the engine](docs/images/conoscopy.jpg)
 
 `raylith render granite --maps birefringence orientation --stats` writes them, and a simulation too, with
 `output: { maps: [...], stats: true }`.

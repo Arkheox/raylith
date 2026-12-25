@@ -14,7 +14,17 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample` | 1000, 1000, 2, 30, 2 |
 | `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list; `plate_nm: [0, 1600]` is a quartz wedge | ppl, and xpl at 7 angles |
 | `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast` | |
+| `conoscopy` | interference figures, see below | none |
 | `output` | see below | |
+
+| `conoscopy` | Meaning | Default |
+|---|---|---|
+| `per_mineral`, `minerals` | grains of each mineral in each section; only these minerals, or all but opaque and isotropic | 1, all |
+| `pick` | `random`, `largest`, or `optic_axis`: an optic axis closest to the light, the most telling figures | random |
+| `least_um`, `least_purity` | a disc of this width must fit in the grain; share of the thickness that is the grain | 50, 0.9 |
+| `stage_deg`, `plate_nm`, `aperture`, `size_px`, `exposure` | how it is seen; `stage_deg` can be a list | 0, none, 0.85, 200, usual |
+
+`conoscopy: {}` is enough. The manifest gives for each figure the mineral, sign, 2V, and the place of the optic axes in the image.
 
 | `output` | Meaning | Default |
 |---|---|---|
@@ -26,7 +36,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `measures` | such as `{ point_count: { points: 500 }, pores: }`, in the manifest | |
 | `labels` | code of each mineral, 0 to 255: `{ quartz: 1, biotite: 2 }`. Every mineral of the rocks must be there | by name, from 1 |
 
-The folder holds `images/`, one folder for each map, `manifest.jsonl` (one line per section, with all that is needed to
+The folder holds `images/`, `figures/`, one folder for each map, `manifest.jsonl` (one line per section, with all that is needed to
 compute it again), `labels.json`, `simulation.yml` and `rocks/`. Maps of numbers are `.npy`; codes are `.png`.
 
 `hdf5`, `zarr`, `tif` and `parquet` need a package each: the message names it.

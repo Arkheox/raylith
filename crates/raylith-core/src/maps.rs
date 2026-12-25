@@ -7,7 +7,7 @@ use rayon::prelude::*;
 
 use crate::lattice::least_angle;
 use crate::math::{apply, mul, rotation, Mat3};
-use crate::optics::{Orientation, Transparent};
+use crate::optics::{OpticAxes, Orientation, Transparent};
 use crate::recipe::Habit;
 use crate::rock::{LAMELLA, RIM, WORM};
 use crate::section::{Inside, Layer, ThinSection, NOT_A_GRAIN};
@@ -40,6 +40,33 @@ pub(crate) fn euler_deg(m: &Mat3) -> [f32; 3] {
     };
     let turn = |angle: f64| angle.to_degrees().rem_euclid(360.0) as f32;
     [turn(first), tilt.to_degrees() as f32, turn(second)]
+}
+
+/// The crystal seen at a pixel, see [`ThinSection::crystal_at`].
+pub struct Crystal {
+    /// Molar fraction of a solid solution, None when it is fixed.
+    pub composition: Option<f64>,
+    pub optics: Transparent,
+    /// Directions X, Y and Z in the frame of the maps.
+    pub axes: Orientation,
+    pub thickness_um: f64,
+}
+
+impl Crystal {
+    /// Optic axes for sodium light, and where each points: direction of the end that goes down, 0 to 360
+    /// degrees from x towards y, and dip under the plane of the slide, 0 to 90.
+    pub fn optic_axes(&self) -> (OpticAxes, Vec<[f64; 2]>) {
+        let optic = OpticAxes::new(self.optics.principal_indices(SODIUM_NM));
+        let lower = optic.axes.iter().map(|v| lower_end(apply(&self.axes.0, *v))).collect();
+        (optic, lower)
+    }
+}
+
+/// Direction and dip, in degrees, of the end of a line that goes down.
+fn lower_end(v: [f64; 3]) -> [f64; 2] {
+    let down = if v[2] > 0.0 { v.map(|c| -c) } else { v };
+    let dip = (-down[2]).clamp(0.0, 1.0).asin().to_degrees();
+    [down[1].atan2(down[0]).to_degrees().rem_euclid(360.0), dip]
 }
 
 impl ThinSection {
@@ -268,10 +295,7 @@ impl ThinSection {
             let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
             let own = &self.block.materials[grain.material].crystal;
             let turned = mul(&bend, &grain.lattice(l.twin, own));
-            let v = apply(&turned, [axes[0][k], axes[1][k], axes[2][k]]);
-            let down = if v[2] > 0.0 { v.map(|c| -c) } else { v };
-            let dip = (-down[2]).clamp(0.0, 1.0).asin().to_degrees();
-            [down[1].atan2(down[0]).to_degrees().rem_euclid(360.0) as f32, dip as f32]
+            lower_end(apply(&turned, [axes[0][k], axes[1][k], axes[2][k]])).map(|v| v as f32)
         })
     }
 
@@ -315,9 +339,9 @@ impl ThinSection {
             .collect()
     }
 
-    /// Optics, optical axes and thickness of the crystal seen at a pixel; None when it is opaque or a
-    /// pore. Its zoning is left out: it has its mean composition.
-    pub fn crystal_at(&self, column: usize, row: usize) -> Option<(Transparent, Orientation, f64)> {
+    /// The crystal seen at a pixel; None when it is opaque, a mass of tiny crystals or a pore. Its zoning is
+    /// left out: it has its mean composition.
+    pub fn crystal_at(&self, column: usize, row: usize) -> Option<Crystal> {
         let layers = self.layers_at(self.centre_sample(row * self.options.width_px + column));
         let l = Self::main_layer(layers)?;
         let grain = &self.block.grains[l.grain as usize];
@@ -335,8 +359,9 @@ impl ThinSection {
         let lattice = grain.lattice(l.twin, &self.block.materials[grain.material].crystal);
         let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
         let own_layers = layers.iter().filter(|o| o.grain == l.grain);
-        let thickness = own_layers.map(|o| f64::from(o.thickness_um)).sum();
-        Some((optics, Orientation(mul(&bend, &mul(&lattice, &axes))), thickness))
+        let thickness_um = own_layers.map(|o| f64::from(o.thickness_um)).sum();
+        let axes = Orientation(mul(&bend, &mul(&lattice, &axes)));
+        Some(Crystal { composition, optics, axes, thickness_um })
     }
 
     /// Share of the matter behind each pixel that belongs to its grain in the grain map, 0 to 1. Where it

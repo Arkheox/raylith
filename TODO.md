@@ -31,7 +31,9 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 3. Asked by the specification, not done
 
-- [ ] **C** Interference figures among the views of a simulation.
+- [ ] **C** Interference figures are those of one perfect crystal at one spot: the twins, zones, cracks and neighbours in the field of the
+      objective are left out, `least_um` does not see twins, and there is no blur, noise or dust from the camera. Rays are bent with
+      the middle index alone: exact at the optic axes, approximate away from them when the birefringence is strong. The server for agents gives figures through `simulate` only.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
 - [ ] **C** Numerical aperture of the lens.

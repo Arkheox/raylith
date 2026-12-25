@@ -1,4 +1,6 @@
 """Interference figures, checked against the geometry of the optic axes."""
+import json
+
 import numpy as np
 import pytest
 import raylith
@@ -82,3 +84,92 @@ def test_mistakes_are_told():
         s.interference_figure(int(pyrite[0][1]), int(pyrite[0][0]))
     with pytest.raises(raylith.RaylithError, match="outside"):
         s.interference_figure(30, 0)
+
+
+@pytest.fixture(scope="module")
+def granite():
+    return raylith.Rock("granite").cut(150, 150, pixel_um=15, seed=3)
+
+
+def test_the_class_the_sign_and_the_axes_of_crystals():
+    # Published values: quartz and calcite are uniaxial, + and -; muscovite is biaxial negative, 2V 30 to 47.
+    for mineral, kind, sign, least, most in [("quartz", "uniaxial", "positive", 0, 0), ("calcite", "uniaxial", "negative", 0, 0),
+                                             ("muscovite", "biaxial", "negative", 28, 47), ("garnet", "isotropic", None, 0, 0)]:
+        rock = raylith.Rock.from_dict({"name": "a", "mosaic": {"size_um": 200}, "phases": [{"mineral": mineral, "fraction": 1}]})
+        section = rock.cut(20, 20, pixel_um=20, seed=1)
+        axis = section.optic_axis_map()
+        for j, i in [(3, 4), (15, 9), (10, 18)]:
+            crystal = section.crystal(i, j)
+            assert (crystal["optic_class"], crystal["optic_sign"]) == (kind, sign)
+            assert crystal["indices"] == pytest.approx(CATALOG.indices(mineral, crystal["composition"]))
+            lines = [np.array([np.cos(b) * np.cos(a), np.cos(b) * np.sin(a), -np.sin(b)])
+                     for a, b in np.radians(crystal["optic_axes_deg"]).reshape(-1, 2)]
+            assert len(lines) == {"isotropic": 0, "uniaxial": 1, "biaxial": 2}[kind]
+            if lines:
+                a, b = np.radians(axis[j, i])
+                middle = np.array([np.cos(b) * np.cos(a), np.cos(b) * np.sin(a), -np.sin(b)])
+                turn = [np.degrees(np.arccos(min(1, abs(line @ middle)))) for line in lines]
+                assert turn == pytest.approx([(crystal["two_v_deg"] or 0) / 2] * len(lines), abs=0.1)
+                assert least <= (crystal["two_v_deg"] or 0) <= most
+                # Quartz has the slow direction along its axis when positive.
+                n = sorted(crystal["indices"])
+                assert (n[1] - n[0] < n[2] - n[1]) == (sign == "positive")
+
+
+@pytest.mark.parametrize("pick", ["random", "largest", "optic_axis"])
+def test_figures_of_chosen_grains(granite, pick):
+    made = raylith.conoscopy.figures(granite, 3, pick=pick, least_um=80, least_purity=0.95, stage_deg=[0, 45], size_px=61, seed=5)
+    names, grains = np.array(granite.minerals)[granite.mineral_map()], granite.grain_map()
+    clear, pure = granite.distance_map(), granite.purity_map()
+    assert len({f.truth["mineral"] for f in made}) >= 3 and len(made) % 2 == 0
+    for f in made:
+        t = f.truth
+        at = t["row"], t["column"]
+        assert f.image.shape == (61, 61, 3) and names[at] == t["mineral"] and grains[at] == t["grain"]
+        assert clear[at] >= 40 and pure[at] >= 0.95 and t["optic_axes_deg"]
+        assert (f.image == granite.interference_figure(at[1], at[0], t["stage_deg"], size_px=61)).all()
+    json.dumps([f.truth for f in made], allow_nan=False)
+    per = [t["mineral"] for t in (f.truth for f in made) if t["stage_deg"] == 0]
+    assert max(per.count(m) for m in per) <= 3
+    assert len({(f.truth["grain"], f.truth["stage_deg"]) for f in made}) == len(made)
+    again = raylith.conoscopy.figures(granite, 3, pick=pick, least_um=80, least_purity=0.95, stage_deg=[0, 45], size_px=61, seed=5)
+    assert [f.truth for f in made] == [f.truth for f in again]
+
+
+def test_axes_come_out_where_the_truth_says(granite):
+    """On an optic axis there is no path difference: dark at every angle of the stage."""
+    seen = 0
+    for f in raylith.conoscopy.figures(granite, 4, pick="optic_axis", stage_deg=[0, 20, 45, 70], size_px=201, bits=16):
+        for place in f.truth["optic_axes_px"]:
+            if place is None or np.hypot(*(np.array(place) - 100)) > 90:
+                continue
+            i, j = np.round(place).astype(int)
+            assert f.image[j, i].max() < 0.12 * 65535, f.truth
+            seen += 1
+    assert seen >= 12
+
+
+def test_the_best_grains_are_the_ones_picked(granite):
+    def dips(pick):
+        return {f.truth["mineral"]: max(dip for _, dip in f.truth["optic_axes_deg"])
+                for f in raylith.conoscopy.figures(granite, pick=pick, size_px=1)}
+
+    best, other = dips("optic_axis"), dips("random")
+    assert all(best[m] >= other[m] for m in best) and best["quartz"] > 60
+    rooms = [f.truth["clear_um"] for f in raylith.conoscopy.figures(granite, 5, ["quartz"], "largest", size_px=1)]
+    assert rooms == sorted(rooms, reverse=True) and len(rooms) > 1
+
+
+def test_isotropic_minerals_are_dark_and_only_when_named():
+    rock = raylith.Rock.from_dict({"name": "a", "mosaic": {"size_um": 300}, "phases": [
+        {"mineral": "garnet", "fraction": 0.5}, {"mineral": "pyrite", "fraction": 0.5}]})
+    section = rock.cut(60, 60, pixel_um=15, seed=1)
+    assert raylith.conoscopy.figures(section) == []
+    only, = raylith.conoscopy.figures(section, minerals=["garnet", "pyrite"], size_px=21)
+    assert only.image.max() <= 6 and only.truth["optic_axes_deg"] == only.truth["optic_axes_px"] == []
+
+
+def test_wrong_options_are_told_together(granite):
+    with pytest.raises(raylith.RaylithError) as e:
+        raylith.conoscopy.figures(granite, -1, ["quarz"], "best", least_purity=2, aperture=3, stage_deg="a")
+    assert {p["place"] for p in e.value.problems} == {"per_mineral", "minerals[0]", "pick", "least_purity", "aperture", "stage_deg"}

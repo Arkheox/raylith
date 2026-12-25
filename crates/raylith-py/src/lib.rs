@@ -88,6 +88,7 @@ fn check_bits(bits: u8) -> PyResult<()> {
     Ok(())
 }
 
+#[pyfunction(name = "_check_figure")]
 fn check_figure(aperture: f64, size_px: usize, exposure: Option<f64>, bits: u8) -> PyResult<()> {
     check_bits(bits)?;
     if !(aperture > 0.0 && aperture <= 1.0) {
@@ -623,7 +624,7 @@ impl PyThinSection {
         if column >= o.width_px || row >= o.height_px {
             return Err(wrong("the pixel is outside the section"));
         }
-        let Some((mineral, axes, thickness_um)) = self.section.crystal_at(column, row) else {
+        let Some(crystal) = self.section.crystal_at(column, row) else {
             return Err(wrong("no transparent crystal at this pixel"));
         };
         let set = &self.section.block.set;
@@ -631,9 +632,43 @@ impl PyThinSection {
         let scope = Microscope::new(analyzer, plate_nm, set.light.lamp.illuminant());
         let exposure = exposure.unwrap_or(set.exposure.xpl);
         let colors = py.detach(|| {
-            scope.figure(&mineral, &axes, thickness_um, stage_deg, aperture, size_px, exposure)
+            let thickness_um = crystal.thickness_um;
+            let (optics, axes) = (&crystal.optics, &crystal.axes);
+            scope.figure(optics, axes, thickness_um, stage_deg, aperture, size_px, exposure)
         });
         levels(py, &colors, size_px, bits)
+    }
+
+    /// The transparent crystal at a pixel, as a dict; None in pores, glass, opaque minerals and masses of tiny crystals.
+    ///
+    /// composition: molar fraction of a solid solution, None when it is fixed. thickness_um: of this crystal, under the
+    /// pixel. indices: refractive indices X, Y and Z, for sodium light. optic_class: isotropic, uniaxial or
+    /// biaxial. optic_sign: positive or negative, None when isotropic. two_v_deg: acute angle between the
+    /// optic axes, None unless biaxial. optic_axes_deg: none, one or two pairs, direction of the lower end from
+    /// x towards y, 0 to 360, and dip under the plane of the slide, 0 to 90.
+    fn crystal<'py>(
+        &self,
+        py: Python<'py>,
+        column: usize,
+        row: usize,
+    ) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let o = self.section.options;
+        if column >= o.width_px || row >= o.height_px {
+            return Err(wrong("the pixel is outside the section"));
+        }
+        let Some(crystal) = self.section.crystal_at(column, row) else { return Ok(None) };
+        let (optic, lower) = crystal.optic_axes();
+        let class = ["isotropic", "uniaxial", "biaxial"][lower.len()];
+        let sign = if optic.positive { "positive" } else { "negative" };
+        let out = PyDict::new(py);
+        out.set_item("composition", crystal.composition)?;
+        out.set_item("thickness_um", crystal.thickness_um)?;
+        out.set_item("indices", crystal.optics.principal_indices(589.3).to_vec())?;
+        out.set_item("optic_class", class)?;
+        out.set_item("optic_sign", (!lower.is_empty()).then_some(sign))?;
+        out.set_item("two_v_deg", (lower.len() == 2).then_some(optic.two_v_deg))?;
+        out.set_item("optic_axes_deg", lower.iter().map(|v| v.to_vec()).collect::<Vec<_>>())?;
+        Ok(Some(out))
     }
 
     /// Side of a pixel, in micrometres of rock.
@@ -1296,6 +1331,7 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_dump, m)?)?;
     m.add_function(wrap_pyfunction!(_refusal, m)?)?;
     m.add_function(wrap_pyfunction!(_line, m)?)?;
+    m.add_function(wrap_pyfunction!(check_figure, m)?)?;
     m.add_function(wrap_pyfunction!(_number_hint, m)?)?;
     m.add_function(wrap_pyfunction!(_source, m)?)?;
     m.add_function(wrap_pyfunction!(_rock_schema, m)?)?;

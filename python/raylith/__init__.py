@@ -1,5 +1,5 @@
 """Raylith: artificial thin sections computed from the physics of light."""
-from . import measure
+from . import conoscopy, measure
 from ._raylith import (
     Camera,
     Catalog,
@@ -29,6 +29,7 @@ __all__ = [
     "Simulation",
     "ThinSection",
     "__version__",
+    "conoscopy",
     "fabrics",
     "measure",
     "michel_levy",

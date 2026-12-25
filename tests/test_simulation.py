@@ -278,3 +278,41 @@ def test_module_can_be_run():
 def test_wrong_values_are_told_before_computing(change, told):
     with pytest.raises(raylith.RaylithError, match=told):
         raylith.Simulation({"rocks": ["marble"], **change})
+
+
+CONOSCOPY = {"per_mineral": 2, "pick": "optic_axis", "least_um": {"between": [30, 60]}, "stage_deg": [0, 45], "size_px": 41}
+
+
+@pytest.mark.parametrize("kind", ["folder", "hdf5", "zarr"])
+def test_interference_figures_are_written_with_their_truth(tmp_path, kind):
+    if kind != "folder":
+        pytest.importorskip({"hdf5": "h5py", "zarr": "zarr"}[kind])
+    output = {"format": kind, "image": "png", "bits": 16}
+    simulation = raylith.Simulation({**DATA, "count": 2, "conoscopy": CONOSCOPY, "output": output})
+    simulation.run(tmp_path)
+    for sample, line in zip(simulation, map(json.loads, open(tmp_path / "manifest.jsonl"))):
+        assert len(sample.figures) == len(line["figures"]) >= 2 and 30 <= line["conoscopy"]["least_um"] <= 60
+        codes, grains = sample.maps["mineral"], sample.maps["grain"]
+        for figure, entry in zip(sample.figures, line["figures"]):
+            at = entry["row"], entry["column"]
+            assert codes[at] == simulation.labels[entry["mineral"]] and grains[at] == entry["grain"]
+            assert {k: entry[k] for k in figure.truth} == json.loads(json.dumps(figure.truth))
+            if kind == "folder":
+                read = read_png16(tmp_path / entry["file"])
+            else:
+                read = open_tree(kind, tmp_path)[entry["file"]][entry["index"]]
+            assert (read == figure.image).all() and read.shape == (41, 41, 3)
+    # The images and the maps are those of the same simulation without figures.
+    plain = raylith.Simulation({**DATA, "count": 2, "output": output})[1]
+    assert (plain.images[0] == simulation[1].images[0]).all() and plain.figures == []
+
+
+def test_mistakes_of_conoscopy_are_told_before_computing():
+    wrong = {"per_mineral": 1.5, "pick": "best", "minerals": ["quarz"], "aperture": {"between": [0.5, 1.2]}, "size": 3,
+             "plate_nm": "a"}
+    with pytest.raises(raylith.RaylithError) as e:
+        raylith.Simulation({**DATA, "conoscopy": wrong})
+    assert {p["place"] for p in e.value.problems} == {f"conoscopy.{n}" for n in ({*wrong} - {"minerals"} | {"minerals[0]"})}
+    with pytest.raises(raylith.RaylithError, match=r"conoscopy.minerals\[0\]: no mineral named 'quarz'.*did you mean 'quartz'"):
+        raylith.Simulation({**DATA, "conoscopy": {"minerals": ["quarz"]}})
+    assert len(raylith.Simulation({**DATA, "conoscopy": {}})[0].figures) >= 2
