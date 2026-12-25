@@ -301,7 +301,7 @@ Time your own computer with `python examples/speed.py`.
 - **Angles of the crystals:** at most 0.0011° away from those of [another program](#checked-by-another-program).
 - **Likeness to photographs:** on ten rocks, the tones are 2 to 12 levels away from the photograph in plain light, and 5 to 18 between
   crossed polars, on a scale of 255. This is a hint, not a proof: one pair of images for each rock and each light, with the camera set to match the photograph.
-  [All the figures](TODO.md#where-we-stand), and `python examples/compare.py` to do it again.
+  All the figures are in [TODO.md](TODO.md), under "Where we stand"; `python examples/compare.py` measures them again.
 
 ## Everything it does
 
