@@ -303,6 +303,9 @@ pub struct Inside {
     /// Dark dust along the edges of the prism, as wide as this share of the crystal, 0..1: the cross of chiastolite.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cross: Option<f64>,
+    /// How much the colour changes little by little inside a crystal, 0..1.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub color_drift: f64,
     /// Size of the crystals, micrometres, when each grain is a mass of countless tiny ones turned at random: clay,
     /// chert, fine serpentine. Such a grain has no cleavage, twin nor orientation of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -323,6 +326,10 @@ pub struct Placement {
     pub loose: bool,
     /// Walls in steps, as high as `roughness_um`, for a sheet so long that it cuts the whole rock. Left out when the rock is itself broken into fragments.
     pub vein: bool,
+    /// Thinner veins that leave each vein, for a `vein`.
+    pub branches: u32,
+    /// Hard grains in a rock that flowed: the foliation, and every phase named after them, bend around them.
+    pub wrapped: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -590,6 +597,9 @@ pub struct Patches {
     pub share: f64,
     /// From faint, 0, to nearly opaque, 1.
     pub strength: f64,
+    /// 0..1: from anywhere in the rock to all along its cracks.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub along_cracks: f64,
 }
 
 /// Bands where the rock is cracked and crushed.
@@ -874,6 +884,13 @@ impl Rock {
             found.positive(&at("damage.patches.size_um"), p.size_um);
             found.within(&at("damage.patches.share"), p.share, 0.0, 1.0);
             found.within(&at("damage.patches.strength"), p.strength, 0.0, 1.0);
+            let place = at("damage.patches.along_cracks");
+            found.within(&place, p.along_cracks, 0.0, 1.0);
+            if p.along_cracks > 0.0 && d.cracks <= 0.0 && d.breaks <= 0.0 {
+                let reason =
+                    "the zones have no crack to follow: set damage.cracks or damage.breaks";
+                found.push(Problem::new(place, reason));
+            }
         }
         found.finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg);
         found.finite(&at("foliation.lineation_deg"), self.foliation.lineation_deg);
@@ -956,6 +973,7 @@ impl Phase {
             ("inside.myrmekite", Some(self.inside.myrmekite)),
             ("inside.pits", Some(self.inside.pits)),
             ("inside.cross", self.inside.cross),
+            ("inside.color_drift", Some(self.inside.color_drift)),
             ("placement.alignment", Some(self.placement.alignment)),
             ("placement.clustering", Some(self.placement.clustering)),
         ];
@@ -978,6 +996,17 @@ impl Phase {
         if self.placement.vein && self.shape.roughness_um <= 0.0 {
             let reason = "needs shape.roughness_um, the height of the steps of its walls";
             found.push(Problem::new(at("placement.vein"), reason));
+        }
+        if self.placement.branches > 0 && !self.placement.vein {
+            let reason = "only a vein has branches: add placement.vein: true";
+            found.push(Problem::new(at("placement.branches"), reason));
+        }
+        if self.placement.branches > 50 {
+            found.push(Problem::new(at("placement.branches"), "must be at most 50"));
+        }
+        if self.placement.wrapped && (self.habit == Habit::Mosaic || self.placement.vein) {
+            let reason = "works on separate grains: neither the mosaic nor a vein";
+            found.push(Problem::new(at("placement.wrapped"), reason));
         }
         let made_for = self.lattice.iter().find_map(|f| f.made_for);
         if let Some(mineral) = made_for.filter(|m| *m != self.mineral && !self.mineral.is_empty()) {

@@ -38,6 +38,23 @@ rocks:
       phases:
         - { mineral: biotite, fraction: 0.25, habit: crystal, size_um: 220, placement: { alignment: 0.95 } }
         - { mineral: quartz, fraction: rest }
+  wrapped:
+    cut: { pixel_um: 4 }
+    view: { mode: ppl }
+    recipe:
+      name: wrapped
+      mosaic: { size_um: 70 }
+      phases:
+        - { mineral: garnet, fraction: 0.12, habit: crystal, size_um: 450, placement: { wrapped: false } }
+        - { mineral: biotite, fraction: 0.25, habit: crystal, size_um: 180, placement: { alignment: 0.95 } }
+        - { mineral: quartz, fraction: rest }
+  drifting:
+    cut: { pixel_um: 5 }
+    view: { mode: ppl }
+    recipe:
+      name: drifting
+      mosaic: { size_um: 900 }
+      phases: [{ mineral: augite, fraction: 1 }]
   feldspars:
     cut: { pixel_um: 4 }
     view: { mode: xpl, stage_deg: 15 }
@@ -135,7 +152,7 @@ chapters:
       - { set: version, text: "Version of the format, always 1. It can be left out." }
       - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
       - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
-          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 433 of them, with what they mean." }
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 441 of them, with what they mean." }
       - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
           text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
   - title: The mosaic
@@ -170,6 +187,7 @@ chapters:
       - { set: damage.patches.share, rock: feldspars, values: [0, 0.3, 0.7], view: { mode: ppl }, with: { phases.0.alteration.clouding: 1, damage.patches.size_um: 500, damage.patches.strength: 1 }, text: "Zones where fluids altered the rock: the share of the rock that they cover. A mineral suffers as its `alteration.clouding` says." }
       - { set: damage.patches.size_um, rock: feldspars, values: [200, 500, 1200], view: { mode: ppl }, with: { phases.0.alteration.clouding: 1, damage.patches.share: 0.4, damage.patches.strength: 1 }, text: "Usual distance between two zones, in micrometres." }
       - { set: damage.patches.strength, rock: feldspars, values: [0.2, 0.6, 1], view: { mode: ppl }, with: { phases.0.alteration.clouding: 1, damage.patches.size_um: 500, damage.patches.share: 0.4 }, text: "From faint, 0, to dark, 1. Brown and green tints: `raylith show settings`, groups `patch` and `tint`." }
+      - { set: damage.patches.along_cracks, rock: feldspars, values: [0, 0.5, 1], view: { mode: ppl }, with: { phases.0.alteration.clouding: 1, damage.breaks: 0.4, damage.patches.size_um: 800, damage.patches.share: 0.25, cut.pixel_um: 8, mosaic.size_um: 1500, phases.0.inside.fractures: 0, damage.patches.strength: 1 }, text: "Water comes in by the cracks: 0 puts the zones anywhere, 1 all along `damage.cracks` and `damage.breaks`. They cover the same share of the rock." }
   - title: "A phase: which mineral, how much, what shape"
     about: >-
       `phases` lists the minerals from the first to crystallize to the last: a phase grows over those that follow it. Below,
@@ -198,6 +216,14 @@ chapters:
             { mineral: calcite, fraction: 0.04, habit: crystal, size_um: 12000, shape: { stretch: [1, 0.006, 1], roughness_um: 100 }, placement: { vein: true } }],
           with: { phases: [{}, { mineral: quartz, fraction: rest }] },
           text: "`true` for a vein: its walls get steps, as high as `shape.roughness_um`. To cut the whole rock, the mineral must also be a thin and very long sheet: here `size_um: 12000` and `stretch: [1, 0.006, 1]`." }
+      - { set: phases.0.placement.branches, rock: quartzite, values: [0, 2, 6], change: phases.0, cut: { pixel_um: 7, seed: 3 },
+          items: [
+            { mineral: calcite, fraction: 0.03, habit: crystal, size_um: 8000, shape: { stretch: [1, 0.008, 1], roughness_um: 80 }, placement: { vein: true } },
+            { mineral: calcite, fraction: 0.03, habit: crystal, size_um: 8000, shape: { stretch: [1, 0.008, 1], roughness_um: 80 }, placement: { vein: true, branches: 2 } },
+            { mineral: calcite, fraction: 0.03, habit: crystal, size_um: 8000, shape: { stretch: [1, 0.008, 1], roughness_um: 80 }, placement: { vein: true, branches: 6 } }],
+          with: { phases: [{}, { mineral: quartz, fraction: rest }] },
+          text: "Thinner veins that leave each `vein`, or each other." }
+      - { set: phases.0.placement.wrapped, rock: wrapped, values: [false, true], text: "`true` for hard grains in a rock that flowed: the foliation, and every other mineral, bend around them. Here garnets in a mica schist." }
   - title: "A phase: composition and twins"
     settings:
       - { set: phases.0.composition.mean, rock: zoned, values: [0.1, 0.5, 0.9], text: "Place in a solid solution, 0 to 1. Also written `An50`, `Fo85` or `En70`. The indices follow, and with them the colours between crossed polars." }
@@ -227,6 +253,7 @@ chapters:
       - { set: phases.0.inside.myrmekite, rock: granite, values: [0, 0.5, 1], text: "Worms of quartz where plagioclase meets potassic feldspar, 0 to 1." }
       - { set: phases.0.inside.pits, rock: ore, values: [0, 0.5, 1], text: "Holes torn out by polishing, 0 to 1. Seen in reflected light." }
       - { set: phases.0.inside.cross, rock: chiastolite, values: [0, 0.15, 0.3], text: "Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite." }
+      - { set: phases.0.inside.color_drift, rock: drifting, values: [0, 0.5, 1], text: "How much the colour changes little by little inside a crystal, 0 to 1. For minerals that have a colour in plain light." }
       - { set: phases.0.inside.aggregate_um, rock: quartzite, values: [null, 20, 2], with: { mosaic.size_um: 400 }, text: "Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage." }
   - title: Crystals that line up
     about: >-

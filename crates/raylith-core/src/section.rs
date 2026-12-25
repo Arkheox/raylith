@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use rayon::prelude::*;
 use serde::Serialize;
 
-use crate::breaks::dashes;
+use crate::breaks::{dashes, Breaks};
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
@@ -217,6 +217,11 @@ impl ThinSection {
         let (columns, rows) = (options.width_px * ss, options.height_px * ss);
         let step_um = options.pixel_um / ss as f64;
         let folding = Folding::new(rock.foliation.fold, options.seed, &rock.settings);
+        let zones = rock.damage.patches.map(|patches| {
+            let size = [columns, rows].map(|v| v as f64 * step_um);
+            Zones::new(rock, &block, patches, size, options.seed)
+        });
+        let zones = zones.as_ref();
         // Rays go by small tiles, which share the list of the crystals they may meet.
         let traced: Vec<Vec<Column>> = (0..rows.div_ceil(TILE))
             .into_par_iter()
@@ -232,7 +237,16 @@ impl ThinSection {
                     for (j, line) in (first..).zip(&mut lines) {
                         line.extend((left..columns.min(left + TILE)).map(|i| {
                             let (x, y) = ((i as f64 + 0.5) * step_um, (j as f64 + 0.5) * step_um);
-                            trace(&block, &tile, &folding, rock, [x, y], step_um, options.seed)
+                            trace(
+                                &block,
+                                &tile,
+                                &folding,
+                                rock,
+                                zones,
+                                [x, y],
+                                step_um,
+                                options.seed,
+                            )
                         }));
                     }
                 }
@@ -580,11 +594,13 @@ struct Spot {
     fragment: Option<u32>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn trace(
     block: &Block,
     tile: &Tile,
     folding: &Folding,
     rock: &Rock,
+    zones: Option<&Zones>,
     [x, y]: [f64; 2],
     step_um: f64,
     seed: u64,
@@ -616,6 +632,7 @@ fn trace(
     let at = |z: f64| {
         let p = [u, v, base + z * scale];
         let hit = block.locate_among(&nearby, p);
+        let p = block.drawn(hit.grain, p).0;
         let Some((inside, _, q)) = block.enter(hit.grain, p) else {
             return Spot { hit, fragment: None };
         };
@@ -643,7 +660,10 @@ fn trace(
     let mut finish = |run: &[(Spot, f64, f64)]| {
         let (spot, bottom, _) = run[0];
         let top = run[run.len() - 1].2;
-        let whole = [u, v, base + 0.5 * (bottom + top)];
+        let seen = [u, v, base + 0.5 * (bottom + top)];
+        // The rock may have flowed around harder grains.
+        let (whole, flowed) = block.drawn(spot.fragment.unwrap_or(spot.hit.grain), seen);
+        let turned = turned + flowed.to_degrees();
         // Inside a fragment, textures follow the frame of the parent rock.
         let (home, middle, turned) = match spot.fragment.and_then(|f| block.enter(f, whole)) {
             Some((inside, piece, q)) => (inside, q, turned + piece.turn.to_degrees()),
@@ -684,9 +704,10 @@ fn trace(
                 *d += cracks + cloud * tint;
             }
             alteration += cloud * tints[1];
-            if let Some(zones) = rock.damage.patches {
+            if let Some(zones) = zones {
                 // The zones belong to the whole rock, the fibres to each crystal.
-                let [brown, green, products] = zone(set, zones, material, grain, whole, seed);
+                let [brown, green, products] =
+                    zone(set, zones, material, grain, [seen, whole], seed);
                 let [warm, cold] = set.tint.patches;
                 let tinted = |k: usize| (brown * warm[k] + green * cold[k]) * share;
                 for (k, d) in dirt.iter_mut().enumerate() {
@@ -702,9 +723,16 @@ fn trace(
             }
         }
         let bend = turned + disturbed + strain(set, grain, material, middle);
+        let tints = color_drift(set, material, grain, middle);
         let halo = if material.crystal.halos { home.halo(middle) } else { 0.0 };
         for (spot, z0, z1) in run {
             let mut layer = layer(set, grain, material, spot.hit, bend, (z1 - z0) * (1.0 - taken));
+            if usize::from(layer.material) == grain.material {
+                for (k, tint) in tints.into_iter().enumerate() {
+                    layer.density_slow[k] *= tint;
+                    layer.density_fast[k] *= tint;
+                }
+            }
             // Products too fine to act on polarized light: the crystal keeps its thickness, not its birefringence.
             let dimmed = |[slow, fast]: [f32; 2]| {
                 let part = 0.5 * eaten as f32 * (slow - fast);
@@ -1215,13 +1243,7 @@ fn splinter(set: &Settings, crushing: f64, x: f64, y: f64, seed: u64) -> ([f64; 
 
 /// Open cracks of a strained rock: several sizes, bundled in some places and absent in others.
 fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: u64) -> (f64, f64) {
-    let bundle = crowd.unwrap_or_else(|| {
-        smoothstep(
-            set.cracks.patch_limits[0],
-            set.cracks.patch_limits[1],
-            fractal(p.map(|v| v / set.cracks.patch_um), 3, seed ^ 0xC2A0),
-        )
-    });
+    let bundle = crowd.unwrap_or_else(|| crack_bundle(set, p, seed));
     let mut density = set.cracks.powder
         * bundle
         * smoothstep(
@@ -1230,20 +1252,13 @@ fn rock_cracks(set: &Settings, p: Vec3, step_um: f64, crowd: Option<f64>, seed: 
             noise(p.map(|v| v / set.cracks.powder_um), seed ^ 0xC2A1),
         );
     let mut open = 0.0;
-    for (k, [scale, chance]) in set.cracks.levels.into_iter().enumerate() {
-        let seed = seed ^ (0xC2B0 + k as u64);
-        let bent: Vec3 = std::array::from_fn(|k| {
-            p[k] / scale
-                + set.cracks.bend
-                    * fractal(p.map(|v| set.cracks.bend_rate * v / scale), 3, seed ^ (k as u64 + 1))
-        });
-        let (distance, _, name) = nearest_edge(bent, seed);
-        if unit(name) < chance * bundle {
+    for k in 0..set.cracks.levels.len() {
+        if let Some((distance, name)) = crack_near(set, p, k, bundle, seed) {
             let width = set.cracks.width_um
                 * (set.cracks.width_range[0] + set.cracks.width_range[1] * unit(hash(name)));
             // A crack thinner than a sample darkens it in proportion.
             let seen = width.max(step_um);
-            let line = (1.0 - 2.0 * distance * scale / seen).max(0.0) * (width / seen);
+            let line = (1.0 - 2.0 * distance / seen).max(0.0) * (width / seen);
             let dark = set.cracks.strength
                 * line
                 * smoothstep(
@@ -1349,46 +1364,128 @@ fn staining(set: &Settings, p: Vec3, step_um: f64, amount: f64, seed: u64) -> f6
             * smoothstep(set.stain.speck_limits[0], set.stain.speck_limits[1], speck)
 }
 
+/// Zones where the rock is more altered, `damage.patches` of the recipe.
+struct Zones {
+    patches: Patches,
+    /// Noise level passed by the share asked for.
+    level: f64,
+    /// The large cracks that the zones follow: those that wander, and the long straight breaks.
+    cracks: bool,
+    breaks: Option<Breaks>,
+}
+
+impl Zones {
+    fn new(rock: &Rock, block: &Block, patches: Patches, size: [f64; 2], seed: u64) -> Self {
+        let set = &*block.set;
+        let share = patches.share.clamp(1e-6, 0.999);
+        let level = 0.55 * set.patch.spread * ((1.0 - share) / share).ln();
+        let (cracks, breaks) = (rock.damage.cracks > 0.0, block.breaks.clone());
+        let mut out = Self { patches, level, cracks, breaks };
+        if patches.along_cracks > 0.0 {
+            // Cracks change the law of the noise: its level is read on the rock itself, over a wide square.
+            let side = size[0].max(size[1]).max(20.0 * patches.size_um);
+            let mut rng = Rng::new(hash(seed ^ 0x2A04));
+            let middle = block.base_um + 0.5 * block.thickness_um;
+            let points: Vec<Vec3> =
+                (0..20_000).map(|_| [rng.range(0.0, side), rng.range(0.0, side), middle]).collect();
+            let mut levels: Vec<f64> =
+                points.par_iter().map(|p| out.noise(set, *p, seed)).collect();
+            levels.sort_by(f64::total_cmp);
+            out.level = levels[((1.0 - share) * levels.len() as f64) as usize % levels.len()];
+        }
+        out
+    }
+
+    /// High where the rock is altered.
+    fn noise(&self, set: &Settings, p: Vec3, seed: u64) -> f64 {
+        let zones = fractal(p.map(|v| v / self.patches.size_um), 5, seed ^ 0x2A01);
+        let along = self.patches.along_cracks;
+        if along <= 0.0 {
+            return zones;
+        }
+        let mut distance = f64::MAX;
+        if self.cracks {
+            let bundle = crack_bundle(set, p, seed);
+            distance = (0..set.cracks.levels.len())
+                .filter_map(|k| crack_near(set, p, k, bundle, seed))
+                .fold(distance, |least, (d, _)| least.min(d));
+        }
+        if let Some(breaks) = &self.breaks {
+            distance = distance.min(breaks.distance(p[0], p[1]));
+        }
+        // Water spreads from the cracks, more or less far.
+        let reach = set.patch.crack_reach * self.patches.size_um * (1.0 + zones).max(0.2);
+        (1.0 - along) * zones + along * ((-distance / reach).exp() + 0.25 * zones)
+    }
+}
+
+/// How crowded the cracks of the rock are around a point, 0..1.
+fn crack_bundle(set: &Settings, p: Vec3, seed: u64) -> f64 {
+    let place = fractal(p.map(|v| v / set.cracks.patch_um), 3, seed ^ 0xC2A0);
+    smoothstep(set.cracks.patch_limits[0], set.cracks.patch_limits[1], place)
+}
+
+/// Distance (um) to the nearest open crack of the rock of one size, and its name.
+fn crack_near(set: &Settings, p: Vec3, level: usize, bundle: f64, seed: u64) -> Option<(f64, u64)> {
+    let [scale, chance] = set.cracks.levels[level];
+    let seed = seed ^ (0xC2B0 + level as u64);
+    let bent: Vec3 = std::array::from_fn(|k| {
+        p[k] / scale
+            + set.cracks.bend
+                * fractal(p.map(|v| set.cracks.bend_rate * v / scale), 3, seed ^ (k as u64 + 1))
+    });
+    let (distance, _, name) = nearest_edge(bent, seed);
+    (unit(name) < chance * bundle).then_some((distance * scale, name))
+}
+
 /// Zones where the rock is more altered: density of the brown and of the green products, and how far they replace
 /// the crystal, 0 to 1.
 fn zone(
     set: &Settings,
-    zones: Patches,
+    zones: &Zones,
     material: &Material,
     grain: &Grain,
-    p: Vec3,
+    [p, drawn]: [Vec3; 2],
     seed: u64,
 ) -> [f64; 3] {
+    let patches = zones.patches;
     let a = material.phase.alteration.clouding;
-    if a <= 0.0 || zones.share <= 0.0 {
+    if a <= 0.0 || patches.share <= 0.0 {
         return [0.0; 3];
     }
-    let place = p.map(|v| v / zones.size_um);
-    // Noise level passed by the share asked for.
-    let share = zones.share.min(0.999);
-    let level = 0.55 * set.patch.spread * ((1.0 - share) / share).ln();
-    let there = smoothstep(
-        level - set.patch.soft,
-        level + set.patch.soft,
-        fractal(place, 5, seed ^ 0x2A01),
-    );
+    let place = p.map(|v| v / patches.size_um);
+    let level = zones.level;
+    let there =
+        smoothstep(level - set.patch.soft, level + set.patch.soft, zones.noise(set, p, seed));
     if there <= 0.0 {
         return [0.0; 3];
     }
     let kind = fractal(place.map(|v| v / set.patch.kind_size), 3, seed ^ 0x2A02);
     let green = smoothstep(set.patch.kind_limits[0], set.patch.kind_limits[1], kind);
     let [wide, long] = set.patch.fibre_um;
-    let q = grain.to_crystal(p);
+    let q = grain.to_crystal(drawn);
     let threads = fractal([q[0] / wide, q[1] / wide, q[2] / long], 3, grain.seed ^ 0x2A03);
     let fibres = 0.5 + set.patch.contrast * threads;
     let suffers = set.patch.least + (1.0 - set.patch.least) * a;
-    let products = there * suffers * fibres.clamp(0.0, 1.0) * zones.strength;
+    let products = there * suffers * fibres.clamp(0.0, 1.0) * patches.strength;
     let density = there
         * suffers
-        * zones.strength
+        * patches.strength
         * set.patch.strength
         * (set.patch.dust[0] + set.patch.dust[1] * (fibres - 0.5)).max(0.0);
     [density * (1.0 - green), density * green, products]
+}
+
+/// How much more or less each colour is absorbed at this place of a crystal: blue, green, red.
+fn color_drift(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> [f32; 3] {
+    let amount = material.phase.inside.color_drift;
+    if amount <= 0.0 {
+        return [1.0; 3];
+    }
+    let scale = set.drift.size * grain.size_um;
+    let q = grain.to_crystal(p).map(|v| v / scale);
+    let tint = fractal(q, 2, grain.seed ^ 0xD21F);
+    set.drift.tint.map(|weight| (amount * weight * tint).exp() as f32)
 }
 
 /// Brownish dust that clouds altered feldspars, as an optical density.

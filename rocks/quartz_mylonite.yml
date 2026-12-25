@@ -1,13 +1,14 @@
 # Quartz vein or quartzite sheared at medium temperature: small flattened grains whose c axes gather across the
-# lineation, a few worn feldspars, white mica along the foliation. No photograph to compare with yet.
+# lineation, a few worn feldspars, white mica along the foliation, both bent around the feldspars. No photograph to compare with yet.
 version: 1
 name: quartz_mylonite
 mosaic: { size_um: 110, size_spread: 0.6, suture_um: 9, flattening: 2.2 }
 foliation: { tilt_deg: 8 }
 phases:
-  - { mineral: ilmenite, fraction: 0.004, habit: crystal, size_um: 70, placement: { alignment: 0.85 } }
   - { mineral: plagioclase, fraction: 0.07, habit: rounded, size_um: 520, composition: An20,
-      shape: { size_spread: 0.5, stretch: [1.0, 0.75, 0.9] }, alteration: { clouding: 0.3 } }
+      shape: { size_spread: 0.5, stretch: [1.0, 0.75, 0.9] }, alteration: { clouding: 0.3 },
+      placement: { wrapped: true } }       # the rock flowed around them
+  - { mineral: ilmenite, fraction: 0.004, habit: crystal, size_um: 70, placement: { alignment: 0.85 } }
   - { mineral: muscovite, fraction: 0.05, habit: crystal, size_um: 210,
       shape: { size_spread: 0.6, stretch: [1.4, 1.4, 0.5], roughness_um: 6 }, placement: { alignment: 0.9 } }
   - mineral: quartz                      # ribbons: large grains drawn out in the foliation, bent rather than recrystallised

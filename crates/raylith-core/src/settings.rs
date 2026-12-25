@@ -267,6 +267,7 @@ settings! {
         strain_chance: f64,
         cross_chance: f64,
         cross_size: [f64; 2],
+        third_chance: f64,
         tartan_um: [f64; 2],
         lamellar_size: [f64; 2],
         width: f64,
@@ -376,6 +377,16 @@ settings! {
         jog_small: f64,
         jog_slant: f64,
         jog_place: f64,
+        branch_size: [f64; 2],
+        branch_angle_deg: [f64; 2],
+    }
+    wrap: Wrap {
+        reach: f64,
+        least: f64,
+    }
+    drift: Drift {
+        size: f64,
+        tint: [f64; 3],
     }
     cluster: Cluster {
         gap: [f64; 2],
@@ -569,6 +580,7 @@ settings! {
         least: f64,
         eaten: f64,
         turn_deg: f64,
+        crack_reach: f64,
     }
     measure: Measure {
         crack_level: f64,

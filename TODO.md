@@ -20,7 +20,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 433 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 441 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -100,16 +100,22 @@ Maps, each aligned with the images:
 
 ## 5. Realism: minerals and grains
 
-- [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
+- [ ] **B** `quartz_mylonite`: no photograph to compare.
+- [ ] **C** Foliation around hard grains (`placement.wrapped`): each grain counts as an ellipsoid that pushed the rock aside, without
+      turning. No tails of small grains on its sides, no spiral, and little or no thinning of the layers between two grains that nearly touch.
+      The rock moves in the plane of the image only.
 - [ ] **C** Crosses of staurolite: their share changes with the rock (0.8 in Virginia, few in most places), so 0.3 is a middle (`twin.cross_chance`);
       sizes of the second crystal are an estimate (`twin.cross_size`). The two laws follow counts of real crystals. The original of 1956
-      was not read, only its count as others cite it. No group of three crystals. Only for `crystal` and `anhedral` grains, outside veins.
+      was not read, only its count as others cite it. How often three crystals group is a guess (`twin.third_chance`), and the third always
+      lies in the plane of the two others. Only for `crystal` and `anhedral` grains, outside veins.
 - [ ] **C** The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
 - [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
-- [ ] **B** `gabbro`: colour changes little by little inside one real pyroxene; ours changes from one crystal to the next, or in the zones of
-      alteration. Its green products lie between the feldspars in the photograph, and mostly in the pyroxenes here.
+- [ ] **C** The colour that drifts inside a crystal (`inside.color_drift`) is a tint set by eye: it follows no composition, and indices do not
+      change with it.
+- [ ] **B** `gabbro`: its green products lie between the feldspars in the photograph, and mostly in the pyroxenes here.
 - [ ] **B** Zones of alteration (`damage.patches`): their products are a tint and a loss of colour between crossed polars, not minerals:
-      the mineral map ignores them, `alteration_map()` shows them. They do not follow cracks or veins.
+      the mineral map ignores them, `alteration_map()` shows them. They can follow the cracks and breaks of the whole rock (`along_cracks`), not
+      its veins nor the small fractures of one grain.
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
 - [ ] **B** `charnockite`: its pyroxene has 40 % of enstatite; the indices follow the straight line of the Handbook of Mineralogy, but
       its 2V is an estimate. The catalogue itself still stops at 70 %. Neighbouring pyroxenes never share an orientation.
@@ -126,7 +132,7 @@ Maps, each aligned with the images:
 - [ ] **C** Splinters of crushed bands (`damage.shear`) have two sizes only, and are as long as wide.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
 - [ ] **C** Folds bend a finished rock; no new mica grows along the fold axis.
-- [ ] **C** `dunite`: real veins branch, ours do not.
+- [ ] **C** Branches of a vein (`placement.branches`) are thinner copies of it that end squarely; a vein that misses the slide shows none.
 
 ## 6. Realism: light and camera
 
@@ -145,13 +151,13 @@ at 30 um for the comparison, against 26 before.
 |---|---|---|---|---|---|---|---|---|
 | `basalt` | 2.5 | 5.1 | 1.22 | 1.46 | 0.56 | 0.70 | 0.5 | 1.4 |
 | `charnockite` | 11.6 | 12.4 | 1.04 | 0.87 | 1.00 | 0.69 | 1.5 | 1.8 |
-| `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
+| `dunite` | 5.7 | 18.2 | 0.95 | 0.84 | 0.92 | 0.69 | 1.3 | 1.2 |
 | `foliated_gabbro` | 3.3 | 5.0 | 0.93 | 1.22 | 0.79 | 0.54 | 0.9 | 0.8 |
-| `gabbro` | 6.0 | 12.1 | 1.11 | 1.02 | 0.84 | 1.06 | 0.7 | 0.7 |
+| `gabbro` | 6.1 | 12.2 | 1.10 | 1.01 | 0.84 | 1.06 | 0.6 | 0.7 |
 | `granite` | 2.4 | 12.2 | 1.73 | 1.60 | 1.11 | 0.51 | 1.2 | 1.7 |
 | `lithic_sandstone` | 5.5 | 6.9 | 1.23 | 1.15 | 0.59 | 1.06 | 1.2 | 1.1 |
 | `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
-| `sand` | 6.1 | 10.7 | 1.27 | 1.13 | 0.85 | 0.60 | 1.0 | 1.4 |
+| `sand` | 6.2 | 10.4 | 1.25 | 1.13 | 0.85 | 0.53 | 0.9 | 1.5 |
 | `tholeiitic_basalt` | 7.8 | 7.5 | 1.01 | 1.40 | 1.00 | 0.79 | 2.1 | 2.3 |
 
 ## Order of work

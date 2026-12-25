@@ -186,10 +186,9 @@ struct Parents<'a> {
 
 impl<'a> Parents<'a> {
     /// Grain of the parent rock at a point of a fragment, and its rank among the materials of the block.
-    fn owner(&self, fragment: u32, grain: &Grain, p: Vec3) -> Option<(Owner, usize)> {
+    fn owner(&self, grain: &Grain, p: Vec3) -> Option<(Owner, usize)> {
         let (_, shift, inside) = self.inside.iter().find(|i| i.0 == grain.material)?;
-        debug_assert_eq!(self.around.grain(fragment).seed, grain.seed);
-        let (_, _, q) = self.block.enter_grain(grain, p)?;
+        let (_, _, q) = self.block.enter_grain(grain, self.around.drawn(grain, p)?)?;
         let owner = inside.owner(q)?;
         Some((owner, shift + owner.material))
     }
@@ -402,8 +401,7 @@ impl ThinSection {
         type Key = (u32, u32, usize);
         let ask = |p: Vec3| -> Option<Key> {
             let owner = around.owner(p)?;
-            let inner =
-                within.as_ref().and_then(|w| w.owner(owner.grain, around.grain_of(owner)?, p));
+            let inner = within.as_ref().and_then(|w| w.owner(around.grain_of(owner)?, p));
             let key = inner.map_or((owner.grain, 0, owner.material), |(o, material)| {
                 (owner.grain, o.grain + 1, material)
             });
@@ -490,7 +488,17 @@ impl ThinSection {
                 Some((bounds, holds))
             })
         } else {
-            around.bounds(rank, Some).zip(around.reach_of(rank).map(|r| Box::new(r) as Reaches))
+            let bounds = around.bounds(rank, Some).map(|(low, high)| {
+                // Where the rock flowed, the grain lies a little farther than where it was drawn.
+                let more = around.longest_shift();
+                let wider = |v: Vec3, by: f64| [v[0] + by, v[1] + by, v[2]];
+                (wider(low, -more), wider(high, more))
+            });
+            let reaches = around.reach_of(rank).map(|reaches| {
+                let around = &around;
+                Box::new(move |p| around.drawn(grain, p).is_some_and(&reaches)) as Reaches
+            });
+            bounds.zip(reaches)
         };
         let Some(((mut low, high), reaches)) = found else {
             return fail(format!("nothing is left of grain {number}"));

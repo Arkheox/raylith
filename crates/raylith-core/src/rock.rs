@@ -17,8 +17,10 @@ use crate::math::*;
 use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
+use wrap::Wrap;
 
 mod around;
+mod wrap;
 
 pub use around::{Around, Body, Owner};
 
@@ -152,14 +154,15 @@ pub struct Grain {
     outline: Option<Box<Mat3>>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
-    other: Option<Box<Second>>,
+    /// The other crystals of a cross: none, one or two.
+    others: Box<[Second]>,
     /// Mean composition, for a solid solution.
     pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
     states: OnceLock<Vec<State>>,
 }
 
-/// Second crystal of a cross.
+/// Second or third crystal of a cross.
 #[derive(Clone, Copy, Debug)]
 struct Second {
     /// Its value of [`Hit::twin`].
@@ -293,6 +296,8 @@ pub struct Block {
     pub breaks: Option<Breaks>,
     /// Resin in the open contacts: its grain, and the largest width on each side.
     gap: Option<(u32, f64)>,
+    /// Where every phase but the hard grains is drawn, when the rock flowed around them.
+    wrap: Option<Wrap>,
     pub set: Arc<Settings>,
 }
 
@@ -509,7 +514,8 @@ impl Material {
             Twinning::Strain => chance(set.twin.strain_chance),
             Twinning::Cross => self.phase.can_cross() && chance(set.twin.cross_chance),
         };
-        let other = (twinned && self.crystal.twinning == Twinning::Cross).then(|| {
+        let mut others = Vec::new();
+        if twinned && self.crystal.twinning == Twinning::Cross {
             let laws = &self.crystal.crosses;
             let mut left = rng.uniform() * laws.iter().map(|l| l.share).sum::<f64>();
             let drawn = laws.iter().position(|l| {
@@ -518,19 +524,23 @@ impl Material {
             });
             let asked = twins.cross_deg.and_then(|angle| self.crystal.nearest_cross(angle));
             let law = asked.or(drawn).unwrap_or(0);
-            let size = rng.range(set.twin.cross_size[0], set.twin.cross_size[1]);
-            // From the centre to a face, anywhere on the way.
-            let way = rng.direction();
-            let faces = self.crystal.faces.iter();
-            let edge = 1.0 / faces.fold(1e-9, |m: f64, (n, d)| m.max(dot(*n, way) / d));
-            let place = (1.0 - size) * edge * rng.uniform();
-            Second {
-                twin: law as u8 + 1,
-                turn: self.crystal.cross(law),
-                size,
-                center: way.map(|v| place * v),
+            let grown = |twin: u8, turn: Mat3, rng: &mut Rng| {
+                let size = rng.range(set.twin.cross_size[0], set.twin.cross_size[1]);
+                // From the centre to a face, anywhere on the way.
+                let way = rng.direction();
+                let faces = self.crystal.faces.iter();
+                let edge = 1.0 / faces.fold(1e-9, |m: f64, (n, d)| m.max(dot(*n, way) / d));
+                let place = (1.0 - size) * edge * rng.uniform();
+                Second { twin, turn, size, center: way.map(|v| place * v) }
+            };
+            others.push(grown(law as u8 + 1, self.crystal.cross(law), rng));
+            let place = center.iter().fold(0x3C, |h, v| hash(h ^ v.to_bits()));
+            let mut own = Rng::new(place);
+            if law == 0 && self.crystal.has_third() && own.uniform() < set.twin.third_chance {
+                others.push(grown(3, self.crystal.third(), &mut own));
             }
-        });
+        }
+        let others = others.into_boxed_slice();
         let lamella_um = match self.crystal.twinning {
             Twinning::Tartan => rng.range(set.twin.tartan_um[0], set.twin.tartan_um[1]),
             Twinning::Lamellar => {
@@ -605,7 +615,7 @@ impl Material {
             lamella_um,
             lamella,
             worm: worm.map(Box::new),
-            other: other.map(Box::new),
+            others,
             mean,
             states: OnceLock::new(),
         }
@@ -816,8 +826,8 @@ impl Material {
             let faces = self.crystal.faces.iter();
             faces.fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - size * d))
         };
-        let other =
-            grain.other.as_ref().map_or(f64::MAX, |s| signed(apply(&s.turn, p), s.size, s.center));
+        let others = grain.others.iter().map(|s| signed(apply(&s.turn, p), s.size, s.center));
+        let other = others.fold(f64::MAX, f64::min);
         signed(p, 1.0, [0.0; 3]).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
     }
 
@@ -892,33 +902,34 @@ impl Material {
             let q = [q[0], q[1] * chip.thin[0], q[2] * chip.thin[1]];
             return self.chipped(q, chip).powf(1.0 / corner as f64);
         }
-        let [own, other] = self.depths(p, grain);
-        own.min(other)
+        self.deepest(p, grain).0
     }
 
-    /// The same for each crystal of a cross. Infinite for the second when there is only one.
-    fn depths(&self, p: Vec3, grain: &Grain) -> [f64; 2] {
+    /// The same for the crystal of a cross that holds the point the deepest, and which one it is: its value of
+    /// [`Hit::twin`].
+    fn deepest(&self, p: Vec3, grain: &Grain) -> (f64, u8) {
         let depth = |p: Vec3, size: f64, center: Vec3| {
             let stretch = self.phase.shape.stretch;
             let q = std::array::from_fn(|k| p[k] / (grain.size_um * stretch[k]) - center[k]);
             let q = self.lens(q, grain.seed);
             self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / (size * d)))
         };
-        let second = |s: &Second| depth(apply(&s.turn, p), s.size, s.center);
-        [depth(p, 1.0, [0.0; 3]), grain.other.as_deref().map_or(f64::INFINITY, second)]
+        grain.others.iter().fold((depth(p, 1.0, [0.0; 3]), 0), |best, s| {
+            let other = depth(apply(&s.turn, p), s.size, s.center);
+            if other < best.0 {
+                (other, s.twin)
+            } else {
+                best
+            }
+        })
     }
 
     /// Which twin a point (crystal frame) belongs to. In a cross, the crystal that holds it the deepest.
     fn twin(&self, grain: &Grain, q: Vec3) -> u8 {
-        let Some(other) = &grain.other else {
+        if grain.others.is_empty() {
             return grain.twin(&self.set, &self.crystal, self.phase.twins.taper, q);
-        };
-        let [own, second] = self.depths(q, grain);
-        if second < own {
-            other.twin
-        } else {
-            0
         }
+        self.deepest(q, grain).1
     }
 
     /// Where a point is, for an outline that may move by `reach`. Same answer as comparing
@@ -1008,14 +1019,14 @@ impl Grain {
     }
 
     /// Frame of the faces to that of the microscope, for each crystal of a cross, taken as large as the first.
-    fn outlines(&self) -> impl Iterator<Item = Mat3> {
+    fn outlines(&self) -> impl Iterator<Item = Mat3> + '_ {
         let own = self.outline_rotation();
-        std::iter::once(own).chain(self.other.as_ref().map(|s| mul(&own, &s.turn)))
+        std::iter::once(own).chain(self.others.iter().map(move |s| mul(&own, &s.turn)))
     }
 
     /// Half turn that takes the first crystal of a cross to the one that a twin number names.
     pub(crate) fn turn_of(&self, twin: u8) -> Option<Mat3> {
-        self.other.as_ref().filter(|s| s.twin == twin).map(|s| s.turn)
+        self.others.iter().find(|s| s.twin == twin).map(|s| s.turn)
     }
 
     pub fn to_crystal(&self, p: Vec3) -> Vec3 {
@@ -1170,6 +1181,8 @@ pub struct Hit {
 /// A crystal close to a vertical ray, with its outline there once it has been needed.
 pub struct Near {
     shape: u32,
+    /// Where the ray passes, for this crystal.
+    at: [f64; 2],
     outline: Cell<Option<Vec3>>,
     /// The ray is surely out of the crystal beyond these heights.
     outer: [f64; 2],
@@ -1187,6 +1200,8 @@ pub struct Near {
 pub struct Patch {
     crystals: Vec<u32>,
     cells: Rc<[u32]>,
+    /// Disc that holds the same rays before the rock flowed, if it did.
+    from: Option<([f64; 2], f64)>,
 }
 
 /// The same for one ray, which knows how it crosses the crystals.
@@ -1194,6 +1209,15 @@ pub struct Nearby {
     crystals: Vec<Near>,
     /// Without them, those of the bucket.
     cells: Option<Rc<[u32]>>,
+    /// See [`Block::before`].
+    from: [f64; 2],
+}
+
+impl Near {
+    /// The same height on the ray, where this crystal is drawn.
+    fn point(&self, p: Vec3) -> Vec3 {
+        [self.at[0], self.at[1], p[2]]
+    }
 }
 
 /// Everywhere along a ray.
@@ -1408,6 +1432,7 @@ impl Block {
             seed,
             breaks: Breaks::new(rock.damage.breaks, seed, set.clone()),
             gap: None,
+            wrap: None,
             set: set.clone(),
         };
         let mut rng = Rng::new(seed);
@@ -1424,11 +1449,19 @@ impl Block {
         let rounded: Vec<usize> = (0..block.materials.len())
             .filter(|&m| block.materials[m].phase.habit == Habit::Rounded)
             .filter(|&m| {
-                !block.materials[m].phase.placement.loose && block.materials[m].phase.fraction > 0.0
+                let phase = &block.materials[m].phase;
+                !phase.placement.loose && !phase.placement.wrapped && phase.fraction > 0.0
             })
             .collect();
+        let wrapped = |block: &Self, m: usize| block.materials[m].phase.placement.wrapped;
+        // The hard grains first: the rest flowed around them.
+        for m in (0..own).filter(|&m| wrapped(&block, m)).collect::<Vec<_>>() {
+            let count = target(&block, m).round() as usize;
+            block.place_crystals(m, extent, count, &mut free, &mut rng);
+        }
+        block.flow(extent, rock.foliation.tilt_deg.to_radians(), &mut free);
         for m in 0..block.materials.len() {
-            if block.materials[m].phase.habit == Habit::Mosaic {
+            if block.materials[m].phase.habit == Habit::Mosaic || wrapped(&block, m) {
                 continue;
             }
             if rounded.len() < 2 || !rounded.contains(&m) {
@@ -1679,13 +1712,60 @@ impl Block {
         (mean(&self.shapes_in), mean(&self.cells_in))
     }
 
+    /// Whether a material is one of the hard grains, drawn where they are.
+    fn is_hard(&self, material: usize) -> bool {
+        self.wrap.is_some() && self.materials[material].phase.placement.wrapped
+    }
+
+    /// Bends the rock around its hard grains, all of them placed. The points of `free` move with it.
+    fn flow(&mut self, extent: [f64; 2], tilt: f64, free: &mut [Vec<Vec3>]) {
+        if !self.materials.iter().any(|m| m.phase.placement.wrapped) {
+            return;
+        }
+        let set = &self.set.wrap;
+        let mut wrap = Wrap::new(set.reach, set.least, extent, tilt);
+        for shape in self.shapes.iter() {
+            let grain = &self.grains[shape.grain as usize];
+            wrap.add(grain.center, &grain.outline_rotation(), self.half_axes(grain), None);
+        }
+        self.wrap = Some(wrap);
+        let points: Vec<Vec3> = free.iter_mut().flat_map(std::mem::take).collect();
+        for p in points {
+            let [x, y] = self.before([p[0], p[1]]);
+            free[self.buckets.index(x, y)].push([x, y, p[2]]);
+        }
+    }
+
+    fn half_axes(&self, grain: &Grain) -> Vec3 {
+        let stretch = self.materials[grain.material].phase.shape.stretch;
+        stretch.map(|s| 0.5 * s * grain.size_um)
+    }
+
+    /// Where the rock under a point of the slide was before it flowed around its hard grains.
+    fn before(&self, at: [f64; 2]) -> [f64; 2] {
+        self.wrap.as_ref().map_or(at, |w| w.undo(at, self.level_um))
+    }
+
+    /// The point where a grain is drawn, for a point of the slide, and how much the rock turned there, in radians.
+    pub fn drawn(&self, grain: u32, p: Vec3) -> (Vec3, f64) {
+        let Some(wrap) = &self.wrap else { return (p, 0.0) };
+        if self.is_hard(self.grains[grain as usize].material) {
+            return (p, 0.0);
+        }
+        let [x, y] = self.before([p[0], p[1]]);
+        ([x, y, p[2]], wrap.turn([p[0], p[1]], self.level_um))
+    }
+
     /// Number of points held by the crystals of each material.
     fn count_crystals(&self, points: &[Vec3]) -> Vec<usize> {
         let holders: Vec<Option<usize>> = points
             .par_iter()
             .with_min_len(256)
             .map(|p| {
-                let id = self.crystal_among(&self.crystals_near(p[0], p[1]).crystals, *p)?;
+                let own = |id: &u32| self.wrap.is_none() || !self.is_hard_shape(*id);
+                let ids = self.shapes_in[self.buckets.index(p[0], p[1])].iter().copied();
+                let near = self.crossed(ids.filter(own), [p[0], p[1]], [p[0], p[1]]);
+                let id = self.crystal_among(&near, *p)?;
                 Some(self.grains[id as usize].material)
             })
             .collect();
@@ -1705,7 +1785,7 @@ impl Block {
         free: &mut [Vec<Vec3>],
         rng: &mut Rng,
     ) {
-        let set = &*self.set;
+        let set = self.set.clone();
         let phase = self.materials[m].phase.clone();
         let mut taken = 0;
         let mut misses = 0;
@@ -1718,7 +1798,12 @@ impl Block {
                 phase.placement.clustering > 0.0 && clustered(self.shapes[id as usize].grain)
             })
             .collect();
-        while taken < target && misses < 20_000 {
+        let mut branches: Vec<(Grain, f64)> = Vec::new();
+        while !branches.is_empty() || (taken < target && misses < 20_000) {
+            if let Some((grain, radius)) = branches.pop() {
+                taken += self.add_crystal(grain, radius, free).0;
+                continue;
+            }
             let spread = phase.shape.size_spread;
             let limit = self.set.shape.size_limit;
             let size = phase.size_um * (spread * rng.normal().clamp(-limit, limit)).exp();
@@ -1751,34 +1836,108 @@ impl Block {
                 misses += 1;
                 continue;
             }
-            let mut claimed = 0;
-            for b in self.buckets.covering(center[0], center[1], radius) {
-                if self.misses(&grain, b) {
-                    continue;
-                }
-                free[b].retain(|&p| {
-                    let inside = self.holds(&grain, radius, p, &Cell::new(None));
-                    claimed += usize::from(inside);
-                    !inside
-                });
+            if phase.placement.branches > 0 {
+                branches = self.branches(&grain, [width, height], phase.placement.branches);
+            }
+            let (claimed, id) = self.add_crystal(grain, radius, free);
+            if claimed == 0 {
+                // A vein that misses the slide shows no branch.
+                branches.clear();
             }
             misses = if claimed == 0 { misses + 1 } else { 0 };
             taken += claimed;
-            let id = self.shapes.len() as u32;
             if phase.placement.clustering > 0.0 && claimed > 0 {
                 hosts.push(id);
             }
-            let zircon = material.crystal.radioactive;
-            let halo = if zircon { set.halo.radius_um } else { 0.0 };
-            for b in self.buckets.covering(center[0], center[1], radius + halo) {
-                self.shapes_in[b].push(id);
-                if zircon {
-                    self.zircons_in[b].push(id);
-                }
-            }
-            Arc::make_mut(&mut self.shapes).push(Shape { grain: self.grains.len() as u32, radius });
-            Arc::make_mut(&mut self.grains).push(grain);
         }
+    }
+
+    /// Adds a crystal to the block, and takes the points of `free` that it holds. Gives how many, and its rank.
+    fn add_crystal(&mut self, grain: Grain, radius: f64, free: &mut [Vec<Vec3>]) -> (usize, u32) {
+        let center = grain.center;
+        let mut claimed = 0;
+        for b in self.buckets.covering(center[0], center[1], radius) {
+            if self.misses(&grain, b) {
+                continue;
+            }
+            free[b].retain(|&p| {
+                let inside = self.holds(&grain, radius, p, &Cell::new(None));
+                claimed += usize::from(inside);
+                !inside
+            });
+        }
+        let id = self.shapes.len() as u32;
+        let zircon = self.materials[grain.material].crystal.radioactive;
+        let halo = if zircon { self.set.halo.radius_um } else { 0.0 };
+        for b in self.buckets.covering(center[0], center[1], radius + halo) {
+            self.shapes_in[b].push(id);
+            if zircon {
+                self.zircons_in[b].push(id);
+            }
+        }
+        Arc::make_mut(&mut self.shapes).push(Shape { grain: self.grains.len() as u32, radius });
+        Arc::make_mut(&mut self.grains).push(grain);
+        (claimed, id)
+    }
+
+    /// Thinner veins that leave a vein, or each other, each from a place of the image: grain and radius.
+    fn branches(&self, vein: &Grain, [width, height]: [f64; 2], count: u32) -> Vec<(Grain, f64)> {
+        let set = &self.set.vein;
+        let material = &self.materials[vein.material];
+        let stretch = material.phase.shape.stretch;
+        // From the centre of a sheet to its tip.
+        let tip = |grain: &Grain, way: Vec3| {
+            1.0 / material.deepest(apply_inverse(&grain.rotation, way), grain).0.max(1e-9)
+        };
+        let mut rng = Rng::new(hash(vein.seed ^ 0xB4A9));
+        let mut out: Vec<(Grain, f64)> = Vec::new();
+        for _ in 0..200 {
+            if out.len() >= count as usize {
+                break;
+            }
+            // One in three leaves another branch.
+            let from = match out.len() {
+                0 => vein,
+                _ if rng.uniform() < 0.67 => vein,
+                n => &out[rng.next_u64() as usize % n].0,
+            };
+            let pole = apply(&from.rotation, [0.0, 1.0, 0.0]);
+            let flat = pole[0].hypot(pole[1]);
+            if flat < 0.2 {
+                break;
+            }
+            // Trace of the vein in the slide.
+            let way = [-pole[1] / flat, pole[0] / flat, 0.0];
+            let z = self.middle();
+            let drop = (from.center[2] - z) * pole[2] / flat;
+            let foot =
+                [from.center[0] + drop * pole[0] / flat, from.center[1] + drop * pole[1] / flat, z];
+            let t = 0.95 * tip(from, way) * (2.0 * rng.uniform() - 1.0);
+            let mut start: Vec3 = std::array::from_fn(|k| foot[k] + t * way[k]);
+            if !((0.0..width).contains(&start[0]) && (0.0..height).contains(&start[1])) {
+                continue;
+            }
+            let wave = self.waviness(from, material, start)[1];
+            start = std::array::from_fn(|k| start[k] - wave * pole[k]);
+            let [least, most] = set.branch_size;
+            let size = from.size_um * rng.range(least, most);
+            let [low, high] = set.branch_angle_deg.map(f64::to_radians);
+            let side = if rng.uniform() < 0.5 { -1.0 } else { 1.0 };
+            let turn = rotation([0.0, 0.0, 1.0], side * rng.range(low, high));
+            let ahead = if rng.uniform() < 0.5 { -1.0 } else { 1.0 };
+            let way = apply(&turn, way).map(|v| ahead * v);
+            let mut grain = material.grain(vein.material, start, size, &mut rng);
+            grain.rotation = mul(&turn, &from.rotation);
+            // It starts on the wall of its vein, whatever its own steps.
+            let pole = apply(&grain.rotation, [0.0, 1.0, 0.0]);
+            let far = tip(&grain, way) - 0.5 * stretch[1] * from.size_um;
+            grain.center = std::array::from_fn(|k| start[k] + far * way[k]);
+            let wave = self.waviness(&grain, material, start)[1];
+            grain.center = std::array::from_fn(|k| grain.center[k] + wave * pole[k]);
+            out.push((grain, material.radius(size)));
+        }
+        out.reverse();
+        out
     }
 
     /// Tests points taken at random in the grain against the crystals already there.
@@ -1984,7 +2143,25 @@ impl Block {
 
     /// Crystals that vertical rays may meet in a disc seen from above, first grown first. Rays that
     /// are close together share this list: sorting them out once is much quicker than for each.
-    pub fn patch(&self, [x, y]: [f64; 2], radius: f64) -> Patch {
+    pub fn patch(&self, at: [f64; 2], radius: f64) -> Patch {
+        if self.wrap.is_none() {
+            return self.patch_of(at, radius, |_| true);
+        }
+        let from = self.before(at);
+        let ring = (0..8).map(|k| {
+            let (s, c) = (0.25 * std::f64::consts::PI * k as f64).sin_cos();
+            let [x, y] = self.before([at[0] + radius * c, at[1] + radius * s]);
+            (x - from[0]).hypot(y - from[1])
+        });
+        // The few rays that go farther look by themselves.
+        let wide = 1.1 * ring.fold(0.0, f64::max);
+        let mut hard = self.patch_of(at, radius, |id| self.is_hard_shape(id));
+        let soft = self.patch_of(from, wide, |id| !self.is_hard_shape(id));
+        hard.crystals.extend(soft.crystals);
+        Patch { crystals: hard.crystals, cells: soft.cells, from: Some((from, wide)) }
+    }
+
+    fn patch_of(&self, [x, y]: [f64; 2], radius: f64, own: impl Fn(u32) -> bool) -> Patch {
         let mut listed: Vec<u32> = Vec::new();
         let mut buckets = 0;
         for b in self.buckets.covering(x, y, radius) {
@@ -1996,7 +2173,7 @@ impl Block {
             listed.dedup();
         }
         let mut kept = Vec::with_capacity(8);
-        for id in listed {
+        for id in listed.into_iter().filter(|&id| own(id)) {
             match self.meets(id, [x, y], radius) {
                 Meets::Never => {}
                 Meets::Maybe => kept.push(id),
@@ -2009,7 +2186,8 @@ impl Block {
                 }
             }
         }
-        Patch { crystals: kept, cells: self.cells_around([x, y], radius).into() }
+        let cells = self.cells_around([x, y], radius).into();
+        Patch { crystals: kept, cells, from: None }
     }
 
     /// Cells of the matrix that vertical rays may meet in a disc.
@@ -2096,7 +2274,7 @@ impl Block {
             });
             return if far || chipped { Meets::Never } else { Meets::Maybe };
         }
-        if grain.other.is_some() {
+        if !grain.others.is_empty() {
             // Out of both crystals of a cross, or no answer.
             let out = |turn: Mat3| {
                 material.crystal.faces.iter().any(|(n, d)| {
@@ -2163,6 +2341,7 @@ impl Block {
         let half = (shape.radius.powi(2) - (c[0] - x).powi(2) - (c[1] - y).powi(2)).max(0.0).sqrt();
         let mut near = Near {
             shape: id,
+            at: [x, y],
             outline: Cell::new(None),
             outer: [c[2] - half - 1e-6, c[2] + half + 1e-6],
             inner: NOWHERE,
@@ -2240,7 +2419,7 @@ impl Block {
             near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
             return near;
         }
-        if grain.other.is_some() {
+        if !grain.others.is_empty() {
             // A cross is not cut by planes alone: each height is asked, see [`Self::holds`].
             return near;
         }
@@ -2266,6 +2445,7 @@ impl Block {
 
     /// Whether the ray is in the crystal at this height.
     fn crosses(&self, near: &Near, p: Vec3) -> bool {
+        let p = near.point(p);
         if !between(p[2], near.outer) {
             return false;
         }
@@ -2516,8 +2696,16 @@ impl Block {
         three_fractals(p.map(|c| c / scale), octaves, seeds).map(|v| rough * v)
     }
 
+    fn is_hard_shape(&self, id: u32) -> bool {
+        self.is_hard(self.grains[self.shapes[id as usize].grain as usize].material)
+    }
+
     fn shape_at(&self, p: Vec3) -> Option<u32> {
         self.shapes_in[self.buckets.index(p[0], p[1])].iter().copied().find(|&id| {
+            // They are not drawn in the same place, see [`Self::before`].
+            if self.wrap.is_some() && self.is_hard_shape(id) {
+                return false;
+            }
             let shape = &self.shapes[id as usize];
             let grain = &self.grains[shape.grain as usize];
             self.holds(grain, shape.radius, p, &Cell::new(None))
@@ -2526,20 +2714,36 @@ impl Block {
 
     /// Crystals that a vertical ray at (x, y) may meet, first grown first.
     pub fn crystals_near(&self, x: f64, y: f64) -> Nearby {
-        let crystals = self.crossed(&self.shapes_in[self.buckets.index(x, y)], x, y);
-        Nearby { crystals, cells: None }
+        let from = self.before([x, y]);
+        let of = |at: [f64; 2]| self.shapes_in[self.buckets.index(at[0], at[1])].iter().copied();
+        let crystals = if self.wrap.is_some() {
+            let hard = of([x, y]).filter(|&id| self.is_hard_shape(id));
+            let soft = of(from).filter(|&id| !self.is_hard_shape(id));
+            self.crossed(hard.chain(soft), [x, y], from)
+        } else {
+            self.crossed(of([x, y]), [x, y], from)
+        };
+        Nearby { crystals, cells: None, from }
     }
 
     /// The same among the crystals listed for a [`Self::patch`] that holds the ray.
     pub fn crystals_among(&self, patch: &Patch, x: f64, y: f64) -> Nearby {
-        let crystals = self.crossed(&patch.crystals, x, y);
-        Nearby { crystals, cells: Some(patch.cells.clone()) }
+        let from = self.before([x, y]);
+        if let Some((middle, radius)) = patch.from {
+            if (from[0] - middle[0]).hypot(from[1] - middle[1]) > radius {
+                return self.crystals_near(x, y);
+            }
+        }
+        let crystals = self.crossed(patch.crystals.iter().copied(), [x, y], from);
+        Nearby { crystals, cells: Some(patch.cells.clone()), from }
     }
 
-    fn crossed(&self, ids: &[u32], x: f64, y: f64) -> Vec<Near> {
+    /// `from`: where the ray passed before the rock flowed, see [`Self::before`].
+    fn crossed(&self, ids: impl Iterator<Item = u32>, at: [f64; 2], from: [f64; 2]) -> Vec<Near> {
         let mut found = Vec::with_capacity(8);
-        for &id in ids {
+        for id in ids {
             let shape = &self.shapes[id as usize];
+            let [x, y] = if self.wrap.is_some() && self.is_hard_shape(id) { at } else { from };
             let c = self.grains[shape.grain as usize].center;
             if (c[0] - x).powi(2) + (c[1] - y).powi(2) > shape.radius * shape.radius {
                 continue;
@@ -2692,7 +2896,7 @@ impl Block {
             || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
-                self.is_close(grain, shape.radius, p, self.level_um, &n.outline, limit)
+                self.is_close(grain, shape.radius, n.point(p), self.level_um, &n.outline, limit)
             })
     }
 
@@ -2725,7 +2929,7 @@ impl Block {
             || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
-                let q = grain.to_crystal(p);
+                let q = grain.to_crystal(n.point(p));
                 let q = n.outline.get().map_or(q, |o| std::array::from_fn(|k| q[k] + o[k]));
                 self.materials[grain.material].beyond(q, grain) < limit
             })
@@ -2813,7 +3017,7 @@ impl Block {
         let grain_of = |n: &Near| self.shapes[n.shape as usize].grain;
         let rounded = |n: &Near| {
             let material = self.grains[grain_of(n) as usize].material;
-            self.materials[material].phase.habit == Habit::Rounded
+            self.materials[material].phase.habit == Habit::Rounded && !self.is_hard(material)
         };
         // The first crystal wins, but rounded grains flatten against each other.
         let first = found.next()?;
@@ -2831,6 +3035,7 @@ impl Block {
 
     /// Distance from a point of a crystal to its edge.
     fn margin(&self, near: &Near, p: Vec3) -> f64 {
+        let p = near.point(p);
         let shape = &self.shapes[near.shape as usize];
         self.inside(&self.grains[shape.grain as usize], shape.radius, p, &near.outline)
             .unwrap_or(0.0)
@@ -2841,6 +3046,8 @@ impl Block {
         let near = &nearby.crystals[..];
         let set = &*self.set;
         let crystal = self.crystal_among(near, p);
+        let hard = crystal.is_some_and(|id| self.is_hard(self.grains[id as usize].material));
+        let p = if hard { p } else { [nearby.from[0], nearby.from[1], p[2]] };
         let cell = match (&nearby.cells, crystal) {
             (_, Some(_)) => 0,
             (Some(cells), None) => self.cell_among(cells, p),

@@ -1,4 +1,4 @@
-# Mantle rock made almost only of olivine, cracked, with an open vein.
+# Mantle rock made almost only of olivine, cracked, with an open vein that branches.
 # Textures tuned by eye on a photographed section, RAMS dataset (Dunite-3).
 version: 1
 name: dunite
@@ -6,7 +6,7 @@ mosaic: { size_um: 950, size_spread: 0.9, suture_um: 55 }
 damage: { breaks: 0.9, weathering: 0.1 }
 phases:
   - { mineral: pore, fraction: 0.005, habit: crystal, size_um: 9000,
-      shape: { stretch: [1.0, 0.006, 1.0], roughness_um: 170 }, placement: { vein: true } }
+      shape: { stretch: [1.0, 0.006, 1.0], roughness_um: 170 }, placement: { vein: true, branches: 4 } }
   - { mineral: magnetite, fraction: 0.01, habit: anhedral, size_um: 130,
       shape: { size_spread: 0.5, roughness_um: 5 } }
   - { mineral: orthopyroxene, fraction: 0.03, habit: anhedral, size_um: 900, composition: 0.9 }

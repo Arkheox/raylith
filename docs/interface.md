@@ -60,7 +60,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
 | `purity_map()` | share of each pixel that belongs to its grain: low where the truth itself is uncertain |
-| `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both. In staurolite: 1 the second crystal of a cross at 60°, 2 at 90° |
+| `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both. In staurolite: 1 the second crystal of a cross at 60°, 2 at 90°, 3 the third crystal of a group of three |
 | `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica |
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
 | `cleavage_map()`, `crack_map()`, `crushed_map()` (the part of the cracks that is crushed contacts), `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
@@ -385,7 +385,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 433 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 441 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

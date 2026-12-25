@@ -38,6 +38,6 @@ phases:
       placement: { clustering: 0.97 } }
   - { mineral: augite, fraction: rest,
       alteration: { clouding: 1.0, replaced: { by: hornblende, edge_um: 130, share: 0.15 } },
-      inside: { fractures: 0.25 }, placement: { domain_um: 12000 } }
+      inside: { fractures: 0.25, color_drift: 0.5 }, placement: { domain_um: 12000 } }
   - { mineral: orthopyroxene, fraction: 0.02, composition: 0.75,
       alteration: { clouding: 0.3, replaced: { by: hornblende, edge_um: 60, share: 0.6 } } }

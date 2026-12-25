@@ -383,42 +383,50 @@ def details():
 def crosses():
     """Crossed twins of staurolite, cut so that both crystals lie flat in the slide."""
     # Axis of the crystal that looks at the light: the one across both long axes of the cross.
-    laws = ((60, "[0.5803, -0.8144, 0]", 1, "Cross at 60°", "9 crosses out of 10: a slanted cross",
+    laws = ((60, 0, "[0.5803, -0.8144, 0]", 1, "Cross at 60°", "9 crosses out of 10: a slanted cross",
              "one crystal is dark, the other is not: they are not turned alike"),
-            (90, "a", 2, "Cross at 90°", "the other one: a cross with right angles",
-             "both go dark together: a crystal goes dark every quarter turn"))
+            (90, 0, "a", 2, "Cross at 90°", "the other one: a cross with right angles",
+             "both go dark together: a crystal goes dark every quarter turn"),
+            (60, 1, "[0.5803, -0.8144, 0]", 3, "Three crystals", "rare: each one at 60° from the two others",
+             "each goes dark at its own angle"))
     cells, view, pixel = [], 300, 5
-    for angle, axis, code, title, about, dark_text in laws:
+    for angle, third, axis, code, title, about, dark_text in laws:
         axis = [float(v) for v in axis[1:-1].split(",")] if axis.startswith("[") else axis
-        rock = schist("staurolite", 1000, fraction=0.1, alignment=0, twins={"share": 1, "cross_deg": angle},
+        rock = schist("staurolite", 800 if third else 1000, fraction=0.06 if third else 0.1, alignment=0, twins={"share": 1, "cross_deg": angle},
                       lattice=[{"axis": axis, "along": "side", "spread_deg": 0}])
+        rock["settings"] = {**rock.get("settings", {}), "twin": {"third_chance": third, "cross_size": [0.85, 1] if third else [0.5, 1]}}
         # The grain whose two crystals show best, away from the edges and from other crosses, among a few cuts.
         best, found = 0, None
-        for seed in range(6):
-            s = raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=pixel, seed=seed)
+        for seed in range(10 if third else 6):
+            s = raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=pixel, seed=seed, supersample=1)
             grains, twins, own = s.grain_map(), s.twin_map(), s.mineral_map() == s.minerals.index("staurolite")
             for g in np.unique(grains[own]):
                 y, x = np.nonzero(grains == g)
                 i, j = (int(v.min() + v.max()) // 2 - view // 2 for v in (y, x))
                 if 0 <= i <= 700 - view and 0 <= j <= 700 - view and max(np.ptp(y), np.ptp(x)) < view - 10:
-                    second = (twins[y, x] == code).sum()
+                    parts = [(twins[y, x] == t).sum() for t in ((0, 1, 3) if third else (0, code))]
                     crowd = (own & (grains != g))[i : i + view, j : j + view].sum()
-                    score = min(second, len(y) - second) - 3 * crowd
+                    score = min(parts) - 3 * crowd
                     if score > best:
-                        best, found = score, (s, grains, twins, i, j, g)
-        s, grains, twins, i, j, g = found
+                        best, found = score, (seed, g)
+        seed, g = found
+        s = raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=pixel, seed=seed)
+        grains, twins = s.grain_map(), s.twin_map()
+        y, x = np.nonzero(grains == g)
+        i, j = (int(v.min() + v.max()) // 2 - view // 2 for v in (y, x))
         window = (slice(i, i + view), slice(j, j + view))
         dark = np.unique(np.round(s.extinction_map()[window][(grains[window] == g) & (twins[window] == 0)]))
         turn = float(dark[len(dark) // 2])                          # the first crystal is dark
         both = np.full((view, view, 3), 235, np.uint8)
         both[grains[window] == g] = rgb("#e9b44c")
-        both[(grains[window] == g) & (twins[window] == code)] = rgb("#a3195b")
-        cells += [figure(pic(s.image("ppl", turn)[window], f"cross{angle}p"), f"{title}, plain light (LPNA)", about),
-                  figure(pic(s.image("xpl", turn)[window], f"cross{angle}x"), "Crossed polars (LPA)", dark_text),
-                  figure(pic(both, f"cross{angle}m"), "What Raylith knows", "yellow: first crystal; purple: second crystal")]
-    plate("crosses", "Staurolite: two crystals grown through each other",
+        both[(grains[window] == g) & (twins[window] == (1 if third else code))] = rgb("#a3195b")
+        both[(grains[window] == g) & (twins[window] == 3)] = rgb("#3d6fb6")
+        cells += [figure(pic(s.image("ppl", turn)[window], f"cross{code}p"), f"{title}, plain light (LPNA)", about),
+                  figure(pic(s.image("xpl", turn)[window], f"cross{code}x"), "Crossed polars (LPA)", dark_text),
+                  figure(pic(both, f"cross{code}m"), "What Raylith knows", "yellow: first crystal; purple: second" + ("; blue: third" if third else ""))]
+    plate("crosses", "Staurolite: crystals grown through each other",
           "People call them fairy crosses. Here the slide cuts them flat. Most of the time it cuts them at a slant, and the cross is less clear.",
-          f"<div class='grid c3'>{''.join(cells)}</div>", 1255)
+          f"<div class='grid c3'>{''.join(cells)}</div>", 1810)
 
 
 def aperture():
@@ -442,6 +450,42 @@ def solid():
     plate("solid", "The rock in three dimensions",
           "A slice cuts grains at random, so they look smaller than they are. Raylith knows the rock around the slice, and gives the true sizes.",
           f"<div class=card style='padding:10px'><img src='{target.as_uri()}'></div>", 1010)
+
+
+def nature():
+    """What time does to a rock: each time the same rock, without and with one setting."""
+    flow = {"name": "m", "mosaic": {"size_um": 70}, "phases": [
+        {"mineral": "garnet", "fraction": 0.1, "habit": "rounded", "size_um": 520, "placement": {"wrapped": False}},
+        {"mineral": "biotite", "fraction": 0.25, "habit": "crystal", "size_um": 220,
+         "shape": {"stretch": [1.3, 1.3, 0.35]}, "placement": {"alignment": 0.97}},
+        {"mineral": "quartz", "fraction": "rest"}]}
+    vein = {"name": "v", "mosaic": {"size_um": 700}, "phases": [
+        {"mineral": "calcite", "fraction": 0.012, "habit": "crystal", "size_um": 8000,
+         "shape": {"stretch": [1, 0.008, 1], "roughness_um": 80}, "placement": {"vein": True, "branches": 0}},
+        {"mineral": "olivine", "fraction": "rest"}]}
+    zones = {"name": "z", "mosaic": {"size_um": 1500},
+             "damage": {"breaks": 0.4, "patches": {"size_um": 800, "share": 0.25, "strength": 1, "along_cracks": 0}},
+             "phases": [{"mineral": "orthoclase", "fraction": 1, "alteration": {"clouding": 1}, "inside": {"fractures": 0}}]}
+    drift = {"name": "d", "mosaic": {"size_um": 1300}, "phases": [
+        {"mineral": "augite", "fraction": 1, "inside": {"color_drift": 0}}]}
+    rows = [(flow, ("placement", "wrapped", True), 5, 7, "ppl", "Micas lie straight", "They bend around the garnets", "placement: { wrapped: true }"),
+            (vein, ("placement", "branches", 5), 8, 5, "xpl", "One vein", "It branches", "placement: { vein: true, branches: 5 }"),
+            (zones, None, 8, 1, "ppl", "Altered zones anywhere", "They follow the cracks", "patches: { along_cracks: 1 }"),
+            (drift, ("inside", "color_drift", 1), 5, 2, "ppl", "Pyroxene of one colour", "Its colour drifts slowly", "inside: { color_drift: 1 }")]
+    cells = []
+    for k, (rock, change, pixel, seed, mode, before, after, code) in enumerate(rows):
+        shots = []
+        for on in (False, True):
+            if on and change:
+                rock["phases"][0][change[0]][change[1]] = change[2]
+            elif on:
+                rock["damage"]["patches"]["along_cracks"] = 1
+            s = raylith.Rock.from_dict(rock).cut(420, 420, pixel_um=pixel, seed=seed)
+            shots.append(figure(pic(s.image(mode, 20 if mode == "xpl" else 0), f"nature{k}{on}"), after if on else before))
+        cells.append(f"<div class=card style='padding:16px'><div class='grid c2' style='gap:14px'>{''.join(shots)}</div>"
+                     f"<p class=small style='margin:10px 0 0'><code>{code}</code></p></div>")
+    plate("nature", "What time does to a rock", "The same rock twice: without, then with one line of the recipe.",
+          f"<div class='grid c2' style='gap:22px'>{''.join(cells)}</div>", 1060)
 
 
 def series():
@@ -674,7 +718,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 433 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 441 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -158,6 +158,12 @@ From faint, 0, to dark, 1. Brown and green tints: `raylith show settings`, group
 
 ![damage.patches.strength: 0.2, 0.6, 1](images/guide/damage_patches_strength.jpg)
 
+### `damage.patches.along_cracks`
+
+Water comes in by the cracks: 0 puts the zones anywhere, 1 all along `damage.cracks` and `damage.breaks`. They cover the same share of the rock.
+
+![damage.patches.along_cracks: 0, 0.5, 1](images/guide/damage_patches_along_cracks.jpg)
+
 ## A phase: which mineral, how much, what shape
 
 `phases` lists the minerals from the first to crystallize to the last: a phase grows over those that follow it. Below, `phases.0` is the first of the list.
@@ -253,6 +259,18 @@ Grains closer than this share one orientation, as pieces of one large crystal: t
 `true` for a vein: its walls get steps, as high as `shape.roughness_um`. To cut the whole rock, the mineral must also be a thin and very long sheet: here `size_um: 12000` and `stretch: [1, 0.006, 1]`.
 
 ![phases.placement.vein: false, true](images/guide/phase_placement_vein.jpg)
+
+### `phases.placement.branches`
+
+Thinner veins that leave each `vein`, or each other.
+
+![phases.placement.branches: 0, 2, 6](images/guide/phase_placement_branches.jpg)
+
+### `phases.placement.wrapped`
+
+`true` for hard grains in a rock that flowed: the foliation, and every other mineral, bend around them. Here garnets in a mica schist.
+
+![phases.placement.wrapped: false, true](images/guide/phase_placement_wrapped.jpg)
 
 ## A phase: composition and twins
 
@@ -373,6 +391,12 @@ Holes torn out by polishing, 0 to 1. Seen in reflected light.
 Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite.
 
 ![phases.inside.cross: 0, 0.15, 0.3](images/guide/phase_inside_cross.jpg)
+
+### `phases.inside.color_drift`
+
+How much the colour changes little by little inside a crystal, 0 to 1. For minerals that have a colour in plain light.
+
+![phases.inside.color_drift: 0, 0.5, 1](images/guide/phase_inside_color_drift.jpg)
 
 ### `phases.inside.aggregate_um`
 

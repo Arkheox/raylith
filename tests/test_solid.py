@@ -88,7 +88,7 @@ def test_surfaces_agree_with_the_volumes(name):
         assert volumes(solid)[0] == pytest.approx(truth["volume_um3"][k], rel=0.06)
 
 
-@pytest.mark.parametrize("name", ["granite", "sandstone", "foliated_gabbro"])
+@pytest.mark.parametrize("name", ["granite", "sandstone", "foliated_gabbro", "quartz_mylonite"])
 def test_the_block_surrounds_the_very_same_slide(name):
     section = cut(name, pixels=200)
     solid = section.solid(depth_um=600, points=100)
@@ -256,7 +256,7 @@ def test_slides_of_one_block_follow_each_ball():
     assert checked >= 3
 
 
-@pytest.mark.parametrize("name", ["granite", "sand", "lithic_sandstone", "mica_schist"])
+@pytest.mark.parametrize("name", ["granite", "sand", "lithic_sandstone", "mica_schist", "quartz_mylonite", "dunite"])
 def test_every_slide_of_a_block_is_sound(name):
     slides = raylith.Rock(name).cut_series(200, 200, slides=3, gap_um=0, pixel_um=8, supersample=1, seed=2)
     names = {}

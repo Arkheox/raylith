@@ -12,6 +12,7 @@ wait
 tests measure measure.py &
 tests solid solid.py &
 tests inside inside.py &
+tests realism realism.py &
 wait
 run clippy cargo clippy --workspace --all-targets -q -- -D warnings
 run cargo cargo test --workspace --no-fail-fast

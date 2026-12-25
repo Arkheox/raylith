@@ -102,6 +102,8 @@ pub struct Around<'a> {
     shapes: Vec<Placed>,
     grid: Grid,
     cubes: Cubes,
+    /// The same as in the block, with the hard grains that grew around the slide.
+    wrap: Option<Wrap>,
     /// Place of each grain of the block in `shapes`, or its cell in the matrix.
     place: Vec<Option<Place>>,
 }
@@ -180,6 +182,16 @@ impl Probes {
         (layers, found)
     }
 
+    /// Moves the points with the rock, see [`Around::before`].
+    fn flow(&mut self, around: &Around) {
+        let points: Vec<Vec3> = self.free.iter_mut().flat_map(std::mem::take).collect();
+        for p in points {
+            let p = around.before(p);
+            let [i, j, k] = self.grid.cell(p);
+            self.free[(k * Grid::SIDE + j) * Grid::SIDE + i].push(p);
+        }
+    }
+
     /// Takes the points given by [`Self::held`].
     fn take(&mut self, found: &[(usize, usize)]) {
         for &(cell, n) in found.iter().rev() {
@@ -244,9 +256,14 @@ impl<'a> Around<'a> {
         let slide = ([0.0, 0.0, block.known[0]], [size[0], size[1], block.known[1]]);
         // Rounded grains share their contacts, so that they grow together.
         let is_round = |m: usize| materials[m].phase.habit == Habit::Rounded;
-        let packed = |m: usize| is_round(m) && !materials[m].phase.placement.loose;
+        let packed = |m: usize| {
+            let placement = &materials[m].phase.placement;
+            is_round(m) && !placement.loose && !placement.wrapped
+        };
         let first_round = (0..materials.len()).find(|&m| packed(m));
-        let group_of = |m: usize| if packed(m) { first_round.unwrap_or(m) } else { m };
+        let own_group = |m: usize| if packed(m) { first_round.unwrap_or(m) } else { m };
+        // The hard grains come before all others.
+        let group_of = |m: usize| if block.is_hard(m) { 0 } else { 1 + own_group(m) };
         let mut known: Vec<Vec<Placed>> = vec![Vec::new(); materials.len()];
         for shape in block.shapes.iter() {
             let m = block.grains[shape.grain as usize].material;
@@ -312,6 +329,7 @@ impl<'a> Around<'a> {
             shapes: known.iter().flatten().copied().collect(),
             grid: Grid::new(widest.0, widest.1),
             cubes: Self::cubes(block, region(4.0 * block.cube + bend))?,
+            wrap: block.wrap.clone(),
             place: Vec::new(),
         };
         for id in 0..out.shapes.len() as u32 {
@@ -321,7 +339,17 @@ impl<'a> Around<'a> {
         let mut rng = Rng::new(hash(block.seed ^ 0x3D));
         let mut probes = heights
             .map(|_| Probes::new(region(0.0), block.known, &mut Rng::new(hash(block.seed ^ 0x3E))));
-        for m in 0..block.own {
+        let mut order: Vec<usize> = (0..block.own).collect();
+        order.sort_by_key(|&m| !block.is_hard(m));
+        let mut flowed = block.wrap.is_none();
+        for m in order {
+            if !flowed && !block.is_hard(m) {
+                flowed = true;
+                out.flow();
+                if let Some(probes) = &mut probes {
+                    probes.flow(&out);
+                }
+            }
             // Loose grains do not cut each other: alone, each is known already. Veins
             // are rare.
             let placement = &materials[m].phase.placement;
@@ -358,6 +386,46 @@ impl<'a> Around<'a> {
             out.place[cell.grain as usize] = Some(Place::Cell(id as u32));
         }
         Ok(out)
+    }
+
+    /// The hard grains that grew around the slide bend the rock too, but change nothing in the slide.
+    fn flow(&mut self) {
+        let Some(mut wrap) = self.wrap.take() else { return };
+        for grain in &self.extra {
+            let axes = self.block.half_axes(grain);
+            wrap.add(grain.center, &grain.outline_rotation(), axes, Some(self.block.known));
+        }
+        self.wrap = Some(wrap);
+    }
+
+    /// Where a point of the rock was before it flowed around its hard grains.
+    fn before(&self, p: Vec3) -> Vec3 {
+        self.wrap.as_ref().map_or(p, |w| {
+            let [x, y] = w.undo([p[0], p[1]], self.level(p));
+            [x, y, p[2]]
+        })
+    }
+
+    fn is_hard(&self, id: u32) -> bool {
+        self.wrap.is_some()
+            && self.block.is_hard(self.grain(self.shapes[id as usize].grain).material)
+    }
+
+    /// The point where a grain of the block is drawn, for a point of the rock: None in a hard grain, when it is
+    /// not one.
+    pub(crate) fn drawn(&self, grain: &Grain, p: Vec3) -> Option<Vec3> {
+        if self.wrap.is_none() || self.block.is_hard(grain.material) {
+            return Some(p);
+        }
+        let hard =
+            self.grid.at(p).iter().any(|&id| self.is_hard(id) && self.holds(id, p).is_some());
+        (!hard).then(|| self.before(p))
+    }
+
+    /// Largest distance between a point of the rock and where it was before it flowed.
+    pub(crate) fn longest_shift(&self) -> f64 {
+        let hard = (0..self.shapes.len() as u32).filter(|&id| self.is_hard(id));
+        hard.map(|id| self.shapes[id as usize].radius).fold(0.0, f64::max)
     }
 
     fn list(&mut self, id: u32) {
@@ -470,12 +538,11 @@ impl<'a> Around<'a> {
                     }
                     break;
                 }
-                if self
-                    .grid
-                    .at(center)
-                    .iter()
-                    .any(|&id| !self.is_vein(id) && self.holds(id, center).is_some())
-                {
+                if self.grid.at(center).iter().any(|&id| {
+                    !self.is_vein(id)
+                        && self.is_hard(id) == block.is_hard(m)
+                        && self.holds(id, center).is_some()
+                }) {
                     continue;
                 }
                 let mut grain = material.grain(m, center, size, rng);
@@ -581,6 +648,7 @@ impl<'a> Around<'a> {
     pub fn stack(&self, bottoms: &[f64], heights: [f64; 2]) -> Result<Block, RockError> {
         let block = self.block;
         let mut out = block.clone();
+        out.wrap.clone_from(&self.wrap);
         out.known = heights;
         out.materials.truncate(block.own);
         let grains = Arc::make_mut(&mut out.grains);
@@ -665,12 +733,21 @@ impl<'a> Around<'a> {
 
     fn is_round(&self, id: u32) -> bool {
         let m = self.grain(self.shapes[id as usize].grain).material;
-        self.block.materials[m].phase.habit == Habit::Rounded
+        self.block.materials[m].phase.habit == Habit::Rounded && !self.is_hard(id)
     }
 
     /// Same rule as [`Block::crystal_among`]: the first wins, but rounded grains flatten each other.
-    fn crystal(&self, p: Vec3) -> Option<u32> {
-        let mut found = self.grid.at(p).iter().filter_map(|&id| Some((id, self.holds(id, p)?)));
+    /// `from`: see [`Self::before`].
+    fn crystal(&self, p: Vec3, from: Vec3) -> Option<u32> {
+        if self.wrap.is_some() {
+            let hard = |id: &&u32| self.is_hard(**id) && self.holds(**id, p).is_some();
+            if let Some(&id) = self.grid.at(p).iter().find(hard) {
+                return Some(id);
+            }
+        }
+        let p = from;
+        let found = self.grid.at(p).iter().filter(|&&id| !self.is_hard(id));
+        let mut found = found.filter_map(|&id| Some((id, self.holds(id, p)?)));
         let first = found.next()?;
         if !self.is_round(first.0) {
             return Some(first.0);
@@ -772,7 +849,10 @@ impl<'a> Around<'a> {
 
     /// Grain that holds a point of the rock, in the frame of the block.
     pub fn owner(&self, p: Vec3) -> Option<Owner> {
-        let place = match self.crystal(p) {
+        let from = self.before(p);
+        let crystal = self.crystal(p, from);
+        let p = if crystal.is_some_and(|id| self.is_hard(id)) { p } else { from };
+        let place = match crystal {
             Some(id) => Place::Shape(id),
             None => Place::Cell(self.cell(p)? as u32),
         };
@@ -831,7 +911,8 @@ impl<'a> Around<'a> {
                 }
                 Place::Cell(_) => true,
             };
-            earlier && dot(d, d) < (shape.radius + radius).powi(2)
+            let own_hard = matches!(place, Place::Shape(own) if self.is_hard(own));
+            earlier && own_hard == self.is_hard(id) && dot(d, d) < (shape.radius + radius).powi(2)
         });
         out
     }

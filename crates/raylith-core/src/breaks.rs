@@ -192,6 +192,15 @@ impl Breaks {
         (density.min(set.breaks.darkest), cracked.min(set.breaks.darkest))
     }
 
+    /// Distance to the wall of the nearest of the wider breaks, or a large number.
+    pub fn distance(&self, x: f64, y: f64) -> f64 {
+        let mut least = f64::MAX;
+        self.near(x, y, 2, |distance, width, _| {
+            least = least.min((distance - 0.5 * width).max(0.0));
+        });
+        least
+    }
+
     /// Whether the point lies within `reach_um` of the wall of one of the wider breaks.
     pub fn beside(&self, x: f64, y: f64, reach_um: f64) -> bool {
         let mut beside = false;

@@ -171,9 +171,9 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[Views](#look-through-the-microscope)** | Plain light (PPL, LPNA), crossed polars (XPL, LPA) or not quite crossed, reflected light, conoscopy, 530 nm and quarter-wave plates, quartz wedge, stage at any angle or [turning](#turn-the-stage) |
 | **[Effects of light](#watch-what-the-light-does)** | Birefringence and Michel-Levy colours, extinction, wavy extinction, pleochroism, relief and Becke line, dispersion, anomalous colours |
 | **[Minerals](#the-minerals)** | 33, with solid solutions: plagioclase An 0 to 100, olivine Fo 0 to 100, orthopyroxene En 70 to 100. Add yours |
-| **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, veins, crushed bands |
-| **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite, [crosses of staurolite](#write-your-own-rock)), cleavages, fractures, zoning, inclusions, halos, perthite, myrmekite, chiastolite cross |
-| **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, a mineral that replaces another |
+| **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, veins that branch, crushed bands, [foliation bent around hard grains](#write-your-own-rock) |
+| **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite, [crosses of staurolite](#write-your-own-rock)), cleavages, fractures, zoning, inclusions, halos, colour that drifts, perthite, myrmekite, chiastolite cross |
+| **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, anywhere or along the cracks, a mineral that replaces another |
 | **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, [aperture of the lens](#add-the-flaws-of-a-real-slide), noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
 | **[Masks and maps](#get-the-exact-answers)** | Minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, crystal directions (Euler angles or quaternions), thickness, twins, composition, alteration |
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
@@ -182,7 +182,7 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
-| **[Settings](#change-anything)** | 433, all open, each with its meaning |
+| **[Settings](#change-anything)** | 441, all open, each with its meaning |
 
 What it does not do yet is in [Limits](#limits).
 
@@ -336,13 +336,24 @@ phases:
 
 ![Sixteen details: twins, zoning, perthite, myrmekite, strain, chiastolite, fractures and more](docs/images/plates/details.jpg)
 
-Staurolite often grows as two crystals that cross. Ask for more crosses, or for one angle only:
+Staurolite often grows as two crystals that cross, and now and then as three. Ask for more crosses, or for one angle only:
 
 ```yaml
 - { mineral: staurolite, fraction: 0.2, habit: crystal, size_um: 900, twins: { share: 1, cross_deg: 60 } }     # or 90
 ```
 
-![Crosses of staurolite at 60 and 90 degrees, in plain light, between crossed polars, and as Raylith knows them](docs/images/plates/crosses.jpg)
+![Crosses of staurolite at 60 and 90 degrees and a group of three crystals, in plain light, between crossed polars, and as Raylith knows them](docs/images/plates/crosses.jpg)
+
+Rocks have a history: they flow around their hard grains, water follows their cracks, veins branch. One line each:
+
+```yaml
+- { mineral: garnet, fraction: 0.1, habit: rounded, size_um: 520, placement: { wrapped: true } }     # the rest bends around them
+```
+
+![The same rock without and with: micas bent around garnets, a vein that branches, altered zones along the cracks, a pyroxene whose colour drifts](docs/images/plates/nature.jpg)
+
+Veins: `branches: 5` in the `placement` of a `vein`. Alteration: `along_cracks: 1` in `damage.patches`. Colour: `color_drift: 1` in
+`inside`. Every line is explained in [`docs/guide.md`](docs/guide.md).
 
 Halos around zircon, inclusions, cleavages, polishing pits, air bubbles and stains are there too.
 **[The illustrated guide](docs/guide.md) shows each setting of a recipe with pictures.** A mistake in a recipe is
@@ -526,7 +537,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 433 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 441 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

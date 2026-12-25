@@ -14,7 +14,8 @@ def schist(twins, **more):
     phase = {"mineral": "staurolite", "fraction": 0.3, "habit": "crystal", "size_um": 700, "twins": twins,
              # Straight crystals: a bend would turn one arm more than the other.
              "inside": {"undulose_deg": 0}, **more}
-    return {"name": "t", "mosaic": {"size_um": 100}, "phases": [phase, {"mineral": "quartz", "fraction": "rest"}]}
+    # Groups of three have their own tests, in test_realism.py.
+    return {"name": "t", "mosaic": {"size_um": 100}, "settings": {"twin": {"third_chance": 0}}, "phases": [phase, {"mineral": "quartz", "fraction": "rest"}]}
 
 
 def cut(twins, **more):
@@ -61,7 +62,7 @@ def test_the_share_of_crosses_is_the_one_asked():
 
 def halves(size, angle=90, **more):
     """Share of the second crystal in the crosses."""
-    rock = {**schist({"share": 1, "cross_deg": angle}, size_um=300, **more), "settings": {"twin": {"cross_size": size}}}
+    rock = {**schist({"share": 1, "cross_deg": angle}, size_um=300, **more), "settings": {"twin": {"cross_size": size, "third_chance": 0}}}
     s = Rock.from_dict(rock).cut(250, 250, pixel_um=10, seed=3, supersample=1)
     twins, own = s.twin_map(), s.mineral_map() == s.minerals.index("staurolite")
     return (twins > 0).sum() / own.sum(), own.mean()

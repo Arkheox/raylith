@@ -547,6 +547,18 @@ impl Crystal {
         rotation(self.direction(self.crosses[law].on), std::f64::consts::PI)
     }
 
+    /// Half turn that takes a crystal to the third of a group, by the first law again, on the twin plane that
+    /// faces the other one: the three c axes lie in one plane.
+    pub(crate) fn third(&self) -> Mat3 {
+        let [x, y, z] = self.direction(self.crosses[0].on);
+        rotation([-x, -y, z], std::f64::consts::PI)
+    }
+
+    /// Whether three crystals can grow together by the first law, each at about 60 degrees from the others.
+    pub(crate) fn has_third(&self) -> bool {
+        !self.crosses.is_empty() && (55.0..65.0).contains(&self.cross_deg(0))
+    }
+
     /// Angle between the c axes of the two crystals of a cross, 0 to 90 degrees.
     pub fn cross_deg(&self, law: usize) -> f64 {
         self.cross(law)[2][2].abs().min(1.0).acos().to_degrees()
@@ -560,6 +572,9 @@ impl Crystal {
 
     /// Lattice of a twin: 0 is the crystal itself, 1 and 2 are half turns of it, 3 is both.
     pub fn twin(&self, lattice: &Mat3, twin: u8) -> Mat3 {
+        if self.twinning == Twinning::Cross && twin == 3 {
+            return mul(lattice, &self.third());
+        }
         let (a, b, c) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
         let [first, second] = match self.twinning {
             Twinning::Albite | Twinning::Tartan => [b, c],
