@@ -987,6 +987,129 @@ phases:
         1590, [dots, triangle, side])
 
 
+def meeting(section, reach=16):
+    """Corner of the pixels where three grains meet near the middle, away from others, and the directions of the three contacts."""
+    grains = section.grain_map().astype(int)
+    around = np.sort(np.stack([grains[:-1, :-1], grains[:-1, 1:], grains[1:, :-1], grains[1:, 1:]]), 0)
+    found = np.argwhere((np.diff(around, axis=0) != 0).sum(0) == 2) + 1
+    half = len(grains) / 2
+    for y, x in found[np.argsort(np.hypot(*(found - half).T))]:
+        if np.sort(np.hypot(*(found - (y, x)).T))[1] < 3 * reach:
+            continue
+        part = grains[y - reach : y + reach, x - reach : x + reach]
+        sides = [(k - reach + 1, j - reach + 0.5, part[j, k], part[j, k + 1]) for j, k in np.argwhere(part[:, 1:] != part[:, :-1])]
+        sides += [(k - reach + 0.5, j - reach + 1, part[j, k], part[j + 1, k]) for j, k in np.argwhere(part[1:] != part[:-1])]
+        contacts = {}
+        for u, v, a, b in sides:
+            if 0 < np.hypot(u, v) <= reach:
+                contacts.setdefault((min(a, b), max(a, b)), []).append((u, v))
+        if len(contacts) == 3 and min(map(len, contacts.values())) > reach / 2:
+            return y, x, np.sort([np.degrees(np.arctan2(*np.sum(c, 0)[::-1])) % 360 for c in contacts.values()])
+    raise ValueError("no clear meeting of three grains")
+
+
+def measures_how():
+    measure = raylith.measure
+    label = "font-family=Inter font-size=4.6 fill='#2a1420'"
+
+    rim = raylith.Rock.from_yaml("""
+name: pyroxene changed at its edge
+mosaic: { size_um: 420, size_spread: 0.4 }
+phases:
+  - { mineral: augite, fraction: 0.22, habit: anhedral, size_um: 800, alteration: { replaced: { by: hornblende, edge_um: 70 } } }
+  - { mineral: plagioclase, fraction: rest }
+""").cut(500, 500, pixel_um=8, seed=3)
+    touch = measure.contacts(rim)
+    chance = [(f"{a.capitalize()} and {b}", f"{c['ratio']:.1f} ± {2 * c['error']:.1f}" if c["ratio"] >= 0.1 else "under 0.1", "1") for a, b in (
+        ("augite", "hornblende"), ("augite", "plagioclase")) for c in [touch[a][b]]]
+
+    marble = raylith.Rock("marble").cut(1100, 1100, pixel_um=3.5, seed=2)
+    angles = measure.junctions(marble, reach_um=48)
+    y, x, ways = meeting(marble)
+    corner = marble.image("xpl", 25)[y - 40 : y + 40, x - 40 : x + 40].repeat(8, 0).repeat(8, 1)
+    lines = "".join(f"<path d='M50 50l{20 * np.cos(np.radians(w)):.1f} {20 * np.sin(np.radians(w)):.1f}' stroke='{c}' stroke-width={s} />"
+                    for c, s in (("#fff", 2.4), ("#e0004d", 1.2)) for w in ways)
+    for start, wide in zip(ways, np.diff([*ways, ways[0] + 360])):
+        u, v = (50 + 30 * f(np.radians(start + wide / 2)) for f in (np.cos, np.sin))
+        lines += (f"<rect x={u - 9:.1f} y={v - 4.6:.1f} width=18 height=8.6 rx=2 fill=white /><text x={u:.1f} y={v + 1.9:.1f} text-anchor=middle "
+                  f"{label.replace('4.6', '6')} font-weight=700>{wide:.0f}°</text>")
+    spread = [("Smallest", *(f"{angles[k]['d10']:.0f}°" for k in ("angle_deg", "balance_deg"))),
+              ("Largest", *(f"{angles[k]['d90']:.0f}°" for k in ("angle_deg", "balance_deg")))]
+
+    halves, shapes = [], []
+    for name, habit in (("Worn round", "rounded"), ("Fresh, angular", "crystal")):
+        sand = raylith.Rock.from_yaml("name: sand\nmosaic: { size_um: 90, size_spread: 0.4, matrix: true }\nphases:\n  - { mineral: quartz, "
+                                      f"fraction: 0.35, habit: {habit}, size_um: 420, shape: {{ size_spread: 0.2 }} }}\n"
+                                      "  - { mineral: calcite, fraction: rest }\n").cut(600, 600, pixel_um=6, seed=3)
+        quartz = sand.mineral_map() == sand.minerals.index("quartz")
+        halves.append(np.where(quartz[..., None], rgb("#3d6fb6"), rgb("#ebe6e2")).astype(np.uint8)[:, 150:446])
+        shapes.append((name, f"{measure.roundness(sand)['all']['roundness']['mean']:.2f}", "1"))
+    halves.insert(1, np.full((600, 8, 3), 255, np.uint8))
+
+    broken = raylith.Rock("quartzite").replace(damage={"cracks": 0.7}).cut(420, 420, pixel_um=4, seed=6)
+    found = measure.cracks(broken, least_um=40)
+    number, grains = broken.fracture_map().astype(int), broken.grain_map()
+    kinds = {"inside": "#2b7bba", "through": "#e0004d", "along": "#e9b44c"}
+    shown = (0.4 * broken.image("ppl") + 0.6 * 250).astype(np.uint8)
+    shown[broken.boundary_map()] = 185
+    drawn = dict.fromkeys(kinds, 0)
+    for k in range(1, number.max() + 1):
+        at = number == k                                                     # sorted as `measure.cracks` does
+        if max(broken._fractures()[1][k - 1], at.sum() ** 0.5 * 4) < 40:
+            continue
+        held = np.unique(grains[at], return_counts=True)[1]
+        kind = ("along" if (broken.distance_map()[at] <= 6).mean() >= 0.5 else "through" if (held >= 0.1 * at.sum()).sum() > 1 else "inside")
+        drawn[kind] += 1
+        shown[at] = rgb(kinds[kind])
+    assert all(drawn[k] == found[k]["cracks"] for k in kinds), (drawn, found)
+
+    dots, lined = "", []
+    for k, (rock, title) in enumerate((("quartzite", "quartzite"), ("quartz_mylonite", "sheared quartz"))):
+        s = raylith.Rock(rock).cut(700, 700, pixel_um=5, seed=2)
+        table, axis = s.grains(), s.optic_axis_map().reshape(-1, 2)
+        ids, first = np.unique(s.grain_map(), return_index=True)
+        whole = np.isin(ids, table["grain"][(table["mineral"] == "quartz") & (table["area_px"] > 60)])
+        way, dip = np.radians(axis[np.random.default_rng(1).permutation(first[whole])[:150]]).T
+        far = 22 * np.sqrt(2) * np.sin((np.pi / 2 - dip) / 2)                 # equal areas, lower half
+        dots += (f"<circle cx={26 + 48 * k} cy=50 r=22 fill='#f6f1ec' stroke='#7a6a72' stroke-width=.5 />"
+                 + "".join(f"<circle cx={26 + 48 * k + r * np.cos(w):.1f} cy={50 + r * np.sin(w):.1f} r=.9 fill='#2b7bba' opacity=.75 />"
+                           for r, w in zip(far, way) if np.isfinite(r))
+                 + f"<text x={26 + 48 * k} y=22 text-anchor=middle {label} font-weight=700>{title}</text>")
+        lined.append((title.capitalize(), f"{measure.lattice(s)['quartz']['m_index']:.2f}", "0"))
+    dots += (f"<text x=50 y=84 text-anchor=middle {label}>each dot: where one crystal points</text>")
+
+    split = raylith.Rock.from_yaml("""
+name: quartz in pieces
+mosaic: { size_um: 330, size_spread: 0.4 }
+phases: [{ mineral: quartz, fraction: rest, placement: { domain_um: 900 } }]
+""").cut(420, 420, pixel_um=8, seed=3)
+    alike, turn = measure.misorientation(split, "quartz")["quartz"], split.misorientation_map()
+    thick = [np.asarray(Image.fromarray(m).convert("L").filter(ImageFilter.MaxFilter(3))) > 0 for m in (np.nan_to_num(turn, nan=-1) >= 15,
+                                                                                                        np.nan_to_num(turn, nan=99) < 15)]
+    pieces = split.image("xpl", 20).copy()
+    for mask, color in zip(thick, ("#2a1420", "#e0004d")):
+        pieces[mask] = rgb(color)
+    pairs = np.array(alike["pairs_share"])[:3].sum()
+
+    family("measures_how", "How is it put together?",
+           "Six more measurements. Blue: what the slide gives. Red: what to compare it with.", 3, [
+        ("Who touches whom?", "contacts", raylith.color_map(rim, "mineral", legend=False, colors={"plagioclase": "#e3dbd4"}),
+         "Hornblende grew around the augite. So augite hardly ever touches the plagioclase.",
+         key(("#e3dbd4", "plagioclase"), *((raylith.colors.MINERALS[n], n) for n in ("hornblende", "augite"))) + results(("Contact", "seen", "by&nbsp;chance"), *chance)),
+        ("How do three grains meet?", "junctions", corner, "In a rock that had time to settle, angles come near 120°. This marble did not finish.",
+         results(("8 angles in 10", "this marble", "settled rock"), *spread)),
+        ("Round grains, or angular?", "roundness", np.concatenate(halves, 1), "Water and wind wear the corners of sand: round grains often travelled far.",
+         results(("Roundness", "measured", "perfect disc"), *shapes)),
+        ("Where did it crack?", "cracks", shown, "Each crack is followed and sorted. Those shorter than 40 µm are left out.",
+         results(("", "cracks", ""), *((f"<span style='color:{kinds[k]}'>■</span> {n}", found[k]["cracks"], "") for k, n in (
+             ("inside", "inside one grain"), ("through", "through several"), ("along", "between grains"))))),
+        ("Are the crystals lined up?", "lattice", np.full((600, 600, 3), 255, np.uint8), "The eye cannot tell. 0: they point everywhere. 1: all the same way.",
+         results(("Lined up (M-index)", "measured", "everywhere"), *lined)),
+        ("Are two neighbours alike?", "misorientation", pieces, "In red, contacts between crystals turned by less than 15°: pieces of one former grain.",
+         results(("Turned by less than 15°", "neighbours", "any two"), ("Quartz", f"{100 * alike['low_share']:.0f} %", f"{100 * pairs:.0f} %")))],
+        1560, ["", lines, "", "", dots])
+
+
 def stage():
     """Turning stage, as a moving picture."""
     s = cut("mica_schist", 340, 3.6, 7)
@@ -998,7 +1121,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

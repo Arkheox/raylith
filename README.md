@@ -619,6 +619,8 @@ With a real slide you measure, but nobody can tell you the right answer. Here Ra
 
 ![Six measurements, each drawn on its image: a point count, the name of the rock, the size of the grains, small and large grains, holes and wear](docs/images/plates/measures_what.jpg)
 
+![Six more measurements: contacts, angles where three grains meet, roundness, cracks, crystals lined up and neighbours alike](docs/images/plates/measures_how.jpg)
+
 <details>
 <summary><b>The 12 measurements, and what each is good for</b></summary>
 
