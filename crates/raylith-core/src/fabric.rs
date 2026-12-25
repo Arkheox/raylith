@@ -3,6 +3,8 @@
 use rayon::prelude::*;
 use serde::Serialize;
 
+use crate::measure::connected;
+
 /// Length of edges for each direction, one value per degree from 0 to 179, in pixels.
 pub(crate) type Rose = [f64; 180];
 
@@ -187,6 +189,140 @@ fn thin(mask: &mut [bool], width: usize) {
     }
 }
 
+/// Pixels around the place where cracks meet over which their directions are read.
+const ARM: f64 = 12.0;
+/// Shorter ends are the unevenness of the edge of a wider crack, not cracks.
+const SPUR: usize = 4;
+/// Reach of a place where cracks meet.
+const KNOT: usize = 2;
+
+/// Cracks told apart, numbered from 1 (0 elsewhere). Where lines meet, two that turn by less than `most_turn_deg` from
+/// one to the other are the same crack, the straightest pair first.
+pub(crate) fn one_by_one(cracks: &[bool], width: usize, most_turn_deg: f64) -> Vec<u32> {
+    let mut lines = cracks.to_vec();
+    thin(&mut lines, width);
+    let height = cracks.len() / width;
+    let around = |at: usize| {
+        let (i, j) = ((at % width) as i64, (at / width) as i64);
+        [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)].map(|(x, y)| {
+            let (i, j) = (i + x, j + y);
+            let inside = i >= 0 && j >= 0 && i < width as i64 && j < height as i64;
+            inside.then(|| j as usize * width + i as usize)
+        })
+    };
+    let meeting = |at: usize| {
+        let on = around(at).map(|k| k.is_some_and(|k| lines[k]));
+        lines[at] && (0..8).filter(|&k| !on[k] && on[(k + 1) % 8]).count() >= 3
+    };
+    // The lines of two cracks that cross can meet at two places a few pixels apart: they are one.
+    let mut nodes = vec![false; lines.len()];
+    for at in (0..lines.len()).filter(|&at| meeting(at)) {
+        let (i, j) = (at % width, at / width);
+        for row in j.saturating_sub(KNOT)..height.min(j + KNOT + 1) {
+            for k in i.saturating_sub(KNOT)..width.min(i + KNOT + 1) {
+                nodes[row * width + k] |= lines[row * width + k];
+            }
+        }
+    }
+    let branches: Vec<bool> = lines.iter().zip(&nodes).map(|(&l, &n)| l && !n).collect();
+    let (knots, mut of) = (connected(&nodes, width, true), connected(&branches, width, true));
+    let place = |at: usize| [(at % width) as f64, (at / width) as f64];
+    let count = |of: &[u32]| of.iter().max().map_or(0, |&n| n as usize);
+    let mut size = vec![0usize; count(&of) + 1];
+    of.iter().for_each(|&n| size[n as usize] += 1);
+    let mut parts: Vec<Vec<usize>> = vec![Vec::new(); size.len()];
+    let mut middles = vec![([0.0; 2], 0.0); count(&knots) + 1];
+    let mut arms: Vec<Vec<u32>> = vec![Vec::new(); middles.len()];
+    for at in 0..of.len() {
+        if of[at] > 0 {
+            parts[of[at] as usize].push(at);
+        }
+        let knot = knots[at] as usize;
+        if knot > 0 {
+            let (sum, n) = &mut middles[knot];
+            (0..2).for_each(|k| sum[k] += place(at)[k]);
+            *n += 1.0;
+            for next in around(at).into_iter().flatten().map(|k| of[k]).filter(|&n| n > 0) {
+                if !arms[knot].contains(&next) {
+                    arms[knot].push(next);
+                }
+            }
+        }
+    }
+    let mut ends = vec![0; size.len()];
+    arms.iter().flatten().for_each(|&n| ends[n as usize] += 1);
+    let spur = |n: u32| ends[n as usize] == 1 && size[n as usize] < SPUR;
+    // Each branch points to the crack that it belongs to.
+    let mut root: Vec<u32> = (0..size.len() as u32).collect();
+    fn find(root: &[u32], mut n: u32) -> u32 {
+        while root[n as usize] != n {
+            n = root[n as usize];
+        }
+        n
+    }
+    for (arms, (sum, n)) in arms.iter().zip(&middles).skip(1) {
+        let middle = sum.map(|v| v / n);
+        let ways: Vec<(u32, f64)> = (arms.iter().filter(|&&n| !spur(n)))
+            .map(|&n| {
+                let from = |at: usize| {
+                    let p = place(at);
+                    [p[0] - middle[0], p[1] - middle[1]]
+                };
+                let near = parts[n as usize].iter().map(|&at| from(at));
+                let near = near.filter(|p| p[0].hypot(p[1]) <= ARM);
+                let sum = near.fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+                (n, f64::atan2(sum[1], sum[0]).to_degrees())
+            })
+            .collect();
+        let mut pairs: Vec<(f64, usize, usize)> = (0..ways.len())
+            .flat_map(|a| (0..a).map(move |b| (a, b)))
+            .map(|(a, b)| {
+                let apart = (ways[a].1 - ways[b].1).rem_euclid(360.0);
+                ((apart - 180.0).abs(), a, b)
+            })
+            .filter(|p| p.0 <= most_turn_deg)
+            .collect();
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut taken = vec![false; ways.len()];
+        for (_, a, b) in pairs {
+            if !taken[a] && !taken[b] {
+                (taken[a], taken[b]) = (true, true);
+                let (a, b) = (find(&root, ways[a].0), find(&root, ways[b].0));
+                root[a.max(b) as usize] = a.min(b);
+            }
+        }
+    }
+    // Every other pixel takes the number of the nearest line; a patch without any keeps one of its own.
+    of.iter_mut().for_each(|n| *n = if *n > 0 && !spur(*n) { find(&root, *n) } else { 0 });
+    let patches = connected(cracks, width, true);
+    let mut known = vec![false; count(&patches) + 1];
+    (0..of.len()).filter(|&k| of[k] > 0).for_each(|k| known[patches[k] as usize] = true);
+    for at in 0..of.len() {
+        if cracks[at] && !known[patches[at] as usize] {
+            of[at] = size.len() as u32 + patches[at];
+        }
+    }
+    let mut front: Vec<usize> = (0..of.len()).filter(|&k| of[k] > 0).collect();
+    while !front.is_empty() {
+        let mut next = Vec::new();
+        for at in front {
+            for k in around(at).into_iter().flatten().filter(|&k| cracks[k]) {
+                if of[k] == 0 {
+                    of[k] = of[at];
+                    next.push(k);
+                }
+            }
+        }
+        front = next;
+    }
+    let mut names = std::collections::HashMap::new();
+    for n in of.iter_mut().filter(|n| **n > 0) {
+        let next = names.len() as u32 + 1;
+        *n = *names.entry(*n).or_insert(next);
+    }
+    of
+}
+
 /// Length in pixels of each patch, once thinned to lines, by its number from 1.
 pub(crate) fn lengths(patches: &[u32], width: usize) -> Vec<f64> {
     let mut mask: Vec<bool> = patches.iter().map(|&n| n > 0).collect();
@@ -258,6 +394,37 @@ mod tests {
                 u32::from(across.rem_euclid(thick + gap) < thick)
             })
             .collect()
+    }
+
+    #[test]
+    fn cracks_that_meet_are_told_apart() {
+        // Lines of 120 pixels, 3 wide, from the middle of the image.
+        let star = |ways: &[f64]| -> Vec<bool> {
+            let near = |x: f64, y: f64, way: f64| {
+                let (s, c) = way.to_radians().sin_cos();
+                (y * c - x * s).abs() < 1.5 && (0.0..120.0).contains(&(x * c + y * s))
+            };
+            let place = |k: usize| ((k % 300) as f64 - 150.3, (k / 300) as f64 - 149.8);
+            (0..300 * 300).map(|k| ways.iter().any(|&w| near(place(k).0, place(k).1, w))).collect()
+        };
+        for turn in [7.0, 31.0, 58.0, 76.0] {
+            // Two that cross, one that stops on another, three at 120 degrees, one that bends.
+            for (ways, count) in [
+                (&[0.0, 180.0, 75.0, 255.0][..], 2),
+                (&[0.0, 180.0, 90.0], 2),
+                (&[0.0, 120.0, 240.0], 3),
+                (&[0.0, 160.0], 1),
+            ] {
+                let ways: Vec<f64> = ways.iter().map(|w| w + turn).collect();
+                let cracks = star(&ways);
+                let found = one_by_one(&cracks, 300, 30.0);
+                assert_eq!(found.iter().max(), Some(&count), "{ways:?}");
+                assert!(cracks.iter().zip(&found).all(|(&on, &n)| on == (n > 0)));
+                let total: f64 = lengths(&found, 300).iter().sum();
+                assert!((total / (120.0 * ways.len() as f64) - 1.0).abs() < 0.05, "{total}");
+            }
+        }
+        assert!(one_by_one(&[false; 100], 10, 30.0).iter().all(|&n| n == 0));
     }
 
     #[test]

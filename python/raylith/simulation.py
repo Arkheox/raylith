@@ -47,7 +47,7 @@ CAMERA = set(Camera().to_dict()) - {"seed"}
 WHOLE = {"width", "height", "supersample", "per_mineral", "size_px"}
 MAPS = ("mineral", *NUMBERED, "structure", "boundary", "outline", "distance", "purity", "thickness", "birefringence",
         "retardation", "extinction", "slow", "optic_axis", "orientation", "quaternion", "misorientation", "composition", "twin",
-        "intergrowth", "cleavage", "crack", "inclusion", "alteration")
+        "intergrowth", "cleavage", "crack", "crushed", "inclusion", "alteration")
 
 
 @dataclass(frozen=True)

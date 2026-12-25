@@ -268,7 +268,10 @@ class ThinSection:
 
     def crack_map(self) -> npt.NDArray[np.float32]:
         """Fractures of the crystals and of the rock, (height, width) float32, as in `cleavage_map`.
-        Contacts opened between two grains are left out."""
+        Crushed contacts are among them, contacts opened between two grains are not."""
+
+    def crushed_map(self) -> npt.NDArray[np.float32]:
+        """The part of `crack_map` that comes from crushed contacts (`damage.crushed_contacts`)."""
 
     def inclusion_map(self) -> npt.NDArray[np.float32]:
         """Bubbles, fine flat inclusions and strings of magnetite, (height, width) float32, as in
@@ -295,8 +298,11 @@ class ThinSection:
         """Optic axis (acute bisectrix if biaxial), (height, width, 2): direction of its lower end, 0 to 360, and dip, degrees."""
     def misorientation_map(self) -> npt.NDArray[np.float32]:
         """Angle between the crystals at the contacts of one mineral with itself, degrees; NaN elsewhere."""
-    def fracture_map(self) -> npt.NDArray[np.uint32]:
-        """Number of the crack of each pixel, from 1; 0 where there is none."""
+    def fracture_map(self, networks: bool = False) -> npt.NDArray[np.uint32]:
+        """Number of the crack of each pixel, from 1; 0 where there is none. Crushed contacts are left out.
+
+        Where cracks meet, each goes on along the straightest way; with `networks`, all those that touch are one."""
+    def _mosaic(self, grains: list[int]) -> list[bool]: ...
     def _fractures(self) -> tuple[npt.NDArray[np.uint32], list[float]]: ...
     def _misorientations(self, mineral: str, most: int) -> tuple[list[list[float]], list[float]] | None: ...
     def structure_map(self) -> npt.NDArray[np.uint8]:

@@ -130,18 +130,20 @@ impl ThinSection {
         })
     }
 
-    pub(crate) fn is_matrix(&self, grain: u32) -> bool {
+    /// Grain of the mosaic of the rock: matrix, cement, or the filling between the crystals.
+    pub fn is_mosaic(&self, grain: u32) -> bool {
         let grain = &self.block.grains[grain as usize];
-        self.matrix
-            && grain.parent.is_none()
-            && self.block.materials[grain.material].phase.habit == Habit::Mosaic
+        grain.parent.is_none() && self.block.materials[grain.material].phase.habit == Habit::Mosaic
+    }
+
+    pub(crate) fn is_matrix(&self, grain: u32) -> bool {
+        self.matrix && self.is_mosaic(grain)
     }
 
     /// What the rock is made of at each pixel: [`PORES`], [`GRAIN`], [`MATRIX`] or [`CRACK`]. Cracks
-    /// are the fractures of the rock and of its crystals, not their cleavages.
+    /// are the fractures of the rock and of its crystals, and the crushed contacts, not the cleavages.
     pub fn structure_map(&self) -> Vec<u8> {
         let level = self.block.set.measure.crack_level as f32;
-        let (width, ss) = (self.options.width_px, self.options.supersample);
         let solid = self.per_pixel(|main, _| match main {
             Some(l) if !self.block.materials[usize::from(l.material)].is_void() => {
                 if self.is_matrix(l.grain) {
@@ -152,12 +154,7 @@ impl ThinSection {
             }
             _ => PORES,
         });
-        let cracked = |at: usize| {
-            let first = (at / width * self.columns + at % width) * ss;
-            let rows = (0..ss).map(|j| first + j * self.columns);
-            let all: f32 = rows.flat_map(|row| &self.cracked[row..row + ss]).sum();
-            all > level * (ss * ss) as f32
-        };
+        let cracked = |at: usize| self.mean_at(at, &|k| self.cracked[k]) > level;
         solid
             .into_par_iter()
             .enumerate()
@@ -197,19 +194,35 @@ impl ThinSection {
         self.per_pixel(|main, _| main.map_or(f32::NAN, |l| l.composition))
     }
 
+    /// Mean over the samples of one pixel.
+    fn mean_at(&self, at: usize, value: &impl Fn(usize) -> f32) -> f32 {
+        let (width, ss) = (self.options.width_px, self.options.supersample);
+        let first = (at / width * self.columns + at % width) * ss;
+        let rows = (0..ss).map(|j| first + j * self.columns);
+        let sum: f32 = rows.flat_map(|row| row..row + ss).map(value).sum();
+        sum / (ss * ss) as f32
+    }
+
     /// Mean over the samples of each pixel.
     fn averaged(&self, value: impl Fn(usize) -> f32 + Sync) -> Vec<f32> {
-        let (width, ss) = (self.options.width_px, self.options.supersample);
-        (0..width * self.options.height_px)
+        (0..self.options.width_px * self.options.height_px)
             .into_par_iter()
             .with_min_len(1024)
-            .map(|at| {
-                let first = (at / width * self.columns + at % width) * ss;
-                let rows = (0..ss).map(|j| first + j * self.columns);
-                let sum: f32 = rows.flat_map(|row| row..row + ss).map(&value).sum();
-                sum / (ss * ss) as f32
-            })
+            .map(|at| self.mean_at(at, &value))
             .collect()
+    }
+
+    /// Where the structure map shows cracks, crushed contacts left out.
+    pub(crate) fn crack_mask(&self) -> Vec<bool> {
+        let level = self.block.set.measure.crack_level as f32;
+        let mut mask: Vec<bool> =
+            self.structure_map().into_par_iter().map(|code| code == CRACK).collect();
+        if !self.crushed.is_empty() {
+            mask.par_iter_mut().enumerate().with_min_len(1024).for_each(|(at, on)| {
+                *on = *on && self.mean_at(at, &|k| self.cracked[k] - self.crushed[k]) > level;
+            });
+        }
+        mask
     }
 
     fn inside_of(&self, part: impl Fn(&Inside) -> f32 + Sync) -> Vec<f32> {
@@ -221,10 +234,15 @@ impl ThinSection {
         self.inside_of(|i| i.cleavage)
     }
 
-    /// Fractures of the crystals and of the rock, in the same way. Contacts opened between two grains
-    /// are not among them.
+    /// Fractures of the crystals and of the rock, crushed contacts included, in the same way. Contacts opened
+    /// between two grains are not among them.
     pub fn crack_map(&self) -> Vec<f32> {
         self.averaged(|sample| self.cracked[sample])
+    }
+
+    /// The part of the crack map that comes from crushed contacts.
+    pub fn crushed_map(&self) -> Vec<f32> {
+        self.averaged(|sample| self.crushed.get(sample).copied().unwrap_or(0.0))
     }
 
     /// Bubbles, fine flat inclusions and strings of magnetite, in the same way.

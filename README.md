@@ -182,7 +182,7 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
-| **[Settings](#change-anything)** | 432, all open, each with its meaning |
+| **[Settings](#change-anything)** | 433, all open, each with its meaning |
 
 What it does not do yet is in [Limits](#limits).
 
@@ -416,7 +416,9 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 raylith.measure.point_count(section, 300)     # with its error, and the truth
 raylith.measure.size_distribution(section)
 raylith.measure.contacts(section)             # which mineral touches which, more or less than by chance
-raylith.measure.rock_name(section)            # also pores, junctions, roundness, misorientation, cracks...
+raylith.measure.rock_name(section)            # also pores, roundness, misorientation...
+raylith.measure.junctions(section)            # angles where three grains meet, beside those of a rock in balance
+raylith.measure.cracks(section)               # cracks one by one, even those that cross; crushed contacts apart
 section.stats()                               # shares, sizes, sorting, preferred orientation
 section.grains()                              # one line for each grain, ready for pandas
 ```
@@ -514,7 +516,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 432 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 433 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

@@ -62,12 +62,12 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both. In staurolite: 1 the second crystal of a cross at 60°, 2 at 90° |
 | `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica |
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
-| `cleavage_map()`, `crack_map()`, `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
+| `cleavage_map()`, `crack_map()`, `crushed_map()` (the part of the cracks that is crushed contacts), `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
 | `quaternion_map()` | the orientation of the crystal as four numbers w, x, y, z (w at least 0), twins included; for MTEX, pass them through `raylith.flip_y` |
 | `optic_axis_map()` | direction of the lower end of the optic axis (acute bisectrix if biaxial), 0 to 360, and its dip |
 | `misorientation_map()` | on the contacts of a mineral with itself, angle between the two crystals |
-| `fracture_map()` | number of the crack of each pixel |
+| `fracture_map(networks=False)` | number of the crack of each pixel, crushed contacts left out; those that cross are told apart, or counted as one with `networks` |
 | `minerals`, `pixel_um`, `thickness_um`, `seed`, `rock` | how to read the maps, where the section comes from |
 | `grains(particles=False)` | one row per grain, see below |
 | `stats(particles=False)` | summary of the section, see below |
@@ -138,15 +138,15 @@ with y up and positions with y down, as Oxford Instruments does: load them in MT
 |---|---|
 | `size_distribution(section, mineral=None, real=False, correction="spheres", shape=None, edges_um=None, per_decade=5, least_grains=2, particles=False)` | crystals of each size by volume with their errors, from the cuts (Saltykov; with `correction="blocks", shape=[1, 4, 5]` for laths and sheets, after Higgins) or from the real sizes, and the line of Marsh (1988) |
 | `pores(section, least_px=10, depth_um=None, points=128)` | share, sizes, shapes, part that joins two sides of the image; with `depth_um`, the same in the volume of the rock around the slide |
-| `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give, with its error |
+| `contacts(section, leave_out=(), particles=False)` | length of the contacts of each pair of minerals over what chance would give, with the error to expect from one section to the next |
 | `point_count(section, points=300, of="mineral", pattern="grid", seed=0, deviations=2.0, trials=200, sections=0)` | shares by point counting, the error usually quoted, and the real one; with `sections`, how much sections of this size differ |
 
-| `junctions(section, reach_um=None, least_points=6, particles=False)` | points where three grains meet, angles between their contacts |
+| `junctions(section, reach_um=None, least_points=6, particles=False)` | points where three grains meet, angles between their contacts, beside those that a slide of a rock in balance would show |
 | `lattice(section, mineral=None)` | how crystals are turned, as in `stats()` |
 | `misorientation(section, mineral=None, step_deg=5, low_deg=15, most_pairs=100000)` | angles between neighbours of one mineral, against all pairs |
-| `cracks(section, near_um=None, least_um=0)` | cracks inside one grain, through several, along contacts; share of broken grains |
+| `cracks(section, near_um=None, least_um=0)` | cracks inside one grain, through several, along contacts; networks, crushed contacts, share of broken grains |
 | `inside(section, level=0.05)` | shares of each mineral that are twinned, altered, cleaved, cracked, replaced... |
-| `roundness(section, mineral=None, least_px=50, smoothing=0.15, particles=True)` | roundness (Wadell) and sphericity (Riley) of the outlines |
+| `roundness(section, mineral=None, least_px=30, smoothing=0.15, particles=True)` | roundness (Wadell) and sphericity (Riley) of the outlines, corrected for the steps of the pixels |
 | `rock_name(section, scheme="qapf", least_albite=0.05, least_share=0.25)` | name by QAPF, its volcanic form, or Folk |
 | `real_sizes(section, particles=False)` | real shares and sizes, the same as `true_stats()` |
 
@@ -383,7 +383,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 432 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 433 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

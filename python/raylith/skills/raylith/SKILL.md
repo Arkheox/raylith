@@ -128,5 +128,5 @@ of 0.2 within 0.03 needs 711 points; within 3 % of its value (0.006), 17800. Ask
 - Grains look smaller in a slide than they are, a third less or so: `size_um` is the longest dimension of the real grain. `stats` measures the slide, `true_stats` the rock.
 - Shares of one section differ from the recipe, more so with large grains. Use several seeds before concluding.
 - Grains cut by the edge are left out of the sizes: a too small field biases them.
-- `cleavage`, `crack`, `inclusion` and `alteration` maps are optical densities, not masks: choose a limit, such as 0.05.
+- `cleavage`, `crack`, `crushed` (its part from crushed contacts), `inclusion` and `alteration` maps are optical densities, not masks: choose a limit, such as 0.05.
 - Never present a simulated image as a photograph of a real rock, in a report, a data set or a paper.

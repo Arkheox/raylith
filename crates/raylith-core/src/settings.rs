@@ -572,6 +572,7 @@ settings! {
     }
     measure: Measure {
         crack_level: f64,
+        crack_turn_deg: f64,
         least_aspect: f64,
         texture_halfwidth_deg: f64,
         edge_blur_px: f64,

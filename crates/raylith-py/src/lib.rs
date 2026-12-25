@@ -860,9 +860,14 @@ impl PyThinSection {
     }
 
     /// Fractures of the crystals and of the rock, (height, width) float32, as in `cleavage_map`.
-    /// Contacts opened between two grains are left out.
+    /// Crushed contacts are among them, contacts opened between two grains are not.
     fn crack_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
         self.map(py, |s| s.crack_map())
+    }
+
+    /// The part of `crack_map` that comes from crushed contacts (`damage.crushed_contacts`).
+    fn crushed_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
+        self.map(py, |s| s.crushed_map())
     }
 
     /// Bubbles, fine flat inclusions and strings of magnetite, (height, width) float32, as in
@@ -912,14 +917,26 @@ impl PyThinSection {
         self.map(py, |s| s.misorientation_map())
     }
 
-    /// Number of the crack of each pixel, (height, width) uint32: from 1, 0 where `structure_map` shows none. Cracks
-    /// that touch, by a corner even, are one. `raylith.measure.cracks` sums them up.
-    fn fracture_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u32>>> {
-        self.map(py, |s| s.fracture_map())
+    /// Number of the crack of each pixel, (height, width) uint32: from 1, 0 where `structure_map` shows none. Crushed
+    /// contacts are left out: see `crushed_map`. Where cracks meet, each goes on along the straightest way
+    /// (`measure.crack_turn_deg`); with `networks`, all those that touch are one. `raylith.measure.cracks` sums them up.
+    #[pyo3(signature = (networks = false))]
+    fn fracture_map<'py>(
+        &self,
+        py: Python<'py>,
+        networks: bool,
+    ) -> PyResult<Bound<'py, PyArray2<u32>>> {
+        self.map(py, |s| s.fracture_map(networks))
+    }
+
+    /// Whether each of these grains belongs to the mosaic of the rock: matrix, cement or filling.
+    fn _mosaic(&self, grains: Vec<u32>) -> Vec<bool> {
+        let one = |&n: &u32| n > 0 && self.section.is_mosaic(n - 1);
+        grains.iter().map(one).collect()
     }
 
     fn _fractures<'py>(&self, py: Python<'py>) -> PyResult<(Bound<'py, PyArray2<u32>>, Vec<f64>)> {
-        let map = py.detach(|| self.section.fracture_map());
+        let map = py.detach(|| self.section.fracture_map(false));
         let lengths = py.detach(|| self.section.fracture_lengths(&map));
         Ok((self.map(py, |_| map)?, lengths))
     }

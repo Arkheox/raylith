@@ -20,7 +20,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 432 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 433 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -53,15 +53,14 @@ Limits of `raylith.measure`:
 - [ ] **B** `size_distribution`: "blocks" takes grains turned at random and all of one shape; a foliated rock, or laths of several shapes,
       moves the result, and the errors do not say it. The shape must be known: the rock has it (`true_grains`), a real section does not.
 - [ ] **C** `pores` in the volume: voxels lose the necks thinner than them. No permeability is computed.
-- [ ] **C** `rock_name` knows no feldspathoid. It takes all quartz for detrital, overgrowths included.
+- [ ] **C** `rock_name` knows no feldspathoid.
 - [ ] **C** Numbers of `per_mm3` take each grain for the box around it: right within a few per cent for grains smaller than the image.
 
-- [ ] **B** `junctions` measures the slide, where angles that are all alike in the rock spread out. The spread that a rock at equilibrium
-      would show is known in theory, and is not given. Curved contacts and pixels add 3 degrees of scatter.
-- [ ] **B** `roundness` depends on its smoothing, and rises when a grain has less than 50 pixels across. To compare with the
-      visual charts of Krumbein and Powers.
-- [ ] **B** `cracks` counts a network that meets itself as one crack; crushed contacts are in no map, so that `along` misses them.
-- [ ] **C** The error of `contacts` is 1.1 to 2 times too large: right for deciding, not for a precise test.
+- [ ] **C** `junctions`: curved contacts and pixels add 3 degrees of scatter to the angles.
+- [ ] **C** `roundness` depends on its smoothing, and is right from 30 pixels across only. To compare with the visual charts of Krumbein and
+      Powers.
+- [ ] **C** `cracks`: a crack that turns by more than 30 degrees where it meets another counts as two (`measure.crack_turn_deg`).
+- [ ] **C** The error of `contacts` is 0.7 to 1.3 times the real one: right for deciding, not for a precise test.
 - [ ] **C** Blue resin does not enter the cracks. Its colour is set by eye, not from a measured dye.
 
 Limits of the orientation of crystals:
@@ -92,7 +91,7 @@ At the very end, once the rest is done:
 
 Maps, each aligned with the images:
 
-- [ ] **B** Limits of the maps inside the grains: contacts that are crushed or stained are in no map; haloes around zircon
+- [ ] **B** Limits of the maps inside the grains: contacts that are stained are in no map; haloes around zircon
       and holes of polishing neither; codes are read at the centre of the pixel, so that thin lamellae need small pixels.
 - [ ] **C** Still in the code (rule 1 of `CONTRIBUTING.md`): number of octaves of the noises, profile that smooths thin lines at the
       size of a sample, margins of the searches. They act on how a result is computed, hardly on the result.

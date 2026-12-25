@@ -10,7 +10,7 @@ use rayon::prelude::*;
 use serde::Serialize;
 
 use crate::crystal::Direction;
-use crate::fabric::{fractures, layering, lengths, roses, Fractures, Layering, Rose};
+use crate::fabric::{fractures, layering, lengths, one_by_one, roses, Fractures, Layering, Rose};
 use crate::lattice::{self, Lattice};
 use crate::maps::euler_deg;
 use crate::math::{mul, rotation, Mat3, Rng};
@@ -236,7 +236,7 @@ fn fabric(directions_deg: &[f64]) -> Option<Fabric> {
 }
 
 /// Numbers the patches of pixels that touch by a side, or by a corner too, from 1 in the order of the rows.
-fn connected(inside: &[bool], width: usize, corners: bool) -> Vec<u32> {
+pub(crate) fn connected(inside: &[bool], width: usize, corners: bool) -> Vec<u32> {
     let mut out = vec![0u32; inside.len()];
     let (mut count, mut todo) = (0, Vec::new());
     for first in 0..inside.len() {
@@ -526,13 +526,16 @@ impl ThinSection {
         out
     }
 
-    /// Summary of the section; with `particles`, each fragment of rock counts as one grain.
-    /// Number of the crack of each pixel, from 1, 0 where there is none: those of the structure map. Cracks that
+    /// Number of the crack of each pixel, from 1, 0 where there is none: those of the structure map, crushed
+    /// contacts left out. Where cracks meet, each goes on along the straightest way. As `networks`, those that
     /// touch, by a corner even, are one.
-    pub fn fracture_map(&self) -> Vec<u32> {
-        let cracks: Vec<bool> =
-            self.structure_map().iter().map(|&c| c == crate::maps::CRACK).collect();
-        connected(&cracks, self.options.width_px, true)
+    pub fn fracture_map(&self, networks: bool) -> Vec<u32> {
+        let (cracks, width) = (self.crack_mask(), self.options.width_px);
+        if networks {
+            connected(&cracks, width, true)
+        } else {
+            one_by_one(&cracks, width, self.block.set.measure.crack_turn_deg)
+        }
     }
 
     /// Length of each crack along its middle, micrometres, by number in the map of the fractures.
@@ -575,6 +578,7 @@ impl ThinSection {
         (n > 0).then(|| (near, pairs.par_iter().map(|&(i, j)| degrees(all[i], all[j])).collect()))
     }
 
+    /// Summary of the section; with `particles`, each fragment of rock counts as one grain.
     pub fn stats(&self, particles: bool) -> Stats {
         let labels = self.labels(particles);
         let (sums, contacts) = (self.sums(&labels), self.contacts(&labels));
@@ -654,12 +658,7 @@ impl ThinSection {
             pores,
             matrix: share(crate::maps::MATRIX),
             cracks: share(crate::maps::CRACK),
-            fractures: fractures(
-                structure.iter().map(|&c| c == crate::maps::CRACK).collect(),
-                width,
-                pixel_um,
-                blur_px,
-            ),
+            fractures: fractures(self.crack_mask(), width, pixel_um, blur_px),
             neighbors: (!whole.is_empty()).then(|| whole.iter().sum::<f64>() / whole.len() as f64),
             contacts_mm_per_mm2: 1e3 * length / (total * self.options.pixel_um.powi(2)),
             contacts_um: lengths,

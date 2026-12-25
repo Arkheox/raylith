@@ -63,6 +63,8 @@ pub struct ThinSection {
     pub(crate) dirt: Vec<[f32; 3]>,
     /// Part of it that comes from cracks: their optical density.
     pub(crate) cracked: Vec<f32>,
+    /// What crushed contacts add to `cracked`; empty without any.
+    pub(crate) crushed: Vec<f32>,
     /// Other parts of it.
     pub(crate) inside: Vec<Inside>,
     /// See [`crate::recipe::Mosaic::matrix`].
@@ -215,6 +217,7 @@ impl ThinSection {
             layers: Vec::new(),
             dirt: Vec::with_capacity(count),
             cracked: Vec::with_capacity(count),
+            crushed: Vec::new(),
             inside: Vec::with_capacity(count),
             matrix: rock.mosaic.matrix,
             fold: rock.foliation.fold,
@@ -249,22 +252,27 @@ impl ThinSection {
         let set = &*self.block.set;
         let (columns, step_um) = (self.columns, self.step_um);
         let seed = self.options.seed ^ 0xC405;
-        let samples = self.dirt.par_iter_mut().zip(&mut self.cracked).zip(&distance);
+        self.crushed = vec![0.0; distance.len()];
+        let cracks = self.cracked.par_iter_mut().zip(&mut self.crushed);
+        let samples = self.dirt.par_iter_mut().zip(cracks).zip(&distance);
         let tops = &self.top_material;
         let held = |at: usize| resin.get(tops[at] as usize).copied().unwrap_or(false);
-        samples.enumerate().with_min_len(1024).for_each(|(at, ((dirt, cracked), &distance))| {
-            // Powder stays on the grains when their contact came apart.
-            if came_apart && held(at) {
-                return;
-            }
-            let x = ((at % columns) as f64 + 0.5) * step_um;
-            let y = ((at / columns) as f64 + 0.5) * step_um;
-            let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
-            for (d, v) in dirt.iter_mut().zip(dark) {
-                *d += v as f32;
-            }
-            *cracked += dark[1] as f32;
-        });
+        samples.enumerate().with_min_len(1024).for_each(
+            |(at, ((dirt, (cracked, crushed)), &distance))| {
+                // Powder stays on the grains when their contact came apart.
+                if came_apart && held(at) {
+                    return;
+                }
+                let x = ((at % columns) as f64 + 0.5) * step_um;
+                let y = ((at / columns) as f64 + 0.5) * step_um;
+                let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
+                for (d, v) in dirt.iter_mut().zip(dark) {
+                    *d += v as f32;
+                }
+                *cracked += dark[1] as f32;
+                *crushed = dark[1] as f32;
+            },
+        );
     }
 
     /// Which materials are resin or air.

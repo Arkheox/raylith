@@ -566,6 +566,7 @@ patch:
 measure:
   about: "Limits used by the measurements and the structure map. They do not change the images."
   crack_level: { value: 0.4, min: 0, about: "Optical density above which a pixel counts as a crack." }
+  crack_turn_deg: { value: 30.0, min: 0, max: 90, unit: degree, about: "Where cracks meet, the most that one can turn and still count as the same crack." }
   least_aspect: { value: 1.2, min: 1, about: "Length over width from which a grain has a direction." }
   texture_halfwidth_deg: { value: 10.0, min: 2.0, max: 30.0, about: "Smoothing of the pole figures and of the J index: angle where the density of one crystal falls to one half." }
   edge_blur_px: { value: 1.2, min: 0.5, max: 2.0, about: "Width of the window that reads the direction of the edges, for the layering and the fractures." }

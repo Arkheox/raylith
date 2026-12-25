@@ -30,7 +30,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 |---|---|---|
 | `format` | `folder`, or one file: `hdf5`, `zarr` | folder |
 | `image`, `bits`, `quality` | `jpg`, `png` or `tif`; 8 or 16 bits (not jpg); quality of the jpg | jpg, 8, 95 |
-| `maps` | `mineral`, `grain`, `particle`, `pore`, `fracture`, `structure`, `boundary`, `outline`, `distance`, `purity`, `thickness`, `birefringence`, `retardation`, `extinction`, `slow`, `optic_axis`, `orientation`, `quaternion`, `misorientation`, `composition`, `twin`, `intergrowth`, `cleavage`, `crack`, `inclusion`, `alteration` | mineral, grain |
+| `maps` | `mineral`, `grain`, `particle`, `pore`, `fracture`, `structure`, `boundary`, `outline`, `distance`, `purity`, `thickness`, `birefringence`, `retardation`, `extinction`, `slow`, `optic_axis`, `orientation`, `quaternion`, `misorientation`, `composition`, `twin`, `intergrowth`, `cleavage`, `crack`, `crushed`, `inclusion`, `alteration` | mineral, grain |
 | `coco`, `coco_least_px` | instances for detection (needs `mineral` and `grain`); smaller grains left out | false, 16 |
 | `stats`, `table` | summary in the manifest and one table of grains per section, `csv` or `parquet` | false, csv |
 | `measures` | such as `{ point_count: { points: 500 }, pores: }`, in the manifest | |

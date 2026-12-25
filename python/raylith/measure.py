@@ -3,6 +3,7 @@ can be written as JSON."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from functools import cache
 from typing import Any, Literal, get_args, get_origin, get_type_hints
 
 import numpy as np
@@ -217,9 +218,9 @@ def contacts(
     random, each mineral keeping its own length of contacts. `ratio` of the two: above 1 they gather, below 1 they avoid
     each other. A pair is written in both orders. `leave_out` ignores some minerals, such as "pore".
 
-    `error` is the standard deviation to expect of the ratio from the draw of the grains (jackknife: each grain is left out
-    in turn), None with a single grain. It errs on the safe side: 1.1 to 2 times too large on
-    granites drawn many times. A ratio closer to 1 than two errors says nothing.
+    `error` is the standard deviation to expect of the ratio from one section to the next: the section is divided into
+    16 tiles, and each is left out in turn (block jackknife). None when a contact shows in fewer than 4 tiles: too few to
+    tell. On five rocks cut 30 times, it was 0.7 to 1.3 times the real one. A ratio closer to 1 than two errors says nothing.
     """
     seen = section.stats(particles)["contacts_um"]
     unknown = set(leave_out) - set(section.minerals) - set(seen)
@@ -238,33 +239,30 @@ def contacts(
     rank = {name: k for k, name in enumerate(names)}
     kinds = np.array([rank.get(name, -1) for name in section.minerals])[section.mineral_map()]
     numbers = section.particle_map() if particles else section.grain_map()
-    grains = np.unique(numbers, return_inverse=True)[1].reshape(numbers.shape)
     if particles:  # a fragment has one kind, whatever its minerals
         table = section.grains(True)
         for number, name in zip(table["grain"].tolist(), table["mineral"].tolist()):
             if name not in section.minerals:
                 kinds[numbers == number] = rank.get(name, -1)
-    # Sides of pixels between two grains, for the whole section and for each grain, written in both orders.
-    count, size = int(grains.max()) + 1, len(names)
-    of_grain = np.zeros((count, size, size))
-    whole = np.zeros((size, size))
+    # Sides of pixels between two grains in each tile, written in both orders.
+    size, side = len(names), 4
+    height, width = numbers.shape
+    tile = (np.arange(height) * side // height)[:, None] * side + np.arange(width) * side // width
+    parts = np.zeros((side**2, size, size))
     for one, two in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])):
-        a, b, g, h = kinds[one], kinds[two], grains[one], grains[two]
-        met = ((g != h) | (a != b)) & (a >= 0) & (b >= 0)
-        a, b, g, h = a[met], b[met], g[met], h[met]
+        a, b = kinds[one], kinds[two]
+        met = ((numbers[one] != numbers[two]) | (a != b)) & (a >= 0) & (b >= 0)
+        a, b, place = a[met], b[met], tile[one][met]
+        np.add.at(parts, (place, a, b), 1)
         apart = a != b
-        for i, j, kept in ((a, b, slice(None)), (b, a, apart)):
-            np.add.at(whole, (i[kept], j[kept]), 1)
-            np.add.at(of_grain, (g[kept], i[kept], j[kept]), 1)
-            other = (g != h) & apart if kept is apart else g != h
-            np.add.at(of_grain, (h[other], i[other], j[other]), 1)
-    each = of_grain[of_grain.any((1, 2))]
-    n = len(each)
-    without = ratios(whole - each)[1]
-    error = np.sqrt((n - 1) / n * ((without - without.mean(0)) ** 2).sum(0)) if n > 1 else None
+        np.add.at(parts, (place[apart], b[apart], a[apart]), 1)
+    without = ratios(parts.sum(0) - parts)[1]
+    n = len(parts)
+    error = np.sqrt((n - 1) / n * ((without - without.mean(0)) ** 2).sum(0))
+    enough = (parts > 0).sum(0) >= 4
     expected, ratio = ratios(length)
     return {a: {b: {"length_um": float(length[i, j]), "expected_um": float(expected[i, j]), "ratio": float(ratio[i, j]),
-                    "error": None if error is None else float(error[i, j])}
+                    "error": float(error[i, j]) if enough[i, j] else None}
                 for j, b in enumerate(names) if expected[i, j] > 0}
             for i, a in enumerate(names) if (expected[i] > 0).any()}
 
@@ -363,6 +361,19 @@ def _lines(numbers: np.ndarray, centre: tuple[int, int], reach: int) -> dict[tup
     return {pair: np.array(places) for pair, places in out.items()} if len(out) == 3 else None
 
 
+@cache
+def _seen_angles(real_deg: float, turns: int = 360, slants: int = 400) -> dict[str, float]:
+    """Angles between two planes `real_deg` apart as slides cut at random show them. A slide meets the edge where they join
+    as often as the cosine of its slant."""
+    # Even steps of cos^2 of the slant give each cut the right weight.
+    cos = np.sqrt((np.arange(slants) + 0.5) / slants)[:, None]
+    turn = 2 * np.pi * (np.arange(turns) + 0.5) / turns
+    first, second = (np.arctan2(np.sin(a) * cos, np.cos(a)) for a in (turn, turn + np.radians(real_deg)))
+    # Seen along the slide, a direction is drawn out down the slope.
+    seen = np.degrees(second - first) % 360
+    return {**(_quantiles(seen.ravel()) or {}), "std": float(seen.std())}
+
+
 def junctions(
     section: ThinSection, *, reach_um: float | None = None, least_points: int = 6, particles: bool = False
 ) -> dict[str, Any]:
@@ -376,7 +387,10 @@ def junctions(
     one entry for each `mineral` and the two `others` in front of it, the most frequent first, with the same summary of
     the angle inside that mineral.
 
-    A slide cuts contacts at a slant: angles that are all 120 in the rock spread around 120 in the section.
+    A slide cuts contacts at a slant: angles that are all 120 in the rock spread around 120 in the section. `balance_deg` gives
+    what a slide shows in that case (Harker and Parker, 1945): 10 % of the angles below 95.4 and 10 % above 145.6, `std` 22. Pixels
+    add some 3 degrees, more on small grains. A wider spread tells of a rock out of balance. When angles are not all alike, the
+    middle one (d50) stays close to the real angle, the mean of many too.
     """
     numbers = (section.particle_map() if particles else section.grain_map()).astype(np.int64)
     height, width = numbers.shape
@@ -432,6 +446,7 @@ def junctions(
         "junctions": measured,
         "per_mm2": total / (width * height * section.pixel_um**2) * 1e6,
         "angle_deg": summary(everything),
+        "balance_deg": _seen_angles(120),
         "histogram": np.histogram(everything, np.arange(0, 361, 10))[0].tolist(),
         "by": [{"mineral": mineral, "others": list(others), "junctions": len(values), "angle_deg": summary(values)}
                for (mineral, others), values in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0]))],
@@ -496,11 +511,13 @@ def lattice(section: ThinSection, mineral: str | None = None) -> dict[str, Any]:
 def cracks(section: ThinSection, *, near_um: float | None = None, least_um: float = 0.0) -> dict[str, Any]:
     """Cracks one by one, and the grains that they break.
 
-    A crack is what `fracture_map` numbers; those that meet are one, so that a network counts once. Each is `along` the
-    contacts if at least half of it lies within `near_um` of one (1.5 pixels by default), else `through` several grains if two
-    or more hold a tenth of it each, else `inside` one grain. For each kind and for `all`: `cracks`, `length_mm`, `share` of the length,
+    A crack is what `fracture_map` numbers: where some meet, each goes on along the straightest way, if it turns by less than
+    the setting `measure.crack_turn_deg`. `networks` counts those that touch as one. Each is `along` the contacts if at
+    least half of it lies within `near_um` of one (1.5 pixels by default), else `through` several grains if two or more hold a
+    tenth of it each, else `inside` one grain. For each kind and for `all`: `cracks`, `length_mm`, `share` of the length,
     `length_um` of one crack (mean, d10, d50, d90). Those shorter than `least_um` are left out. `broken`, by mineral: number of
-    `grains` outside the matrix, share of them with a crack, and share weighted by their area.
+    `grains` outside the matrix, share of them with a crack, and share weighted by their area. `crushed`: contacts turned to
+    powder, which are none of these cracks: their `length_mm` and `share` of all contacts.
     """
     numbers, lengths_ = section._fractures()
     lengths = np.array(lengths_)
@@ -525,6 +542,12 @@ def cracks(section: ThinSection, *, near_um: float | None = None, least_um: floa
         for kind, chosen in kinds.items()}
     table = section.grains()
     broken = np.isin(table["grain"], np.unique(grains[at][kept[label]]))
+    out["networks"] = int(section.fracture_map(networks=True).max(initial=0))
+    contact = section.boundary_map()
+    powder = section.crushed_map()[contact] > section.rock.settings["measure"]["crack_level"]
+    share = float(powder.mean()) if powder.size else 0.0
+    stats = section.stats()["contacts_mm_per_mm2"] * grains.size * section.pixel_um**2 / 1e6
+    out["crushed"] = {"length_mm": share * stats, "share": share}
     out["broken"] = {}
     for name in sorted(set(table["mineral"].tolist())):
         mine = (table["mineral"] == name) & ~table["matrix"]
@@ -614,7 +637,7 @@ def rock_name(
     `qapf`: plutonic rocks (Streckeisen, 1976), with those of the gabbros (norite, troctolite) and, above 90 % of dark minerals, of
     the ultramafic rocks. `volcanic`: the
     same for lavas (1979), crystals only. `folk`: sandstones, by quartz, feldspars and fragments of rock (1980), each
-    fragment being counted whole, matrix and cement left out; None when they fill less than `least_share` of the section. Plagioclase with less anorthite than `least_albite` counts as an alkali
+    fragment being counted whole, matrix and cement left out, even of the same mineral as the grains; None when they fill less than `least_share` of the section. Plagioclase with less anorthite than `least_albite` counts as an alkali
     feldspar, as do the lamellae of a perthite. The result holds the `name` (None when nothing counts) and the `shares` used.
     It is the name of this section: a coarse rock needs several.
     """
@@ -629,8 +652,7 @@ def rock_name(
     if scheme == "folk":
         table = section.grains(particles=True)
         kept = ~table["matrix"]
-        cement = {p["mineral"] for p in section.rock.to_dict()["phases"] if p.get("mineral") and p["habit"] == "mosaic"}
-        kept &= ~np.isin(table["mineral"], sorted(cement))
+        kept &= ~np.array(section._mosaic(table["grain"].tolist()), dtype=bool)
         known = np.isin(table["mineral"], section.minerals)
         mineral = {n: float(table["area_px"][kept & (table["mineral"] == n)].sum()) for n in section.minerals}
         q = mineral.get("quartz", 0.0)
@@ -724,7 +746,8 @@ def _round_circle(points: np.ndarray) -> float:
     return float(np.abs(points - centre).max())
 
 
-def _rounded(inside: np.ndarray, smoothing: float) -> tuple[float, float]:
+def _rounded(inside: np.ndarray, smoothing: float) -> tuple[float, float, float]:
+    """Roundness, sphericity, and radius in pixels of the largest circle inside."""
     outline = _outline(inside)
     rows, columns = np.nonzero(inside)
     pixels = columns + 1.5 + 1j * (rows + 1.5)
@@ -744,14 +767,28 @@ def _rounded(inside: np.ndarray, smoothing: float) -> tuple[float, float]:
     # Corners: tops of the curvature that bend more than the inner circle.
     top = (bend >= np.roll(bend, 1)) & (bend > np.roll(bend, -1)) & (bend * inner > 1)
     round_ = float(np.minimum(1 / (bend[top] * inner), 1).mean()) if top.any() else 1.0
-    return round_, min((inner / _round_circle(outline)) ** 0.5, 1.0)
+    return round_, min((inner / _round_circle(outline)) ** 0.5, 1.0), inner
+
+
+@cache
+def _steps(inner: int, smoothing: float) -> float:
+    """How much the steps of the pixels alone bend the outline of a disc of this radius in pixels, as 1 / roundness - 1."""
+    y, x = np.mgrid[-inner - 2:inner + 3, -inner - 2:inner + 3]
+    places = ((0.0, 0.0), (0.5, 0.5), (0.5, 0.0), (0.25, 0.1), (0.4, 0.2))
+    return float(np.mean([1 / _rounded(np.hypot(x - a, y - b) <= inner, smoothing)[0] - 1 for a, b in places]))
+
+
+def _without_steps(round_: float, inner: float, smoothing: float) -> float:
+    """Roundness without what a disc of the same size loses to its pixels: the two unevennesses add like independent errors."""
+    bend = 1 / round_ - 1
+    return 1 / (1 + max(bend**2 - _steps(max(round(inner), 3), smoothing) ** 2, 0) ** 0.5)
 
 
 def roundness(
     section: ThinSection,
     mineral: str | None = None,
     *,
-    least_px: int = 50,
+    least_px: int = 30,
     smoothing: float = 0.15,
     particles: bool = True,
 ) -> dict[str, Any]:
@@ -761,21 +798,24 @@ def roundness(
     `sphericity` is the square root of the largest circle inside over the smallest around (Riley, 1941): 1 for a disc.
     Grains that touch the edge, belong to the matrix, or whose disc of equal area is less than `least_px` pixels wide are
     left out. Contours are first smoothed over `smoothing` times the inner circle, to wipe the steps of the pixels: a
-    perfect corner then counts for about as much and not for 0. Below 50 pixels, the steps of the pixels are taken for
-    corners: use smaller pixels, not a smaller `least_px`. Compare only results with the same values.
+    perfect corner then counts for about as much and not for 0. What the steps still add is measured on a disc of the same size
+    and taken away. On known outlines, the result is then right within 0.08 on average from 30 pixels across; below, sharp corners look
+    rounder than they are, and `too_small` says how many grains were left out for this reason: use smaller pixels, not a smaller
+    `least_px`. Compare only results with the same values.
 
     `all`, and `minerals` by name, hold the number of `grains` and the two measures (mean, d10, d50, d90). With `particles`,
     a fragment of rock counts as one grain.
     """
-    if least_px < 10 or not 0.03 <= smoothing <= 0.5:
-        raise RaylithError("least_px must be at least 10, and smoothing between 0.03 and 0.5")
+    if least_px < 20 or not 0.03 <= smoothing <= 0.5:
+        raise RaylithError("least_px must be at least 20, and smoothing between 0.03 and 0.5")
     table = section.grains(particles)
     numbers = section.particle_map() if particles else section.grain_map()
-    kept = ~table["cut"] & ~table["matrix"] & (table["area_px"] >= np.pi / 4 * least_px**2)
+    whole = ~table["cut"] & ~table["matrix"]
     if mineral is not None:
         if mineral not in table["mineral"]:
             raise RaylithError(f"no grain of '{mineral}' in this section")
-        kept &= table["mineral"] == mineral
+        whole &= table["mineral"] == mineral
+    kept = whole & (table["area_px"] >= np.pi / 4 * least_px**2)
     rows = []
     done = set()
     for k in np.flatnonzero(kept):
@@ -784,13 +824,14 @@ def roundness(
             continue
         done.add(number)
         left, top, right, bottom = (int(table[f"{side}_px"][k]) for side in ("left", "top", "right", "bottom"))
-        rows.append((str(table["mineral"][k]), *_rounded(numbers[top:bottom + 1, left:right + 1] == number, smoothing)))
+        round_, sphere, inner = _rounded(numbers[top:bottom + 1, left:right + 1] == number, smoothing)
+        rows.append((str(table["mineral"][k]), _without_steps(round_, inner, smoothing), sphere))
 
     def summary(chosen: list[tuple[str, float, float]]) -> dict[str, Any]:
         return {"grains": len(chosen), "roundness": _quantiles(np.array([r[1] for r in chosen])),
                 "sphericity": _quantiles(np.array([r[2] for r in chosen]))}
 
-    return {"all": summary(rows),
+    return {"all": summary(rows), "too_small": len(set(table["grain"][whole & ~kept].tolist()) - done),
             "minerals": {name: summary([r for r in rows if r[0] == name]) for name in sorted({r[0] for r in rows})}}
 
 
