@@ -373,7 +373,7 @@ The same seed always gives the same image. Another seed gives another sample of 
 
 ## How it works
 
-![Recipe, rock in 3D, slice, light, camera; and the layers of the software](docs/images/plates/architecture.jpg)
+![One rock followed from its recipe to the block in 3D, the slice, the light and the photo; then what is behind it](docs/images/plates/architecture.jpg)
 
 No colour is painted and no texture is pasted. Each crystal has its place, its shape and its direction; the colours follow
 from the equations below.

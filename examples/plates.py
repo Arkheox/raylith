@@ -5,6 +5,7 @@ Usage: python examples/plates.py [name ...]     needs Chromium or Chrome: set CH
 Every picture of rock is computed here, except the photograph of `need`, which is real and cited.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -164,39 +165,58 @@ def solid_view(section, target, width, height, **options):
 
 
 def architecture():
-    s = cut("granite", 420, 6, 5)
+    recipe = """name: my rock
+mosaic: { size_um: 500 }
+phases:
+- { mineral: biotite, fraction: 0.12, habit: crystal, size_um: 450 }
+- { mineral: plagioclase, fraction: 0.35, habit: crystal, size_um: 700 }
+- { mineral: quartz, fraction: rest }"""
+    s = raylith.Rock.from_yaml(recipe).cut(420, 420, pixel_um=6, seed=1)          # one rock, from the first step to the last
     solid = WORK / "solid.png"
-    block = raylith.Rock("granite").cut(160, 160, pixel_um=16, seed=5)
-    solid_view(block, solid, 1200, 700)
-    Image.open(solid).crop((330, 90, 870, 650)).save(solid)
+    solid_view(s, solid, 1200, 700)
+    Image.open(solid).crop((275, 112, 1125, 662)).save(solid)
     clean = s.image("xpl", 30, camera=None)
-    seen = s.image("xpl", 30, camera=raylith.Camera(blur_um=3, noise=0.03, vignetting=0.35))
+    seen = s.image("xpl", 30, camera=raylith.Camera(blur_um=7, noise=0.05, vignetting=0.6))
+    half = clean.copy()
+    half[:, :210] = seen[:, :210]
+    half[:, 209:211] = 255
+    ring = "<svg viewBox='0 0 100 100'>{}" + "".join(f"<circle cx=23 cy=71 r=13 fill=none stroke='{c}' stroke-width={w} />"
+                                                     for c, w in (("#fff", 2.6), ("#e0004d", 1.4))) + "</svg>"
+    tags = "".join(f"<rect x={x} y=89 width={w} height=8 rx=2 fill='#fff'/><text x={x + w / 2} y=94.6 font-size=4.6 font-family=Inter "
+                   f"text-anchor=middle fill='#2a1420'>{n}</text>" for x, w, n in ((8, 34, "as a camera"), (62, 26, "perfect")))
+    colored = re.sub(r"(?<=: )([\w.]+(?: rock)?)", r"<i>\1</i>", recipe).replace(", habit", ",\n    habit")
     steps = [
-        ("1. Recipe", "<pre>phases:\n- mineral: <i>biotite</i>\n  fraction: <i>0.05</i>\n  habit: <i>crystal</i>\n- mineral: <i>quartz</i>\n"
-                      "  fraction: <i>rest</i></pre>", "Minerals, sizes, textures, damage. Plain text."),
-        ("2. Rock in 3D", f"<img src='{solid.as_uri()}'>", "Each grain is a formula: planes, cells, ellipsoids. No mesh, no gap."),
-        ("3. Slice, 30 um", f"<img src='{pic(numbers(s.grain_map()), 'arch_grains')}'>", "A ray goes down each pixel and meets one or "
-         "several crystals."),
-        ("4. Light", f"<img src='{pic(clean, 'arch_light')}'>", "Polarized light crosses them, colour by colour."),
-        ("5. Camera", f"<img src='{pic(seen, 'arch_camera')}'>", "Blur, noise, dark corners (exaggerated here)."),
+        ("1. You write a recipe", f"<pre>{colored}</pre>", "Plain text: which minerals, how much, how large. This is the real one: it made all the "
+         "images of this page."),
+        ("2. Raylith grows the rock", f"<img src='{solid.as_uri()}'>", "In three dimensions, crystal by crystal. Here the block is open, to show "
+         "where the slice comes from."),
+        ("3. It cuts a thin slice", f"<img src='{pic(numbers(s.grain_map()), 'arch_grains')}'>{ring.format('')}",
+         "0.03 mm thick. One colour for each crystal. Follow the circle: a mica."),
+        ("4. Light goes through", f"<img src='{pic(clean, 'arch_light')}'>{ring.format('')}",
+         "The same slice between two polarizers. The colours are computed, never painted."),
+        ("5. The camera takes the photo", f"<img src='{pic(half, 'arch_camera')}'>{ring.format(tags)}",
+         "Blur, noise, dark corners: much stronger here than by default, to show them."),
     ]
-    cards = "".join(f"<div class=card style='padding:16px'><h2 style='font-size:21px'>{a}</h2><div class=view>{b}</div>"
-                    f"<p class=small style='font-size:17px'>{c}</p></div>" for a, b, c in steps)
-    settings = sum(len(group) for group in raylith.Rock("granite").settings.values())
-    bars = (("#a3195b", "#fff", "You use", "Python &nbsp;·&nbsp; command line &nbsp;·&nbsp; YAML files &nbsp;·&nbsp; "
-                                          "an AI agent if you wish (skill, MCP server)"),
-            ("#4a0d2b", "#fff", "Python layer", "simulations in series, measurements, files (PNG, TIFF, HDF5, Zarr, COCO), 3D pages, "
-                                               "messages that say what to correct"),
-            ("#e8c98f", "#2a1420", "Rust core", "rock, slice, optics, camera, maps. All processor cores, no graphics card, no "
-                                               "screen, same seed same image"),
-            ("#dfe9ee", "#2a1420", "Open data", f"{len(raylith.Catalog().names())} minerals with their sources &nbsp;·&nbsp; {settings} settings of the engine in a file, "
-                                               "each with its meaning"))
-    body = (f"<style>.view{{height:236px;margin:10px 0 12px;overflow:hidden;border-radius:6px}}.view img{{height:236px;object-fit:cover}}"
-            f".view pre{{height:236px;font-size:14px;padding:12px}}</style>"
-            f"<div class='grid c5' style='gap:14px'>{cards}</div><h2 style='margin:34px 0 0'>What it is made of</h2>"
-            + "".join(f"<div class=bar style='background:{a};color:{b}'><b>{c}</b><span>{d}</span></div>" for a, b, c, d in bars))
-    plate("architecture", "From a recipe to an image",
-          "The colours are never painted: they come out of the crystals, as under a microscope.", body, 1010)
+    card = "<div class=card style='padding:18px'><h2 style='font-size:23px'>{}</h2><div class=view>{}</div><p class=small style='margin:0'>{}</p></div>"
+    cards = [card.format(*step) for step in steps]
+    settings = sum(isinstance(v, dict) for group in raylith.settings().values() for v in group.values())
+    bars = (("#a3195b", "#fff", "What you touch", "A text file, a few lines of Python, or one command.",
+             "YAML · Python · command line · an AI agent if you wish (skill, MCP server)"),
+            ("#4a0d2b", "#fff", "What helps you", "Images in series, measurements, files for your programs, messages that say what to correct.",
+             "Python layer · PNG, TIFF, HDF5, Zarr, COCO · 3D pages"),
+            ("#e8c98f", "#2a1420", "What computes", "A fast engine that needs no graphics card. The same request always gives the same image.",
+             "Rust core · all processor cores · same recipe and same seed"),
+            ("#dfe9ee", "#2a1420", "What it knows", f"{len(raylith.Catalog().names())} minerals with their sources, and {settings} settings, each with "
+             "its meaning. All open.", "YAML files that you can read and change"))
+    body = ("<style>.view{position:relative;margin:10px 0 12px}.view svg{position:absolute;inset:0;width:100%;height:100%}"
+            ".top .view{height:390px;overflow:hidden;border-radius:6px}.top .view img{height:390px;object-fit:cover}"
+            ".top .view pre{height:390px;font-size:19px;line-height:1.95;padding:26px 24px;margin:0;box-sizing:border-box}"
+            ".bar small{display:block;font-size:15.5px;opacity:.75;margin-top:3px}</style>"
+            f"<div class='grid c2 top' style='gap:18px'>{''.join(cards[:2])}</div>"
+            f"<div class='grid c3' style='gap:18px;margin-top:18px'>{''.join(cards[2:])}</div>"
+            "<h2 style='margin:34px 0 0'>What is behind it</h2>"
+            + "".join(f"<div class=bar style='background:{a};color:{b}'><b>{c}</b><span>{d}<small>{e}</small></span></div>" for a, b, c, d, e in bars))
+    plate("architecture", "From a few lines of text to an image", "One rock, followed from the first step to the last.", body, 1740)
 
 
 def light():
