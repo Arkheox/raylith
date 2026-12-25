@@ -559,10 +559,11 @@ impl Guide<'_> {
             let number = others.iter().any(|k| k.contains("number"));
             let hint = hint.or_else(|| number_hint(value).filter(|_| number));
             let reason = if number {
+                let names: Vec<_> = names.iter().map(|n| told(n)).collect();
                 format!(
                     "must be {} or {}, got {}",
                     others.join(" or "),
-                    list.join(" or "),
+                    names.join(" or "),
                     told(value)
                 )
             } else if list.len() > FEW {
