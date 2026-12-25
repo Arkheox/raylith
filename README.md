@@ -615,7 +615,31 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 
 ### Measure
 
-![A point count against the truth; sizes seen in the slide against sizes in the rock](docs/images/plates/measures.jpg)
+With a real slide you measure, but nobody can tell you the right answer. Here Raylith knows it, and puts it beside your measurement.
+
+![Six measurements, each drawn on its image: a point count, the name of the rock, the size of the grains, small and large grains, holes and wear](docs/images/plates/measures_what.jpg)
+
+<details>
+<summary><b>The 12 measurements, and what each is good for</b></summary>
+
+| Measurement | Good for |
+|---|---|
+| **What is it made of?** | |
+| `point_count` | Shares of the minerals, as counted at the microscope; how many points are enough |
+| `rock_name` | Name of the rock from its minerals (QAPF for igneous rocks, Folk for sandstones) |
+| `real_sizes` | True size of the grains, which a slide makes look smaller |
+| `size_distribution` | How many small and large grains the rock holds (Saltykov) |
+| `pores` | Share and shape of the holes, and whether they join in the volume |
+| `inside` | Share of each mineral that is worn, twinned, cracked or replaced |
+| **How is it put together?** | |
+| `contacts` | Which minerals touch, more or less than by chance |
+| `junctions` | Angles where three grains meet: near 120 degrees in a rock that had time to settle |
+| `roundness` | Round or angular grains |
+| `cracks` | Cracks one by one, inside a grain or through several |
+| `lattice` | Whether the crystals are lined up |
+| `misorientation` | Whether two neighbours are turned alike |
+
+</details>
 
 ```python
 raylith.measure.point_count(section, 300)     # with its error, and the truth

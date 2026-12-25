@@ -887,49 +887,104 @@ def minerals():
           "which give the colours used to tell minerals apart.", f"{style}<div class=set>{''.join(cells)}</div>", 3420)
 
 
-def bars(rows, top, unit, names, width=640):
-    """Each row: name, dot with its error, tick of the truth."""
-    left, right, step = 150, 70, 44
-    x = lambda v: left + v / top * (width - left - right)
-    out = [f"<svg viewBox='0 0 {width} {step * len(rows) + 34}' style='width:100%'>"]
-    for value in np.linspace(0, top, 5):
-        out.append(f"<line x1={x(value):.1f} x2={x(value):.1f} y1=0 y2={step * len(rows)} stroke='#ece3e2'/>"
-                   f"<text x={x(value):.1f} y={step * len(rows) + 22} text-anchor=middle class=axis>{value:g}</text>")
-    for k, (name, seen, error, true) in enumerate(rows):
-        y = step * k + step / 2
-        out.append(f"<text x=0 y={y + 5} class=name>{name}</text>")
-        low, high = (max(0, seen - error), seen + error) if error is not None else sorted((seen, true))
-        out.append(f"<line x1={x(low):.1f} x2={x(min(high, top)):.1f} y1={y} y2={y} stroke='#c9b8bd' stroke-width=2 />"
-                   f"<circle cx={x(seen):.1f} cy={y} r=7 fill='#2b7bba' stroke=white stroke-width=2 />")
-        out.append(f"<rect x={x(true) - 3:.1f} y={y - 12} width=6 height=24 rx=2 fill='#a3195b' stroke=white stroke-width=1.5 />")
-        out.append(f"<text x={width} y={y + 5} text-anchor=end class=axis>{true:.0f} {unit}</text>")
-    key = (f"<div class=key><i style='background:#2b7bba;border-radius:50%;width:13px'></i>{names[0]}"
-           f"<i style='background:#a3195b;border-radius:2px;width:6px;height:18px;margin-left:22px'></i>{names[1]}</div>")
-    return key + "".join(out) + "</svg>"
+def results(head, *rows):
+    """Small table: what is measured, beside what is true."""
+    cell = lambda tag, values: "<tr>" + "".join(f"<{tag}>{v}</{tag}>" for v in values) + "</tr>"
+    return ("<style>.res{border-collapse:collapse;width:100%;margin-top:9px;font-size:17px}.res th,.res td{text-align:right;padding:4px 0;"
+            "border-top:1px solid #e6dcdc}.res tr>:first-child{text-align:left}.res th{border:0;color:#7a6a72;font-weight:500}"
+            ".res td:nth-child(2){color:#2b7bba;font-weight:600}.res td:nth-child(3){color:#a3195b;font-weight:600}</style>"
+            f"<table class=res>{cell('th', head)}{''.join(cell('td', r) for r in rows)}</table>")
 
 
-def measures():
-    section = raylith.Rock("granite").cut(900, 900, pixel_um=8, seed=4)
-    count = raylith.measure.point_count(section, 300)
-    shares = [(n.capitalize(), 100 * c["share"], 100 * c["error"], 100 * c["true_share"])
-              for n, c in sorted(count["counts"].items(), key=lambda i: -i[1]["true_share"]) if c["true_share"] > 0.01][:7]
-    grains = section.true_stats()["minerals"]
-    known = {n: g["diameter_um"] for n, g in grains.items() if g["grains"] >= 20 and g["diameter_um"] and g["diameter_um"]["rock"]}
-    sizes = [(n.capitalize(), d["seen"], None, d["rock"]) for n, d in sorted(known.items(), key=lambda i: -i[1]["rock"])][:7]
-    top = max(max(s[1], s[3]) for s in sizes)
-    top = 200 * np.ceil(top / 200)
-    name = raylith.measure.rock_name(section)["name"]
-    body = ("<style>.axis{font:15px Inter;fill:#6b5560}.name{font:600 16px Inter;fill:#2a1420}.key{display:flex;align-items:center;"
-            "gap:9px;font-size:16px;margin:14px 0 16px}.key i{display:inline-block;height:13px}</style>"
-            "<div class='grid c2' style='gap:26px'>"
-            f"<div class=card><h2>A point count, and its error</h2><p>{count['points']} points on a grid, as at the microscope. Grey line: the error "
-            f"expected at 95 %.</p>{bars(shares, 40, '%', ('counted', 'true share of the slide'))}</div>"
-            f"<div class=card><h2>Seen in the slide, true in the rock</h2><p>Mean diameter of the grains, in micrometres. The slide rarely cuts a "
-            f"grain at its widest.</p>{bars(sizes, top, 'um', ('seen in the slide', 'whole grains of the rock'))}</div></div>"
-            f"<p style='margin-top:22px'>Name found from the shares of quartz and feldspars (QAPF): <b>{name}</b>. Also measured: size "
-            "distribution, pores, contacts between minerals, triple junctions, roundness, pole figures, misorientation, cracks.</p>")
-    plate("measures", "Measure, and know if you are right",
-          "One simulated granite. Every measurement can be checked against the truth.", body, 790)
+def measures_what():
+    measure = raylith.measure
+    blank = np.full((600, 600, 3), 255, np.uint8)
+    label = "font-family=Inter font-size=4.6 fill='#2a1420'"
+
+    # A granite with tight grains: those of the photographed one had come apart.
+    s = raylith.Rock("granite").replace(damage={"weathering": 0.3, "cracks": 0.05, "crushed_contacts": 0, "open_contacts_um": 0}
+                                        ).cut(900, 900, pixel_um=8, seed=4)
+    minerals, count = s.mineral_map(), measure.point_count(s, 300)
+    rng, step = np.random.default_rng(0), (minerals.size / 300) ** 0.5       # the same points as `point_count`
+    y, x = (np.arange(rng.uniform(0, step), 900, step).astype(int) for _ in range(2))
+    points = [(u, v, s.minerals[minerals[v, u]]) for v in y for u in x]
+    assert sum(name == "quartz" for *_, name in points) == count["counts"]["quartz"]["points"]
+    dots = "".join(f"<circle cx={u / 9:.2f} cy={v / 9:.2f} r=1 fill='{raylith.colors.MINERALS[n]}' stroke=white stroke-width=.4 />"
+                   for u, v, n in points)
+    common = ("quartz", "orthoclase", "plagioclase")
+    counted = [(name.capitalize(), f"{100 * c['share']:.0f} ± {100 * c['error']:.0f} %", f"{100 * c['true_share']:.0f} %")
+               for name in common for c in [count["counts"][name]]]
+
+    # The rock lies at one point of the triangle, by its shares of three minerals.
+    named = measure.rock_name(s)
+    parts = np.array([named["shares"][k] for k in ("quartz", "alkali_feldspar", "plagioclase")])
+    corners = np.array([[50, 13], [9, 84], [91, 84]])
+    at = lambda q, p: np.dot([q, (1 - q) * (1 - p), (1 - q) * p], corners)
+    fields = [(0.10, 0.35, "#f3e3d3"), (0.35, 0.65, "#e9b44c"), (0.65, 0.90, "#f3e3d3")]
+    areas = "".join("<path d='M" + "L".join("{:.1f} {:.1f}".format(*at(q, p)) for q, p in ((0.2, low), (0.2, high), (0.6, high), (0.6, low)))
+                    + f"z' fill='{c}' stroke=white stroke-width=.6 />" for low, high, c in fields)
+    here = np.dot(parts / parts.sum(), corners)
+    triangle = (f"<path d='M50 13L9 84L91 84z' fill='#faf6f1' stroke='#7a6a72' stroke-width=.6 />{areas}"
+                f"<circle cx={here[0]:.1f} cy={here[1]:.1f} r=2.2 fill='#a3195b' stroke=white stroke-width=.8 />"
+                f"<g {label} text-anchor=middle><text x=50 y=9>all quartz</text><text x=3 y=91 text-anchor=start>all potassium feldspar</text>"
+                f"<text x=97 y=91 text-anchor=end>all plagioclase</text><text x=50 y={here[1] - 5:.1f} font-weight=700>{named['name']}</text></g>")
+
+    # From the side: the slide crosses three equal grains, seldom at their widest.
+    grain = "".join(f"<circle cx={cx} cy={cy} r=14 fill='#dfe7f3' stroke='#8fa6c9' stroke-width=.6 />" for cx, cy in ((18, 43), (50, 61), (82, 52)))
+    chord = "".join(f"<path d='M{cx - w:.1f} 51.5H{cx + w:.1f}' stroke='#2b7bba' stroke-width=3 />"
+                    for cx, cy in ((18, 43), (50, 61), (82, 52)) for w in [(14 ** 2 - (cy - 51.5) ** 2) ** 0.5])
+    side = (f"{grain}<rect x=0 y=50 width=100 height=3 fill='#2a1420' opacity=.16 />{chord}"
+            "<path d='M82 38V66m-1.6 -2.4l1.6 2.4l1.6 -2.4M80.4 40.4l1.6 -2.4l1.6 2.4' fill=none stroke='#a3195b' stroke-width=.9 />"
+            f"<g {label} text-anchor=middle><text x=50 y=16 font-weight=700>Seen from the side</text>"
+            "<text x=50 y=24>three grains of one size, cut by the slide</text><text x=50 y=84 fill='#2b7bba'>blue: the width that the slide shows</text>"
+            "<text x=50 y=91 fill='#a3195b'>red: the true width</text></g>")
+    sizes = s.true_stats()["minerals"]
+    widths = [(name.capitalize(), f"{d['seen']:.0f} µm", f"{d['rock']:.0f} µm") for name in common for d in [sizes[name]["diameter_um"]]]
+
+    two = raylith.Rock.from_yaml("""
+name: sand of two sizes
+mosaic: { size_um: 60, size_spread: 0.4, matrix: true }
+phases:
+  - { mineral: quartz, fraction: 0.3, habit: rounded, size_um: 600, shape: { size_spread: 0.15 } }
+  - { mineral: quartz, fraction: 0.12, habit: rounded, size_um: 160, shape: { size_spread: 0.15 } }
+  - { mineral: calcite, fraction: rest }
+""").cut(1000, 1000, pixel_um=7, seed=3)
+    # The classes that Raylith takes by itself, five each time the size grows tenfold, from 100 um up; then summed in two.
+    edges = [100, 158, 251, 398, 631, 1000]
+    worked_out, real = ([sum(d["per_mm3"][:2]), sum(d["per_mm3"][2:])] for d in (
+        measure.size_distribution(two, "quartz", edges_um=edges, real=r) for r in (False, True)))
+    table = two.grains()
+    kind = np.zeros(int(two.grain_map().max()) + 1, int)
+    kind[table["grain"]] = [(1 if d < 251 else 2) if m == "quartz" else 0 for m, d in zip(table["mineral"], table["diameter_um"])]
+    sorted_out = np.array([rgb(c) for c in ("#ebe6e2", "#e9b44c", "#3d6fb6")], np.uint8)[kind[two.grain_map()]]
+    both = [(name, f"{worked_out[k]:.{d}f}", f"{real[k]:.{d}f}")
+            for k, (name, d) in enumerate((("Small, per mm³", 0), ("Large, per mm³", 1)))]
+
+    sand = raylith.Rock("sandstone").cut(600, 600, pixel_um=5, seed=2)
+    holes = measure.pores(sand, depth_um=1500, points=160)
+    blue = np.where((sand.structure_map() == 0)[..., None], rgb("#0b84d8"), sand.image("ppl")).astype(np.uint8)
+
+    worn = s.alteration_map() > 0.05
+    plain = s.image("ppl").astype(float)
+    painted = np.where(worn[..., None], 0.45 * plain + 0.55 * np.array(rgb("#e07b39")), plain).astype(np.uint8)
+    inside = measure.inside(s)
+
+    family("measures_what", "What is it made of?",
+           "Six measurements. Blue: what you measure on the slide. Red: the truth, which a real rock never tells.", 3, [
+        ("How much of each mineral?", "point_count", s.image("xpl", 30), f"Drop {count['points']} points, name the mineral under each, count.",
+         key(*((raylith.colors.MINERALS[n], n) for n in common)) + results(("", "counted", "true"), *counted)),
+        ("What is this rock called?", "rock_name", blank, "Its shares of three minerals place it in a triangle. Each area has a name.",
+         results(("", "", "true share"), *((n, "", f"{100 * v:.0f} %") for n, v in zip(("Quartz", "Potassium feldspar", "Plagioclase"), parts / parts.sum())))),
+        ("How large are the grains?", "real_sizes", blank, "Larger than they look: the slide seldom cuts a grain at its widest.",
+         results(("Mean width, granite", "seen", "true"), *widths)),
+        ("Small grains, or large ones?", "size_distribution", sorted_out, "Here, both. The usual method takes grains for balls, and works out how many the rock holds.",
+         key(("#e9b44c", "small"), ("#3d6fb6", "large"), ("#ebe6e2", "cement")) + results(("", "worked out", "true"), *both)),
+        ("How much is empty?", "pores", blue, "In the slide the holes look apart. In the rock, most of them join, from side to side.",
+         results(("", "slide", "rock"), ("Holes", f"{100 * holes['share']:.0f} %", f"{100 * holes['volume']['share']:.0f} %"),
+                 ("Joined in one network", f"{100 * holes['largest']:.0f} %", f"about {100 * holes['volume']['largest']:.0f} %"))),
+        ("How worn is it?", "inside", painted, "Share of each mineral that has turned cloudy or brown, in orange here.",
+         results(("", "", "truly worn"), *((n.capitalize(), "", f"{100 * inside[n]['altered']:.0f} %") for n in common)))],
+        1590, [dots, triangle, side])
 
 
 def stage():
@@ -943,7 +998,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
