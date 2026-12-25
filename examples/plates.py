@@ -164,13 +164,47 @@ def solid_view(section, target, width, height, **options):
     shoot(page, target, width, height, 1, 9000)
 
 
-def architecture():
-    recipe = """name: my rock
+FIRST_ROCK = """name: my_rock
 mosaic: { size_um: 500 }
 phases:
 - { mineral: biotite, fraction: 0.12, habit: crystal, size_um: 450 }
 - { mineral: plagioclase, fraction: 0.35, habit: crystal, size_um: 700 }
-- { mineral: quartz, fraction: rest }"""
+- { mineral: quartz, fraction: rest }
+"""
+
+
+def first_steps():
+    """What someone does with a file of their own: the command is run here, and its files are those shown."""
+    place = WORK / "my_folder"
+    place.mkdir()
+    (place / "my_rock.yml").write_text(FIRST_ROCK, encoding="utf-8")
+    command = ["render", "my_rock.yml", "--out", "images"]
+    said = subprocess.run([sys.executable, "-m", "raylith", *command], cwd=place, check=True, capture_output=True, text=True).stdout.split("\n")
+    made = sorted((place / "images").iterdir())
+    sheet = "<svg viewBox='0 0 40 48' width=34><path d='M3 2h23l11 11v33H3z' fill='#fff' stroke='#a3195b' stroke-width=2 /><path d='M10 22h20M10 29h20M10 36h13' stroke='#a3195b' stroke-width=2 /></svg>"
+    folder = "<svg viewBox='0 0 48 40' width=40><path d='M2 6h16l5 6h23v26H2z' fill='#e9b44c' stroke='#b5832a' stroke-width=1.5 /></svg>"
+    shown = re.sub(r"(?<=: )(\w[\w.]*)", r"<i>\1</i>", FIRST_ROCK).replace(", habit", ",\n    habit")
+    window = "<div class=win><header>{}</header>{}</div>"
+    line = "<div class=file>{}<span>{}</span></div>"
+    steps = (("1. Write your rock", window.format("my_rock.yml", f"<pre>{shown}</pre>"),
+              "In any text editor. The name and the folder are yours to choose."),
+             ("2. Type one command", window.format("terminal, in the same folder", f"<pre><i>raylith {' '.join(command)}</i>\n\n"
+                                                   + "\n".join(said).strip() + "</pre>"),
+              "Raylith reads the file, builds the rock, cuts it and lights it. It takes a few seconds."),
+             ("3. Open the new folder", window.format("your folder", "<div class=files>" + line.format(sheet, "my_rock.yml") + line.format(folder, "images")
+              + "<div class=shots>" + "".join(f"<div><img src='{f.as_uri()}'><span>{f.name}</span></div>" for f in made) + "</div></div>"),
+              "One image for each light: plain (ppl), and between crossed polarizers (xpl)."))
+    body = ("<style>.win{border:1.5px solid #d9cbd2;border-radius:10px;overflow:hidden;background:#fff;height:392px;margin:10px 0 12px}"
+            ".win header{background:#efe6e9;padding:8px 14px;font-size:16px;color:#5b4550}.win pre{height:354px;border-radius:0;font-size:15px;"
+            "line-height:1.8;padding:18px 16px}.files{padding:16px}.file{display:flex;align-items:center;gap:12px;font-size:18px;height:54px}"
+            ".shots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 0 26px}.shots img{width:100%;border-radius:4px;display:block}"
+            ".shots span{font-size:13.5px}</style>"
+            "<div class='grid c3'>" + "".join(f"<div><h2>{a}</h2>{b}<p class=small>{c}</p></div>" for a, b, c in steps) + "</div>")
+    plate("first_steps", "From your file to your images", "Three steps, and no programming.", body, 705)
+
+
+def architecture():
+    recipe = FIRST_ROCK.strip()
     s = raylith.Rock.from_yaml(recipe).cut(420, 420, pixel_um=6, seed=1)          # one rock, from the first step to the last
     solid = WORK / "solid.png"
     solid_view(s, solid, 1200, 700)
@@ -1211,7 +1245,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

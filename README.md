@@ -21,7 +21,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 - [Raylith in numbers](#raylith-in-numbers)
 - [Everything it does](#everything-it-does)
 - [Start in five minutes](#start-in-five-minutes)
-  - [One text file, no code](#one-text-file-no-code)
+  - [Install it](#1-install-raylith-once), [write your rock](#2-write-your-rock), [make the images](#3-make-the-images)
   - [The same in Python](#the-same-in-python)
 - [How it works](#how-it-works)
 - [What you can do](#what-you-can-do)
@@ -327,33 +327,80 @@ What it does not do yet is in [Limits](#limits).
 
 ## Start in five minutes
 
-Needs Rust 1.85 or later and Python 3.10 or later.
+![Write your rock in a file, type one command, open the folder of images](docs/images/plates/first_steps.jpg)
+
+### 1. Install Raylith, once
+
+You need [Python](https://www.python.org/downloads/) 3.10 or later, [Rust](https://rustup.rs) 1.85 or later and
+[Git](https://git-scm.com/downloads). Then, in a terminal:
 
 ```bash
-pip install -e ".[dev]"
-raylith render granite --mode ppl xpl --out my_images      # one of the 16 rocks that come with Raylith
+git clone https://github.com/Arkheox/raylith.git
+cd raylith
+pip install .
 ```
 
-### One text file, no code
+It takes a minute or two. From now on the command `raylith` works in any folder. No window opens: everything is typed in the terminal.
 
-Write the rock you want in a YAML file, such as [`my_granite.yml`](examples/my_granite.yml): its minerals, their share, their size.
+### 2. Write your rock
+
+Make a folder of your own, anywhere. In it, create a text file, for example `my_rock.yml`, with the minerals, their share and their size:
+
+```yaml
+name: my_rock
+mosaic: { size_um: 500 }
+phases:
+- { mineral: biotite, fraction: 0.12, habit: crystal, size_um: 450 }
+- { mineral: plagioclase, fraction: 0.35, habit: crystal, size_um: 700 }
+- { mineral: quartz, fraction: rest }
+```
+
+`fraction: 0.12` is 12 % of the rock, `rest` is what remains, and sizes are in micrometres (1000 for a millimetre).
+
+### 3. Make the images
+
+Open the terminal in that folder:
+
+```bash
+raylith render my_rock.yml --out images
+```
+
+Raylith creates the folder `images` beside your file, with two images. If a word is wrong, it says which one, and on which line:
+
+```text
+raylith: my_rock.yml: phases[0].mineral: unknown mineral 'biotitte', did you mean 'biotite'? (line 4)
+```
+
+### 4. Change something, and ask for more
+
+Change a number in the file, type the command again, and compare:
 
 ![A recipe of seven lines, and the thin section after each changed line](docs/images/plates/recipe.jpg)
 
 ```bash
-raylith check examples/my_granite.yml                                        # finds mistakes before computing
-raylith render examples/my_granite.yml --mode ppl xpl --stage-deg 0 45 --maps mineral grain --stats --out my_images
+raylith render my_rock.yml --out images --maps mineral --color     # also which mineral is where, in colours
+raylith render my_rock.yml --out images --stage-deg 0 45 --stats   # the slide turned, and the statistics
+raylith render granite --out granite                               # one of the 16 rocks that come with Raylith
+raylith show granite                                               # its recipe, to copy into a file of yours
 ```
 
-You get the images at both angles, the masks and the statistics. Two kinds of files do everything:
+Every setting is [shown with pictures](docs/guide.md).
+
+### 5. Make thousands of images
+
+A second kind of file says which rocks, how many sections, which views and which masks. [`training.yml`](examples/training.yml) is one, ready to copy:
+
+```bash
+raylith run training.yml --out dataset --count 2      # two sections first, to look at them
+raylith run training.yml --out dataset                # then all of them; after a stop, the same command goes on
+```
 
 | File | Says | Command |
 |---|---|---|
 | A **rock** ([example](examples/my_granite.yml)) | minerals, sizes, twins, cracks, alteration... | `raylith render my_rock.yml` |
-| A **simulation** ([example](examples/training.yml)) | which rocks, how many sections, views, camera, masks, files | `raylith run my_dataset.yml --out dataset` |
+| A **simulation** ([example](examples/training.yml)) | which rocks, how many sections, views, camera, masks, files | `raylith run training.yml --out dataset` |
 
-`raylith show granite > my_rock.yml` gives a complete recipe to start from. JSON works too. Every setting is
-[shown with pictures](docs/guide.md).
+JSON works too.
 
 ### The same in Python
 
