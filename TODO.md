@@ -49,6 +49,13 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 What only a simulator can know comes first. To do once the rest is stable.
 
+Not checked yet, in the search for errors:
+
+- [ ] **B** Shares of the minerals against the recipe, over many draws: `sand`, `lithic_sandstone`, `quartz_mylonite`, `muscovite_schist`
+      and `tholeiitic_basalt`. The eleven other rocks were checked.
+- [ ] **B** The fit to your own photographs (`raylith.photo`), the server for AI agents (`raylith.mcp`) and part of `raylith.measure`: they
+      have their tests, but were not gone through again with an independent calculation.
+
 Shares of the minerals:
 
 - [ ] **C** A small image of a coarse rock holds a few large crystals, or none: its shares are those of the recipe on average only, as in
