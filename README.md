@@ -14,14 +14,19 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 
 - [Why](#why)
 - [Real or simulated?](#real-or-simulated)
+- [Everything it does](#everything-it-does)
 - [Start in five minutes](#start-in-five-minutes)
 - [How it works](#how-it-works)
 - [What you can do](#what-you-can-do)
   - [Look through the microscope](#look-through-the-microscope)
+  - [Watch what the light does](#watch-what-the-light-does)
   - [Turn the stage](#turn-the-stage)
+  - [Add the flaws of a real slide](#add-the-flaws-of-a-real-slide)
+  - [Study a single crystal](#study-a-single-crystal)
   - [Write your own rock](#write-your-own-rock)
   - [Get the exact answers](#get-the-exact-answers)
   - [Make a dataset](#make-a-dataset)
+  - [Choose the files](#choose-the-files)
   - [Measure](#measure)
   - [See the rock in 3D](#see-the-rock-in-3d)
   - [Line up the crystals](#line-up-the-crystals)
@@ -157,6 +162,29 @@ python examples/compare.py        # measures the gaps
 python examples/blind_test.py     # shuffles real and simulated views, to submit to petrographers
 ```
 
+## Everything it does
+
+| | |
+|---|---|
+| **[Views](#look-through-the-microscope)** | Plain light (PPL, LPNA), crossed polars (XPL, LPA) or not quite crossed, reflected light, conoscopy, 530 nm and quarter-wave plates, quartz wedge, stage at any angle or [turning](#turn-the-stage) |
+| **[Effects of light](#watch-what-the-light-does)** | Birefringence and Michel-Levy colours, extinction, wavy extinction, pleochroism, relief and Becke line, dispersion, anomalous colours |
+| **[Minerals](#the-minerals)** | 33, with solid solutions: plagioclase An 0 to 100, olivine Fo 0 to 100, orthopyroxene En 70 to 100. Add yours |
+| **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, veins, crushed bands |
+| **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite), cleavages, fractures, zoning, inclusions, halos, perthite, myrmekite, chiastolite cross |
+| **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, a mineral that replaces another |
+| **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
+| **[Masks and maps](#get-the-exact-answers)** | Minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, Euler angles, thickness, twins, composition, alteration |
+| **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
+| **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr |
+| **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
+| **[3D](#see-the-rock-in-3d)** | The rock around the slide, true sizes of the grains, export to Blender and ParaView |
+| **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
+| **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
+| **[Settings](#change-anything)** | 429, all open, each with its meaning |
+
+**Planned and not done yet:** crossed twins of staurolite, aperture of the lens, MP4 films (the turning stage is written as GIF, WebP
+or PNG), orientations given as quaternions. The rest is in [Limits](#limits).
+
 ## Start in five minutes
 
 Needs Rust 1.85 or later and Python 3.10 or later.
@@ -208,8 +236,20 @@ schist.image("xpl", plate_nm=530)           # with the red accessory plate
 raylith.Rock("sulfide_ore").cut(600, 600).image("rl")   # reflected light
 ```
 
-Also: polars not quite crossed, quarter-wave plate, quartz wedge, halogen lamp, relief and Becke lines, blur, noise, dark
-corners, scratches, images in 8 or 16 bits.
+Also: a quarter-wave plate (`plate_nm=137`), a quartz wedge (`plate_nm=[0, 1600]`), polars not quite crossed
+(`analyzer_offset_deg=10`), and images in 16 bits (`bits=16`).
+
+### Watch what the light does
+
+![Extinction, pleochroism, thickness, composition and relief, six views of each](docs/images/plates/effects.jpg)
+
+```python
+schist.image("ppl", stage_deg=90)                                   # pleochroism: compare with 0
+schist.extinction_map()                                             # angle where each crystal goes dark
+raylith.Rock("quartzite").cut(400, 400, thickness_um=60)            # ground too thick
+```
+
+In a recipe, `composition: 0.3` on a plagioclase gives An 30, and `inside: { undulose_deg: 6 }` a wavy extinction.
 
 ### Turn the stage
 
@@ -217,6 +257,31 @@ corners, scratches, images in 8 or 16 bits.
 
 ```python
 raylith.save_turn("schist.webp", schist)    # or .gif, .png
+```
+
+### Add the flaws of a real slide
+
+![Perfect image, blur, noise, dark corners, focus, polars not quite crossed, uneven thickness, scratches](docs/images/plates/instrument.jpg)
+
+```python
+camera = raylith.Camera(blur_um=1.0, noise=0.01, vignetting=0.2)
+schist.image("xpl", camera=camera, defocus_um=8)
+schist.image("xpl", camera=None)                                    # the perfect image
+```
+
+### Study a single crystal
+
+One mineral, turned exactly as you say (Euler angles of Bunge), to check a method or to teach:
+
+```python
+crystal = raylith.Rock.from_yaml("""
+name: one_crystal
+mosaic: { size_um: 5000 }
+phases:
+  - { mineral: biotite, fraction: 1.0, lattice: [{ euler_deg: [[0, 90, 0]], spread_deg: 0 }] }
+""").cut(200, 200, seed=1)
+[crystal.image("ppl", stage_deg=a).mean() for a in range(0, 180, 15)]     # its absorption as it turns
+crystal.crystal(100, 100)                                                # indices, 2V, sign, optic axes
 ```
 
 ### Write your own rock
@@ -277,12 +342,26 @@ views:
 output: { image: jpg, maps: [mineral, grain], coco: true }
 ```
 
-PNG, TIFF, JPEG, COCO, HDF5 or Zarr. A stopped run goes on where it was. The same samples can feed a model without any file:
+A stopped run goes on where it was. The same samples can feed a model without any file:
 
 ```python
 simulation = raylith.Simulation.open("examples/training.yml")
 sample = simulation[0]     # sample.images, sample.maps, sample.settings
 ```
+
+### Choose the files
+
+| Content | Files |
+|---|---|
+| Images | PNG (8 or 16 bits), JPEG, TIFF |
+| Turning stage | one image for each angle, or a film: GIF, WebP, PNG |
+| Masks of minerals and grains | PNG, COCO |
+| Measured maps (birefringence, angles, thickness) | NumPy `.npy` |
+| Tables of grains | CSV, Parquet |
+| Statistics, seed and full recipe | JSON |
+| Everything in one file | HDF5, Zarr |
+| 3D | HTML page, `.glb`, `.vtp` |
+| Crystal orientations | `.ctf` |
 
 ### Measure
 
@@ -426,14 +505,14 @@ Sixteen rocks are included. All these images are computed.
 
 | | |
 |---|---|
-| ![](docs/images/rocks/gabbro.jpg) Gabbro | ![](docs/images/rocks/basalt.jpg) Basalt |
-| ![](docs/images/rocks/granite.jpg) Granite | ![](docs/images/rocks/charnockite.jpg) Charnockite |
-| ![](docs/images/rocks/marble.jpg) Marble | ![](docs/images/rocks/sandstone.jpg) Sandstone |
-| ![](docs/images/rocks/dunite.jpg) Dunite | ![](docs/images/rocks/quartzite.jpg) Quartzite |
-| ![](docs/images/rocks/sulfide_ore.jpg) Sulfide ore | ![](docs/images/rocks/foliated_gabbro.jpg) Foliated gabbro |
-| ![](docs/images/rocks/sand.jpg) Sand | ![](docs/images/rocks/muscovite_schist.jpg) Muscovite schist |
-| ![](docs/images/rocks/tholeiitic_basalt.jpg) Tholeiitic basalt | ![](docs/images/rocks/lithic_sandstone.jpg) Lithic sandstone |
-| ![](docs/images/rocks/quartz_mylonite.jpg) Quartz mylonite | ![](docs/images/rocks/mica_schist.jpg) Mica schist |
+| ![](docs/images/rocks/gabbro.jpg) **Gabbro**: ophitic | ![](docs/images/rocks/basalt.jpg) **Basalt**: porphyritic, needles and glass |
+| ![](docs/images/rocks/granite.jpg) **Granite**: granular | ![](docs/images/rocks/charnockite.jpg) **Charnockite**: granular, lobed |
+| ![](docs/images/rocks/marble.jpg) **Marble**: granoblastic, contacts near 120° | ![](docs/images/rocks/sandstone.jpg) **Sandstone**: clastic, cemented |
+| ![](docs/images/rocks/dunite.jpg) **Dunite**: granular, cracked | ![](docs/images/rocks/quartzite.jpg) **Quartzite**: granoblastic |
+| ![](docs/images/rocks/sulfide_ore.jpg) **Sulfide ore**: polished ore | ![](docs/images/rocks/foliated_gabbro.jpg) **Foliated gabbro**: foliated |
+| ![](docs/images/rocks/sand.jpg) **Sand**: loose grains in resin | ![](docs/images/rocks/muscovite_schist.jpg) **Muscovite schist**: lepidoblastic |
+| ![](docs/images/rocks/tholeiitic_basalt.jpg) **Tholeiitic basalt**: intersertal, crossed laths | ![](docs/images/rocks/lithic_sandstone.jpg) **Lithic sandstone**: clastic, pieces of rock |
+| ![](docs/images/rocks/quartz_mylonite.jpg) **Quartz mylonite**: mylonitic, ribbons | ![](docs/images/rocks/mica_schist.jpg) **Mica schist**: folded schist, garnets |
 
 Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
 

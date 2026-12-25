@@ -39,6 +39,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
 - [ ] **C** Numerical aperture of the lens.
+- [ ] **C** Films in MP4. The turning stage is written as GIF, WebP or PNG.
+- [ ] **C** Orientations given as quaternions. Euler angles and `.ctf` files are read.
 - [ ] **C** Dispersion is measured for quartz and calcite only. That of `penninite` is set to give its blue, and the axes do not
       turn with the wavelength (epidote, titanite).
 - [ ] **C** The quartz wedge grows from left to right only, and has no scale. Films in `.gif` have 256 colours.

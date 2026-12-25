@@ -229,6 +229,85 @@ def modes():
           "<div class='grid c3'>" + "".join(figure(pic(i, f"mode_{n}"), t, d) for n, i, t, d in shots) + "</div>", 1190)
 
 
+def crystals(mineral, **phase):
+    """Interlocking crystals of one mineral."""
+    return raylith.Rock.from_dict({"name": mineral, "mosaic": {"size_um": 330, "size_spread": 0.4, "suture_um": 10},
+                                   "phases": [{"mineral": mineral, "fraction": 1.0, **phase}]})
+
+
+def effects():
+    """What the light does: one row for each effect, six views in each."""
+    side, bare = 230, {"camera": None}
+    rows = []
+
+    def row(name, title, text, shots, more=""):
+        cells = "".join(f"<div><img src='{pic(image, f'{name}_{k}')}'><span>{label}</span></div>" for k, (label, image) in enumerate(shots))
+        rows.append(f"<div class=effect><h2>{title}</h2><p>{text}</p>{more}<div class='grid c6'>{cells}</div></div>")
+
+    angles = range(0, 91, 18)
+    s = crystals("quartz").cut(side, side, pixel_um=3, seed=4)
+    grain = np.bincount(s.grain_map().ravel()).argmax()
+    here = (s.grain_map() == grain) & (s.distance_map() > 30)
+    y, x = np.argwhere(here).mean(0)
+    ring = f"<i class=ring style='left:{100 * x / side:.1f}%;top:{100 * y / side:.1f}%'></i>"
+    turning = [(a, s.image("xpl", a, **bare)) for a in range(0, 91, 3)]
+    light = [(a, image[here].mean()) for a, image in turning]
+    top = max(v for _, v in light)
+    across = lambda a: (a / 18 + 0.5) * 1296 / 6     # above the view of that angle
+    line = " ".join(f"{across(a):.0f},{100 - 84 * v / top:.1f}" for a, v in light)
+    curve = (f"<svg viewBox='0 0 1296 106'><line x1=0 x2=1296 y1=100 y2=100 stroke='#d9c9cf'/><polyline points='{line}' fill=none "
+             f"stroke='#a3195b' stroke-width=3 /><text x=0 y=14>brightness of the circled grain</text></svg>")
+    row("dark", "Extinction", "Turn the stage between crossed polars: each grain goes dark every 90 degrees, at its own angle.",
+        [(f"{a}°", dict(turning)[a]) for a in angles], curve)
+    rows[-1] = rows[-1].replace("<div><img", f"<div>{ring}<img")
+
+    schist_ = cut("mica_schist", 440, 2.2, 3)
+    mica = schist_.mineral_map() == schist_.minerals.index("biotite")
+    i, j = max(((i, j) for i in range(0, 211, 15) for j in range(0, 211, 15)), key=lambda p: mica[p[0]:p[0] + side, p[1]:p[1] + side].mean())
+    row("pleo", "Pleochroism", "In plain light, biotite goes from straw to dark brown as it turns. Quartz does not change.",
+        [(f"{a}°", schist_.image("ppl", a, **bare)[i:i + side, j:j + side]) for a in range(0, 180, 30)])
+    row("thick", "Thickness", "The same quartz, ground thinner or thicker. At 30 um it is grey to white: this is how a section is checked.",
+        [(f"{t} um", crystals("quartz").cut(side, side, pixel_um=3, seed=4, thickness_um=t).image("xpl", 20, **bare)) for t in (10, 20, 30, 40, 60, 80)])
+    row("mix", "Composition", "Olivine from iron (Fo 0) to magnesium (Fo 100): its birefringence follows, and so do its colours.",
+        [(f"Fo {x}", crystals("olivine", composition=x / 100).cut(side, side, pixel_um=3, seed=6).image("xpl", 20, **bare))
+         for x in (0, 20, 40, 60, 80, 100)])
+    relief = []
+    for name, index in (("quartz", "1.55"), ("apatite", "1.63"), ("hornblende", "1.66"), ("epidote", "1.74"), ("garnet", "1.79"), ("zircon", "1.95")):
+        recipe = {"name": name, "mosaic": {"size_um": 300}, "phases": [
+            {"mineral": name, "fraction": 0.35, "habit": "crystal", "size_um": 260, "placement": {"loose": True}},
+            {"mineral": "pore", "fraction": "rest"}]}
+        relief.append((f"{name}, {index}", raylith.Rock.from_dict(recipe).cut(side, side, pixel_um=3, seed=5).image("ppl", **bare)))
+    row("relief", "Relief", "In resin (index 1.54), a mineral stands out more as its own index is farther. A thin bright line follows its edge: the Becke line.", relief)
+    style = """<style>.effect{margin-bottom:34px}.effect p{font-size:20px;color:#5b4550;margin-bottom:12px}.effect .grid>div{position:relative}
+    .effect img{width:100%;display:block;border-radius:6px}.effect span{font-size:18px;font-weight:600}
+    .effect svg{width:100%;font:16px Inter;fill:#5b4550;margin-bottom:8px}
+    .ring{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid #e0218a;outline:2px solid #fff;transform:translate(-50%,-50%)}</style>"""
+    plate("effects", "What the light does", "Nothing here is drawn: each effect comes out of the equations.", style + "".join(rows), 2030)
+
+
+def instrument():
+    """What the slide and the microscope add to the image, each one alone."""
+    side = 380
+    calm = {"slide": {"wedge": 0.0, "uneven": 0.0}}
+    rock = raylith.Rock("granite").replace(settings=calm)
+    s = rock.cut(side, side, pixel_um=4, seed=4)
+    quartz = raylith.Rock("quartzite")
+    wedge = quartz.replace(settings={"slide": {"wedge": 0.3, "wedge_scale_um": 1000.0}}).cut(side, side, pixel_um=4, seed=4, thickness_um=36)
+    clean = {"noise": 0, "blur_um": 0, "vignetting": 0}
+    camera = lambda **k: raylith.Camera(**{**clean, **k})
+    ore = raylith.Rock("sulfide_ore").replace(settings={"scratch": {"spacing_um": 90.0}}).cut(side, side, pixel_um=1.2, seed=7)
+    shots = [("Perfect image", "no flaw at all", s.image("xpl", 30, camera=None)),
+             ("Blur", "limit of the lens", s.image("xpl", 30, camera=camera(blur_um=14))),
+             ("Noise", "grain of the camera", s.image("xpl", 30, camera=camera(noise=0.06))),
+             ("Dark corners", "vignetting", s.image("xpl", 30, camera=camera(vignetting=0.6))),
+             ("Focus", "raised a little: contacts and cracks stand out", s.image("ppl", camera=None, defocus_um=25)),
+             ("Polars not quite crossed", "analyser 20° off", s.image("xpl", 30, camera=None, analyzer_offset_deg=20)),
+             ("Slide ground unevenly", "thicker side: quartz turns yellow", wedge.image("xpl", 20, camera=None)),
+             ("Scratches", "on a polished surface", ore.image("rl", camera=None))]
+    plate("instrument", "The flaws that make it look real", "Each one alone, and stronger than usual so that it shows. You set them, or leave them all out.",
+          "<div class='grid c4'>" + "".join(figure(pic(i, f"flaw_{k}"), t, d) for k, (t, d, i) in enumerate(shots)) + "</div>", 1010)
+
+
 def maps():
     s = cut("granite", 420, 5, 5)
     axes = s.orientation_map()
@@ -488,7 +567,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, maps, details, solid, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, effects, instrument, maps, details, solid, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
