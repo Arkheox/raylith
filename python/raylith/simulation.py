@@ -14,6 +14,7 @@ import numpy as np
 
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
 from . import conoscopy, measure
+from .colors import check_colors
 from .problems import Problems, located, meant, told
 from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
@@ -33,6 +34,7 @@ DEFAULTS: dict[str, Any] = {
         "image": "jpg",
         "bits": 8,
         "maps": ["mineral", "grain"],
+        "color": False,
         "stats": False,
         "table": "csv",
         "coco": False,
@@ -127,6 +129,9 @@ class Simulation:
         self.rocks = self._read_rocks(Path(folder), found)
         self._try(found)
         self.labels = self._read_labels(found)
+        if isinstance(self.data["output"]["color"], dict):
+            with found.at("output.color"):
+                check_colors(self.data["output"]["color"], self.labels)
         found.tell()
 
     @classmethod
@@ -284,6 +289,10 @@ class Simulation:
                     found.add(f"output.maps[{i}]", f"unknown map {name!r}", name, meant(name, MAPS))
             if output["coco"] and not {"mineral", "grain"} <= set(map(str, output["maps"])):
                 found.add("output.coco", "needs the maps 'mineral' and 'grain'")
+        if not isinstance(output["color"], (bool, dict)):
+            refuse("color", "must be true, false, or names and colours such as { quartz: '#3d6fb6' }")
+        if output["color"] and output["format"] != "folder":
+            refuse("color", "is for the format 'folder': a single file holds the maps as numbers")
         if not isinstance(output["measures"], dict):
             refuse("measures", "must hold names and options, such as { point_count: { points: 500 } }")
         else:

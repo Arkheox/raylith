@@ -79,6 +79,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8)` | conoscopy of the crystal at a pixel; ideal, or as a `Camera` takes it: noise, tint, blur and dust (settings `figure`) |
 | `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
 | `raylith.conoscopy.figures(section, per_mineral=1, minerals=(), pick="random", least_um=50, least_purity=0.9, stage_deg=0, ..., seed=0)` | figures of grains chosen by the engine, each with its truth |
+| `raylith.color_map(section, name, colors=None, low=None, high=None, legend=True)` | a map in colours with its legend below, to look at it; `legend=False` gives the map alone, aligned with the images; `colors={"quartz": "#3d6fb6"}` changes some, `low` and `high` fix the ends of the scale of a map that measures |
 | `check()` | holes and overlaps between grains, none in a sound section |
 
 `bits=16` gives 65536 levels instead of 256, for measurements and for training.
@@ -359,6 +360,8 @@ output:
   maps: [mineral, grain]   # also particle, pore, fracture, structure, boundary, outline, distance, purity, thickness,
                            # birefringence, retardation, extinction, slow, optic_axis, orientation, quaternion, misorientation, composition, twin,
                            # intergrowth, cleavage, crack, inclusion, alteration
+  color: false             # true: these maps in colours too, each with its legend, in mineral_color/ and so on;
+                           # or { quartz: "#3d6fb6" } to change a colour. Format folder only
   measures: {}             # see raylith.measure
   quality: 95              # of the jpg images
   coco_least_px: 16        # smaller grains are left out of coco.json

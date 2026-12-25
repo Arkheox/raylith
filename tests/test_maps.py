@@ -350,3 +350,56 @@ def test_blue_resin_shows_the_pores():
     image, pores = s.image("ppl", camera=None).astype(float), s.structure_map() == 0
     blue = image[..., 2] - image[..., 0]
     assert blue[pores].mean() > 80 and abs(blue[~pores].mean()) < 20
+
+
+def test_every_map_has_colours_and_a_legend(sections):
+    from raylith.simulation import MAPS
+
+    for s in (sections["granite"], sections["marble"]):
+        for name in MAPS:
+            alone = raylith.color_map(s, name, legend=False)
+            assert alone.shape == (SIZE, SIZE, 3) and alone.dtype == np.uint8
+            whole = raylith.color_map(s, name)
+            assert whole.shape[0] > SIZE and np.array_equal(whole[:SIZE, :SIZE], alone), name
+
+
+def test_colours_tell_the_minerals_and_the_grains_apart(sections):
+    s = sections["granite"]
+    image, codes = raylith.color_map(s, "mineral", legend=False), s.mineral_map()
+    for code in np.unique(codes):
+        color = raylith.colors.MINERALS[s.minerals[code]]
+        assert (image[codes == code] == [int(color[i : i + 2], 16) for i in (1, 3, 5)]).all()
+    image, grains = raylith.color_map(s, "grain", legend=False).reshape(-1, 3), s.grain_map().ravel()
+    pairs = np.unique(np.column_stack([grains, image]), axis=0)
+    assert len(pairs) == len(np.unique(grains)) == len(np.unique(image, axis=0))
+
+
+def test_scales_follow_the_values_and_can_be_fixed(sections):
+    s = sections["granite"]
+    values = s.birefringence_map()
+    known = np.isfinite(values)
+    first, last = [29, 17, 71], [253, 243, 192]
+    image = raylith.color_map(s, "birefringence", low=0.004, high=0.006, legend=False)
+    assert (image[known & (values <= 0.004)] == first).all() and (image[known & (values >= 0.006)] == last).all()
+    assert (image[~known] == 235).all()
+    red = image[known][:, 0][np.argsort(values[known])].astype(int)
+    assert (np.diff(red) >= 0).all()  # lighter as the value grows
+
+
+@pytest.mark.parametrize(("name", "options", "told"), [
+    ("minral", {}, "did you mean 'mineral'"), ("mineral", {"colors": {"quarz": "#ffffff"}}, "did you mean 'quartz'"),
+    ("mineral", {"colors": {"quartz": "blue"}}, "not a colour"), ("grain", {"low": 1}, "maps that measure"),
+    ("purity", {"low": 1, "high": 0}, "low must be below high"),
+])
+def test_wrong_colours_are_told(sections, name, options, told):
+    with pytest.raises(raylith.RaylithError, match=told):
+        raylith.color_map(sections["marble"], name, **options)
+
+
+def test_a_mineral_of_the_user_has_a_colour_of_its_own():
+    from raylith.colors import paint
+
+    image, legend = paint("mineral", np.uint8([[0, 1]]), {0: "quartz", 1: "my_mineral"})
+    again, _ = paint("mineral", np.uint8([[0, 1]]), {0: "quartz", 1: "my_mineral"}, colors={"quartz": "#010203"})
+    assert (image[0, 1] == again[0, 1]).all() and (again[0, 0] == [1, 2, 3]).all()
+    assert [name for _, name in legend] == ["quartz", "my_mineral"]

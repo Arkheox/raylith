@@ -15,6 +15,7 @@ from ._raylith import (
     settings,
 )
 from .angles import euler_to_quaternion, flip_y, quaternion_to_euler
+from .colors import color_map
 from .ebsd import read_ebsd, save_ebsd
 from .schema import schema
 from .simulation import Sample, Simulation
@@ -30,6 +31,7 @@ __all__ = [
     "Simulation",
     "ThinSection",
     "__version__",
+    "color_map",
     "conoscopy",
     "euler_to_quaternion",
     "flip_y",

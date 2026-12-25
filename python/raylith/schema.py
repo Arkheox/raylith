@@ -107,6 +107,8 @@ def _simulation() -> dict[str, Any]:
             "format": {"enum": list(STORES)}, "image": {"enum": ["jpg", "png", "tif"]}, "bits": {"enum": [8, 16]},
             "quality": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Of the jpg images."},
             "maps": {"type": "array", "items": {"enum": list(MAPS)}, "description": "Exact maps, aligned with the images."},
+            "color": {"anyOf": [{"type": "boolean"}, {"type": "object", "additionalProperties": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}}],
+                      "description": "These maps in colours too, with a legend, to look at them; names and colours change some. Format folder only."},
             "stats": {"type": "boolean", "description": "A summary, and one table of grains for each section."},
             "table": {"enum": ["csv", "parquet"]},
             "coco": {"type": "boolean", "description": "Instances for object detection. Needs the maps mineral and grain."},

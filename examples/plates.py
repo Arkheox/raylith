@@ -391,22 +391,11 @@ def ink(mask):
     return np.where(mask[..., None], np.uint8([42, 20, 32]), np.uint8([247, 245, 243]))
 
 
-def by_mineral(section):
-    """Colours of the minerals; the pores keep one of their own."""
-    codes = section.mineral_map()
-    out = classes(codes)
-    if "pore" in section.minerals:
-        out[codes == section.minerals.index("pore")] = rgb("#5ec4d8")
-    return out
-
-
 def named(section):
     """Legend of the minerals that can be seen, the most common first."""
     codes, pixels = np.unique(section.mineral_map(), return_counts=True)
-    seen = [c for c, n in sorted(zip(codes, pixels), key=lambda i: -i[1]) if n > 0.004 * pixels.sum()]
-    return key(*(("#5ec4d8" if section.minerals[c] == "pore" else MINERAL_COLORS[c % len(MINERAL_COLORS)],
-                  "hole" if section.minerals[c] == "pore" else section.minerals[c])
-                 for c in seen))
+    seen = [section.minerals[c] for c, n in sorted(zip(codes, pixels), key=lambda i: -i[1]) if n > 0.004 * pixels.sum()]
+    return key(*((raylith.colors.MINERALS[name], "hole" if name == "pore" else name) for name in seen))
 
 
 def middle(image, times=3):
@@ -460,11 +449,11 @@ phases:
            "Follow the circle: it is the same piece of lava, in the same sandstone, each time.", 4, [
         ("What is this dark piece?", "", s.image("ppl"), "The microscope, in plain light.", ""),
         ("Still hard to tell", "", s.image("xpl", 20), "The microscope, crossed polars.", ""),
-        ("Which mineral?", "mineral_map", by_mineral(s), "The piece is made of augite and plagioclase.", named(s)),
-        ("Which crystal?", "grain_map", painted(grains), f"One colour for each crystal. The piece shows {crystals}.", key(("#ffffff", "hole"))),
+        ("Which mineral?", "mineral_map", raylith.color_map(s, "mineral", legend=False), "The piece is made of augite and plagioclase.", named(s)),
+        ("Which crystal?", "grain_map", raylith.color_map(s, "grain", legend=False), f"One colour for each crystal. The piece shows {crystals}.", key(("#ffffff", "hole"))),
         ("Which piece of rock?", "particle_map", whole, "Together, these crystals are one piece.",
          key(("#e9b44c", "our piece"), ("#e2dcd8", "a crystal alone"), ("#ffffff", "hole"))),
-        ("Grain, cement, hole or crack?", "structure_map", classes(np.array([9, 1, 6, 2], np.uint8)[s.structure_map()]),
+        ("Grain, cement, hole or crack?", "structure_map", raylith.color_map(s, "structure", legend=False),
          "The piece is a grain. Cement and holes lie around it.",
          key(("#e9b44c", "grain"), ("#7f8c8d", "cement"), ("#5ec4d8", "hole"), ("#a3195b", "crack"))),
         ("Where are the holes?", "pore_map", holes, "Each hole has its number, to count and measure them.", key(("#0a84d6", "hole"))),

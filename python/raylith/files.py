@@ -110,6 +110,11 @@ class Folder:
 
     def __init__(self, out: Path, output: dict[str, Any], labels: dict[str, int]):
         self.out, self.output = out, output
+        self.colors = output["color"] if isinstance(output["color"], dict) else {}
+        # Several minerals can share a code.
+        self.names: dict[int, str] = {}
+        for name, code in labels.items():
+            self.names[code] = f"{self.names[code]}, {name}" if code in self.names else name
 
     @staticmethod
     def check(output: dict[str, Any]) -> None:
@@ -134,6 +139,8 @@ class Folder:
 
     def write(self, sample) -> dict[str, Any]:
         """Gives the names of the files."""
+        from .colors import paint, with_legend
+
         files: dict[str, Any] = {"images": [], "maps": {}}
         for k, image in enumerate(sample.images, start=1):
             path, name = self._place("images", f"{sample.name}_{k}.{self.output['image']}")
@@ -148,6 +155,11 @@ class Folder:
         for kind, values in sample.maps.items():
             path, files["maps"][kind] = self._place(kind, f"{sample.name}.{map_kind(kind)}")
             save_map(path, kind, values)
+            if self.output["color"]:
+                files.setdefault("colors", {})
+                path, files["colors"][kind] = self._place(f"{kind}_color", f"{sample.name}.png")
+                image, legend = paint(kind, values, self.names, colors=self.colors)
+                save_image(path, with_legend(image, f"{sample.name}: {kind}", legend))
         if self.output["stats"]:
             path, files["grains"] = self._place("grains", f"{sample.name}.{self.output['table']}")
             save_table(path, sample.grains)

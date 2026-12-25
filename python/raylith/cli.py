@@ -21,6 +21,7 @@ from ._raylith import (
     rocks,
 )
 from . import conoscopy, measure
+from .colors import check_colors, color_map
 from .ebsd import read_ebsd, save_ebsd
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .problems import located, problem
@@ -104,6 +105,9 @@ def _render(a: argparse.Namespace) -> None:
         rock = rock.replace(**_change(change))
     if a.vary:
         rock = rock.vary(a.vary, a.seed)
+    colors = check_colors(dict(c.partition("=")[::2] for c in a.color or ()), rock.to_dict().get("minerals") or ())
+    if a.color is not None and not a.maps:
+        raise RaylithError("--color needs --maps: the maps to show in colours")
     cut = {name: getattr(a, name) for name in
            ("width", "height", "pixel_um", "seed", "thickness_um", "supersample")}
     if a.plate_nm is not None and len(a.plate_nm) > 2:
@@ -169,6 +173,10 @@ def _render(a: argparse.Namespace) -> None:
             print(codes_path)
         save_map(path, name, values)
         print(path)
+        if a.color is not None:
+            path = out / f"{rock.name}_{name}_color.png"
+            save_image(path, color_map(section, name, colors=colors))
+            print(path)
     if a.stats:
         table = section.grains()
         table["grain"] = ranks(table["grain"])
@@ -302,7 +310,9 @@ def _parser() -> argparse.ArgumentParser:
                    help="interference figure of a grain of each mineral, with its sign, 2V and optic axes in a .json: "
                         "random (as a rule), largest, or optic_axis for the most telling")
     c.add_argument("--ebsd", action="store_true", help="orientation of the crystals as a .ctf file, for MTEX")
-    c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write")
+    c.add_argument("--maps", nargs="+", choices=MAPS, default=[], help="exact maps to write, as numbers")
+    c.add_argument("--color", nargs="*", metavar="NAME=COLOR",
+                   help="these maps in colours too, each with its legend, to look at them; quartz=#3d6fb6 changes a colour")
     c.add_argument("--stats", action="store_true", help="measures the minerals and every grain")
     c.add_argument("--measure", nargs="+", default=[], metavar="NAME[=OPTIONS]",
                    help=f"writes a measure as JSON: {', '.join(measure.MEASURES)}. Options are those of Python, as in "

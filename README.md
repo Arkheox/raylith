@@ -275,7 +275,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ## Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **540** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **553** automatic tests
 
 ### Speed
 
@@ -554,7 +554,19 @@ section.twin_map()             # also intergrowth, composition, cleavage, crack,
 section.quaternion_map()       # direction of the crystal as four numbers w, x, y, z; orientation_map() gives Euler angles
 ```
 
-They are NumPy arrays. From the command line, `raylith render granite --maps mineral grain birefringence` writes them as files.
+They are NumPy arrays. From the command line, `--maps` writes them as files, one for each map:
+
+```bash
+raylith render granite --maps mineral grain birefringence --color
+```
+
+These files hold numbers, made for a program: opened as a picture, they look almost black. With `--color`, each map also comes in colours, with
+its legend, to look at it:
+
+![The map of the minerals of a granite, in colours, with its legend below](docs/images/map_color.png)
+
+In Python, `raylith.color_map(section, "mineral")`; in a simulation file, `output: { color: true }`. To change a colour, `--color quartz=#3d6fb6`.
+Raylith gives each map on its own. The plates above were put together for this page, with several maps side by side, a circle and a few words.
 
 ### Make a dataset
 

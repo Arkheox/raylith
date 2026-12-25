@@ -316,3 +316,29 @@ def test_mistakes_of_conoscopy_are_told_before_computing():
     with pytest.raises(raylith.RaylithError, match=r"conoscopy.minerals\[0\]: no mineral named 'quarz'.*did you mean 'quartz'"):
         raylith.Simulation({**DATA, "conoscopy": {"minerals": ["quarz"]}})
     assert len(raylith.Simulation({**DATA, "conoscopy": {}})[0].figures) >= 2
+
+
+def test_maps_in_colours_are_written_next_to_the_numbers(tmp_path):
+    text = """
+rocks: [sandstone]
+count: 1
+cut: { width: 60, height: 50, pixel_um: 8, supersample: 1 }
+views: [{ mode: ppl }]
+output: { image: png, maps: [mineral, grain, purity], color: { quartz: "#010203" } }
+"""
+    raylith.Simulation.from_yaml(text).run(tmp_path)
+    line = json.loads((tmp_path / "manifest.jsonl").read_text())
+    assert set(line["colors"]) == {"mineral", "grain", "purity"}
+    labels = json.loads((tmp_path / "labels.json").read_text())
+    codes = np.asarray(Image.open(tmp_path / line["maps"]["mineral"]))
+    shown = np.asarray(Image.open(tmp_path / line["colors"]["mineral"]))[:50, :60]
+    assert (shown[codes == labels["quartz"]] == [1, 2, 3]).all() and (codes == labels["quartz"]).any()
+
+
+@pytest.mark.parametrize(("output", "told"), [
+    ("{ color: { quarz: '#ffffff' } }", "did you mean 'quartz'"), ("{ color: 3 }", "true, false"),
+    ("{ color: true, format: hdf5 }", "format 'folder'"),
+])
+def test_wrong_colours_of_a_simulation_are_told(output, told):
+    with pytest.raises(raylith.RaylithError, match=told):
+        raylith.Simulation.from_yaml(f"rocks: [granite]\noutput: {output}\n")
