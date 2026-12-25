@@ -28,14 +28,14 @@ pub use crystal::Direction;
 pub use fabric::{Fractures, Layering};
 pub use lattice::{Lattice, Preferred};
 pub use measure::{Grains, Stats};
-pub use microscope::{Analyzer, Microscope};
+pub use microscope::{developed, Analyzer, Microscope};
 pub use optics::{Orientation, Section, Transparent};
 pub use section::Faults;
 
 pub use mesh::Surface;
 pub use problem::{Problem, Problems};
 pub use recipe::{Rock, RockError};
-pub use render::{Camera, Mode, View};
+pub use render::{photograph_figure, Camera, Mode, View};
 pub use section::{CutOptions, ThinSection};
 pub use settings::Settings;
 pub use truth::{Solid, TrueGrains, TrueStats};

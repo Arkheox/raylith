@@ -653,7 +653,11 @@ impl<'a> Around<'a> {
         out.materials.truncate(block.own);
         let grains = Arc::make_mut(&mut out.grains);
         grains.extend(self.extra.iter().cloned());
-        let shapes = self.shapes.iter().map(|s| Shape { grain: s.grain, radius: s.radius });
+        let shapes = self.shapes.iter().map(|s| Shape {
+            grain: s.grain,
+            radius: s.radius,
+            center: s.center,
+        });
         out.shapes = Arc::new(shapes.collect());
         out.along =
             std::array::from_fn(|k| self.cubes.first[k]..self.cubes.first[k] + self.cubes.count[k]);

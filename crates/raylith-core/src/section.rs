@@ -820,7 +820,9 @@ fn trace(
             *d += dust;
         }
     }
-    if rock.damage.weathering > 0.0 {
+    // Resin alone, from top to bottom: no need to look for them.
+    let matter = solid > 0.0;
+    if matter && rock.damage.weathering > 0.0 {
         let stain = solid
             * rock.damage.weathering
             * staining(set, [x, y, base + 0.5 * thickness], step_um, rock.damage.weathering, seed);
@@ -829,7 +831,7 @@ fn trace(
         }
         alteration += stain * set.tint.stains[1];
     }
-    if let Some(breaks) = &block.breaks {
+    if let Some(breaks) = block.breaks.as_ref().filter(|_| matter) {
         let (dark, open) = breaks.darkness(u, v, step_um);
         let dark = solid * dark;
         cracked += solid * open;
@@ -837,7 +839,7 @@ fn trace(
             *d += dark * tint;
         }
     }
-    if rock.damage.cracks > 0.0 {
+    if matter && rock.damage.cracks > 0.0 {
         let crowd = band.map(|b| set.shear.cracks[0] + set.shear.cracks[1] * b);
         let (cracks, open) = rock_cracks(set, [x, y, base + 0.5 * thickness], step_um, crowd, seed);
         let dark = solid * (rock.damage.cracks * cracks + powder);

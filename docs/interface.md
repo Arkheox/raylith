@@ -76,7 +76,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
 | `solid(grain=None, depth_um=None, points=128, particles=False)` | surfaces of the rock around the slide, or of one whole grain; with `particles`, a fragment of rock is one grain |
-| `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
+| `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8)` | conoscopy of the crystal at a pixel; ideal, or as a `Camera` takes it: noise, tint, blur and dust (settings `figure`) |
 | `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
 | `raylith.conoscopy.figures(section, per_mineral=1, minerals=(), pick="random", least_um=50, least_purity=0.9, stage_deg=0, ..., seed=0)` | figures of grains chosen by the engine, each with its truth |
 | `check()` | holes and overlaps between grains, none in a sound section |
@@ -161,6 +161,11 @@ as soon as `defocus_um` leaves 0. Without it, the blur is `blur_um` alone. `cond
 slide, set by its diaphragm (as wide as the objective by default): closed, it deepens the focus and loses detail. The image keeps
 its brightness from one lens to another, as automatic cameras do; `exposed_for=0.25` keeps the exposure made for an aperture of 0.25,
 and light then grows as the square of the aperture, at the same magnification. `raylith.photo.fit_camera` finds the one that matches a photograph.
+
+`raylith.photo.fit_thickness(rock, crossed, plain=None, pixel_um=...)` finds the thickness of a real slide, from its photographs between
+crossed polars and in plain light: it simulates the recipe at many thicknesses and keeps the closest colours. It gives `thickness_um`, its
+`error_um`, `range_um` (all that do almost as well), `gaps` and `expected_gap`. A wide range, or a gap far above the expected one, means
+that the photograph cannot tell: too few grains, or another rock than the recipe.
 
 `raylith.photo.compare(image, photo)` measures realism: distances between tones, luminance and colours
 (Wasserstein), between Fourier spectra (decibels), and ratios of edges and grain scale.
@@ -343,6 +348,7 @@ conoscopy:                 # interference figures; none without this group
   least_purity: 0.9        # share of the thickness that belongs to the grain
   stage_deg: [0, 45]
   plate_nm: null           # 530 to read the sign
+  camera: false            # true: noise, tint, blur and dust, as in the images
   aperture: 0.85
   size_px: 200
   exposure: null
@@ -385,7 +391,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 441 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 445 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

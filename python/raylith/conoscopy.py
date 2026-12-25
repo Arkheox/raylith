@@ -9,12 +9,12 @@ from typing import Any, Literal
 
 import numpy as np
 
-from ._raylith import Catalog, RaylithError, ThinSection, _check_figure
+from ._raylith import Camera, Catalog, RaylithError, ThinSection, _check_figure
 from .problems import Problems, meant, told
 
 #: Options of a simulation, which are those of `figures`.
 OPTIONS: dict[str, Any] = {"per_mineral": 1, "minerals": [], "pick": "random", "least_um": 50.0, "least_purity": 0.9,
-                           "stage_deg": 0.0, "plate_nm": None, "aperture": 0.85, "size_px": 200, "exposure": None}
+                           "stage_deg": 0.0, "plate_nm": None, "aperture": 0.85, "size_px": 200, "exposure": None, "camera": False}
 PICKS = ("random", "largest", "optic_axis")
 
 
@@ -34,7 +34,7 @@ class Figure:
 def figures(section: ThinSection, per_mineral: int = 1, minerals: Sequence[str] = (),
             pick: Literal["random", "largest", "optic_axis"] = "random", *, least_um: float = 50.0,
             least_purity: float = 0.9, stage_deg: float | Sequence[float] = 0.0, plate_nm: float | None = None,
-            aperture: float = 0.85, size_px: int = 200, exposure: float | None = None, seed: int = 0,
+            aperture: float = 0.85, size_px: int = 200, exposure: float | None = None, camera: Camera | bool | None = None, seed: int = 0,
             bits: Literal[8, 16] = 8) -> list[Figure]:
     """Interference figures of up to `per_mineral` grains of each mineral, one for each angle of `stage_deg`.
 
@@ -42,19 +42,23 @@ def figures(section: ThinSection, per_mineral: int = 1, minerals: Sequence[str] 
     `least_purity`. Grains where a disc `least_um` wide does not fit are left out. `pick`: `random`; `largest`, the most room
     first; `optic_axis`, an optic axis closest to the light first, those that a petrographer looks for. Without `minerals`,
     all but the opaque and isotropic ones; an isotropic mineral gives its dark figure when it is named. A mineral without
-    a suitable grain gives none."""
+    a suitable grain gives none. `camera`: without it, or with False, figures are ideal; a `Camera`, or True for the usual one,
+    adds noise, tint, blur and dust, other ones for each figure."""
     options: dict[str, Any] = dict(per_mineral=per_mineral, minerals=list(minerals), pick=pick, least_um=least_um, least_purity=least_purity,
                    stage_deg=stage_deg if isinstance(stage_deg, (int, float)) else list(stage_deg), plate_nm=plate_nm,
-                   aperture=aperture, size_px=size_px, exposure=exposure)
+                   aperture=aperture, size_px=size_px, exposure=exposure, camera=bool(camera))
     found = Problems()
     check(options, found)
     check_names(options["minerals"], section.minerals, found)
     found.tell()
     view: dict[str, Any] = dict(plate_nm=plate_nm, aperture=aperture, size_px=size_px, exposure=exposure, bits=bits)
     angles = [stage_deg] if isinstance(stage_deg, (int, float)) else stage_deg
-    return [Figure(section.interference_figure(spot["column"], spot["row"], angle, **view),
+    taken = Camera() if camera is True else camera or None
+    shots = [(spot, angle) for spot in _spots(section, options, seed) for angle in angles]
+    return [Figure(section.interference_figure(spot["column"], spot["row"], angle, **view,
+                                               camera=taken and taken.replace(seed=taken.to_dict()["seed"] + k)),
                    {**spot, "stage_deg": float(angle), "optic_axes_px": _places(spot, angle, aperture, size_px)})
-            for spot in _spots(section, options, seed) for angle in angles]
+            for k, (spot, angle) in enumerate(shots)]
 
 
 def renumbered(made: list[Figure], numbers: np.ndarray) -> list[Figure]:
@@ -137,6 +141,8 @@ def check(options: dict[str, Any], found: Problems, place: str = "") -> None:
     number("least_purity", 0, 1)
     if o["pick"] not in PICKS:
         found.add(place + "pick", f"must be {' or '.join(map(repr, PICKS))}, got {o['pick']!r}", o["pick"])
+    if not isinstance(o["camera"], bool):
+        found.add(place + "camera", f"must be true or false, got {o['camera']!r}", o["camera"])
     if not isinstance(o["minerals"], list):
         found.add(place + "minerals", "must be a list, such as [quartz, biotite]", o["minerals"])
     with found.at(place.rstrip(".")):

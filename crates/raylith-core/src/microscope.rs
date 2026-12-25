@@ -59,6 +59,11 @@ pub(crate) fn through_plate(
     [along_slow * c + along_fast * -s, along_slow * s + along_fast * c]
 }
 
+/// sRGB colours (0..1) of linear ones, as an ideal camera gives them.
+pub fn developed(linear: &[[f64; 3]]) -> Vec<[f64; 3]> {
+    linear.iter().map(|&rgb| encode_srgb(into_gamut(rgb))).collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Analyzer {
     /// Plane-polarized light.
@@ -147,7 +152,7 @@ impl Microscope {
 
     /// Interference figure: what the back of the objective shows in convergent light. Each point of the
     /// disc is one direction, from the light path at the centre to `aperture` (sine of the angle in
-    /// air) at the edge. sRGB colours (0..1), `size` by `size`, black outside the disc.
+    /// air) at the edge. Linear colours, `size` by `size`, black outside the disc: see [`developed`].
     #[allow(clippy::too_many_arguments)]
     pub fn figure(
         &self,
@@ -189,8 +194,7 @@ impl Microscope {
                     };
                     self.intensity(&section, path_um, 0.0, l)
                 });
-                let linear = self.colorimeter.linear_rgb(spectrum).map(|v| v * exposure);
-                encode_srgb(into_gamut(linear))
+                self.colorimeter.linear_rgb(spectrum).map(|v| v * exposure)
             })
             .collect()
     }

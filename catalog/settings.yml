@@ -364,6 +364,13 @@ wrap:
   reach: { value: 4.0, min: 1.1, about: "Distance where the foliation is straight again, in radii of the grain." }
   least: { value: 0.3, min: 0.01, max: 1, about: "How far from the centre the rock against a grain comes from, in radii: smaller, the layers are thinner around it." }
 
+figure:
+  about: "Interference figures taken by a camera, `camera` of `interference_figure`. Lengths over the width of the figure."
+  blur: { value: 0.009, min: 0, max: 0.2, about: "Blur of the lens that shows the figure, standard deviation.", source: "estimate" }
+  dust: { value: 8, min: 0, max: 200, about: "Number of specks of dust on that lens.", source: "estimate" }
+  dust_size: { value: [0.01, 0.03], min: 0.0001, about: "Width of the smallest and of the largest.", source: "estimate" }
+  dust_dark: { value: 0.5, min: 0, max: 1, about: "Light that the darkest one stops.", source: "estimate" }
+
 drift:
   about: "Colour that changes little by little inside a crystal, `inside.color_drift` in a recipe."
   size: { value: 0.45, min: 0.001, about: "Size of the tints, in grain sizes." }

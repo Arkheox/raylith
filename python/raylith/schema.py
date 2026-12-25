@@ -101,6 +101,7 @@ def _simulation() -> dict[str, Any]:
             "aperture": _drawn("Of the objective, seen at the edge of the disc.", exclusiveMinimum=0, maximum=1),
             "size_px": _drawn("Side of the image.", "integer", minimum=1, maximum=8192),
             "exposure": {"anyOf": [_drawn("Brightness."), {"type": "null"}]},
+            "camera": {"type": "boolean", "description": "Taken by the camera of the simulation, with noise, blur and dust. Ideal otherwise."},
         })], "description": "Interference figures of some grains, with their optic class, sign, 2V and axes in the manifest."},
         "output": _group({
             "format": {"enum": list(STORES)}, "image": {"enum": ["jpg", "png", "tif"]}, "bits": {"enum": [8, 16]},

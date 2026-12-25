@@ -173,3 +173,30 @@ def test_wrong_options_are_told_together(granite):
     with pytest.raises(raylith.RaylithError) as e:
         raylith.conoscopy.figures(granite, -1, ["quarz"], "best", least_purity=2, aperture=3, stage_deg="a")
     assert {p["place"] for p in e.value.problems} == {"per_mineral", "minerals[0]", "pick", "least_purity", "aperture", "stage_deg"}
+
+
+def test_a_camera_adds_its_defects_to_a_figure():
+    def calcite(camera, **more):
+        return raylith.Catalog().interference_figure("calcite", (0, 8, 0), size_px=201, bits=16, camera=camera, **more).astype(float)
+
+    clean = raylith.Camera(noise=0, vignetting=0, tint=(1, 1, 1))
+    ideal, taken = calcite(None), calcite(clean)
+    # Without the defects of the sensor, only blur and dust are left: the figure is the same, a little softer.
+    assert np.corrcoef(ideal.ravel(), taken.ravel())[0, 1] > 0.97
+    assert np.abs(np.diff(taken, axis=1)).max() < 0.7 * np.abs(np.diff(ideal, axis=1)).max()
+    noisy = calcite(clean.replace(noise=0.02))
+    assert 0.002 < np.std((noisy - taken)[60:140, 60:140]) / 65535 < 0.05
+    tinted = calcite(clean.replace(tint=(1, 0.5, 1)))
+    assert tinted[..., 1].mean() < 0.85 * taken[..., 1].mean() and np.allclose(tinted[..., 0], taken[..., 0], rtol=0.2, atol=3000)
+    # Dust follows the seed, and the figure can be made again.
+    assert (calcite(clean) == taken).all() and (calcite(clean.replace(seed=5)) != taken).any()
+
+
+def test_figures_of_a_section_can_be_photographed(granite):
+    ideal, taken = (raylith.conoscopy.figures(granite, 2, size_px=61, seed=1, camera=c) for c in (False, raylith.Camera(noise=0.02)))
+    assert [f.truth for f in ideal] == [f.truth for f in taken]
+    assert all((a.image != b.image).any() for a, b in zip(ideal, taken))
+    # Each has its own noise: outside the disc, only noise is left.
+    assert (taken[0].image[:8, :8] != taken[1].image[:8, :8]).any()
+    with pytest.raises(raylith.RaylithError, match="true or false"):
+        raylith.Simulation.from_yaml("rocks: [granite]\nconoscopy: { camera: 3 }")

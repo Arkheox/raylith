@@ -183,6 +183,8 @@ struct Chip {
     thin: [f64; 2],
     /// Distance of its sides, in the directions of [`CHIP`].
     sides: [f64; CHIP_SIDES],
+    /// How much deeper or shallower one gets at most by 1 um of a vertical ray, once a ray asked for it.
+    way: OnceLock<f64>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -206,6 +208,8 @@ impl Curl {
 struct Shape {
     grain: u32,
     radius: f64,
+    /// That of the grain, kept here too: most crystals are ruled out by it alone, without reading the grain.
+    center: Vec3,
 }
 
 #[derive(Clone, Debug)]
@@ -874,6 +878,7 @@ impl Material {
             thin: [1, 2]
                 .map(|axis: u64| 1.0 + set.chip_flat * unit(hash(seed ^ (0x5B1 + axis))).powi(2)),
             sides: std::array::from_fn(|k| least + spread * unit(hash(seed ^ (0xC41F + k as u64)))),
+            way: OnceLock::new(),
         }
     }
 
@@ -949,8 +954,15 @@ impl Material {
         let q = grain.to_outline(p);
         let q: Vec3 = std::array::from_fn(|k| q[k] / (grain.size_um * self.phase.shape.stretch[k]));
         if let Some(chip) = &grain.chip {
+            let q = [q[0], q[1] * chip.thin[0], q[2] * chip.thin[1]];
+            // Beyond the ball, or beyond one side: no need for the others.
+            let far = outer * (1.0 + 1e-9);
+            let past = |(n, side): (&Vec3, &f64)| dot(*n, q) > far * side;
+            if 4.0 * dot(q, q) > far * far || CHIP.iter().zip(&chip.sides).any(past) {
+                return Side::Out;
+            }
             let corner = self.set.shape.chip_corner as i32;
-            let power = self.chipped([q[0], q[1] * chip.thin[0], q[2] * chip.thin[1]], chip);
+            let power = self.chipped(q, chip);
             return if power > outer.powi(corner) {
                 Side::Out
             } else if inner > 0.0 && power < inner.powi(corner) {
@@ -1242,6 +1254,8 @@ struct Round {
     /// Heights that are surely out, then surely in, as in [`Near`]. First without the irregular outline, which many
     /// rays do not need, then with it.
     known: Cell<Option<[[f64; 2]; 2]>>,
+    /// Depth of the middle of the slide in an angular fragment.
+    still: Cell<Option<f64>>,
     finer: Cell<Option<[[f64; 2]; 2]>>,
 }
 
@@ -1334,10 +1348,10 @@ fn sheet_ends(set: &Settings, q: Vec3, rough: f64, seed: u64) -> Vec3 {
     let sheet =
         [q[0] / set.mica.frill_um[0], q[1] / set.mica.frill_um[1], q[2] / set.mica.frill_um[2]];
     let coarse = q.map(|v| v / set.mica.fray_um);
-    let end = |seed: u64| {
-        rough * (set.mica.frill * noise(sheet, seed) + set.mica.fray * noise(coarse, seed ^ 8))
-    };
-    [end(seed), end(seed ^ 1), 0.0]
+    let frill = noises(sheet, [seed, seed ^ 1]);
+    let fray = noises(coarse, [seed ^ 8, seed ^ 9]);
+    let end = |k: usize| rough * (set.mica.frill * frill[k] + set.mica.fray * fray[k]);
+    [end(0), end(1), 0.0]
 }
 
 impl Block {
@@ -1827,7 +1841,7 @@ impl Block {
                 ];
             }
             // Growing inside an earlier crystal is not possible.
-            if self.shape_at(center).is_some() {
+            if self.is_taken(center) {
                 misses += 1;
                 continue;
             }
@@ -1875,7 +1889,11 @@ impl Block {
                 self.zircons_in[b].push(id);
             }
         }
-        Arc::make_mut(&mut self.shapes).push(Shape { grain: self.grains.len() as u32, radius });
+        Arc::make_mut(&mut self.shapes).push(Shape {
+            grain: self.grains.len() as u32,
+            radius,
+            center,
+        });
         Arc::make_mut(&mut self.grains).push(grain);
         (claimed, id)
     }
@@ -1951,7 +1969,7 @@ impl Block {
             let gap = self.set.shape.clearance * r;
             let beyond: Vec3 = [p[0] + gap * cos, p[1] + gap * sin, z];
             self.holds(grain, radius, p, &Cell::new(None))
-                && (self.shape_at(p).is_some() || self.shape_at(beyond).is_some())
+                && (self.is_taken(p) || self.is_taken(beyond))
         })
     }
 
@@ -2230,14 +2248,19 @@ impl Block {
     /// Whether the vertical rays of a disc meet a crystal.
     fn meets(&self, id: u32, [x, y]: [f64; 2], radius: f64) -> Meets {
         let shape = &self.shapes[id as usize];
-        let grain = &self.grains[shape.grain as usize];
-        let material = &self.materials[grain.material];
         let half = 0.5 * self.thickness_um;
-        let middle = [x - grain.center[0], y - grain.center[1], self.middle() - grain.center[2]];
-        let aside = middle[0].hypot(middle[1]);
-        if aside > (shape.radius + radius) * (1.0 + 1e-9) {
+        let center = shape.center;
+        let middle = [x - center[0], y - center[1], self.middle() - center[2]];
+        let far = (shape.radius + radius) * (1.0 + 1e-9);
+        if middle[0].powi(2) + middle[1].powi(2) > far * far * (1.0 + 1e-9) {
             return Meets::Never;
         }
+        let aside = middle[0].hypot(middle[1]);
+        if aside > far {
+            return Meets::Never;
+        }
+        let grain = &self.grains[shape.grain as usize];
+        let material = &self.materials[grain.material];
         if material.crystal.mottling_deg > 0.0 {
             return Meets::Maybe;
         }
@@ -2406,6 +2429,7 @@ impl Block {
                     climb,
                     more,
                     known: Cell::new(None),
+                    still: Cell::new(None),
                     finer: Cell::new(None),
                 });
             }
@@ -2513,9 +2537,11 @@ impl Block {
             // The start and the climb already hold the thinness of the fragment.
             let norm = |q: Vec3| material.chipped(q, chip).powf(1.0 / set.chip_corner as f64);
             let shift = [shift[0], shift[1] * chip.thin[0], shift[2] * chip.thin[1]];
-            let way = norm(round.climb).max(norm(round.climb.map(|v| -v)));
+            let way =
+                *chip.way.get_or_init(|| norm(round.climb).max(norm(round.climb.map(|v| -v))));
             let change = half * way + ROUNDING;
-            let still = norm(q);
+            let still = round.still.get().unwrap_or_else(|| norm(q));
+            round.still.set(Some(still));
             let [bottom, top] = self.slide();
             let whole = [[bottom - ROUNDING, top + ROUNDING], NOWHERE];
             if still - change > outer {
@@ -2700,15 +2726,17 @@ impl Block {
         self.is_hard(self.grains[self.shapes[id as usize].grain as usize].material)
     }
 
-    fn shape_at(&self, p: Vec3) -> Option<u32> {
-        self.shapes_in[self.buckets.index(p[0], p[1])].iter().copied().find(|&id| {
+    /// Whether a crystal already holds the point.
+    fn is_taken(&self, p: Vec3) -> bool {
+        self.shapes_in[self.buckets.index(p[0], p[1])].iter().any(|&id| {
             // They are not drawn in the same place, see [`Self::before`].
             if self.wrap.is_some() && self.is_hard_shape(id) {
                 return false;
             }
             let shape = &self.shapes[id as usize];
-            let grain = &self.grains[shape.grain as usize];
-            self.holds(grain, shape.radius, p, &Cell::new(None))
+            let d = sub(p, shape.center);
+            dot(d, d) <= shape.radius * shape.radius
+                && self.holds(&self.grains[shape.grain as usize], shape.radius, p, &Cell::new(None))
         })
     }
 
@@ -2744,7 +2772,7 @@ impl Block {
         for id in ids {
             let shape = &self.shapes[id as usize];
             let [x, y] = if self.wrap.is_some() && self.is_hard_shape(id) { at } else { from };
-            let c = self.grains[shape.grain as usize].center;
+            let c = shape.center;
             if (c[0] - x).powi(2) + (c[1] - y).powi(2) > shape.radius * shape.radius {
                 continue;
             }

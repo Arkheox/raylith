@@ -154,8 +154,8 @@ pub fn noise(p: Vec3, seed: u64) -> f64 {
     0.82 * lerp(plane(0), plane(1), fade[2])
 }
 
-/// Three [`noise`]s of the same point, each with its seed: they share all but the signs of the corners.
-fn three_noises(p: Vec3, seeds: [u64; 3]) -> Vec3 {
+/// Several [`noise`]s of the same point, each with its seed: they share all but the signs of the corners.
+pub fn noises<const N: usize>(p: Vec3, seeds: [u64; N]) -> [f64; N] {
     let floor = p.map(whole);
     let f = std::array::from_fn::<f64, 3, _>(|k| p[k] - floor[k] as f64);
     let cell = floor.map(|v| v as u64);
@@ -164,7 +164,7 @@ fn three_noises(p: Vec3, seeds: [u64; 3]) -> Vec3 {
     let ky = [cell[1], cell[1].wrapping_add(1)].map(|v| v.wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
     let kz = [cell[2], cell[2].wrapping_add(1)].map(|v| v.wrapping_mul(0x1656_67B1_9E37_79F9));
     let seeds = seeds.map(|s| s.wrapping_mul(0xD6E8_FEB8_6659_FD93));
-    let corner = |i: usize, j: usize, k: usize| -> Vec3 {
+    let corner = |i: usize, j: usize, k: usize| -> [f64; N] {
         let shared = kx[i] ^ ky[j].rotate_left(23) ^ kz[k].rotate_left(47);
         let side = [f[0] - i as f64, f[1] - j as f64, f[2] - k as f64].map(f64::to_bits);
         seeds.map(|seed| {
@@ -176,8 +176,9 @@ fn three_noises(p: Vec3, seeds: [u64; 3]) -> Vec3 {
                 + f64::from_bits(side[2] ^ (h >> 2 << 63))
         })
     };
-    let lerp =
-        |a: Vec3, b: Vec3, t: f64| -> Vec3 { std::array::from_fn(|c| a[c] + t * (b[c] - a[c])) };
+    let lerp = |a: [f64; N], b: [f64; N], t: f64| -> [f64; N] {
+        std::array::from_fn(|c| a[c] + t * (b[c] - a[c]))
+    };
     let plane = |k| {
         lerp(
             lerp(corner(0, 0, k), corner(1, 0, k), fade[0]),
@@ -192,7 +193,7 @@ fn three_noises(p: Vec3, seeds: [u64; 3]) -> Vec3 {
 pub fn three_fractals(p: Vec3, octaves: u32, seeds: [u64; 3]) -> Vec3 {
     let (mut sum, mut amplitude, mut scale) = ([0.0; 3], 1.0, 1.0);
     for o in 0..octaves {
-        let more = three_noises(p.map(|v| v * scale), seeds.map(|s| s.wrapping_add(u64::from(o))));
+        let more = noises(p.map(|v| v * scale), seeds.map(|s| s.wrapping_add(u64::from(o))));
         for (s, m) in sum.iter_mut().zip(more) {
             *s += amplitude * m;
         }

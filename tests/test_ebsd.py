@@ -1,3 +1,6 @@
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -64,6 +67,19 @@ def test_another_program_reads_the_same_axes(section, file):
     theirs = read.rotations.data.reshape(-1, 4)[known] * [1, -1, -1, -1]
     ours = raylith.flip_y(section.quaternion_map()[::2, ::2].reshape(-1, 4)[known])
     np.testing.assert_allclose(abs((theirs * ours).sum(-1)), 1, atol=1e-6)
+
+
+def test_another_program_computes_the_same_angles():
+    """Direction of the crystals, optic axes and angles between neighbours, by orix: see examples/orix_check.py."""
+    pytest.importorskip("orix")
+    path = Path(__file__).parents[1] / "examples" / "orix_check.py"
+    spec = importlib.util.spec_from_file_location("orix_check", path)
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    gaps = check.compare(("quartzite", "dunite"))
+    assert len(gaps) == 3
+    for title, found in gaps.items():
+        assert len(found) > 1000 and np.median(found) < 1e-4 and found.max() < 5e-3, title
 
 
 def test_phases_carry_their_cell_and_symmetry(section, file):

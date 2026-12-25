@@ -16,11 +16,12 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 2. Installation and use
 
 - [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
-- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 2 to 4 s for
-      `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
+- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.3 to 1.5 s for most rocks, 1.3 to 2.2 s for
+      `lithic_sandstone` and `sand`. A third of a `sand` goes to placing its crystals, on one core; sharing that work between cores was
+      tried and is slower. The irregular outlines cost the most in the rest: going much faster needs another method.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 441 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 445 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -34,7 +35,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 3. Asked by the specification, not done
 
 - [ ] **C** Interference figures are those of one perfect crystal at one spot: the twins, zones, cracks and neighbours in the field of the
-      objective are left out, `least_um` does not see twins, and there is no blur, noise or dust from the camera. Rays are bent with
+      objective are left out, `least_um` does not see twins, and the blur and dust of a camera are estimates (`figure`). Rays are bent with
       the middle index alone: exact at the optic axes, approximate away from them when the birefringence is strong. The server for agents gives figures through `simulate` only.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
@@ -67,7 +68,7 @@ Limits of the orientation of crystals:
 
 - [ ] **B** Neighbours are drawn one by one: no subgrains, and no more likeness between neighbours than chance gives.
 - [ ] **B** `shape.alignment` is not for crystals with faces nor for sheets, and grains of the mosaic have `mosaic.flattening` only.
-- [ ] **C** `.ctf` files were read back by another program, orix, and angles agree with the numbers that the documentation of MTEX prints; no file
+- [ ] **C** `.ctf` files were read back by another program, orix, which finds the same angles (`examples/orix_check.py`), and they agree with the numbers that the documentation of MTEX prints; no file
       was opened in MTEX itself. The `.ang` files of EDAX are neither read nor written: their
       frames change from one laboratory to the next. Lizardite (-31m) goes out under -3m, 30 degrees off for its two-fold axes.
 - [ ] **C** Scatter of the named fabrics is estimated. Those of
@@ -136,7 +137,10 @@ Maps, each aligned with the images:
 
 ## 6. Realism: light and camera
 
-- [ ] **B** Thickness is set by hand for each photograph; it should be fitted like the camera.
+- [ ] **B** `photo.fit_thickness` needs about a hundred grains, a recipe close to the rock, and a minute. No slide of measured thickness was
+      tried. Against the thickness set by hand for the compared photographs, it gives 24 um for 24 (`muscovite_schist`), 28, 32 and 33 for 30
+      (`lithic_sandstone`, `basalt`, `foliated_gabbro`), 34 for 28 (`tholeiitic_basalt`), 25, 23 and 36 for 30 (`gabbro`, `charnockite`,
+      `granite`: few grains), and fails on `dunite` (eight olivines in view). `examples/compare.py` keeps those set by hand.
 - [ ] **C** Scratches show in reflected light only.
 
 ## Where we stand

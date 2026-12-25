@@ -23,6 +23,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `pick` | `random`, `largest`, or `optic_axis`: an optic axis closest to the light, the most telling figures | random |
 | `least_um`, `least_purity` | a disc of this width must fit in the grain; share of the thickness that is the grain | 50, 0.9 |
 | `stage_deg`, `plate_nm`, `aperture`, `size_px`, `exposure` | how it is seen; `stage_deg` can be a list | 0, none, 0.85, 200, usual |
+| `camera` | `true`: figures are taken by the camera of the simulation, with its noise and tint, blur and dust | `false`: ideal |
 
 `conoscopy: {}` is enough. The manifest gives for each figure the mineral, sign, 2V, and the place of the optic axes in the image.
 

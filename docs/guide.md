@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 441 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 445 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 

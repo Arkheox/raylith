@@ -66,6 +66,23 @@ impl Camera {
         })
     }
 
+    /// Light on a sensor cell, linear: tint, dark corners and noise. `away`: squared distance to the centre of the image, over
+    /// half its width.
+    fn expose(&self, set: &Settings, light: [f64; 3], away: f64, rng: &mut Rng) -> [f64; 3] {
+        let shade = 1.0 - self.vignetting * 0.5 * away;
+        std::array::from_fn(|k| {
+            let v = light[k] * self.tint[k];
+            // Shot noise grows with light; read noise does not.
+            let sigma = self.noise * (set.sensor.read_noise + v.clamp(0.0, 1.0)).sqrt();
+            v * shade + sigma * rng.normal()
+        })
+    }
+
+    /// The brightest tones approach white without reaching it at once.
+    fn tone(&self, set: &Settings, rgb: [f64; 3]) -> [f64; 3] {
+        rgb.map(|v| shoulder(v.max(0.0).powf(self.contrast), set.sensor.knee))
+    }
+
     /// Light on the sensor over what the exposure expects, at the same magnification: it grows as the square of the aperture.
     pub fn light(&self, mode: Mode) -> f64 {
         match (self.cone(mode), self.exposed_for) {
@@ -304,23 +321,14 @@ impl ThinSection {
                     .enumerate()
                     .flat_map(|(i, rgb)| {
                         let mut v = rgb.map(|v| f64::from(v * gain));
+                        let x = 2.0 * i as f64 / width as f64 - 1.0;
+                        let y = 2.0 * j as f64 / height as f64 - 1.0;
                         if let Some(c) = camera {
-                            let x = 2.0 * i as f64 / width as f64 - 1.0;
-                            let y = 2.0 * j as f64 / height as f64 - 1.0;
-                            let shade = 1.0 - c.vignetting * 0.5 * (x * x + y * y);
-                            v = std::array::from_fn(|k| {
-                                let v = v[k] * c.tint[k];
-                                // Shot noise grows with light; read noise does not.
-                                let sigma =
-                                    c.noise * (set.sensor.read_noise + v.clamp(0.0, 1.0)).sqrt();
-                                v * shade + sigma * rng.normal()
-                            });
+                            v = c.expose(set, v, x * x + y * y, &mut rng);
                         }
                         let mut rgb = into_gamut(v);
                         if let Some(c) = camera {
-                            // The brightest tones approach white without reaching it at once.
-                            rgb =
-                                rgb.map(|v| shoulder(v.max(0.0).powf(c.contrast), set.sensor.knee));
+                            rgb = c.tone(set, rgb);
                         }
                         encode_srgb(rgb).map(&level)
                     })
@@ -679,6 +687,48 @@ impl ThinSection {
             })
             .collect()
     }
+}
+
+/// An interference figure as the camera takes it, from its linear light: the blur of the lens that shows it, dust on that
+/// lens, then what the sensor does. sRGB colours (0..1).
+pub fn photograph_figure(
+    set: &Settings,
+    camera: &Camera,
+    figure: &[[f64; 3]],
+    size: usize,
+) -> Vec<[f64; 3]> {
+    let mut light: Vec<[f32; 3]> = figure.iter().map(|v| v.map(|v| v as f32)).collect();
+    // Specks: place, radius and darkness, over the width of the figure.
+    let mut rng = Rng::new(hash(camera.seed ^ 0xD057));
+    let specks: Vec<[f64; 4]> = (0..set.figure.dust)
+        .map(|_| {
+            let wide = rng.range(set.figure.dust_size[0], set.figure.dust_size[1]);
+            [rng.uniform(), rng.uniform(), 0.5 * wide, set.figure.dust_dark * rng.uniform()]
+        })
+        .collect();
+    blur(&mut light, size, set.figure.blur * size as f64);
+    light
+        .par_chunks(size)
+        .enumerate()
+        .flat_map_iter(|(j, row)| {
+            let mut rng = Rng::new(camera.seed ^ ((j as u64) << 20) ^ 0xF16);
+            let (specks, wide) = (&specks, size as f64);
+            row.iter()
+                .enumerate()
+                .map(move |(i, rgb)| {
+                    let (u, v) = ((i as f64 + 0.5) / wide, (j as f64 + 0.5) / wide);
+                    let kept = specks.iter().fold(1.0, |kept, [x, y, radius, dark]| {
+                        let away = (u - x).hypot(v - y);
+                        kept * (1.0 - dark * smoothstep(1.5 * radius, 0.5 * radius, away))
+                    });
+                    let (x, y) = (2.0 * u - 1.0, 2.0 * v - 1.0);
+                    let lit = rgb.map(|v| f64::from(v) * kept);
+                    let seen = camera.expose(set, lit, x * x + y * y, &mut rng);
+                    encode_srgb(camera.tone(set, into_gamut(seen)))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// Soft end of the tone curve.

@@ -81,6 +81,19 @@ fn levels<'py>(
     })
 }
 
+/// An interference figure, ideal or as a camera takes it.
+fn seen(
+    set: &raylith_core::Settings,
+    camera: Option<PyCamera>,
+    light: &[[f64; 3]],
+    size: usize,
+) -> Vec<[f64; 3]> {
+    match camera {
+        Some(camera) => raylith_core::photograph_figure(set, &camera.0, light, size),
+        None => raylith_core::developed(light),
+    }
+}
+
 fn check_bits(bits: u8) -> PyResult<()> {
     if bits != 8 && bits != 16 {
         return Err(wrong("bits must be 8 or 16"));
@@ -229,8 +242,10 @@ impl PyCatalog {
     /// Conoscopy: the interference figure of a crystal, between crossed polars in convergent light.
     /// Each point of the disc is one direction, from the light path at the centre to `aperture` (sine of
     /// the angle in air, 0.85 for a usual objective) at the edge. (size_px, size_px, 3) array.
+    /// camera: None gives the ideal figure; a Camera adds its tint, noise, contrast and dark corners, and the blur and the dust
+    /// of the settings `figure`.
     #[pyo3(signature = (mineral, euler_deg, stage_deg=0.0, *, thickness_um=30.0, composition=None,
-                        plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8))]
+                        plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8))]
     #[allow(clippy::too_many_arguments)]
     fn interference_figure<'py>(
         &self,
@@ -244,6 +259,7 @@ impl PyCatalog {
         aperture: f64,
         size_px: usize,
         exposure: Option<f64>,
+        camera: Option<PyCamera>,
         bits: u8,
     ) -> PyResult<Bound<'py, PyAny>> {
         check_figure(aperture, size_px, exposure, bits)?;
@@ -254,9 +270,12 @@ impl PyCatalog {
         let scope = microscope("xpl", 0.0, plate_nm)?;
         let (a, b, c) = euler_deg;
         let axes = Orientation::from_euler_deg(a, b, c);
-        let exposure = exposure.unwrap_or(raylith_core::Settings::default().exposure.xpl);
+        let set = raylith_core::Settings::default();
+        let exposure = exposure.unwrap_or(set.exposure.xpl);
         let colors = py.detach(|| {
-            scope.figure(&mineral, &axes, thickness_um, stage_deg, aperture, size_px, exposure)
+            let light =
+                scope.figure(&mineral, &axes, thickness_um, stage_deg, aperture, size_px, exposure);
+            seen(&set, camera, &light, size_px)
         });
         levels(py, &colors, size_px, bits)
     }
@@ -681,9 +700,11 @@ impl PyThinSection {
     /// Conoscopy: the interference figure of the grain at a pixel, between crossed polars in convergent light.
     /// Each point of the disc is one direction, from the light path at the centre to `aperture` (sine of
     /// the angle in air, 0.85 for a usual objective) at the edge. (size_px, size_px, 3) array.
+    /// camera: None gives the ideal figure; a Camera adds its tint, noise, contrast and dark corners, and the blur and the dust
+    /// of the settings `figure`.
     /// It uses the mean composition of the grain. An error tells when there is no transparent crystal.
     #[pyo3(signature = (column, row, stage_deg=0.0, *, plate_nm=None, aperture=0.85, size_px=400,
-                        exposure=None, bits=8))]
+                        exposure=None, camera=None, bits=8))]
     #[allow(clippy::too_many_arguments)]
     fn interference_figure<'py>(
         &self,
@@ -695,6 +716,7 @@ impl PyThinSection {
         aperture: f64,
         size_px: usize,
         exposure: Option<f64>,
+        camera: Option<PyCamera>,
         bits: u8,
     ) -> PyResult<Bound<'py, PyAny>> {
         check_figure(aperture, size_px, exposure, bits)?;
@@ -712,7 +734,9 @@ impl PyThinSection {
         let colors = py.detach(|| {
             let thickness_um = crystal.thickness_um;
             let (optics, axes) = (&crystal.optics, &crystal.axes);
-            scope.figure(optics, axes, thickness_um, stage_deg, aperture, size_px, exposure)
+            let light =
+                scope.figure(optics, axes, thickness_um, stage_deg, aperture, size_px, exposure);
+            seen(set, camera, &light, size_px)
         });
         levels(py, &colors, size_px, bits)
     }

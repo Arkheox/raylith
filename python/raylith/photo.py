@@ -111,6 +111,140 @@ def fit_camera(section, photo, mode="ppl", stage_deg=0.0, *, contrasts=CONTRASTS
     return _fit_tones(section, photo, mode, stage_deg, blur_um, contrasts, trim)
 
 
+def _coarse(image, step):
+    """The image with squares of `step` pixels merged, as light adds up."""
+    height, width = (n // step * step for n in image.shape[:2])
+    parts = _linear(image[:height, :width]).reshape(height // step, step, width // step, step, 3)
+    return _encode(parts.mean((1, 3)))
+
+
+def _gains(tones, target, contrast, knee, tint=None):
+    """Gain of each channel, or one gain for all with a `tint`, that gives the mean tones of the target."""
+    low, high = np.full(3, 1e-3), np.full(3, 30.0)
+    for _ in range(35):
+        gain = np.sqrt(low * high)
+        above = _encode(_tone((tones * gain * (1 if tint is None else tint)) ** contrast, knee)).mean(0) - target.mean(0)
+        bright = above > 0 if tint is None else np.full(3, above.mean() > 0)
+        high, low = np.where(bright, gain, high), np.where(bright, low, gain)
+    return gain * (1 if tint is None else tint)
+
+
+def _tone_gap(pixels, photos, contrasts, knee, trim=0.005):
+    """Gap between the colours of the first view and its photograph, once the camera is fitted: its contrast and its gains.
+    With two views, both have the same contrast and the same tint, that of the second one, in plain light."""
+    tones, target = ([np.quantile(v, _steps(trim), axis=0) for v in views] for views in (pixels, photos))
+    best, left, step = None, list(contrasts), max(np.diff(sorted(contrasts)), default=0) / 2
+    while left:
+        contrast = left.pop(0)
+        gains, tint = [], None
+        for ours, real in zip(tones[::-1], target[::-1]):
+            gains.insert(0, _gains(ours, real, contrast, knee, tint))
+            tint = gains[0] / gains[0].max()
+        error = sum(np.abs(_encode(_tone((v * g) ** contrast, knee)) - r).mean() for v, g, r in zip(tones, gains, target))
+        if best is None or error < best[0]:
+            best = error, contrast, gains[0]
+        if not left and step > 0.02:
+            # Closer and closer to the best one.
+            left, step = [best[1] - step, best[1] + step], step / 2
+    _, contrast, gain = best
+    # A few thousand pixels, spread evenly, tell the same.
+    ours, real = (v[:: max(1, len(v) // 20_000)] for v in (pixels[0], photos[0]))
+    return _color_gap(_encode(_tone((ours * gain) ** contrast, knee)), real, 32, trim)
+
+
+def _lowest(places, gaps):
+    """Where a curve is the lowest, between its points: a parabola through the five around the lowest one."""
+    k = int(np.argmin(gaps))
+    near = slice(max(0, min(k - 2, len(gaps) - 5)), max(0, min(k - 2, len(gaps) - 5)) + 5)
+    a, b, _ = np.polyfit(places[near], gaps[near], 2)
+    if a <= 0:
+        return float(places[k])
+    return float(np.clip(-b / (2 * a), places[max(k - 1, 0)], places[min(k + 1, len(places) - 1)]))
+
+
+def fit_thickness(rock, crossed, plain=None, *, pixel_um, thicknesses_um=(18, 23, 28, 33, 38, 43, 48), draws=4, side_px=200,
+                  stage_deg=0.0, contrasts=CONTRASTS[::2], close=0.1, seed=0):
+    """Thickness of a real slide, from its photograph between crossed polars: the one whose colours are the closest.
+
+    `rock` is the recipe that looks like it; `pixel_um`, the size of a pixel of the photograph. `plain`: photograph of the same
+    place in plane-polarized light, by the same camera with the same white balance. It gives the tint and the contrast of the
+    camera, which otherwise can be mistaken for a thickness: pass it whenever you have it.
+
+    Each of the `thicknesses_um` is simulated `draws` times, then others around the best, on a field as large as the photograph,
+    `side_px` pixels wide.
+    Returns:
+    `thickness_um`; `error_um`, how far the same search falls when a section simulated at that thickness takes the place of
+    the photograph, that is with a perfect recipe; `range_um`, the thinnest and the thickest that do almost as well, within a
+    share `close` of the best, and at least that error; `gaps`, distance between colours for each thickness tried, out of 255; `expected_gap`, what it is for a simulated section.
+
+    Do not trust the thickness when `range_um` is wide, when it touches the first or the last value tried, or when the best
+    gap is far above the expected one: the photograph holds too few grains, or the recipe is not that of the rock. A hundred
+    grains or more are needed.
+    """
+    places = np.array(sorted(thicknesses_um), float)
+    if len(places) < 5 or len(np.unique(places)) < len(places) or places[0] <= 0:
+        raise RaylithError("thicknesses_um must hold at least five different values above zero")
+    if draws < 2:
+        raise RaylithError(f"draws must be at least 2, got {draws}")
+    if not len(contrasts):
+        raise RaylithError("contrasts must hold at least one value")
+    views = [np.asarray(v) for v in (crossed, plain) if v is not None]
+    if any(v.ndim != 3 or v.shape[2] != 3 or v.dtype != np.uint8 for v in views):
+        raise RaylithError("photographs must be arrays of 8-bit colours, (height, width, 3)")
+    step = max(1, round(min(views[0].shape[:2]) / side_px))
+    if min(v.shape[0] for v in views) < 50 * step or min(v.shape[1] for v in views) < 50 * step:
+        raise RaylithError("the photographs are too small: at least 50 pixels are needed")
+    real = [_coarse(v, step) for v in views]
+    height, width = real[0].shape[:2]
+    real = [v.reshape(-1, 3) for v in real]
+    knee = rock.settings["sensor"]["knee"]
+    # A dim image stays on the straight part of the tone curve.
+    dim, camera = 0.3, Camera(noise=0, vignetting=0, tint=(1, 1, 1))
+    modes = ("xpl", "ppl")[: len(views)]
+
+    def simulate(thickness, draw):
+        section = rock.cut(width, height, pixel_um=pixel_um * step, seed=seed + draw, thickness_um=thickness, supersample=2)
+        return [_linear(section.image(m, stage_deg, exposure=dim, camera=camera)).reshape(-1, 3) / dim for m in modes]
+
+    made = {float(place): [simulate(float(place), k) for k in range(draws)] for place in places}
+
+    def gaps(target, left_out=None, among=None):
+        out = []
+        for place in made if among is None else among:
+            kept = [c for k, c in enumerate(made[place]) if k != left_out]
+            out.append(_tone_gap([np.concatenate([c[k] for c in kept]) for k in range(len(modes))], target, contrasts, knee))
+        return np.array(out)
+
+    found = dict(zip(places.tolist(), gaps(real)))
+    # Then closer ones, around the first answer.
+    first = _lowest(places, np.array(list(found.values())))
+    closer = [v for v in (round(first + away, 2) for away in (-4, -2, 0, 2, 4)) if v > 0 and v not in made]
+    for place in closer:
+        made[place] = [simulate(place, k) for k in range(draws)]
+    found.update(zip(closer, gaps(real, among=closer)))
+    found = dict(sorted(found.items()))
+    places = np.array(list(found))
+    made = {float(place): made[float(place)] for place in places}
+    thickness = _lowest(places, np.array(list(found.values())))
+    # The same search, on slides whose thickness is known: the closest one that was simulated.
+    known = float(places[np.argmin(np.abs(places - thickness))])
+    again, expected = [], []
+    for draw, cut in enumerate(made[known]):
+        exposed = [_encode(_tone(v / np.quantile(v, 0.99), knee)) for v in cut]
+        curve = gaps(exposed, draw)
+        again.append(_lowest(places, curve) - known)
+        expected.append(curve.min())
+    good = [place for place, gap in found.items() if gap <= (1 + close) * min(found.values())]
+    error = float(np.sqrt(np.mean(np.square(again))))
+    return {
+        "thickness_um": thickness,
+        "error_um": error,
+        "range_um": (min(*good, thickness - error), max(*good, thickness + error)),
+        "expected_gap": float(np.mean(expected)),
+        "gaps": {place: float(gap) for place, gap in found.items()},
+    }
+
+
 def _grey(image):
     return np.asarray(image, float) @ [0.2126, 0.7152, 0.0722]
 

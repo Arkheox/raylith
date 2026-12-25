@@ -184,7 +184,8 @@ class Simulation:
         grains = section.grains()
         figures: list[conoscopy.Figure] = []
         if s["conoscopy"]:
-            figures = conoscopy.figures(section, **s["conoscopy"], seed=s["seed"], bits=self.data["output"]["bits"])
+            asked = {**s["conoscopy"], "camera": s["conoscopy"]["camera"] and Camera(**s["camera"], seed=s["seed"] % 2**32)}
+            figures = conoscopy.figures(section, **asked, seed=s["seed"], bits=self.data["output"]["bits"])
             figures = conoscopy.renumbered(figures, grains["grain"])
         # Every grain of the map has a row, so that the ranks are the same.
         grains["grain"] = ranks(grains["grain"])

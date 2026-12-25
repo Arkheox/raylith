@@ -384,6 +384,12 @@ settings! {
         reach: f64,
         least: f64,
     }
+    figure: Figure {
+        blur: f64,
+        dust: usize,
+        dust_size: [f64; 2],
+        dust_dark: f64,
+    }
     drift: Drift {
         size: f64,
         tint: [f64; 3],

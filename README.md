@@ -14,6 +14,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 
 - [Why](#why)
 - [Real or simulated?](#real-or-simulated)
+- [Checked by another program](#checked-by-another-program)
 - [Everything it does](#everything-it-does)
 - [Start in five minutes](#start-in-five-minutes)
   - [One text file, no code](#one-text-file-no-code)
@@ -164,6 +165,23 @@ python examples/compare.py        # measures the gaps
 python examples/blind_test.py     # shuffles real and simulated views, to submit to petrographers
 ```
 
+## Checked by another program
+
+[orix](https://orix.readthedocs.io) is a program by other authors, made to study the orientation of crystals. It shares no code with
+Raylith. We gave it seven of our rocks and let it compute the same angles on its own:
+
+| Compared | How | Points | Usual gap | Largest gap |
+|---|---|---|---|---|
+| Direction of each crystal | orix opens the `.ctf` file written by Raylith; its directions against `quaternion_map()` | 609,837 | 0.00005° | 0.0011° |
+| Optic axis of quartz and calcite | orix turns the c axis of each crystal; against `optic_axis_map()` | 309,689 | 0.00003° | 0.0001° |
+| Angle between two neighbours | orix looks for the smallest turn that symmetry allows, for quartz and olivine; against `misorientation_map()` | 32,565 | 0.00003° | 0.0002° |
+
+The usual gap is the median. A real instrument (EBSD) measures these directions to [about half a degree](https://arxiv.org/pdf/2604.25869): the largest gap is hundreds of times smaller.
+Do it again with `pip install orix`, then `python examples/orix_check.py`.
+
+This confirms the angles of the crystals, not the rest: orix computes neither colours nor grain sizes. MTEX, the other well-known program,
+was not run; our angles agree with the numbers printed in its documentation.
+
 ## Everything it does
 
 | | |
@@ -181,8 +199,8 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
-| **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
-| **[Settings](#change-anything)** | 441, all open, each with its meaning |
+| **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, [thickness of the slide](#match-your-own-microscope) found from it, and the gap measured |
+| **[Settings](#change-anything)** | 445, all open, each with its meaning |
 
 What it does not do yet is in [Limits](#limits).
 
@@ -492,7 +510,10 @@ files need nothing.
 section.interference_figure(column=400, row=400)           # the crystal at this pixel
 raylith.Catalog().interference_figure("quartz", euler_deg=(0, 0, 0), plate_nm=530)
 raylith.conoscopy.figures(section, pick="optic_axis")      # the most telling grain of each mineral, its sign and 2V
+section.interference_figure(400, 400, camera=raylith.Camera())    # as a camera takes it: noise, blur, dust
 ```
+
+![Four interference figures, ideal above, taken by a camera below](docs/images/conoscopy_camera.jpg)
 
 ### Fill the pores with blue resin
 
@@ -517,6 +538,19 @@ fitted = fit_camera(granite, photo, "ppl")                 # exposure and camera
 compare(granite.image("ppl", **fitted), photo)             # tones, colours, edges, grains, spectrum
 ```
 
+How thick is your slide? Raylith tries many thicknesses and keeps the one whose colours are the closest:
+
+```python
+from raylith.photo import fit_thickness
+
+plain, crossed = (np.asarray(Image.open(f"references/muscovite_schist/{name}.jpg").convert("RGB")) for name in ("ppl", "xpl"))
+found = fit_thickness(raylith.Rock("muscovite_schist"), crossed, plain, pixel_um=3)
+found["thickness_um"], found["error_um"], found["range_um"]     # the best, its error, and all that do almost as well
+```
+
+On simulated slides of known thickness, it falls within about 2 um. On the real photographs above, it falls within 6 um of the thickness set
+by hand for six rocks out of nine. It needs a hundred grains or more: with a few large ones, as in the dunite, do not trust it.
+
 ## The minerals
 
 The catalogue holds 33 minerals. Light goes through 26 of them:
@@ -537,7 +571,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 441 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 445 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

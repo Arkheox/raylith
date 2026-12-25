@@ -115,11 +115,13 @@ class Catalog:
         aperture: float = 0.85,
         size_px: int = 400,
         exposure: float | None = None,
+        camera: Camera | None = None,
         bits: Literal[8, 16] = 8,
     ) -> npt.NDArray[Any]:
-        """Principal indices (X, Y, Z) at a wavelength.
-
-        """
+        """Conoscopy: the interference figure of a crystal, between crossed polars in convergent light. Each point of the
+        disc is one direction, from the light path at the centre to `aperture` (sine of the angle in air) at the edge.
+        (size_px, size_px, 3) array. camera: None gives the ideal figure; a Camera adds its tint, noise, contrast and dark
+        corners, and the blur and the dust of the settings `figure`."""
     def reflected_color(self, mineral: str) -> list[float]:
         """sRGB colour (0..1) of a mineral in reflected light."""
 
@@ -229,11 +231,14 @@ class ThinSection:
         aperture: float = 0.85,
         size_px: int = 400,
         exposure: float | None = None,
+        camera: Camera | None = None,
         bits: Literal[8, 16] = 8,
     ) -> npt.NDArray[Any]:
-        """One of the recipes shipped with Raylith, see `raylith.rocks()`.
-
-        """
+        """Conoscopy: the interference figure of the grain at a pixel, between crossed polars in convergent light. Each point of the
+        disc is one direction, from the light path at the centre to `aperture` (sine of the angle in air) at the edge.
+        (size_px, size_px, 3) array. camera: None gives the ideal figure; a Camera adds its tint, noise, contrast and dark
+        corners, and the blur and the dust of the settings `figure`. It uses the mean
+        composition of the grain. An error tells when there is no transparent crystal."""
     def mineral_map(self) -> npt.NDArray[np.uint8]:
         """Index in `minerals` of each pixel."""
     def grain_map(self) -> npt.NDArray[np.uint32]:

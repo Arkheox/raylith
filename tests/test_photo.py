@@ -70,3 +70,31 @@ def test_every_option_counts(section):
     assert photo.fit_camera(section, other, "xpl", contrasts=[1.3])["camera"].contrast == pytest.approx(1.3)
     with pytest.raises(raylith.RaylithError):
         photo.compare(image, other, trim=0.5)
+
+
+FINE = raylith.Rock.from_dict({"name": "t", "mosaic": {"size_um": 90}, "phases": [
+    {"mineral": "plagioclase", "fraction": 0.4, "habit": "crystal", "size_um": 140},
+    {"mineral": "augite", "fraction": 0.2, "habit": "crystal", "size_um": 120}, {"mineral": "quartz", "fraction": "rest"}]})
+
+
+@pytest.mark.parametrize("thickness", [24, 36])
+def test_thickness_is_found_again(thickness):
+    """Slides of known thickness, other grains than those of the search, and a camera that it does not know."""
+    camera = raylith.Camera(blur_um=2, tint=(0.95, 0.9, 0.8), contrast=1.2, noise=0.01)
+    slide = FINE.cut(200, 200, pixel_um=14, seed=50, thickness_um=thickness)
+    crossed, plain = slide.image("xpl", exposure=1.6, camera=camera), slide.image("ppl", exposure=0.9, camera=camera)
+    found = photo.fit_thickness(FINE, crossed, plain, pixel_um=14, draws=2, thicknesses_um=(18, 24, 30, 36, 42))
+    assert found["thickness_um"] == pytest.approx(thickness, abs=2.5)
+    assert found["range_um"][0] <= found["thickness_um"] - found["error_um"] < found["thickness_um"] < found["range_um"][1]
+    assert found["error_um"] < 3 and min(found["gaps"].values()) < 3 * found["expected_gap"]
+
+
+def test_thickness_refuses_what_makes_no_sense():
+    image = np.zeros((160, 160, 3), np.uint8)
+    for wrong, message in [({"thicknesses_um": [20, 30]}, "five different"), ({"draws": 1}, "at least 2"), ({"contrasts": []}, "at least one")]:
+        with pytest.raises(raylith.RaylithError, match=message):
+            photo.fit_thickness(FINE, image, pixel_um=5, **wrong)
+    with pytest.raises(raylith.RaylithError, match="8-bit colours"):
+        photo.fit_thickness(FINE, image[..., 0], pixel_um=5)
+    with pytest.raises(raylith.RaylithError, match="too small"):
+        photo.fit_thickness(FINE, image[:20], pixel_um=5)

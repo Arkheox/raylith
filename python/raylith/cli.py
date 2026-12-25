@@ -136,13 +136,14 @@ def _render(a: argparse.Namespace) -> None:
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
             path = out / f"{rock.name}_figure_{column}_{row}_{angle:g}.png"
-            save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits), "")
+            save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits,
+                                                         camera=_camera(a) if a.figure_camera else None), "")
             print(path)
     if a.figures:
         plate = None if isinstance(plate_nm, list) else plate_nm
         truths = []
         made = conoscopy.figures(section, pick=a.figures, stage_deg=a.stage_deg, plate_nm=plate, exposure=a.exposure,
-                                 seed=a.seed, bits=a.bits)
+                                 seed=a.seed, bits=a.bits, camera=_camera(a) if a.figure_camera else None)
         for k, figure in enumerate(conoscopy.renumbered(made, section.grain_map()), start=1):
             path = out / f"{rock.name}_figure_{k}.png"
             save_image(path, figure.image)
@@ -296,6 +297,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--turn-step-deg", type=float, default=5.0)
     c.add_argument("--conoscopy", nargs=2, type=int, action="append", default=[], metavar=("COLUMN", "ROW"),
                    help="interference figure of the crystal at a pixel; can be repeated")
+    c.add_argument("--figure-camera", action="store_true", help="interference figures with the noise, blur and dust of a camera")
     c.add_argument("--figures", nargs="?", const="random", choices=conoscopy.PICKS, metavar="PICK",
                    help="interference figure of a grain of each mineral, with its sign, 2V and optic axes in a .json: "
                         "random (as a rule), largest, or optic_axis for the most telling")

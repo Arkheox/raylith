@@ -1,6 +1,7 @@
 """Interference figures of the grains of some rocks, with a circle where each optic axis comes out:
 python examples/figures.py docs/images/conoscopy.jpg"""
 import sys
+from pathlib import Path
 
 import numpy as np
 import raylith
@@ -24,3 +25,11 @@ for rock, mineral in SHOWN:
     ImageDraw.Draw(label).text((SIZE // 2, 12), f"{mineral}: {truth['optic_class']} {truth['optic_sign']}{angle}", anchor="mm")
     columns.append(np.vstack([*column, np.asarray(label)]))
 Image.fromarray(np.hstack(columns)).save(sys.argv[1], quality=90)
+
+# The same crystals for an ideal microscope, above, and for a camera, below.
+catalog, columns = raylith.Catalog(), []
+for mineral, axes in (("calcite", (0, 8, 0)), ("quartz", (0, 5, 0)), ("muscovite", (0, 3, 40)), ("olivine", (0, 60, 10))):
+    shots = [catalog.interference_figure(mineral, axes, 20, size_px=300, camera=camera)
+             for camera in (None, raylith.Camera(noise=0.012, seed=len(columns)))]
+    columns.append(np.vstack(shots))
+Image.fromarray(np.hstack(columns)).save(Path(sys.argv[1]).with_name("conoscopy_camera.jpg"), quality=90)
