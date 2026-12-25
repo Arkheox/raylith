@@ -492,7 +492,8 @@ phases:
 """).cut(420, 420, pixel_um=4.5, seed=3)
     side = 420
     pieces, grains, pores = s.particle_map(), s.grain_map(), s.structure_map() == 0
-    lava = pieces == pieces[side // 2, int(0.73 * side)]                       # the piece to follow
+    inner = np.setdiff1d(pieces, np.concatenate([pieces[0], pieces[-1], pieces[:, 0], pieces[:, -1], [0]]))
+    lava = pieces == max(inner, key=lambda p: len(np.unique(grains[pieces == p])))   # the piece to follow: whole, with many crystals
     y, x = np.nonzero(lava)
     x, y, reach = 100 * x.mean() / side, 100 * y.mean() / side, 100 * np.sqrt(lava.sum() / np.pi) / side + 4
     ring = "".join(f"<circle cx={x:.1f} cy={y:.1f} r={reach:.1f} fill=none stroke='{c}' stroke-width={w} />"
@@ -633,7 +634,7 @@ def maps_inside():
                        "alteration: { replaced: { by: chlorite, edge_um: 40, cracks_um: 14 } }", "quartz")
     family("maps_inside", "Look inside one grain",
            "Left: the microscope. Right: Raylith's answer, for the grain outlined in red.", 2, [
-        ("Did it grow in bands?", "twin_map", look(raylith.Rock("gabbro"), 3, 4, 58, "xpl", "twin_map", lambda m: classes(
+        ("Did it grow in bands?", "twin_map", look(raylith.Rock("gabbro"), 3, 4, 23, "xpl", "twin_map", lambda m: classes(
             np.array([1, 2, 3, 4], np.uint8)[m])), "Yes. The red bands grew turned over: they are called twins.",
          key(("#e9b44c", "the crystal"), ("#a3195b", "turned over"))),
         ("Did it change while it grew?", "composition_map", look(zoned, 3, 8, 27, "xpl", "composition_map", lambda m: scale(m, 0.2, 0.7)),
@@ -806,7 +807,7 @@ def nature():
     drift = {"name": "d", "mosaic": {"size_um": 1300}, "phases": [
         {"mineral": "augite", "fraction": 1, "inside": {"color_drift": 0}}]}
     rows = [(flow, ("placement", "wrapped", True), 5, 7, "ppl", "Micas lie straight", "They bend around the garnets", "placement: { wrapped: true }"),
-            (vein, ("placement", "branches", 5), 8, 5, "xpl", "One vein", "It branches", "placement: { vein: true, branches: 5 }"),
+            (vein, ("placement", "branches", 5), 8, 24, "xpl", "One vein", "It branches", "placement: { vein: true, branches: 5 }"),
             (zones, None, 8, 1, "ppl", "Altered zones anywhere", "They follow the cracks", "patches: { along_cracks: 1 }"),
             (drift, ("inside", "color_drift", 1), 5, 2, "ppl", "Pyroxene of one colour", "Its colour drifts slowly", "inside: { color_drift: 1 }")]
     cells = []
@@ -939,12 +940,12 @@ OPAQUE = {"pyrite": "Pale yellow, often in cubes.", "chalcopyrite": "Deeper yell
           "ilmenite": "Grey, a little pink.", "magnetite": "Plain grey."}
 
 
-def portrait(name, host, width_um):
+def portrait(name, host, width_um, seed=3):
     """The same view of a mineral in its rock, in both lights, around one of its larger whole grains."""
     side, view = 440, 260
     rock = raylith.Rock(host) if isinstance(host, str) else raylith.Rock.from_dict(host)
     pixel = width_um / view
-    s = rock.cut(side, side, pixel_um=pixel, seed=3)
+    s = rock.cut(side, side, pixel_um=pixel, seed=seed)
     here = s.mineral_map() == s.minerals.index(name)
     # The window that holds the most of the mineral, but not only that.
     best, place = -1.0, (0, 0)
@@ -1001,7 +1002,7 @@ def minerals():
         raise SystemExit("CLEAR and OPAQUE must name every mineral of the catalogue")
     cells = []
     for name, (host, width_um, text) in CLEAR.items():
-        (plain, crossed), x, y = portrait(name, host, width_um)
+        (plain, crossed), x, y = portrait(name, host, width_um, 11 if name == "olivine" else 3)   # olivine is rare in the gabbro
         ring = f"<i class=ring style='left:{x:.1f}%;top:{y:.1f}%'></i>"
         cells.append(f"<div class=mineral><b>{name.capitalize()}</b><div class=pair><div><img src='{plain}'>{ring}</div>"
                      f"<div><img src='{crossed}'>{ring}</div>"
@@ -1262,7 +1263,7 @@ def turning():
     grown = np.asarray(Image.fromarray(chosen).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
     line = (grown & ~chosen)[part]
     cells = []
-    for angle, text in ((0, "The outlined crystal is grey."), (20, "Still grey."), (45, "It goes black."), (70, "Light comes back.")):
+    for angle, text in ((0, "The outlined crystal is blue."), (45, "Still blue."), (70, "It goes black."), (90, "Light comes back.")):
         view = s.image("xpl", angle)[part].copy()
         view[line] = rgb("#e0004d")
         cells.append(figure(pic(view, f"turn{angle}"), f"Turned by {angle}°", text))

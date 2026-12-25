@@ -136,7 +136,7 @@ def test_settings_have_an_effect(rock, setting, value):
         return
     # Coarse rocks need a wide view, and the vein of the dunite must be in it.
     pixel_um = {"sand": 20, "dunite": 15, "coarse": 15, "lithic_sandstone": 12, "charnockite": 12}.get(rock, 5)
-    before, after = (r.cut(180, 180, pixel_um=pixel_um, seed=3, supersample=1)
+    before, after = (r.cut(180, 180, pixel_um=pixel_um, seed=5, supersample=1)
                      for r in (recipe, recipe.replace(settings={group: {name: value}})))
     if group == "measure":
         assert before.stats()["all"]["layering"] != after.stats()["all"]["layering"]

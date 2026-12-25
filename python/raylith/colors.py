@@ -115,10 +115,10 @@ def paint(name: str, values: np.ndarray, minerals: dict[int, str] | None = None,
         seen = [int(c) for _, c in sorted(zip(-count, codes))]
         return table[values], [(table[c], names.get(c, str(c))) for c in seen]
     if name in CLASSES:
-        known = {n: chosen.get(n, c) for n, c in CLASSES[name].items()}
-        table = np.array([_rgb(c) for c in known.values()])
+        classes = {n: chosen.get(n, c) for n, c in CLASSES[name].items()}
+        table = np.array([_rgb(c) for c in classes.values()])
         codes = values.astype(np.uint8)
-        return table[codes], [(table[c], list(known)[c]) for c in np.unique(codes)]
+        return table[codes], [(table[c], list(classes)[c]) for c in np.unique(codes)]
     if name in NUMBERED:
         values = ranks(values)
         table = np.random.default_rng(4).integers(60, 250, (int(values.max(initial=0)) + 1, 3), dtype=np.uint8)

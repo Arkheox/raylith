@@ -281,7 +281,28 @@ impl<'a> Around<'a> {
                     let p = [center[0] + r * c, center[1] + r * s, z];
                     block.inside(grain, shape.radius, p, &Cell::new(None)).is_some()
                 });
-                if !seen {
+                // One that only grazes the slide shows on a face of it.
+                let grazes = || {
+                    const STEP: f64 = 2.0;
+                    let steps = |k: usize| {
+                        let low = (center[k] - shape.radius).max(slide.0[k]);
+                        let high = (center[k] + shape.radius).min(slide.1[k]);
+                        (low, ((high - low) / STEP).ceil().max(0.0) as usize)
+                    };
+                    let ((x, columns), (y, rows)) = (steps(0), steps(1));
+                    (0..rows * columns).into_par_iter().any(|at| {
+                        let p = [
+                            x + STEP * ((at % columns) as f64 + 0.5),
+                            y + STEP * ((at / columns) as f64 + 0.5),
+                        ];
+                        let far = (p[0] - center[0]).hypot(p[1] - center[1]) > shape.radius;
+                        !far && [slide.0[2], slide.1[2]].into_iter().any(|z| {
+                            let own = Cell::new(None);
+                            block.inside(grain, shape.radius, [p[0], p[1], z], &own).is_some()
+                        })
+                    })
+                };
+                if !seen && !grazes() {
                     continue;
                 }
             }
@@ -1223,6 +1244,22 @@ mod tests {
                     let owner = around.owner(p).unwrap();
                     assert_eq!(owner.grain, block.locate(p).grain, "{name} {depth:?} {p:?}");
                 }
+            }
+        }
+    }
+
+    /// Some loose grains only graze the slide: they are in it all the same.
+    #[test]
+    fn grains_that_graze_the_slide_are_kept() {
+        let rock = Rock::builtin("sand").unwrap();
+        let catalog = Catalog::builtin().with(&rock.minerals).unwrap();
+        for seed in 0..12 {
+            let block = Block::new(&rock, &catalog, 500.0, 400.0, 30.0, seed).unwrap();
+            let around = Around::new(&block, [500.0, 400.0], Some([-85.0, 115.0])).unwrap();
+            let mut rng = Rng::new(3);
+            for _ in 0..4000 {
+                let p = [rng.range(0.0, 500.0), rng.range(0.0, 400.0), rng.range(0.0, 30.0)];
+                assert_eq!(around.owner(p).unwrap().grain, block.locate(p).grain, "{seed} {p:?}");
             }
         }
     }

@@ -191,6 +191,8 @@ def test_points_are_counted_with_their_error():
     truth = {name: m["share"] for name, m in s.stats()["minerals"].items()}
     for name, c in found["counts"].items():
         assert c["true_share"] == pytest.approx(truth[name], abs=1e-9)
+        if truth[name] < 0.001:
+            continue  # met too seldom to know its error within 10 %
         # At random, the law is binomial.
         assert c["real_error"] == pytest.approx(2 * (truth[name] * (1 - truth[name]) / 400) ** 0.5, rel=0.1)
     # A grid does better when its points are far apart.
@@ -389,7 +391,7 @@ def test_shares_of_what_crystals_hold():
 
 def test_the_error_of_a_contact_covers_what_happens():
     for rock, pair in (("granite", ("quartz", "plagioclase")), ("sandstone", ("quartz", "calcite"))):
-        found = [measure.contacts(raylith.Rock(rock).cut(150, 150, pixel_um=15, seed=seed, supersample=1))[pair[0]][pair[1]]
+        found = [measure.contacts(raylith.Rock(rock).cut(200, 200, pixel_um=15, seed=seed, supersample=1))[pair[0]][pair[1]]
                  for seed in range(16)]
         ratios, errors = [f["ratio"] for f in found], [f["error"] for f in found]
         assert 0.6 < np.mean(errors) / np.std(ratios, ddof=1) < 1.6

@@ -15,7 +15,7 @@ from PIL import Image
 from raylith import photo
 
 OUT = plates.DOCS / "compare"
-DRAWS = {"gabbro": 8, "basalt": 7, "granite": 5}
+DRAWS = {"dunite": 4, "gabbro": 8, "basalt": 7, "granite": 5}
 # What to look at: what is alike, then what is not yet.
 LOOK = {
     "gabbro": ("Striped plagioclase, set in large coloured pyroxenes.",

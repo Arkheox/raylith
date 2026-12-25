@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
+from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, _read_text, rocks
 from . import conoscopy, measure
 from .colors import check_colors
 from .problems import Problems, located, meant, told
@@ -138,7 +138,7 @@ class Simulation:
     def open(cls, path: str | os.PathLike[str]) -> Simulation:
         """Reads a file, YAML or JSON. Paths inside start from its folder."""
         path = Path(path)
-        text = path.read_text(encoding="utf-8")
+        text = _read_text(path)
         try:
             return cls(_parse(text), path.parent)
         except RaylithError as e:
@@ -171,9 +171,9 @@ class Simulation:
         s = self._settings(index)
         rock = self.rocks[s["rock"]].vary(self.data["vary"], s["seed"])
         section = rock.cut(**s["cut"], seed=s["seed"])
-        # Each photograph has its own noise.
+        # Each photograph has its own noise: another one for each view and for each sample.
         images = [
-            section.image(**view, camera=Camera(**s["camera"], seed=k),
+            section.image(**view, camera=Camera(**s["camera"], seed=s["seed"] + (k << 48)),
                           bits=self.data["output"]["bits"])
             for k, view in enumerate(s["views"], start=1)
         ]

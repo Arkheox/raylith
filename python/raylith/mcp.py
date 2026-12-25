@@ -21,6 +21,7 @@ from ._raylith import (
     Camera,
     Catalog,
     RaylithError,
+    _read_text,
     Rock,
     ThinSection,
     __version__,
@@ -267,7 +268,7 @@ class Tools:
         if "\n" in simulation or ":" in simulation:
             text = simulation
         else:
-            text = self._inside(simulation).read_text(encoding="utf-8")
+            text = _read_text(self._inside(simulation))
         data = _parse(text)
         if count is not None and isinstance(data, dict):
             data = {**data, "count": count}

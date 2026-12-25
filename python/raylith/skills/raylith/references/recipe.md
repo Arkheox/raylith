@@ -30,7 +30,7 @@ phases:                      # from the first to crystallize to the last
 |---|---|
 | `mineral` | a name of `raylith list minerals`, or `pore`, `air` (bubble), `glass` |
 | `rock` | instead of `mineral`: each grain is a piece of this rock, by name or written in place |
-| `fraction` | share of the volume; one phase may say `rest` |
+| `fraction` | share of the volume; one phase may say `rest`. An image that holds a few large crystals can have more or less: the share is right on average, over several `seed` |
 | `habit` | `mosaic` fills what is left (default), `crystal` its own faces, `anhedral` lobed, `rounded` worn, `angular` broken |
 | `size_um` | longest dimension of a usual grain. Ignored for `mosaic`, whose size is that of the mosaic |
 | `shape` | `size_spread` of the logarithm of the size (0.3; 0.1 well sorted, 0.6 badly); `stretch: [1, 1, 1]` along a*, b, c; `roughness_um`; `lobes` depth of the embayments of `anhedral`, over the size; `alignment` 0 to 1 lays the outline flat in the foliation whatever the crystal inside (`rounded`, `angular`, `anhedral`) |

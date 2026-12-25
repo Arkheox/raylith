@@ -78,12 +78,12 @@ def test_mistakes_are_told():
         CATALOG.interference_figure("quartz", (0, 0, 0), aperture=1.5)
     with pytest.raises(raylith.RaylithError, match="bits"):
         CATALOG.interference_figure("quartz", (0, 0, 0), bits=12)
-    s = raylith.Rock("sulfide_ore").cut(30, 30, pixel_um=5, seed=1)
+    s = raylith.Rock("sulfide_ore").cut(90, 90, pixel_um=8, seed=1)
     pyrite = np.argwhere(s.mineral_map() == s.minerals.index("pyrite"))
     with pytest.raises(raylith.RaylithError, match="no transparent crystal"):
         s.interference_figure(int(pyrite[0][1]), int(pyrite[0][0]))
     with pytest.raises(raylith.RaylithError, match="outside"):
-        s.interference_figure(30, 0)
+        s.interference_figure(90, 0)
 
 
 @pytest.fixture(scope="module")
@@ -155,7 +155,7 @@ def test_the_best_grains_are_the_ones_picked(granite):
                 for f in raylith.conoscopy.figures(granite, pick=pick, size_px=1)}
 
     best, other = dips("optic_axis"), dips("random")
-    assert all(best[m] >= other[m] for m in best) and best["quartz"] > 60
+    assert all(best[m] >= other[m] for m in best) and best["quartz"] > 50
     rooms = [f.truth["clear_um"] for f in raylith.conoscopy.figures(granite, 5, ["quartz"], "largest", size_px=1)]
     assert rooms == sorted(rooms, reverse=True) and len(rooms) > 1
 

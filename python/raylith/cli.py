@@ -11,6 +11,7 @@ from ._raylith import (
     Camera,
     Catalog,
     RaylithError,
+    _read_text,
     Rock,
     __version__,
     _dump,
@@ -71,7 +72,7 @@ def _check(a: argparse.Namespace) -> int:
         problems: list[dict] = []
         content = None
         try:
-            text = Path(path).read_text(encoding="utf-8")
+            text = _read_text(path)
             try:
                 data = _parse(text)
             except RaylithError as e:
@@ -213,9 +214,9 @@ def _print_stats(stats: dict) -> None:
         print(f"shape of the grains: main direction {whole['fabric']['direction_deg']:.0f} degrees, "
               f"strength {whole['fabric']['strength']:.2f} (0 to 1)")
     turned = ", ".join(f"{name} {s['lattice']['j_index']:.1f}" for name, s in stats["minerals"].items()
-                       if s["lattice"] and s["lattice"]["j_index"] is not None and s["lattice"]["grains"] >= 10)
+                       if s["lattice"] and s["lattice"]["j_index"] is not None and s["lattice"]["grains"] >= 50)
     if turned:
-        print(f"crystals turned alike (J index, 1 at random): {turned}")
+        print(f"crystals turned alike (J index, 1 at random; minerals with 50 grains or more): {turned}")
     if stats["neighbors"] is not None:
         print(f"{stats['neighbors']:.1f} neighbours per grain")
     print(f"contacts {stats['contacts_mm_per_mm2']:.1f} mm per mm2")

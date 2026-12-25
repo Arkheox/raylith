@@ -100,7 +100,7 @@ Perimeters are counted along four directions (Crofton), so that the steps of the
 | `diameter_um` | `mean`, `std`, `d10`, `d50`, `d90`; the same by area, `area_d10`...; `sorting` of Folk and Ward in phi |
 | `fabric` | main direction, `strength` from 0 (none) to 1 (all parallel), number of long grains |
 | `layering` | how the edges line up (ASTM E1268), for bands and foliation: `direction_deg`, `anisotropy` (1 without layers), `orientation` (0 to 1), `spacing_um` |
-| `lattice` | how the crystals are turned: `j_index` (1 when random), `m_index` (Skemer: 0 when random, 1 for one crystal), `misorientation` between neighbours and between all pairs, `axes` a, b, c with `eigenvalues`, `point`, `girdle`, `random` and where they gather |
+| `lattice` | how the crystals are turned: `j_index` (1 when random; far above or below with fewer than some 50 grains), `m_index` (Skemer: 0 when random, 1 for one crystal), `misorientation` between neighbours and between all pairs, `axes` a, b, c with `eigenvalues`, `point`, `girdle`, `random` and where they gather |
 | `fractures` | `length_mm_per_mm2`, `width_um`, `direction_deg`, `strength`, `rose` by steps of 10 degrees |
 | `pores`, `matrix`, `cracks` | shares in `structure_map()` |
 | `neighbors` | mean number of neighbours |

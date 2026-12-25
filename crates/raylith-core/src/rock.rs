@@ -1815,7 +1815,7 @@ impl Block {
         let mut branches: Vec<(Grain, f64)> = Vec::new();
         while !branches.is_empty() || (taken < target && misses < 20_000) {
             if let Some((grain, radius)) = branches.pop() {
-                taken += self.add_crystal(grain, radius, free).0;
+                taken += self.add_crystal(grain, radius, free, usize::MAX).map_or(0, |(n, _)| n);
                 continue;
             }
             let spread = phase.shape.size_spread;
@@ -1853,7 +1853,11 @@ impl Block {
             if phase.placement.branches > 0 {
                 branches = self.branches(&grain, [width, height], phase.placement.branches);
             }
-            let (claimed, id) = self.add_crystal(grain, radius, free);
+            // The last crystal holds more than what is missing. It is kept with the chance that makes the share right
+            // on average: always kept, large crystals would be too many in small images.
+            let mut own = Rng::new(hash(self.seed ^ 0x1A57 ^ (self.shapes.len() as u64) << 24));
+            let most = ((target - taken) as f64 / own.uniform().max(1e-9)) as usize;
+            let Some((claimed, id)) = self.add_crystal(grain, radius, free, most) else { break };
             if claimed == 0 {
                 // A vein that misses the slide shows no branch.
                 branches.clear();
@@ -1867,18 +1871,31 @@ impl Block {
     }
 
     /// Adds a crystal to the block, and takes the points of `free` that it holds. Gives how many, and its rank.
-    fn add_crystal(&mut self, grain: Grain, radius: f64, free: &mut [Vec<Vec3>]) -> (usize, u32) {
+    /// It is left out when it holds more than `most`.
+    fn add_crystal(
+        &mut self,
+        grain: Grain,
+        radius: f64,
+        free: &mut [Vec<Vec3>],
+        most: usize,
+    ) -> Option<(usize, u32)> {
         let center = grain.center;
-        let mut claimed = 0;
+        let mut held: Vec<(usize, Vec3)> = Vec::new();
         for b in self.buckets.covering(center[0], center[1], radius) {
             if self.misses(&grain, b) {
                 continue;
             }
             free[b].retain(|&p| {
                 let inside = self.holds(&grain, radius, p, &Cell::new(None));
-                claimed += usize::from(inside);
+                if inside {
+                    held.push((b, p));
+                }
                 !inside
             });
+        }
+        if held.len() > most {
+            held.into_iter().for_each(|(b, p)| free[b].push(p));
+            return None;
         }
         let id = self.shapes.len() as u32;
         let zircon = self.materials[grain.material].crystal.radioactive;
@@ -1895,7 +1912,7 @@ impl Block {
             center,
         });
         Arc::make_mut(&mut self.grains).push(grain);
-        (claimed, id)
+        Some((held.len(), id))
     }
 
     /// Thinner veins that leave a vein, or each other, each from a place of the image: grain and radius.

@@ -99,7 +99,7 @@ Not proven yet: that a model trained on these images works on real slides. Keep 
 
 - **The problem:** you count points, or a program outlines the grains. Is the result right? On a real slide, nobody knows the true answer.
 - **With Raylith:** run your method on a computed image, then compare with the truth, known for each pixel.
-- **You get:** the images, the true masks and, here, a count of 306 points: it finds 63.4 % of quartz where there is 62.5 %.
+- **You get:** the images, the true masks and, here, a count of 306 points: it finds 62.1 % of quartz where there is 63.1 %.
 
 ```bash
 raylith render sandstone --mode ppl xpl --maps mineral grain --measure point_count --out check
@@ -786,7 +786,7 @@ Sixteen rocks are included. All these images are computed.
 | ![](docs/images/rocks/tholeiitic_basalt.webp) **Tholeiitic basalt**: intersertal, crossed laths | ![](docs/images/rocks/lithic_sandstone.webp) **Lithic sandstone**: clastic, pieces of rock |
 | ![](docs/images/rocks/quartz_mylonite.webp) **Quartz mylonite**: mylonitic, ribbons | ![](docs/images/rocks/mica_schist.webp) **Mica schist**: folded schist, garnets |
 
-![The same gabbro turned by 0, 20, 45 and 70 degrees: the outlined crystal goes black, then bright again](docs/images/plates/turning.webp)
+![The same gabbro turned by 0, 45, 70 and 90 degrees: the outlined crystal goes black, then bright again](docs/images/plates/turning.webp)
 
 ## Can you trust it?
 
@@ -799,9 +799,9 @@ Raylith. We gave it seven of our rocks and let it compute the same angles on its
 
 | Compared | How | Points | Usual gap | Largest gap |
 |---|---|---|---|---|
-| Direction of each crystal | orix opens the `.ctf` file written by Raylith; its directions against `quaternion_map()` | 609,837 | 0.00005° | 0.0011° |
-| Optic axis of quartz and calcite | orix turns the c axis of each crystal; against `optic_axis_map()` | 309,689 | 0.00003° | 0.0001° |
-| Angle between two neighbours | orix looks for the smallest turn that symmetry allows, for quartz and olivine; against `misorientation_map()` | 32,565 | 0.00003° | 0.0002° |
+| Direction of each crystal | orix opens the `.ctf` file written by Raylith; its directions against `quaternion_map()` | 613,004 | 0.00005° | 0.0011° |
+| Optic axis of quartz and calcite | orix turns the c axis of each crystal; against `optic_axis_map()` | 326,133 | 0.00003° | 0.0001° |
+| Angle between two neighbours | orix looks for the smallest turn that symmetry allows, for quartz and olivine; against `misorientation_map()` | 35,460 | 0.00003° | 0.0002° |
 
 The usual gap is the median. A real instrument (EBSD) measures these directions to [about half a degree](https://arxiv.org/pdf/2604.25869): the largest gap is hundreds of times smaller.
 Do it again with `pip install orix`, then `python examples/orix_check.py`.
@@ -811,7 +811,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **555** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **562** automatic tests
 
 #### Speed
 
@@ -835,7 +835,7 @@ Time your own computer with `python examples/speed.py`.
 #### Accuracy
 
 - **Angles of the crystals:** at most 0.0011° away from those of [another program](#checked-by-another-program).
-- **Likeness to photographs:** on ten rocks, the tones are 2 to 12 levels away from the photograph in plain light, and 5 to 18 between
+- **Likeness to photographs:** on ten rocks, the tones are 2 to 11 levels away from the photograph in plain light, and 5 to 25 between
   crossed polars, on a scale of 255. This is a hint, not a proof: one pair of images for each rock and each light, with the camera set to match the photograph.
   All the figures are in [TODO.md](TODO.md), under "Where we stand"; `python examples/compare.py` measures them again.
 

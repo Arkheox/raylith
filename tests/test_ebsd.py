@@ -86,7 +86,7 @@ def test_phases_carry_their_cell_and_symmetry(section, file):
     head, rows = table(file)
     quartz = next(line for line in head if "\tquartz\t" in line)
     assert quartz.startswith("4.9133;4.9133;5.4053\t90;90;120\tquartz\t7")
-    names = [line.split("\t")[2] for line in head[head.index("Phases\t4") + 1:]]
+    names = [line.split("\t")[2] for line in head[next(k for k, line in enumerate(head) if line.startswith("Phases\t")) + 1:]]
     minerals = section.mineral_map()[::2, ::2].ravel()
     for number, name in enumerate(names, 1):
         assert set(minerals[rows[:, 0] == number]) == {section.minerals.index(name)}

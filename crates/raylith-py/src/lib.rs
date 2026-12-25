@@ -139,10 +139,28 @@ fn to_python<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<'py, PyAny>>
     py.import("json")?.call_method1("loads", (text,))
 }
 
-fn read_file(path: &PathBuf) -> PyResult<String> {
-    std::fs::read_to_string(path).map_err(|e| {
+/// Text of a file in UTF-8, or in UTF-16 with its mark, as some Windows programs write.
+#[pyfunction(name = "_read_text")]
+fn read_file(path: PathBuf) -> PyResult<String> {
+    let bytes = std::fs::read(&path).map_err(|e| {
         // With a number, Python picks the right class, such as FileNotFoundError.
         PyOSError::new_err((e.raw_os_error(), e.to_string(), path.clone()))
+    })?;
+    let wide = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units = rest.chunks(2).map(|c| <[u8; 2]>::try_from(c).ok().map(unit));
+        units.collect::<Option<Vec<u16>>>().and_then(|v| String::from_utf16(&v).ok())
+    };
+    let text = match bytes.as_slice() {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8(rest.to_vec()).ok(),
+        [0xFF, 0xFE, rest @ ..] => wide(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => wide(rest, u16::from_be_bytes),
+        _ => String::from_utf8(bytes).ok(),
+    };
+    text.ok_or_else(|| {
+        wrong(format!(
+            "{}: this file is not text in UTF-8: save it again from your editor, with the encoding UTF-8",
+            path.display()
+        ))
     })
 }
 
@@ -164,7 +182,7 @@ impl PyCatalog {
     #[pyo3(signature = (path=None, *, changes=None))]
     fn new(path: Option<PathBuf>, changes: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
         let mut catalog = match path {
-            Some(path) => Catalog::from_yaml(&read_file(&path)?).map_err(invalid)?,
+            Some(path) => Catalog::from_yaml(&read_file(path)?).map_err(invalid)?,
             None => Catalog::shared().clone(),
         };
         if let Some(changes) = changes {
@@ -332,7 +350,7 @@ impl PyRock {
     #[pyo3(signature = (path, *, catalog=None))]
     fn open(path: PathBuf, catalog: Option<&PyCatalog>) -> PyResult<Self> {
         let catalog = PyCatalog::or_shared(catalog);
-        let rock = Rock::read(&read_file(&path)?, &catalog).map_err(|e| match e {
+        let rock = Rock::read(&read_file(path.clone())?, &catalog).map_err(|e| match e {
             RockError::Wrong(mut found) => {
                 let file = Some(path.display().to_string());
                 found.0.iter_mut().for_each(|p| p.file.clone_from(&file));
@@ -1056,7 +1074,7 @@ impl PyThinSection {
     /// layering tells how the edges line up (ASTM E1268): direction_deg, anisotropy (1 without layers),
     /// orientation (0 to 1), spacing_um between two layers of the mineral; for `all`, thickness of the
     /// grains across the layers.
-    /// lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random), m_index (0 when random),
+    /// lattice tells how the crystals of a mineral are turned (None for `all`): grains, j_index (1 when random, far above or below with few grains), m_index (0 when random),
     /// misorientation (mean angle between `neighbors_deg` of the mineral and between all `pairs_deg`), and for each
     /// of the axes a, b, c that symmetry does not repeat: eigenvalues, point, girdle, random (shares of
     /// Vollmer), direction_deg and plunge_deg where they gather, pole_direction_deg and pole_plunge_deg where they
@@ -1491,6 +1509,7 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_quaternions, m)?)?;
     m.add_function(wrap_pyfunction!(_eulers, m)?)?;
     m.add_function(wrap_pyfunction!(_parse, m)?)?;
+    m.add_function(wrap_pyfunction!(read_file, m)?)?;
     m.add_function(wrap_pyfunction!(_dump, m)?)?;
     m.add_function(wrap_pyfunction!(_refusal, m)?)?;
     m.add_function(wrap_pyfunction!(_line, m)?)?;

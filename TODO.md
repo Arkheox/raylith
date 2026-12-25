@@ -49,6 +49,11 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 What only a simulator can know comes first. To do once the rest is stable.
 
+Shares of the minerals:
+
+- [ ] **C** A small image of a coarse rock holds a few large crystals, or none: its shares are those of the recipe on average only, as in
+      nature. Branches of a vein (`placement.branches`) come on top of the share asked.
+
 Limits of `raylith.measure`:
 
 - [ ] **B** `size_distribution`: "blocks" takes grains turned at random and all of one shape; a foliated rock, or laths of several shapes,
@@ -81,8 +86,6 @@ The rock in three dimensions:
 
 - [ ] **B** Fine matrix, cement and veins: no real size (the mosaic marked as a matrix is not measured, a vein has no known
       end).
-- [ ] **B** Around the slide, crystals almost as wide as the image hold up to 0.1 more of the rock than in it, at the cost of the matrix
-      (`charnockite`): those that reach the slide are too many above and below it. None of this with an image five crystals wide.
 - [ ] **C** Slides of one block (`cut_series`) are parallel, and hold the memory of all their grains: 0.2 GB for each slide of `sand`.
 - [ ] **C** A parent rock repeats itself in a fragment longer than its block: the real size stops at the border of the repeat.
 
@@ -153,16 +156,16 @@ at 30 um for the comparison, against 26 before.
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
 |---|---|---|---|---|---|---|---|---|
-| `basalt` | 2.5 | 5.1 | 1.22 | 1.46 | 0.56 | 0.70 | 0.5 | 1.4 |
-| `charnockite` | 11.6 | 12.4 | 1.04 | 0.87 | 1.00 | 0.69 | 1.5 | 1.8 |
-| `dunite` | 5.7 | 18.2 | 0.95 | 0.84 | 0.92 | 0.69 | 1.3 | 1.2 |
-| `foliated_gabbro` | 3.3 | 5.0 | 0.93 | 1.22 | 0.79 | 0.54 | 0.9 | 0.8 |
-| `gabbro` | 6.1 | 12.2 | 1.10 | 1.01 | 0.84 | 1.06 | 0.6 | 0.7 |
+| `basalt` | 2.7 | 5.1 | 1.21 | 1.46 | 0.56 | 0.70 | 0.5 | 1.4 |
+| `charnockite` | 11.1 | 13.7 | 0.85 | 0.69 | 1.43 | 0.60 | 1.4 | 1.9 |
+| `dunite` | 6.1 | 24.8 | 0.91 | 0.88 | 0.92 | 1.07 | 1.4 | 1.0 |
+| `foliated_gabbro` | 3.5 | 4.8 | 0.93 | 1.20 | 0.79 | 0.54 | 0.9 | 0.9 |
+| `gabbro` | 5.3 | 9.0 | 1.25 | 0.99 | 0.64 | 1.56 | 0.8 | 1.4 |
 | `granite` | 2.4 | 12.2 | 1.73 | 1.60 | 1.11 | 0.51 | 1.2 | 1.7 |
-| `lithic_sandstone` | 5.5 | 6.9 | 1.23 | 1.15 | 0.59 | 1.06 | 1.2 | 1.1 |
-| `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
-| `sand` | 6.2 | 10.4 | 1.25 | 1.13 | 0.85 | 0.53 | 0.9 | 1.5 |
-| `tholeiitic_basalt` | 7.8 | 7.5 | 1.01 | 1.40 | 1.00 | 0.79 | 2.1 | 2.3 |
+| `lithic_sandstone` | 6.9 | 7.8 | 1.31 | 1.52 | 0.43 | 1.00 | 1.3 | 1.4 |
+| `muscovite_schist` | 2.8 | 13.7 | 1.12 | 0.86 | 0.64 | 1.00 | 1.7 | 1.2 |
+| `sand` | 5.1 | 7.3 | 1.19 | 1.15 | 0.92 | 0.60 | 1.1 | 1.7 |
+| `tholeiitic_basalt` | 7.9 | 7.3 | 1.01 | 1.43 | 1.00 | 0.86 | 2.2 | 2.4 |
 
 ## Order of work
 
