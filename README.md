@@ -18,6 +18,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
   - [Five ways to use it](#five-ways-to-use-it)
 - [Real or simulated?](#real-or-simulated)
 - [Checked by another program](#checked-by-another-program)
+- [Raylith in numbers](#raylith-in-numbers)
 - [Everything it does](#everything-it-does)
 - [Start in five minutes](#start-in-five-minutes)
   - [One text file, no code](#one-text-file-no-code)
@@ -271,6 +272,36 @@ Do it again with `pip install orix`, then `python examples/orix_check.py`.
 
 This confirms the angles of the crystals, not the rest: orix computes neither colours nor grain sizes. MTEX, the other well-known program,
 was not run; our angles agree with the numbers printed in its documentation.
+
+## Raylith in numbers
+
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **540** automatic tests
+
+### Speed
+
+On 4 processor cores at 2.3 GHz, without a graphics card. Images of 500 x 500 pixels, 1.25 mm wide:
+
+| Rock | To make the section | Then, each view |
+|---|---|---|
+| Marble | 0.8 s | 0.2 s |
+| Sandstone | 1.4 s | 0.1 s |
+| Granite | 2.2 s | 0.1 s |
+| Basalt | 2.5 s | 0.5 s |
+| Mica schist | 3.1 s | 0.2 s |
+
+The section is computed once. Turning the stage or changing the light then takes half a second or less.
+
+**A whole dataset:** the 100 sections of [`examples/training.yml`](examples/training.yml) took 31 minutes, about 19 seconds each. That makes 800
+images of 1000 x 1000 pixels, with the masks of the minerals and of the grains: 421 MB.
+
+Time your own computer with `python examples/speed.py`.
+
+### Accuracy
+
+- **Angles of the crystals:** at most 0.0011° away from those of [another program](#checked-by-another-program).
+- **Likeness to photographs:** on ten rocks, the tones are 2 to 12 levels away from the photograph in plain light, and 5 to 18 between
+  crossed polars, on a scale of 255. This is a hint, not a proof: one pair of images for each rock and each light, with the camera set to match the photograph.
+  [All the figures](TODO.md#where-we-stand), and `python examples/compare.py` to do it again.
 
 ## Everything it does
 
