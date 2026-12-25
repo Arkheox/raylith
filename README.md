@@ -502,7 +502,7 @@ explained, with its place and the closest valid name.
 
 With each image come up to 27 maps: the true answer for every pixel. Nothing is drawn by hand. Here they all are, in four families.
 
-![A piece of lava circled in the image, then in the maps of minerals, grains, fragments, structure and pores; an edge enlarged in the map of purity](docs/images/plates/maps_what.jpg)
+![A piece of lava circled in the image, then in the maps of minerals, grains, fragments, structure and pores; a last panel shows where the answer is unsure, on a slanted edge between two crystals](docs/images/plates/maps_what.jpg)
 
 ![Contacts, distance, misorientation and cracks, beside the image](docs/images/plates/maps_edges.jpg)
 

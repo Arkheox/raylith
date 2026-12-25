@@ -441,10 +441,19 @@ phases:
     whole[lava] = rgb("#e9b44c")
     pale = 255 - (255 - s.image("ppl").mean(-1, keepdims=True)) * 0.55
     holes = np.where(pores[..., None], rgb("#0a84d6"), pale).astype(np.uint8)
-    zoom, left, top = 84, 176, 203                                             # a slanted edge of the piece
-    near = s.purity_map()[top : top + zoom, left : left + zoom].repeat(5, 0).repeat(5, 1)
-    square = "".join(f"<rect x={100 * left / side:.1f} y={100 * top / side:.1f} width=20 height=20 fill=none stroke='{c}' stroke-width={w} />"
-                     for c, w in (("#fff", 2.6), ("#2a1420", 1.2)))
+    left, top, wide, high = 90, 258, 32, 16                                    # a slanted edge between two crystals
+    doubt = s.purity_map()[top : top + high, left : left + wide] < 0.9
+    near = np.where(doubt[..., None], rgb("#e0004d"), rgb("#e2dcd8")).astype(np.uint8).repeat(15, 0).repeat(15, 1)
+    near = np.concatenate([near, np.full_like(near, 255)])
+    square = "".join(f"<rect x={100 * left / side - 1:.1f} y={100 * top / side - 1:.1f} width=9.6 height=5.8 fill=none stroke='{c}' "
+                     f"stroke-width={w} />" for c, w in (("#fff", 2.8), ("#2a1420", 1.4)))
+    # Below, the same edge seen from the side: a drawing.
+    ray = "".join(f"<path d='M{x} 97V60m-1.8 3.4l1.8 -3.6l1.8 3.6' fill=none stroke='{c}' stroke-width=1.3 />"
+                  for x, c in ((16, "#7a6a72"), (50, "#e0004d"), (84, "#7a6a72")))
+    side_view = ("<path d='M4 68H40L60 88H4z' fill='#9db7dd'/><path d='M40 68H96V88H60z' fill='#f0cd85'/>"
+                 "<path d='M40 68L60 88' stroke='#2a1420' stroke-width=.9 />" + ray +
+                 "<g font-size=5 font-family=Inter text-anchor=middle fill='#2a1420'><text x=16 y=57>one</text>"
+                 "<text x=50 y=57 fill='#e0004d' font-weight=700>two crystals</text><text x=84 y=57>one</text></g>")
     family("maps_what", "One image, and the answers that come with it",
            "Follow the circle: it is the same piece of lava, in the same sandstone, each time.", 4, [
         ("What is this dark piece?", "", s.image("ppl"), "The microscope, in plain light.", ""),
@@ -457,8 +466,9 @@ phases:
          "The piece is a grain. Cement and holes lie around it.",
          key(("#e9b44c", "grain"), ("#7f8c8d", "cement"), ("#5ec4d8", "hole"), ("#a3195b", "crack"))),
         ("Where are the holes?", "pore_map", holes, "Each hole has its number, to count and measure them.", key(("#0a84d6", "hole"))),
-        ("Is the answer sure?", "purity_map", scale(near, 0, 1), "The small square, enlarged. On a slanted edge, one pixel sees two crystals.",
-         ramp("unsure", "sure"))], 1170, [ring + square] + [ring] * 6)
+        ("Is the answer sure?", "purity_map", near,
+         "Not where an edge slants: light crosses two crystals. Top: the small box, enlarged. Bottom: the slide, from the side.",
+         key(("#e2dcd8", "sure"), ("#e0004d", "unsure")))], 1190, [ring + square] + [ring] * 6 + [side_view])
 
 
 def painted(values):
