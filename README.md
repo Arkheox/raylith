@@ -46,56 +46,102 @@ and two people do not draw the same outlines. Raylith goes the other way round: 
 
 ## Real or simulated?
 
-In each strip, from left to right: **real, simulated** in plane-polarized light, then **real, simulated** between crossed polars.
-Open the original photographs and judge for yourself.
+Can a computed rock look like a real one? On the left, a photograph of a real rock, taken through a microscope. On the right,
+a rock of the same kind made by Raylith. Not the same grains: the same sort of rock.
 
-**Gabbro** · original: [IODP Expedition 345, U1415I-3R-4, section 18](https://zenodo.org/records/15556047) · [the photographs used](references/gabbro) · [our recipe](rocks/gabbro.yml)
+Each rock is shown in the two lights that geologists use:
 
-![Gabbro: real and simulated, plain light then crossed polars](docs/images/compare/gabbro.jpg)
+- above, **plain light**: PPL in English, LPNA in French. It shows the minerals' own colours, their outlines and cracks.
+- below, **crossed polars**: XPL in English, LPA in French. A second filter brings out the bright colours used to tell minerals apart.
 
-**Basalt** · original: [IODP Expedition 367, U1500B-67R-3, section 27](https://zenodo.org/records/14179502) · [the photographs used](references/basalt) · [our recipe](rocks/basalt.yml)
+### Gabbro
 
-![Basalt: real and simulated, plain light then crossed polars](docs/images/compare/basalt.jpg)
+![Gabbro: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/gabbro.jpg)
 
-**Charnockite** · original: [RAMS, Charnockite-2](https://zenodo.org/records/21704195) · [the photographs used](references/charnockite) · [our recipe](rocks/charnockite.yml)
+Original photograph: [IODP Expedition 345, U1415I-3R-4, section 18](https://zenodo.org/records/15556047) · [copy used here](references/gabbro) · [recipe of our rock](rocks/gabbro.yml)
 
-![Charnockite: real and simulated, plain light then crossed polars](docs/images/compare/charnockite.jpg)
+### Basalt
 
-**Foliated gabbro** · original: [IODP Expedition 345, U1415I-4R-2, section 20](https://zenodo.org/records/15556047) · [the photographs used](references/foliated_gabbro) · [our recipe](rocks/foliated_gabbro.yml)
+![Basalt: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/basalt.jpg)
 
-![Foliated gabbro: real and simulated, plain light then crossed polars](docs/images/compare/foliated_gabbro.jpg)
+Original photograph: [IODP Expedition 367, U1500B-67R-3, section 27](https://zenodo.org/records/14179502) · [copy used here](references/basalt) · [recipe of our rock](rocks/basalt.yml)
+
+### Charnockite
+
+![Charnockite: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/charnockite.jpg)
+
+Original photograph: [RAMS, Charnockite-2](https://zenodo.org/records/21704195) · [copy used here](references/charnockite) · [recipe of our rock](rocks/charnockite.yml)
+
+### Seven more rocks
+
+Click a name to open it.
 
 <details>
-<summary><b>The six other rocks</b></summary>
+<summary><b>Foliated gabbro</b></summary>
 
-**Sand set in resin** · original: [IODP Expedition 345, U1415I-3R-3, section 17](https://zenodo.org/records/15556047) · [the photographs used](references/sand) · [our recipe](rocks/sand.yml)
+![Foliated gabbro: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/foliated_gabbro.jpg)
 
-![Sand set in resin: real and simulated, plain light then crossed polars](docs/images/compare/sand.jpg)
-
-**Dunite** · original: [RAMS, Dunite-3](https://zenodo.org/records/21704195) · [the photographs used](references/dunite) · [our recipe](rocks/dunite.yml)
-
-![Dunite: real and simulated, plain light then crossed polars](docs/images/compare/dunite.jpg)
-
-**Granite** · original: [RAMS, Granite-1](https://zenodo.org/records/21704195) · [the photographs used](references/granite) · [our recipe](rocks/granite.yml)
-
-![Granite: real and simulated, plain light then crossed polars](docs/images/compare/granite.jpg)
-
-**Lithic sandstone** · original: [IODP Expedition 367, U1499B-34R-2, section 8](https://zenodo.org/records/14179502) · [the photographs used](references/lithic_sandstone) · [our recipe](rocks/lithic_sandstone.yml)
-
-![Lithic sandstone: real and simulated, plain light then crossed polars](docs/images/compare/lithic_sandstone.jpg)
-
-**Muscovite schist** · original: [RAMS, Muscovite-Schist-2](https://zenodo.org/records/21704195) · [the photographs used](references/muscovite_schist) · [our recipe](rocks/muscovite_schist.yml)
-
-![Muscovite schist: real and simulated, plain light then crossed polars](docs/images/compare/muscovite_schist.jpg)
-
-**Tholeiitic basalt** · original: [RAMS, Tholeiitic-Basalt-2](https://zenodo.org/records/21704195) · [the photographs used](references/tholeiitic_basalt) · [our recipe](rocks/tholeiitic_basalt.yml)
-
-![Tholeiitic basalt: real and simulated, plain light then crossed polars](docs/images/compare/tholeiitic_basalt.jpg)
+Original photograph: [IODP Expedition 345, U1415I-4R-2, section 20](https://zenodo.org/records/15556047) · [copy used here](references/foliated_gabbro) · [recipe of our rock](rocks/foliated_gabbro.yml)
 
 </details>
 
-**How to read these strips.** Raylith does not copy a photograph: it builds another rock of the same kind, so no grain is at the same
-place. The recipe was tuned on the photograph, and the brightness and tint of the camera were fitted to it. For gabbro, basalt
+<details>
+<summary><b>Sand set in resin</b></summary>
+
+![Sand set in resin: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/sand.jpg)
+
+Original photograph: [IODP Expedition 345, U1415I-3R-3, section 17](https://zenodo.org/records/15556047) · [copy used here](references/sand) · [recipe of our rock](rocks/sand.yml)
+
+</details>
+
+<details>
+<summary><b>Dunite</b></summary>
+
+![Dunite: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/dunite.jpg)
+
+Original photograph: [RAMS, Dunite-3](https://zenodo.org/records/21704195) · [copy used here](references/dunite) · [recipe of our rock](rocks/dunite.yml)
+
+</details>
+
+<details>
+<summary><b>Granite</b></summary>
+
+![Granite: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/granite.jpg)
+
+Original photograph: [RAMS, Granite-1](https://zenodo.org/records/21704195) · [copy used here](references/granite) · [recipe of our rock](rocks/granite.yml)
+
+</details>
+
+<details>
+<summary><b>Lithic sandstone</b></summary>
+
+![Lithic sandstone: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/lithic_sandstone.jpg)
+
+Original photograph: [IODP Expedition 367, U1499B-34R-2, section 8](https://zenodo.org/records/14179502) · [copy used here](references/lithic_sandstone) · [recipe of our rock](rocks/lithic_sandstone.yml)
+
+</details>
+
+<details>
+<summary><b>Muscovite schist</b></summary>
+
+![Muscovite schist: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/muscovite_schist.jpg)
+
+Original photograph: [RAMS, Muscovite-Schist-2](https://zenodo.org/records/21704195) · [copy used here](references/muscovite_schist) · [recipe of our rock](rocks/muscovite_schist.yml)
+
+</details>
+
+<details>
+<summary><b>Tholeiitic basalt</b></summary>
+
+![Tholeiitic basalt: a real photograph on the left, the image computed by Raylith on the right](docs/images/compare/tholeiitic_basalt.jpg)
+
+Original photograph: [RAMS, Tholeiitic-Basalt-2](https://zenodo.org/records/21704195) · [copy used here](references/tholeiitic_basalt) · [recipe of our rock](rocks/tholeiitic_basalt.yml)
+
+</details>
+
+### What was adjusted
+
+The recipe of each rock was tuned on the photograph, and the brightness and tint of the camera were fitted to it. For gabbro, basalt
 and granite, the sample shown was picked among a few; the seeds are in [`examples/side_by_side.py`](examples/side_by_side.py).
 Petrographers have not yet sorted real from simulated in a blind test: until then, nobody can say that these images pass for real.
 The measured gaps are at the end of [`TODO.md`](TODO.md).
@@ -106,7 +152,7 @@ The photographs are the work of their authors, under CC BY 4.0, cropped for this
 Details in [`references/`](references/README.md).
 
 ```bash
-python examples/side_by_side.py   # makes these strips again
+python examples/side_by_side.py   # makes these images again
 python examples/compare.py        # measures the gaps
 python examples/blind_test.py     # shuffles real and simulated views, to submit to petrographers
 ```

@@ -219,13 +219,13 @@ def modes():
     s = cut("mica_schist", 520, 3, 7)
     ore = cut("sulfide_ore", 520, 2.5, 7)
     cone = raylith.Catalog().interference_figure("calcite", euler_deg=(0, 0, 0), size_px=520)
-    shots = [("ppl", s.image("ppl"), "Plane-polarized light", "own colours, relief, cleavages"),
-             ("xpl", s.image("xpl"), "Crossed polars", "interference colours"),
+    shots = [("ppl", s.image("ppl"), "Plain light (PPL, LPNA)", "own colours, relief, cleavages"),
+             ("xpl", s.image("xpl"), "Crossed polars (XPL, LPA)", "interference colours"),
              ("turned", s.image("xpl", 45), "Stage turned by 45°", "each crystal darkens in turn"),
              ("plate", s.image("xpl", 45, plate_nm=530), "Accessory plate, 530 nm", "slow and fast directions"),
              ("rl", ore.image("rl"), "Reflected light", "opaque minerals: pyrite, chalcopyrite, galena"),
              ("cone", cone, "Conoscopy", "calcite seen along its axis: cross and rings")]
-    plate("modes", "Every way to look at it", "One section, all the views of the microscope. They overlap to the pixel.",
+    plate("modes", "Every way to look at it", "The first four show one section, and overlap to the pixel.",
           "<div class='grid c3'>" + "".join(figure(pic(i, f"mode_{n}"), t, d) for n, i, t, d in shots) + "</div>", 1190)
 
 
@@ -422,7 +422,7 @@ def minerals():
         ring = f"<i class=ring style='left:{x:.1f}%;top:{y:.1f}%'></i>"
         cells.append(f"<div class=mineral><b>{name.capitalize()}</b><div class=pair><div><img src='{plain}'>{ring}</div>"
                      f"<div><img src='{crossed}'>{ring}</div>"
-                     f"<span>plain light</span><span>crossed polars</span></div><p>{text}</p></div>")
+                     f"<span>plain light (LPNA)</span><span>crossed polars (LPA)</span></div><p>{text}</p></div>")
     style = """<style>.set{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 34px}.mineral>b{font-size:25px}
     .pair div{position:relative}.ring{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid #e0218a;outline:2px solid #fff;transform:translate(-50%,-50%)}
     .pair{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin:6px 0 4px}.pair img{width:100%;border-radius:5px;display:block}
