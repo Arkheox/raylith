@@ -531,7 +531,11 @@ phases:
 """)
 ```
 
-![Sixteen details: twins, zoning, perthite, myrmekite, strain, chiastolite, fractures and more](docs/images/plates/details.jpg)
+Real crystals are striped, cracked, bent or eaten away. Each of these details is a few words in your file:
+
+![Eight details inside a crystal, without and with: twins, zoning, perthite, myrmekite, strain, dark cross, cracks, sericite](docs/images/plates/details_crystal.jpg)
+
+![Eight details of the whole rock, without and with: folds, foliation, crushed bands, veins, pieces of rocks, replacement, stained zones, open contacts](docs/images/plates/details_rock.jpg)
 
 Staurolite often grows as two crystals that cross, and now and then as three. Ask for more crosses, or for one angle only:
 

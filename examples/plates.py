@@ -649,25 +649,72 @@ def maps_inside():
          key(("#8d6e47", "still mica"), ("#4aa37a", "replaced by chlorite")))], 1560)
 
 
-def details():
-    """Close views, taken from the illustrated guide: the last or the middle value of a setting."""
-    chosen = [("phase_twins_width_um", 1, "Twins", "lamellae of plagioclase"), ("phase_composition_zoning", 2, "Zoning", "core and rim differ"),
-              ("phase_inside_exsolution", 1, "Perthite", "two feldspars parted by cooling"),
-              ("phase_inside_myrmekite", 2, "Myrmekite", "worms of quartz"), ("phase_inside_undulose_deg", 2, "Strain", "undulose extinction"),
-              ("phase_inside_cross", 1, "Chiastolite", "its dark cross"), ("minerals", 2, "Fractures", "in garnet"),
-              ("phase_alteration_replaced_cracks_um", 1, "Replacement", "serpentine eats olivine"),
-              ("phase_alteration_sericite", 1, "Sericite", "white mica in feldspar"), ("damage_patches_share", 1, "Altered zones", "brown and green"),
-              ("foliation_fold_amplitude_um", 2, "Folds", "of a schist"), ("damage_shear_crushing", 2, "Crushed bands", "splinters, powder"),
-              ("phase_placement_vein", 1, "Veins", "that cut the rock"), ("phase_rock", 0, "Fragments", "pieces of another rock"),
-              ("phase_lattice_along", 0, "Lined-up crystals", "as in a deformed rock"), ("damage_open_contacts_um", 2, "Open contacts", "filled with resin")]
+def with_and_without(name, title, about, cases, height):
+    """One rock in each picture: on the left without the detail, on the right with the line of recipe that is written below."""
     cells = []
-    for name, k, title, text in chosen:
-        sheet = Image.open(DOCS / "guide" / f"{name}.jpg").convert("RGB")
-        x = min(k * 308, sheet.width - 300)
-        cells.append(figure(pic(np.asarray(sheet.crop((x, 30, x + 300, 330))), f"d_{name}"), title, text))
-    plate("details", "The details that make a rock look real",
-          "Each one is a setting of the recipe.",
-          f"<div class='grid c4' style='gap:20px'>{''.join(cells)}</div>", 1740)
+    for k, (head, expert, text, recipe, line, absent, mode, pixel_um, seed, stage_deg) in enumerate(cases):
+        both = [raylith.Rock.from_yaml("name: detail\n" + ("" if "mosaic" in recipe else "mosaic: { size_um: 300 }\n") + recipe.replace("@", part)).cut(420, 420, pixel_um=pixel_um, seed=seed)
+                .image(mode, stage_deg) for part in (absent, line)]
+        view = both[0].copy()
+        view[:, 210:] = both[1][:, 210:]
+        view[:, 208:212] = 255 if mode == "xpl" else rgb("#e0004d")
+        shown = line.strip(", \n").replace("- {", "{").replace("\n", "<br>")
+        cells.append(f"<figure><div class=pic><img src='{pic(view, f'{name}{k}')}'><i style='left:9px'>without</i><i style='right:9px'>with</i></div>"
+                     f"<figcaption><b>{head}</b>{text}{f' <small>({expert})</small>' if expert else ''}<code>{shown}</code></figcaption></figure>")
+    plate(name, title, about,
+          "<style>.pic{position:relative}.pic i{position:absolute;top:9px;background:#fff;border-radius:5px;padding:0 8px;font:600 15px/1.6 Inter}"
+          "figcaption code{display:block;font:13.5px/1.45 'JetBrains Mono',monospace;color:#a3195b;margin-top:5px}small{font-size:15px;color:#8a7580}</style>"
+          f"<div class='grid c4'>{''.join(cells)}</div>", height)
+
+
+FELDSPAR = "phases:\n- { mineral: plagioclase, fraction: 0.6, habit: crystal, size_um: 1100, @ }\n- { mineral: quartz, fraction: rest }"
+MICAS = "phases:\n- { mineral: biotite, fraction: 0.35, habit: crystal, size_um: 500, @ }\n- { mineral: quartz, fraction: rest }"
+GRANITE = "phases:\n- { mineral: biotite, fraction: 0.15, habit: crystal, size_um: 500 }\n- { mineral: orthoclase, fraction: 0.4 }\n- { mineral: quartz, fraction: rest }"
+
+
+def details_crystal():
+    with_and_without("details_crystal", "What happens inside a crystal",
+        "The same rock without the detail, then with it. In colour: what to write in your file, for that mineral.", (
+        ("Stripes", "twins", "The crystal grew as a pile of thin mirrored sheets.", "mosaic: { size_um: 1000 }\nphases:\n- { mineral: plagioclase, fraction: rest, @ }",
+         "twins: { width_um: 70 }", "twins: { share: 0 }", "xpl", 4, 6, 20),
+        ("Core and rim", "zoning", "The liquid changed while the crystal grew.",
+         "phases:\n- { mineral: olivine, fraction: 0.5, habit: crystal, size_um: 1100, @ }\n- { mineral: plagioclase, fraction: rest }",
+         "composition: { mean: 0.7,\n    zoning: 0.4 }", "composition: { mean: 0.7, zoning: 0 }", "xpl", 5, 3, 20),
+        ("Two feldspars in one", "perthite", "On cooling, one mineral parted into two.", "mosaic: { size_um: 900 }\nphases:\n- { mineral: orthoclase, fraction: rest, @ }",
+         "inside: { exsolution: 0.8 }", "inside: { exsolution: 0 }", "xpl", 3, 3, 20),
+        ("Tiny worms", "myrmekite", "Quartz grew as worms in a feldspar.",
+         "phases:\n- { mineral: plagioclase, fraction: 0.45, habit: crystal, size_um: 700, @ }\n- { mineral: orthoclase, fraction: rest }",
+         "inside: { myrmekite: 1 }", "inside: { myrmekite: 0 }", "xpl", 1.6, 3, 20),
+        ("Bent crystals", "undulose extinction", "Squeezed: blurred shadows cross them.", "mosaic: { size_um: 900 }\nphases:\n- { mineral: quartz, fraction: rest, @ }",
+         "inside: { undulose_deg: 15 }", "inside: { undulose_deg: 0 }", "xpl", 5, 3, 20),
+        ("A dark cross", "chiastolite", "Dust swept into the corners as it grew.",
+         "phases:\n- { mineral: andalusite, fraction: 0.4, habit: crystal, size_um: 900, @ }\n- { mineral: quartz, fraction: rest }",
+         "inside: { cross: 0.2 }", "inside: { cross: 0 }", "ppl", 6, 3, 20),
+        ("Cracks", "", "Garnet is hard and brittle: it breaks.",
+         "phases:\n- { mineral: garnet, fraction: 0.35, habit: crystal, size_um: 900, @ }\n- { mineral: quartz, fraction: rest }",
+         "inside: { fractures: 1 }", "inside: { fractures: 0 }", "ppl", 7, 3, 20),
+        ("Specks of mica", "sericite", "Water slowly turned the feldspar into mica.", FELDSPAR, "alteration: { sericite: 0.9 }", "alteration: { sericite: 0 }", "xpl", 3, 3, 20)), 1130)
+
+
+def details_rock():
+    with_and_without("details_rock", "What happens to the whole rock",
+        "The same rock without the detail, then with it. In colour: what to write in your file.", (
+        ("Folds", "", "The rock was squeezed, and its layers bent.", "@\n" + MICAS.replace("@", "placement: { alignment: 0.98 }"),
+         "foliation: { fold: {\n    amplitude_um: 300, wavelength_um: 1500 } }", "", "ppl", 8, 2, 20),
+        ("Lying flat", "foliation", "Pressed, the grains lie down in layers.", MICAS, "placement: { alignment: 1 }", "placement: { alignment: 0 }", "ppl", 8, 2, 20),
+        ("Crushed bands", "shear", "The rock slid along itself and broke to powder.", "@\n" + GRANITE,
+         "damage: { shear: { angle_deg: 30,\n    spacing_um: 1200, crushing: 0.6 } }", "", "xpl", 7, 3, 20),
+        ("Veins", "", "Water filled a crack with a new mineral.", "phases:\n@\n- { mineral: quartz, fraction: rest }",
+         "- { mineral: calcite, fraction: 0.1,\n    habit: crystal, size_um: 12000,\n    shape: { stretch: [1, 0.02, 1],\n             roughness_um: 100 },\n    placement: { vein: true } }", "", "xpl", 7, 5, 20),
+        ("Pieces of other rocks", "clasts", "A rock made of the pieces of older ones.",
+         "mosaic: { size_um: 120 }\nphases:\n@\n- { mineral: quartz, fraction: 0.25, habit: rounded, size_um: 500 }\n- { mineral: calcite, fraction: rest }",
+         "- { rock: basalt, fraction: 0.35,\n    habit: rounded, size_um: 1300 }", "", "xpl", 7, 4, 20),
+        ("Eaten by another mineral", "replacement", "Serpentine grows along the cracks of olivine.", "mosaic: { size_um: 900 }\nphases:\n- { mineral: olivine, fraction: rest, inside: { fractures: 1 }, @ }",
+         "alteration: { replaced: {\n    by: lizardite, edge_um: 60, cracks_um: 40 } }", "alteration: {}", "xpl", 5, 3, 20),
+        ("Stained zones", "alteration", "Water and air rot the grains whose <code style='display:inline'>clouding</code> is above 0.",
+         "@\nmosaic: { size_um: 500 }\nphases:\n- { mineral: orthoclase, fraction: rest, alteration: { clouding: 1 } }",
+         "damage: { patches: { size_um: 900,\n    share: 0.5, strength: 1 } }", "", "ppl", 6, 4, 20),
+        ("Grains pulled apart", "open contacts", "The gaps hold resin, black here.", "@\n" + GRANITE, "damage: { open_contacts_um: 70 }", "", "xpl", 5, 3, 20)), 1200)
 
 
 def crosses():
@@ -1256,7 +1303,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
