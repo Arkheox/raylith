@@ -508,25 +508,26 @@ def maps_light():
     axes, four, axis = s.orientation_map(), s.quaternion_map(), s.optic_axis_map()
     known = np.isfinite(four[..., :1])
     turned = np.where(known, 127 + 120 * np.nan_to_num(four[..., 1:]), 235).astype(np.uint8)
-    blind = key(("#ebebeb", "dark at every angle, or opaque"))
+    # Light does not cross an opaque mineral, but its crystal has a direction all the same.
+    blind, opaque, hole = (key(("#ebebeb", name)) for name in ("hole or opaque mineral", "opaque mineral", "hole"))
     way = "<br>One colour for each direction."
     family("maps_light", "What the light meets", "A granite. These are the numbers behind the colours of the image.", 3, [
         ("The image", "", s.image("xpl", 30), "Crossed polars.", ""),
         ("Thickness", "thickness_map", scale(s.thickness_map()), "Of the slide: never quite even.",
          ramp(*(f"{np.quantile(s.thickness_map(), q):.1f}{u}" for q, u in ((0.01, ""), (0.99, " um"))))),
         ("Birefringence", "birefringence_map", scale(s.birefringence_map(), 0, 0.02), "How strongly the crystal splits light, in the direction it is cut.",
-         ramp("0", "0.02 or more")),
+         ramp("0", "0.02 or more") + opaque),
         ("Retardation", "retardation_map", scale(s.retardation_map(), 0, 600), "How late one half of the light comes out. It makes the colour.",
-         ramp("0", "600 nm or more")),
+         ramp("0", "600 nm or more") + opaque),
         ("Extinction angle", "extinction_map", round_scale(s.extinction_map(), 90), "How far to turn the stage until the grain goes dark.",
          ramp("0", "90°", ANGLES) + blind),
         ("Slow direction", "slow_map", round_scale(s.slow_map(), 180), "Along which line the light is slowest.", ramp("0", "180°", ANGLES) + blind),
         ("Optic axis", "optic_axis_map", np.where(np.isfinite(axis[..., :1]), round_scale(axis[..., 0], 360) * (0.45 + 0.55 * np.cos(np.radians(
-            np.nan_to_num(axis[..., 1:]))) ) , 235).astype(np.uint8), "The line in the crystal along which light is not split.",
-         ramp("0", "360°", ANGLES) + "Darker: it dips more."),
+            np.nan_to_num(axis[..., 1:]))) ) , 235).astype(np.uint8), "The crystal's main optical direction. In quartz, light is not split along it.",
+         ramp("0", "360°", ANGLES) + "Darker: it dips more." + blind),
         ("Orientation, three angles", "orientation_map", np.stack([round_scale(axes[..., 0], 360)[..., 0], scale(axes[..., 1], 0, 180)[..., 0],
-                                                      round_scale(axes[..., 2], 360)[..., 1]], -1), "How the crystal is turned, as Euler angles." + way, ""),
-        ("Orientation, four numbers", "quaternion_map", turned, "The same, as quaternions: easier to compute with." + way, "")], 1960)
+                                                      round_scale(axes[..., 2], 360)[..., 1]], -1), "How the crystal is turned, as Euler angles." + way, hole),
+        ("Orientation, four numbers", "quaternion_map", turned, "The same, as quaternions: easier to compute with." + way, hole)], 2060)
 
 
 def maps_inside():
