@@ -63,6 +63,8 @@ macro_rules! settings {
 settings! {
     precision: Precision {
         largest_fragment_um: f64,
+        fragment_crystals: f64,
+        fragment_room: f64,
         bands: usize,
         depths: usize,
         bisections: usize,

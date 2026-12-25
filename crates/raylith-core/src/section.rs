@@ -9,7 +9,7 @@ use crate::breaks::dashes;
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::recipe::{Fold, Rock, RockError, Shear};
-use crate::rock::{Block, Grain, Hit, Material, Near, AIR, PORE};
+use crate::rock::{Block, Grain, Hit, Material, Nearby, Patch, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -90,14 +90,14 @@ pub(crate) struct Inside {
 const TILE: usize = 4;
 
 /// A fragment, the place of the middle of the tile in its parent rock, and the crystals there.
-type Inner = (u32, [f64; 2], Vec<u32>);
+type Inner = (u32, [f64; 2], Patch);
 
 /// Rays close to each other, and the crystals that they may meet.
 struct Tile<'a> {
     block: &'a Block,
     middle: [f64; 2],
     radius: f64,
-    crystals: Vec<u32>,
+    patch: Patch,
     /// The same inside the fragments of rock met so far.
     inside: RefCell<Vec<Inner>>,
 }
@@ -106,24 +106,24 @@ impl<'a> Tile<'a> {
     fn new(block: &'a Block, middle: [f64; 2], half: f64) -> Self {
         // Rays pass at the middle of the samples; the few that a fold or a splinter takes away look by themselves.
         let radius = 1.1 * half;
-        let crystals = block.patch(middle, radius);
-        Self { block, middle, radius, crystals, inside: RefCell::default() }
+        let patch = block.patch(middle, radius);
+        Self { block, middle, radius, patch, inside: RefCell::default() }
     }
 
     fn holds(&self, middle: [f64; 2], [x, y]: [f64; 2]) -> bool {
         (x - middle[0]).hypot(y - middle[1]) <= self.radius
     }
 
-    fn crystals_near(&self, at: [f64; 2]) -> Vec<Near> {
+    fn crystals_near(&self, at: [f64; 2]) -> Nearby {
         if self.holds(self.middle, at) {
-            self.block.crystals_among(&self.crystals, at[0], at[1])
+            self.block.crystals_among(&self.patch, at[0], at[1])
         } else {
             self.block.crystals_near(at[0], at[1])
         }
     }
 
     /// Inside a fragment, where the ray at `p` passes at `q`.
-    fn crystals_inside(&self, fragment: u32, inside: &Block, p: Vec3, q: Vec3) -> Vec<Near> {
+    fn crystals_inside(&self, fragment: u32, inside: &Block, p: Vec3, q: Vec3) -> Nearby {
         let mut known = self.inside.borrow_mut();
         let at = known.iter().position(|k| k.0 == fragment).or_else(|| {
             let (_, _, m) = self.block.enter(fragment, [self.middle[0], self.middle[1], p[2]])?;
@@ -132,8 +132,8 @@ impl<'a> Tile<'a> {
             Some(known.len() - 1)
         });
         match at.map(|at| &known[at]) {
-            Some((_, middle, ids)) if self.holds(*middle, [q[0], q[1]]) => {
-                inside.crystals_among(ids, q[0], q[1])
+            Some((_, middle, patch)) if self.holds(*middle, [q[0], q[1]]) => {
+                inside.crystals_among(patch, q[0], q[1])
             }
             // The other side of a parent rock that repeats.
             _ => inside.crystals_near(q[0], q[1]),
@@ -566,7 +566,7 @@ fn trace(
     let scale = nominal / thickness;
     let nearby = tile.crystals_near([u, v]);
     // Crystals along the ray inside each fragment met so far.
-    let within: RefCell<Vec<(u32, Vec<Near>)>> = RefCell::new(Vec::new());
+    let within: RefCell<Vec<(u32, Nearby)>> = RefCell::new(Vec::new());
     let at = |z: f64| {
         let p = [u, v, z * scale];
         let hit = block.locate_among(&nearby, p);

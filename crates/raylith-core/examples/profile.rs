@@ -9,18 +9,19 @@ fn main() {
     let options = CutOptions {
         width_px: size,
         height_px: size,
-        pixel_um: 3.0,
+        pixel_um: 2.5,
         thickness_um: 30.0,
         supersample: 2,
-        seed: 3,
+        seed: 1,
     };
     let start = Instant::now();
     let rock = Rock::builtin(&name).expect("rock");
+    let catalog = Catalog::builtin().with(&rock.minerals).expect("minerals");
     let block = raylith_core::rock::Block::new(
         &rock,
-        &Catalog::builtin(),
-        3.0 * size as f64,
-        3.0 * size as f64,
+        &catalog,
+        2.5 * size as f64,
+        2.5 * size as f64,
         30.0,
         3,
     )

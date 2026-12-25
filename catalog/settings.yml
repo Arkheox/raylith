@@ -15,6 +15,8 @@
 precision:
   about: "Precision of the calculation: slower and finer, or faster."
   largest_fragment_um: { value: 6000.0, min: 500, max: 50000, about: "Largest piece of parent rock built for fragments; longer ones repeat it." }
+  fragment_crystals: { value: 12.0, min: 2, max: 1000, about: "Width of parent rock built for fragments, in widths of its largest crystals, at least: more keeps closer to its proportions." }
+  fragment_room: { value: 6.0, min: 0, max: 100, about: "Parent rock built for the fragments seen, compared to the area they fill: more makes them less alike." }
   bands: { value: 27, choices: [27, 81], about: "Wavelengths computed for each pixel: 27, or 81 for reference images, three times slower." }
   depths: { value: 6, min: 1, max: 64, about: "Depths probed through the thickness to find the grains crossed." }
   bisections: { value: 5, min: 0, max: 30, about: "Halvings used to place each contact between two depths." }

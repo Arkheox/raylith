@@ -166,6 +166,25 @@ def test_loose_grains_do_not_touch():
     assert contacts.sum() < 0.002 * solid.sum()
 
 
+def test_fragments_keep_the_proportions_of_their_parent_whatever_is_built():
+    """Building only the rock that is seen changes neither the minerals nor the number of grains."""
+    sand = raylith.Rock("sand")
+    found = {}
+    for crystals in (12.0, 1000.0):
+        rock = sand.replace(settings={"precision": {"fragment_crystals": crystals}})
+        shares, grains = [], []
+        for seed in range(8):
+            section = rock.cut(150, 150, pixel_um=10, seed=seed, supersample=1)
+            inside = section.particle_map() != section.grain_map()
+            plagioclase = section.minerals.index("plagioclase")
+            shares.append((inside & (section.mineral_map() == plagioclase)).mean())
+            grains.append(len(np.unique(section.grain_map()[inside])))
+        found[crystals] = np.mean(shares), np.mean(grains)
+    (share, grains), (wide_share, wide_grains) = found[12.0], found[1000.0]
+    assert share == pytest.approx(wide_share, abs=0.04)
+    assert grains == pytest.approx(wide_grains, rel=0.1)
+
+
 def test_optics_turn_with_the_fragments():
     """Mica sheets are extinct along the polarizer, in a plain rock and in turned fragments."""
     slate = (

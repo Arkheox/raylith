@@ -126,7 +126,7 @@ chapters:
       - { set: version, text: "Version of the format, always 1. It can be left out." }
       - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
       - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
-          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 415 of them, with what they mean." }
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 417 of them, with what they mean." }
       - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
           text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
   - title: The mosaic

@@ -16,9 +16,11 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 ## 2. Installation and use
 
 - [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
-- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 3 s for `gabbro`, 4 to 5 s for
-      `lithic_sandstone`, 7 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 415 settings of the engine it shows
+- [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.4 to 2 s for most rocks, 2 to 4 s for
+      `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
+- [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
+      `fragment_room` set how much. Small values can show the same crystals in two fragments.
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 417 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
