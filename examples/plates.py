@@ -373,12 +373,16 @@ def ramp(low, high, colors=FIRE):
     return f"<div class=ramp>{low}<i style='background:linear-gradient(90deg,{','.join(colors)})'></i>{high}</div>"
 
 
-def family(name, title, about, columns, shots, height):
+def family(name, title, about, columns, shots, height, marks=()):
+    """`marks`: a drawing laid over each image, on a square of 100 x 100."""
     css = ("<style>.key{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px}.key span{display:flex;align-items:center;gap:6px}"
            ".key i{width:15px;height:15px;border-radius:3px;border:1px solid #cdbfc6}.ramp{display:flex;align-items:center;gap:9px;"
            "margin-top:7px;white-space:nowrap}.ramp i{flex:1;height:13px;border-radius:3px;border:1px solid #cdbfc6}"
+           ".pic{position:relative}.pic svg{position:absolute;inset:0;width:100%;height:100%}"
            "figcaption code{font:15px 'JetBrains Mono',monospace;color:#a3195b;display:block}</style>")
-    cells = "".join(f"<figure><img src='{pic(image, f'{name}{k}')}'><figcaption><b>{head}</b>{f'<code>{call}</code>' if call else ''}{text}"
+    over = [f"<svg viewBox='0 0 100 100'>{m}</svg>" for m in marks]
+    cells = "".join(f"<figure><div class=pic><img src='{pic(image, f'{name}{k}')}'>"
+                    f"{over[k] if k < len(over) else ''}</div><figcaption><b>{head}</b>{f'<code>{call}</code>' if call else ''}{text}"
                     f"{legend}</figcaption></figure>" for k, (head, call, image, text, legend) in enumerate(shots))
     plate(name, title, about, f"{css}<div class='grid c{columns}' style='gap:26px 20px'>{cells}</div>", height)
 
@@ -400,7 +404,8 @@ def named(section):
     """Legend of the minerals that can be seen, the most common first."""
     codes, pixels = np.unique(section.mineral_map(), return_counts=True)
     seen = [c for c, n in sorted(zip(codes, pixels), key=lambda i: -i[1]) if n > 0.004 * pixels.sum()]
-    return key(*(("#5ec4d8" if section.minerals[c] == "pore" else MINERAL_COLORS[c % len(MINERAL_COLORS)], section.minerals[c])
+    return key(*(("#5ec4d8" if section.minerals[c] == "pore" else MINERAL_COLORS[c % len(MINERAL_COLORS)],
+                  "hole" if section.minerals[c] == "pore" else section.minerals[c])
                  for c in seen))
 
 
@@ -431,19 +436,40 @@ phases:
   - { mineral: calcite, fraction: rest }
   - { mineral: pore, fraction: 0.13 }
 """).cut(420, 420, pixel_um=4.5, seed=3)
-    one = "<br>One colour each."
-    family("maps_what", "What is there", "A sandstone with pieces of lava. Each map is aligned with the image, pixel by pixel.", 4, [
-        ("The image, plain light", "", s.image("ppl"), "What the microscope shows.", ""),
-        ("The image, crossed polars", "", s.image("xpl", 20), "The same place.", ""),
-        ("Minerals", "mineral_map", by_mineral(s), "The mineral at each pixel.", named(s)),
-        ("Grains", "grain_map", painted(s.grain_map()), "Which grain each pixel belongs to." + one, key(("#ffffff", "pore"))),
-        ("Fragments", "particle_map", painted(s.particle_map()), "A piece of rock counts as one grain, however many crystals it holds.",
-         key(("#ffffff", "pore"))),
-        ("Pores", "pore_map", painted(s.pore_map()), "The holes, numbered." + one, key(("#ffffff", "no pore"))),
-        ("Structure", "structure_map", classes(np.array([9, 1, 6, 2], np.uint8)[s.structure_map()]), "What the rock is made of.",
-         key(("#5ec4d8", "pore"), ("#e9b44c", "grain"), ("#7f8c8d", "cement"), ("#a3195b", "crack"))),
-        ("Purity", "purity_map", scale(s.purity_map(), 0, 1), "At a slanted edge, a pixel sees two grains. Here, how much belongs to its own.",
-         ramp("0", "100 %"))], 1145)
+    side = 420
+    pieces, grains, pores = s.particle_map(), s.grain_map(), s.structure_map() == 0
+    lava = pieces == pieces[side // 2, int(0.73 * side)]                       # the piece to follow
+    y, x = np.nonzero(lava)
+    x, y, reach = 100 * x.mean() / side, 100 * y.mean() / side, 100 * np.sqrt(lava.sum() / np.pi) / side + 4
+    ring = "".join(f"<circle cx={x:.1f} cy={y:.1f} r={reach:.1f} fill=none stroke='{c}' stroke-width={w} />"
+                   for c, w in (("#fff", 3.4), ("#e0004d", 1.8)))
+    crystals = len(np.unique(grains[lava]))
+    # Pieces of several crystals in colour, single crystals in grey.
+    several = np.isin(pieces, [p for p in np.unique(pieces[pieces > 0]) if len(np.unique(grains[pieces == p])) > 1])
+    whole = np.where(several[..., None], painted(pieces), np.uint8([226, 220, 216]))
+    whole[s.outline_map() & ~several] = 190
+    whole[pores] = 255
+    whole[lava] = rgb("#e9b44c")
+    pale = 255 - (255 - s.image("ppl").mean(-1, keepdims=True)) * 0.55
+    holes = np.where(pores[..., None], rgb("#0a84d6"), pale).astype(np.uint8)
+    zoom, left, top = 84, 176, 203                                             # a slanted edge of the piece
+    near = s.purity_map()[top : top + zoom, left : left + zoom].repeat(5, 0).repeat(5, 1)
+    square = "".join(f"<rect x={100 * left / side:.1f} y={100 * top / side:.1f} width=20 height=20 fill=none stroke='{c}' stroke-width={w} />"
+                     for c, w in (("#fff", 2.6), ("#2a1420", 1.2)))
+    family("maps_what", "One image, and the answers that come with it",
+           "Follow the circle: it is the same piece of lava, in the same sandstone, each time.", 4, [
+        ("What is this dark piece?", "", s.image("ppl"), "The microscope, in plain light.", ""),
+        ("Still hard to tell", "", s.image("xpl", 20), "The microscope, crossed polars.", ""),
+        ("Which mineral?", "mineral_map", by_mineral(s), "The piece is made of augite and plagioclase.", named(s)),
+        ("Which crystal?", "grain_map", painted(grains), f"One colour for each crystal. The piece shows {crystals}.", key(("#ffffff", "hole"))),
+        ("Which piece of rock?", "particle_map", whole, "Together, these crystals are one piece.",
+         key(("#e9b44c", "our piece"), ("#e2dcd8", "a crystal alone"), ("#ffffff", "hole"))),
+        ("Grain, cement, hole or crack?", "structure_map", classes(np.array([9, 1, 6, 2], np.uint8)[s.structure_map()]),
+         "The piece is a grain. Cement and holes lie around it.",
+         key(("#e9b44c", "grain"), ("#7f8c8d", "cement"), ("#5ec4d8", "hole"), ("#a3195b", "crack"))),
+        ("Where are the holes?", "pore_map", holes, "Each hole has its number, to count and measure them.", key(("#0a84d6", "hole"))),
+        ("Is the answer sure?", "purity_map", scale(near, 0, 1), "The small square, enlarged. On a slanted edge, one pixel sees two crystals.",
+         ramp("unsure", "sure"))], 1170, [ring + square] + [ring] * 6)
 
 
 def painted(values):
