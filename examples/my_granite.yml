@@ -1,0 +1,9 @@
+# A granite in seven lines. Minerals are named in the order they crystallized.
+# Images: raylith render examples/my_granite.yml --mode ppl xpl --stage-deg 0 45 --maps mineral grain --stats --out my_images
+version: 1
+name: my_granite
+mosaic: { size_um: 450, suture_um: 25 }                  # crystals that fill the space, and how wavy their contacts are
+phases:
+  - { mineral: biotite, fraction: 0.20, habit: crystal, size_um: 400 }
+  - { mineral: plagioclase, fraction: 0.35, habit: crystal, size_um: 700, composition: An30 }
+  - { mineral: quartz, fraction: rest, inside: { undulose_deg: 6 } }

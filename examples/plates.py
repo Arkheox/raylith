@@ -235,6 +235,36 @@ def crystals(mineral, **phase):
                                    "phases": [{"mineral": mineral, "fraction": 1.0, **phase}]})
 
 
+def recipe():
+    """One text file, and what each changed line does to the rock."""
+    text = Path(__file__).with_name("my_granite.yml").read_text()
+    lines = [line.split("  #")[0].rstrip() for line in text.splitlines() if not line.startswith("#")]
+    changes = [("The file as it is", None, None),
+               ("Less biotite", "fraction: 0.20", "fraction: 0.03"),
+               ("Finer quartz", "size_um: 450", "size_um: 120"),
+               ("Another mineral", "mineral: biotite", "mineral: hornblende"),
+               ("Crystals lined up", "size_um: 400 }", "size_um: 400, placement: { alignment: 0.95 } }"),
+               ("Garnet added", "phases:", "phases:\n  - { mineral: garnet, fraction: 0.12, habit: crystal, size_um: 600 }")]
+    cards = []
+    for k, (title, old, new) in enumerate(changes):
+        assert old is None or text.count(old) == 1, old
+        s = raylith.Rock.from_yaml(text.replace(old, new) if old else text).cut(300, 300, pixel_um=8, seed=3)
+        shown = new.split("\n")[-1].strip() if new else "nothing changed"
+        if title in ("Less biotite", "Finer quartz", "Another mineral"):
+            shown = f"{old} → {new.split(': ')[1]}"
+        elif new:
+            shown = f"+ {shown.removeprefix('- ').removeprefix('size_um: 400, ').replace('} }', '}')}"
+        cards.append(f"<div class=card><h3>{title}</h3><code>{shown}</code><div class=two>"
+                     f"<img src='{pic(s.image('ppl'), f'recipe_{k}p')}'><img src='{pic(s.image('xpl', 30), f'recipe_{k}x')}'></div></div>")
+    style = """<style>.file{background:#2b0a1b;color:#fbeef3;border-radius:12px;padding:26px 32px;font:21px/1.6 monospace;white-space:pre;margin-bottom:34px}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 30px}.card h3{font-size:24px;color:#4a0d2b;margin-bottom:8px}
+    .card code{display:flex;align-items:center;height:64px;font:16px/1.4 monospace;color:#a3195b;margin-bottom:8px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two img{width:100%;border-radius:6px;display:block}</style>"""
+    plate("recipe", "Describe the rock in a text file. Get the thin section.",
+          "Change one line, and the rock changes. Left: plain light. Right: crossed polars.",
+          style + "<div class=file>" + "\n".join(lines) + "</div><div class=cards>" + "".join(cards) + "</div>", 1245)
+
+
 def effects():
     """What the light does: one row for each effect, six views in each."""
     side, bare = 230, {"camera": None}
@@ -567,7 +597,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, effects, instrument, maps, details, solid, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, solid, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

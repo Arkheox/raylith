@@ -16,6 +16,8 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 - [Real or simulated?](#real-or-simulated)
 - [Everything it does](#everything-it-does)
 - [Start in five minutes](#start-in-five-minutes)
+  - [One text file, no code](#one-text-file-no-code)
+  - [The same in Python](#the-same-in-python)
 - [How it works](#how-it-works)
 - [What you can do](#what-you-can-do)
   - [Look through the microscope](#look-through-the-microscope)
@@ -191,10 +193,31 @@ Needs Rust 1.85 or later and Python 3.10 or later.
 
 ```bash
 pip install -e ".[dev]"
-raylith render granite --mode ppl xpl --out my_images
+raylith render granite --mode ppl xpl --out my_images      # one of the 16 rocks that come with Raylith
 ```
 
-The same in Python:
+### One text file, no code
+
+Write the rock you want in a YAML file, such as [`my_granite.yml`](examples/my_granite.yml): its minerals, their share, their size.
+
+![A recipe of seven lines, and the thin section after each changed line](docs/images/plates/recipe.jpg)
+
+```bash
+raylith check examples/my_granite.yml                                        # finds mistakes before computing
+raylith render examples/my_granite.yml --mode ppl xpl --stage-deg 0 45 --maps mineral grain --stats --out my_images
+```
+
+You get the images at both angles, the masks and the statistics. Two kinds of files do everything:
+
+| File | Says | Command |
+|---|---|---|
+| A **rock** ([example](examples/my_granite.yml)) | minerals, sizes, twins, cracks, alteration... | `raylith render my_rock.yml` |
+| A **simulation** ([example](examples/training.yml)) | which rocks, how many sections, views, camera, masks, files | `raylith run my_dataset.yml --out dataset` |
+
+`raylith show granite > my_rock.yml` gives a complete recipe to start from. JSON works too. Every setting is
+[shown with pictures](docs/guide.md).
+
+### The same in Python
 
 ```python
 import raylith
@@ -286,7 +309,8 @@ crystal.crystal(100, 100)                                                # indic
 
 ### Write your own rock
 
-A recipe is a short text, from the first mineral to crystallize to the last:
+A recipe is a short text, in a file (`raylith.Rock.open("my_rock.yml")`) or in the program, from the first mineral to
+crystallize to the last:
 
 ```python
 rock = raylith.Rock.from_yaml("""
@@ -410,7 +434,7 @@ raylith.save_ebsd("mylonite.ctf", mylonite)           # an EBSD map; `raylith eb
 ![Interference figures of grains from four rocks; red circles: optic axes as given by the engine](docs/images/conoscopy.jpg)
 
 ```python
-section.interference_figure(column=120, row=80)            # the crystal at this pixel
+section.interference_figure(column=400, row=400)           # the crystal at this pixel
 raylith.Catalog().interference_figure("quartz", euler_deg=(0, 0, 0), plate_nm=530)
 raylith.conoscopy.figures(section, pick="optic_axis")      # the most telling grain of each mineral, its sign and 2V
 ```
