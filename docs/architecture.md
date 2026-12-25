@@ -12,7 +12,7 @@ been run yet.
 
 ## From recipe to image
 
-![Recipe, rock in 3D, slice, light, camera; and the layers of the software](images/plates/architecture.jpg)
+![Recipe, rock in 3D, slice, light, camera; and the layers of the software](images/plates/architecture.webp)
 
 | Step | File | What it does |
 |---|---|---|

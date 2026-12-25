@@ -1,4 +1,4 @@
-"""The plates of the README: docs/images/plates/NAME.jpg, and the rotating stage.
+"""The plates of the README: docs/images/plates/NAME.webp, and the rotating stage.
 
 Usage: python examples/plates.py [name ...]     needs Chromium or Chrome: set CHROME to its path if it is not found
 
@@ -32,7 +32,7 @@ def shoot(page, target, width, height, scale=1.5, wait_ms=2000):
                     "--enable-unsafe-swiftshader", f"--force-device-scale-factor={scale}",
                     f"--window-size={width},{height}", f"--virtual-time-budget={wait_ms}", f"--screenshot={picture}",
                     page.as_uri()], check=True, capture_output=True, timeout=100)
-    Image.open(picture).convert("RGB").save(target, quality=90)
+    Image.open(picture).convert("RGB").save(target, quality=82, method=6)
 
 
 def plate(name, title, about, body, height):
@@ -40,7 +40,7 @@ def plate(name, title, about, body, height):
     page = WORK / f"{name}.html"
     page.write_text(f"<!doctype html><meta charset=utf-8><style>{css}body{{height:{height}px}}</style>"
                     f"<h1>{title}</h1><p>{about}</p>{body}", encoding="utf-8")
-    shoot(page, OUT / f"{name}.jpg", 1400, height)
+    shoot(page, OUT / f"{name}.webp", 1400, height)
 
 
 def pic(array, name):
@@ -116,7 +116,7 @@ h1 {{ color: #fff; font-size: 62px; }} header p {{ font-size: 27px; color: #ecd3
 </div></header><div class=row>{''.join(fields)}</div>
 <footer>No photograph here. Left half of each field: plane-polarized light. Right half: crossed polars.</footer>""",
                     encoding="utf-8")
-    shoot(page, OUT / "hero.jpg", 1400, 620)
+    shoot(page, OUT / "hero.webp", 1400, 620)
 
 
 def need():
@@ -155,7 +155,7 @@ def story():
                     f"<div><div class=big>{done}</div><b>annotations in a morning</b></div>"
                     f"<div><svg width={columns * step} height={rows * step}>{squares}</svg>"
                     f"<p>In colour: done by hand. In grey: what is left, out of {columns * rows:,}.</p></div>", encoding="utf-8")
-    shoot(page, OUT / "story.jpg", 1400, 210)
+    shoot(page, OUT / "story.webp", 1400, 210)
 
 
 def solid_view(section, target, width, height, **options):

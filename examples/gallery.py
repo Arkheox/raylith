@@ -32,7 +32,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 for name in ROCKS:
     section = raylith.Rock(name).cut(800, 800, pixel_um=SCALE.get(name, 3.0), seed=7)
     if name == "sulfide_ore":
-        Image.fromarray(section.image("rl")).save(OUT / f"{name}.jpg", quality=90)
+        Image.fromarray(section.image("rl")).save(OUT / f"{name}.webp", quality=82, method=6)
         continue
     pair = side_by_side([section.image("ppl"), section.image("xpl", 20)])
-    pair.save(OUT / f"{name}.jpg", quality=90)
+    pair.save(OUT / f"{name}.webp", quality=82, method=6)

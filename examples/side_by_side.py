@@ -1,4 +1,4 @@
-"""Real photograph beside the simulation, for the README: docs/images/compare/ROCK.jpg.
+"""Real photograph beside the simulation, for the README: docs/images/compare/ROCK.webp.
 
 Usage: python examples/side_by_side.py [rock ...]     needs Chromium or Chrome, as plates.py
 
@@ -54,7 +54,7 @@ def compare(name):
     page.write_text(f"<!doctype html><meta charset=utf-8><style>{css}body{{height:1555px;padding:34px 40px}}</style>{STYLE}"
                     f"<div class=pairs><div class='head real'>Real photograph</div><div class='head made'>Computed by Raylith</div>{views}</div>"
                     f"<p class=look><b>Alike:</b> {alike} <b>Still different:</b> {differs}</p>", encoding="utf-8")
-    plates.shoot(page, OUT / f"{name}.jpg", 1400, 1555, scale=1.2)
+    plates.shoot(page, OUT / f"{name}.webp", 1400, 1555, scale=1.2)
 
 
 if __name__ == "__main__":
