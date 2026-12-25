@@ -299,21 +299,137 @@ def dataset():
           f"<div class='grid c2' style='gap:14px 22px'>{''.join(cells)}</div>", 1590)
 
 
+def schist(mineral, size_um=600, stretch=(1, 1, 1), fraction=0.3, alignment=0.6, **rest):
+    """Crystals of a mineral in a fine rock of quartz and biotite, where metamorphic minerals are met."""
+    main = {"mineral": mineral, "fraction": fraction, "habit": "crystal", "size_um": size_um,
+            "shape": {"stretch": list(stretch), "size_spread": 0.3, "roughness_um": 5}, "placement": {"alignment": alignment}, **rest}
+    return {"name": mineral, "mosaic": {"size_um": 110, "size_spread": 0.5, "suture_um": 8}, "phases": [
+        main, {"mineral": "biotite", "fraction": 0.08, "habit": "crystal", "size_um": 130, "placement": {"alignment": 0.7},
+               "shape": {"stretch": [1.4, 1.4, 0.45]}}, {"mineral": "quartz", "fraction": "rest"}]}
+
+
+def eaten(by, edge_um):
+    """Olivine on its way to another mineral."""
+    return {"name": by, "mosaic": {"size_um": 600, "suture_um": 12}, "phases": [
+        {"mineral": "olivine", "fraction": 0.6, "habit": "anhedral", "size_um": 700,
+         "alteration": {"replaced": {"by": by, "edge_um": edge_um}}},
+        {"mineral": "plagioclase", "fraction": "rest", "composition": 0.6}]}
+
+
+# Mineral: where it is shown, width of the view in um, how to know it.
+CLEAR = {
+    "quartz": ("quartzite", 1100, "Clear, without cleavage. Grey to white, darkens in waves when strained."),
+    "plagioclase": ("gabbro", 1300, "Clear. Black and white stripes: its twins."),
+    "orthoclase": ("granite", 1500, "Clear or clouded by dust. Grey, without stripes."),
+    "microcline": ({"name": "m", "mosaic": {"size_um": 500, "suture_um": 14}, "phases": [
+        {"mineral": "microcline", "fraction": 0.5, "habit": "anhedral", "size_um": 900}, {"mineral": "quartz", "fraction": "rest"}]},
+        650, "Clear. A tartan of two crossed sets of twins."),
+    "muscovite": ("mica_schist", 700, "Clear flakes. Very bright colours between crossed polars."),
+    "biotite": ("mica_schist", 700, "Brown flakes. The colour changes as the stage turns."),
+    "chlorite": (schist("chlorite", 420, (1.4, 1.4, 0.5)), 900, "Pale green flakes. Dull, low colours between crossed polars."),
+    "penninite": (schist("penninite", 420, (1.4, 1.4, 0.5)), 900, "A chlorite. Its ink blue is on no colour chart."),
+    "olivine": ("gabbro", 1500, "Clear, cracked, without cleavage. Bright colours."),
+    "augite": ("gabbro", 1300, "Pale. Two cleavages that cross almost at a right angle."),
+    "orthopyroxene": ("charnockite", 1800, "Pale pink to green. Low colours: grey to yellow."),
+    "hornblende": (schist("hornblende", 620, (1, 1, 1.5)), 1300, "Green. Two cleavages that make a lozenge."),
+    "garnet": ("mica_schist", 2000, "Pink, cracked, stands out. Always black between crossed polars."),
+    "staurolite": (schist("staurolite", 700), 1300, "Honey yellow, darker or paler as the stage turns."),
+    "andalusite": (schist("andalusite", 700), 1300, "Square crystals, at times with a touch of pink. Low colours."),
+    "kyanite": (schist("kyanite", 600, (1.3, 0.6, 1.8)), 1300, "Clear blades that stand out, with marked cleavages."),
+    "sillimanite": (schist("sillimanite", 330, (0.6, 0.6, 2.6), 0.35, 0.8), 800, "Clear slender rods, that look square when cut across."),
+    "tourmaline": (schist("tourmaline", 420, (0.8, 0.8, 1.7)), 900, "Goes from pale to dark as the stage turns."),
+    "epidote": (schist("epidote", 380), 900, "Pale yellow green, stands out. Patchy bright colours."),
+    "calcite": ("marble", 1500, "Clear. Crossed cleavages, pale pearly colours."),
+    "apatite": (schist("apatite", 240, (1, 1, 1.5), 0.15), 600, "Small clear prisms that stand out. Dark grey."),
+    "zircon": ({"name": "z", "mosaic": {"size_um": 400, "suture_um": 10}, "phases": [
+        {"mineral": "zircon", "fraction": 0.012, "habit": "crystal", "size_um": 60},
+        {"mineral": "biotite", "fraction": "rest"}]}, 330, "Tiny, very bright. Leaves a dark halo in biotite."),
+    "lizardite": (eaten("lizardite", 60), 1100, "Pale green serpentine: a net that eats olivine."),
+    "antigorite": (schist("antigorite", 420, (1.5, 1.2, 0.35), 0.8, 0.2), 900, "Serpentine in blades, almost colourless. Grey."),
+    "iddingsite": (eaten("iddingsite", 70), 1300, "Red-brown rim of an altered olivine."),
+    "sphalerite": ({"name": "s", "mosaic": {"size_um": 420, "suture_um": 20}, "phases": [
+        {"mineral": "sphalerite", "fraction": 0.45, "habit": "anhedral", "size_um": 600}, {"mineral": "quartz", "fraction": "rest"}]},
+        1400, "Yellow to brown. Black between crossed polars."),
+}
+OPAQUE = {"pyrite": "Pale yellow, often in cubes.", "chalcopyrite": "Deeper yellow.", "bornite": "Pinkish brown.",
+          "galena": "Bluish white, very bright.", "tennantite": "Grey, a little blue.",
+          "ilmenite": "Grey, a little pink.", "magnetite": "Plain grey."}
+
+
+def portrait(name, host, width_um):
+    """The same view of a mineral in its rock, in both lights, around one of its larger whole grains."""
+    side, view = 440, 260
+    rock = raylith.Rock(host) if isinstance(host, str) else raylith.Rock.from_dict(host)
+    pixel = width_um / view
+    s = rock.cut(side, side, pixel_um=pixel, seed=3)
+    here = s.mineral_map() == s.minerals.index(name)
+    # The window that holds the most of the mineral, but not only that.
+    best, place = -1.0, (0, 0)
+    for i in range(0, side - view + 1, 20):
+        for j in range(0, side - view + 1, 20):
+            share = here[i : i + view, j : j + view].mean()
+            centre = here[i + view // 3 : i + 2 * view // 3, j + view // 3 : j + 2 * view // 3].mean()
+            score = centre - abs(share - 0.45)
+            if score > best:
+                best, place = score, (i, j)
+    i, j = place
+    window = (slice(i, i + view), slice(j, j + view))
+    # Stage angle where the mineral is brightest between crossed polars.
+    dark = s.extinction_map()[window][here[window]]
+    dark = np.radians(dark[np.isfinite(dark)])
+    angle = max(range(0, 90, 15), key=lambda a: (np.sin(2 * (np.radians(a) - dark)) ** 2).sum())
+    # The circle goes where the mineral is alone and widest.
+    alone = np.lib.stride_tricks.sliding_window_view(np.pad(here[window].astype(float), 6), (13, 13)).mean((2, 3))
+    depth = np.where(here[window], alone + 1e-3 * s.distance_map()[window] / width_um, 0)
+    depth[:35], depth[-35:], depth[:, :35], depth[:, -35:] = 0, 0, 0, 0
+    y, x = np.unravel_index(depth.argmax(), depth.shape)
+    return [pic(s.image(mode, angle)[window], f"min_{name}_{mode}") for mode in ("ppl", "xpl")], 100 * x / view, 100 * y / view
+
+
+def ores():
+    """The opaque minerals together in one polished ore, each marked by a number."""
+    phases = [{"mineral": m, "fraction": 0.12, "habit": h, "size_um": z, "shape": {"size_spread": 0.3, "roughness_um": 8}}
+              for m, h, z in (("pyrite", "crystal", 620), ("magnetite", "crystal", 520), ("ilmenite", "crystal", 560),
+                              ("galena", "anhedral", 620), ("bornite", "anhedral", 700), ("tennantite", "anhedral", 600),
+                              ("chalcopyrite", "anhedral", 700))]
+    recipe = {"name": "ore", "mosaic": {"size_um": 400, "suture_um": 20},
+              "phases": [*phases, {"mineral": "quartz", "fraction": "rest", "inside": {"pits": 0.4}}]}
+    s = raylith.Rock.from_dict(recipe).cut(900, 560, pixel_um=4, seed=3)
+    marks, near = "", s.distance_map()
+    for k, name in enumerate(OPAQUE, 1):
+        depth = np.where(s.mineral_map() == s.minerals.index(name), near, 0)
+        depth[:30], depth[-30:], depth[:, :30], depth[:, -30:] = 0, 0, 0, 0
+        i, j = np.unravel_index(depth.argmax(), depth.shape)
+        marks += f"<i class=mark style='left:{100 * j / 900:.1f}%;top:{100 * i / 560:.1f}%'>{k}</i>"
+    names = "".join(f"<p><i class=mark>{k}</i><span><b>{n.capitalize()}</b><br>{t}</span></p>" for k, (n, t) in enumerate(OPAQUE.items(), 1))
+    style = """<style>.ore{display:grid;grid-template-columns:940px 1fr;gap:30px}.polished{position:relative}
+    .polished img{width:100%;border-radius:6px;display:block}.mark{display:inline-flex;flex:none;width:32px;height:32px;border-radius:50%;
+    background:#a3195b;color:#fff;font:600 18px Inter;align-items:center;justify-content:center;border:2px solid #fff}
+    .polished .mark{position:absolute;transform:translate(-50%,-50%)}
+    .names p{display:flex;gap:12px;font-size:18px;line-height:1.3;margin-bottom:23px;color:#5b4550}.names b{color:#2a1420;font-size:21px}</style>"""
+    plate("ores", f"{len(OPAQUE)} minerals that stop light",
+          "In a thin section they are only black. So the rock is polished and lit from above: one looks at the light that comes back, "
+          "and at small differences of colour and brightness.",
+          f"{style}<div class=ore><div class=polished><img src='{pic(s.image('rl'), 'ores')}'>{marks}</div><div class=names>{names}</div></div>", 820)
+
+
 def minerals():
+    if {*CLEAR, *OPAQUE} != set(raylith.Catalog().names()):
+        raise SystemExit("CLEAR and OPAQUE must name every mineral of the catalogue")
     cells = []
-    for name in raylith.Catalog().names():
-        recipe = {"name": name, "mosaic": {"size_um": 260, "size_spread": 0.6, "suture_um": 14},
-                  "phases": [{"mineral": name, "fraction": 1.0}]}
-        s = raylith.Rock.from_dict(recipe).cut(240, 240, pixel_um=3, seed=3)
-        clear = np.isfinite(s.birefringence_map()).any() and s.image("ppl").mean() > 40
-        image = s.image("xpl", 20) if clear else s.image("rl")
-        if clear:
-            image[:, :120] = s.image("ppl")[:, :120]
-        cells.append(figure(pic(image, f"min_{name}"), name.capitalize()))
-    plate("minerals", f"{len(cells)} minerals, with their sources",
-          "Left half in plane-polarized light, right half between crossed polars. Opaque minerals in reflected light.",
-          "<style>figcaption b{font-size:17px}.grid{gap:14px 12px!important;grid-template-columns:repeat(9,1fr)}figcaption{margin-top:4px}"
-          "</style>" + f"<div class=grid>{''.join(cells)}</div>", 880)
+    for name, (host, width_um, text) in CLEAR.items():
+        (plain, crossed), x, y = portrait(name, host, width_um)
+        ring = f"<i class=ring style='left:{x:.1f}%;top:{y:.1f}%'></i>"
+        cells.append(f"<div class=mineral><b>{name.capitalize()}</b><div class=pair><div><img src='{plain}'>{ring}</div>"
+                     f"<div><img src='{crossed}'>{ring}</div>"
+                     f"<span>plain light</span><span>crossed polars</span></div><p>{text}</p></div>")
+    style = """<style>.set{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 34px}.mineral>b{font-size:25px}
+    .pair div{position:relative}.ring{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid #e0218a;outline:2px solid #fff;transform:translate(-50%,-50%)}
+    .pair{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin:6px 0 4px}.pair img{width:100%;border-radius:5px;display:block}
+    .pair span{font-size:16px;color:#8a7480}.mineral p{font-size:19px;line-height:1.35;color:#5b4550}</style>"""
+    plate("minerals", f"{len(CLEAR)} minerals that light goes through",
+          "Each one in a rock, as you would meet it, circled. Twice the same view: in plain light, then between crossed polars, "
+          "which give the colours used to tell minerals apart.", f"{style}<div class=set>{''.join(cells)}</div>", 3420)
 
 
 def bars(rows, top, unit, names, width=640):
@@ -372,7 +488,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, maps, details, solid, dataset, measures, minerals, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, maps, details, solid, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

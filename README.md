@@ -315,7 +315,13 @@ compare(granite.image("ppl", **fitted), photo)             # tones, colours, edg
 
 ## The minerals
 
-![The minerals of the catalogue, in both lights](docs/images/plates/minerals.jpg)
+The catalogue holds 33 minerals. Light goes through 26 of them:
+
+![Twenty-six minerals in their rock, each circled, in plain light and between crossed polars](docs/images/plates/minerals.jpg)
+
+The seven others stop it, and are looked at on a polished surface:
+
+![A polished ore with pyrite, chalcopyrite, bornite, galena, tennantite, ilmenite and magnetite, numbered](docs/images/plates/ores.jpg)
 
 Refractive indices, optic angles and reflectances come from published sources, named for each mineral in
 [the catalogue](catalog/README.md). Colours and textures without a published figure are estimated, and marked as such.
