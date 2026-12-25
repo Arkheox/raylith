@@ -142,18 +142,19 @@ style="grid-template-columns:repeat(2,1fr);gap:16px 22px;width:590px;margin:auto
 
 
 def story():
-    """What a morning of work by hand gives, beside what a model needs."""
-    columns, rows, step = 75, 40, 12
-    done = 24
+    """What a morning of work by hand gives, beside what a model needs: a thin strip, without a title."""
+    columns, rows, step, done = 150, 20, 6, 24
     squares = "".join(
-        f"<rect x={k % columns * step} y={k // columns * step} width={step - 3} height={step - 3} rx=1.5 "
-        f"fill='{'#a3195b' if k < done else '#e6dcd6'}'/>" for k in range(columns * rows))
-    body = ("<style>.big{font:800 190px/1 Inter;color:#a3195b;letter-spacing:-8px;margin:6px 0 4px}.half{display:grid;"
-            "grid-template-columns:330px 1fr;gap:56px;align-items:center;margin-top:26px}.half b{font-size:26px;color:#2a1420}</style>"
-            f"<div class=half><div><div class=big>{done}</div><b>annotations</b><p>by hand, from 6 a.m. to noon</p></div>"
-            f"<div><svg width={columns * step} height={rows * step}>{squares}</svg>"
-            f"<p style='margin-top:12px'>One square is one annotation. In colour, that morning. In grey, the rest of {columns * rows:,}.</p></div></div>")
-    plate("story", "One morning of work", "A model needs thousands of annotated grains.", body, 740)
+        f"<rect x={k % columns * step} y={k // columns * step} width={step - 1.5} height={step - 1.5} "
+        f"fill='{'#a3195b' if k < done else '#ddd1ca'}'/>" for k in range(columns * rows))
+    css = (HERE / "plates.css").read_text(encoding="utf-8")
+    page = WORK / "story.html"
+    page.write_text(f"<!doctype html><meta charset=utf-8><style>{css}body{{height:210px;padding:0 52px;display:flex;align-items:center;"
+                    "justify-content:space-between}b{font-size:22px}.big{font:800 64px/1 Inter;color:#a3195b}p{margin:4px 0 0}</style>"
+                    f"<div><div class=big>{done}</div><b>annotations in a morning</b></div>"
+                    f"<div><svg width={columns * step} height={rows * step}>{squares}</svg>"
+                    f"<p>In colour: done by hand. In grey: what is left, out of {columns * rows:,}.</p></div>", encoding="utf-8")
+    shoot(page, OUT / "story.jpg", 1400, 210)
 
 
 def solid_view(section, target, width, height, **options):
