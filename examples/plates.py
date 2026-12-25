@@ -380,6 +380,62 @@ def details():
           f"<div class='grid c4' style='gap:20px'>{''.join(cells)}</div>", 1740)
 
 
+def crosses():
+    """Crossed twins of staurolite, cut so that both crystals lie flat in the slide."""
+    # Axis of the crystal that looks at the light: the one across both long axes of the cross.
+    laws = ((60, "[0.5803, -0.8144, 0]", 1, "Cross at 60°", "the most common: a slanted cross",
+             "one crystal is dark, the other is not: they are not turned alike"),
+            (90, "a", 2, "Cross at 90°", "the other one: a cross with right angles",
+             "both go dark together: a crystal goes dark every quarter turn"))
+    cells, view, pixel = [], 300, 5
+    for angle, axis, code, title, about, dark_text in laws:
+        axis = [float(v) for v in axis[1:-1].split(",")] if axis.startswith("[") else axis
+        rock = schist("staurolite", 1000, fraction=0.1, alignment=0, twins={"share": 1, "cross_deg": angle},
+                      lattice=[{"axis": axis, "along": "side", "spread_deg": 0}])
+        # The grain whose two crystals show best, away from the edges and from other crosses, among a few cuts.
+        best, found = 0, None
+        for seed in range(6):
+            s = raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=pixel, seed=seed)
+            grains, twins, own = s.grain_map(), s.twin_map(), s.mineral_map() == s.minerals.index("staurolite")
+            for g in np.unique(grains[own]):
+                y, x = np.nonzero(grains == g)
+                i, j = (int(v.min() + v.max()) // 2 - view // 2 for v in (y, x))
+                if 0 <= i <= 700 - view and 0 <= j <= 700 - view and max(np.ptp(y), np.ptp(x)) < view - 10:
+                    second = (twins[y, x] == code).sum()
+                    crowd = (own & (grains != g))[i : i + view, j : j + view].sum()
+                    score = min(second, len(y) - second) - 3 * crowd
+                    if score > best:
+                        best, found = score, (s, grains, twins, i, j, g)
+        s, grains, twins, i, j, g = found
+        window = (slice(i, i + view), slice(j, j + view))
+        dark = np.unique(np.round(s.extinction_map()[window][(grains[window] == g) & (twins[window] == 0)]))
+        turn = float(dark[len(dark) // 2])                          # the first crystal is dark
+        both = np.full((view, view, 3), 235, np.uint8)
+        both[grains[window] == g] = rgb("#e9b44c")
+        both[(grains[window] == g) & (twins[window] == code)] = rgb("#a3195b")
+        cells += [figure(pic(s.image("ppl", turn)[window], f"cross{angle}p"), f"{title}, plain light (LPNA)", about),
+                  figure(pic(s.image("xpl", turn)[window], f"cross{angle}x"), "Crossed polars (LPA)", dark_text),
+                  figure(pic(both, f"cross{angle}m"), "What Raylith knows", "yellow: first crystal; purple: second crystal")]
+    plate("crosses", "Staurolite: two crystals grown through each other",
+          "People call them fairy crosses. Here the slide cuts them flat. Most of the time it cuts them at a slant, and the cross is less clear.",
+          f"<div class='grid c3'>{''.join(cells)}</div>", 1255)
+
+
+def aperture():
+    """The same place through three objectives, in focus and out of focus."""
+    s = cut("mica_schist", 460, 0.8, 7)
+    lenses = ((0.10, "Aperture 0.10", "a weak lens"), (0.25, "Aperture 0.25", "the usual 10x lens"), (0.65, "Aperture 0.65", "a strong 40x lens"))
+    cells = []
+    for defocus, where in ((0, "in focus"), (20, "20 um out of focus")):
+        for value, title, lens in lenses:
+            camera = raylith.Camera(aperture=value, blur_um=0, noise=0, vignetting=0)
+            cells.append(figure(pic(s.image("ppl", camera=camera, defocus_um=defocus), f"na{value}{defocus}"), f"{title}, {where}", lens))
+    plate("aperture", "The aperture of the lens",
+          "It says how wide a cone of light the lens takes in. A wide one shows finer details, but only at the right height: "
+          "move the stage a little and the image is lost. A narrow one is softer, and forgives.",
+          f"<div class='grid c3'>{''.join(cells)}</div>", 1200)
+
+
 def solid():
     target = WORK / "block.png"
     solid_view(cut("gabbro", 180, 30, 8), target, 1280, 760)
@@ -597,7 +653,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, solid, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

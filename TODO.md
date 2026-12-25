@@ -20,7 +20,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 429 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 431 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -38,9 +38,11 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       the middle index alone: exact at the optic axes, approximate away from them when the birefringence is strong. The server for agents gives figures through `simulate` only.
 - [ ] **C** FID and KID measured on real sets: `photo.frechet_distance` and `photo.kernel_distance` are ready, a
       network and enough photographs are not.
-- [ ] **C** Numerical aperture of the lens.
-- [ ] **C** Films in MP4. The turning stage is written as GIF, WebP or PNG.
-- [ ] **C** Orientations given as quaternions. Euler angles and `.ctf` files are read.
+- [ ] **C** `Camera(aperture=)` sets the blur and the relief, for one wavelength (`focus.wavelength_nm`). A wide aperture does not brighten the
+      image nor lighten the extinction, as it does on a real microscope; no oil (0.95 at most); the interference figures have
+      their own `aperture`. Reflected light is taken as in focus.
+- [ ] **C** Films in `.mp4` need a package (`raylith[mp4]`) or `ffmpeg`, and play once: the loop is for the player to make.
+- [ ] **C** `Catalog.interference_figure` and its like take Euler angles only: convert quaternions with `raylith.quaternion_to_euler`.
 - [ ] **C** Dispersion is measured for quartz and calcite only. That of `penninite` is set to give its blue, and the axes do not
       turn with the wavelength (epidote, titanite).
 - [ ] **C** The quartz wedge grows from left to right only, and has no scale. Films in `.gif` have 256 colours.
@@ -101,7 +103,10 @@ Maps, each aligned with the images:
 ## 5. Realism: minerals and grains
 
 - [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
-- [ ] **C** Crossed twins of staurolite. The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
+- [ ] **C** Crosses of staurolite: how many crystals cross (`twin.cross_chance`), and how many at 60 degrees rather than 90, are estimates. The two
+      crystals have the same size and the same centre, and meet along flat contacts; real ones are often uneven. Only for `crystal` and
+      `anhedral` grains, outside veins.
+- [ ] **C** The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
 - [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
 - [ ] **B** `gabbro`: colour changes little by little inside one real pyroxene; ours changes from one crystal to the next, or in the zones of
       alteration. Its green products lie between the feldspars in the photograph, and mostly in the pyroxenes here.

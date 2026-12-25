@@ -111,6 +111,15 @@ rocks:
       phases:
         - { mineral: andalusite, fraction: 0.35, habit: crystal, size_um: 700, lattice: [{ axis: c, along: [0, 0, 1], spread_deg: 12 }] }
         - { mineral: quartz, fraction: rest }
+  staurolites:
+    cut: { pixel_um: 7 }
+    view: { mode: ppl }
+    recipe:
+      name: staurolites
+      mosaic: { size_um: 100 }
+      phases:
+        - { mineral: staurolite, fraction: 0.25, habit: crystal, size_um: 700, twins: { cross_deg: 90 }, lattice: [{ axis: a, along: side, spread_deg: 5 }] }
+        - { mineral: quartz, fraction: rest }
   fabric:
     cut: { pixel_um: 4 }
     view: { mode: xpl, plate_nm: 530, stage_deg: 45 }
@@ -126,7 +135,7 @@ chapters:
       - { set: version, text: "Version of the format, always 1. It can be left out." }
       - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
       - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
-          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 429 of them, with what they mean." }
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 431 of them, with what they mean." }
       - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
           text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
   - title: The mosaic
@@ -196,6 +205,12 @@ chapters:
       - { set: phases.0.composition.zoning, rock: zoned, values: [0, 0.3, 0.6], text: "How much it changes from the core of a grain to its rim." }
       - { set: phases.0.twins.width_um, rock: feldspars, values: [10, 40, 120], text: "Usual width of the lamellae, in micrometres. It follows the size of the grain by default." }
       - { set: phases.0.twins.taper, rock: feldspars, values: [0, 0.5, 1], with: { phases.0.twins.width_um: 40 }, text: "How much the lamellae thin out and vanish, 0 to 1. High in strained rocks." }
+      - { set: phases.0.twins.share, rock: staurolites, values: [0, 0.5, 1], text: "Share of the crystals that have twins, 0 to 1. By default 0.92 in plagioclase, and 0.3 for the crosses of staurolite. The slide can miss the twins of a crystal that has some." }
+      - { set: phases.0.twins.cross_deg, rock: staurolites, change: phases.0, values: [60, 90],
+          items: [
+            { mineral: staurolite, fraction: 0.25, habit: crystal, size_um: 700, twins: { share: 1, cross_deg: 60 }, lattice: [{ axis: [0.5803, -0.8144, 0], along: side, spread_deg: 5 }] },
+            { mineral: staurolite, fraction: 0.25, habit: crystal, size_um: 700, twins: { share: 1, cross_deg: 90 }, lattice: [{ axis: a, along: side, spread_deg: 5 }] }],
+          text: "For staurolite, whose crystals grow through each other: keeps only the crosses at 60 degrees, or those at 90. Without it, 7 crosses out of 10 are at 60 degrees. Here the crystals are laid so that the slide cuts the crosses flat." }
   - title: "A phase: alteration"
     settings:
       - { set: phases.0.alteration.clouding, rock: feldspars, values: [0, 0.5, 1], view: { mode: ppl }, text: "Cloudy dust, 0 to 1. Unless `sericite` says otherwise, small white micas come with it." }
@@ -227,6 +242,7 @@ chapters:
       - { set: phases.0.lattice.0.then.axis, rock: fabric, values: [a, b], change: phases.0.lattice.0.then, items: [{ axis: a, along: pole }, { axis: b, along: pole }], with: { phases.0.lattice.0.along: lineation, phases.0.mineral: olivine }, view: { plate_nm: 0 }, text: "A second axis, so that the crystal no longer spins freely about the first one." }
       - { set: phases.0.lattice.0.then.along, rock: fabric, values: [pole, side], change: phases.0.lattice.0.then, items: [{ axis: a, along: pole }, { axis: a, along: side }], with: { phases.0.lattice.0.along: lineation, phases.0.mineral: olivine }, view: { plate_nm: 0 }, text: "Where that second axis goes, as close as the first one allows." }
       - { set: phases.0.lattice.0.euler_deg, rock: fabric, change: phases.0.lattice, values: ["[[0, 90, 0]]", "[[90, 90, 0]]"], items: [[{ euler_deg: [[0, 90, 0]], spread_deg: 5 }], [{ euler_deg: [[90, 90, 0]], spread_deg: 5 }]], text: "Angles measured by EBSD, one drawn for each crystal. `raylith ebsd measured.ctf Quartz` writes them from a file." }
+      - { set: phases.0.lattice.0.quaternions, rock: fabric, change: phases.0.lattice, values: ["[[0.707, 0.707, 0, 0]]", "[[0.5, 0.5, 0.5, 0.5]]"], items: [[{ quaternions: [[0.707, 0.707, 0, 0]], spread_deg: 5 }], [{ quaternions: [[0.5, 0.5, 0.5, 0.5]], spread_deg: 5 }]], text: "The same orientations as above, written as quaternions `[w, x, y, z]` instead of three angles. They turn the crystal onto the slide, as in MTEX; if your program does the opposite, change the sign of x, y and z." }
   - title: The slide and the microscope
     about: "Not in the recipe: arguments of `Rock.cut` (`cut`) and `Section.image` (`view`), which `raylith render` and simulations take too."
     settings:

@@ -59,11 +59,12 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `structure_map()` | 0 pores, 1 grains, 2 matrix or cement, 3 cracks |
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
 | `purity_map()` | share of each pixel that belongs to its grain: low where the truth itself is uncertain |
-| `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both |
+| `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both. In staurolite: 1 the second crystal of a cross at 60°, 2 at 90° |
 | `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica |
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
 | `cleavage_map()`, `crack_map()`, `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
+| `quaternion_map()` | the orientation of the crystal as four numbers w, x, y, z (w at least 0), twins included |
 | `optic_axis_map()` | direction of the lower end of the optic axis (acute bisectrix if biaxial), 0 to 360, and its dip |
 | `misorientation_map()` | on the contacts of a mineral with itself, angle between the two crystals |
 | `fracture_map()` | number of the crack of each pixel |
@@ -124,7 +125,8 @@ picture_quality=90)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
 
 `raylith.save_turn(path, section, mode="xpl", step_deg=5, turn_deg=360, frame_ms=80, turn_image=True, camera=Camera(), quality=85,
-**view)` films the turning stage as `.gif`, `.webp` or `.png`.
+**view)` films the turning stage as `.mp4`, `.gif`, `.webp` or `.png`.
+MP4 needs a package: `pip install "raylith[mp4]"`, or `ffmpeg` on the computer.
 
 `raylith.save_ebsd(path, section, every=1, catalog=None)` writes the crystals as a `.ctf` file for MTEX and the programs of EBSD;
 `raylith.read_ebsd(path, phase, most=1000)` turns a real one into the `euler_deg` of a recipe. In these files, angles are given
@@ -151,8 +153,9 @@ with y up and positions with y down, as Oxford Instruments does: load them in MT
 They give plain numbers and lists. In a simulation: `output: { measures: { point_count: { points: 500 }, pores: } }`, written
 in `manifest.jsonl`. On the command line: `--measure pores 'point_count={points: 500}'`, one JSON file each.
 
-`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0)` describes the
-instrument. `raylith.photo.fit_camera` finds the one that matches a photograph.
+`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0, aperture=None)` describes the
+instrument. `aperture` is the numerical aperture engraved on the objective, 0.01 to 0.95: a wide one shows finer details, but blurs
+as soon as `defocus_um` leaves 0. Without it, the blur is `blur_um` alone. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
 `raylith.photo.compare(image, photo)` measures realism: distances between tones, luminance and colours
 (Wasserstein), between Fourier spectra (decibels), and ratios of edges and grain scale.
@@ -254,6 +257,9 @@ phases:
   - { mineral: quartz, fraction: rest }
 ```
 
+`twins: { share }` is the share of the crystals that are twinned. Staurolite grows in crosses: `twins: { share: 1, cross_deg: 60 }`
+keeps those at 60 degrees, `90` the others. They need whole crystals, `habit: crystal` or `anhedral`.
+
 #### Orientation of the crystals
 
 `lattice`, in a phase, lists families of crystals turned alike. Shares may add up to less than 1: the others follow
@@ -266,6 +272,7 @@ phases:
 | two axes, the whole crystal being set | `{ axis: a, along: lineation, then: { axis: b, along: pole } }` |
 | a published fabric, by name (`raylith list fabrics`) | `lattice: olivine_a`, without a list |
 | orientations measured on a real rock (EBSD) | `{ euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5 }` |
+| the same as quaternions w, x, y, z | `{ quaternions: [[0.5, 0.5, 0.5, 0.5]], spread_deg: 5 }` |
 
 - `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]` with x along a*, y along b and z along c, an angle such as
   `{ from_c_to_a_deg: 30 }`, the pole of a plane `{ plane: [1, 0, 1] }` or a row `{ row: [1, 0, 0] }` by their indices (h, k, l; u, v, w).
@@ -274,6 +281,8 @@ phases:
 - `spread_deg`: standard deviation of the turn about each direction (isotropic Gaussian on rotations).
 - `foliation: { tilt_deg, lineation_deg }` places the foliation in the image, then the lineation in the foliation: 0 in
   the image, 90 along the light. Euler angles are in this frame too.
+- Quaternions turn the crystal onto the slide, as in MTEX. For a program that does the opposite, change the sign of x, y and z.
+  `raylith.euler_to_quaternion` and `raylith.quaternion_to_euler` go from one to the other.
 - Outside the mosaic, a grain turns with its faces and its `stretch`: the crystal and its shape go together.
   For `rounded`, `angular` and `anhedral` grains, `shape: { alignment }` turns the outline on its own: 1 lays it flat in the
   foliation, long side on the lineation, and leaves the crystal free.
@@ -335,7 +344,7 @@ output:
   image: jpg               # or png, tif
   bits: 8                  # or 16, not with jpg
   maps: [mineral, grain]   # also particle, pore, fracture, structure, boundary, outline, distance, purity, thickness,
-                           # birefringence, retardation, extinction, slow, optic_axis, orientation, misorientation, composition, twin,
+                           # birefringence, retardation, extinction, slow, optic_axis, orientation, quaternion, misorientation, composition, twin,
                            # intergrowth, cleavage, crack, inclusion, alteration
   measures: {}             # see raylith.measure
   quality: 95              # of the jpg images
@@ -361,7 +370,7 @@ section["grains/area_um2"][...]                        # with stats: true
 json.loads(section.attrs["settings"])                  # what is needed to compute it again
 ```
 
-Formats need a package: `pip install "raylith[hdf5]"`, `[zarr]` (Python 3.11 or later), `[tiff]`, `[parquet]`.
+Formats need a package: `pip install "raylith[hdf5]"`, `[zarr]` (Python 3.11 or later), `[tiff]`, `[parquet]`, `[mp4]`.
 
 An optional `settings` section changes the engine for all the rocks. `between` draws a value for each section; all the views of a section share it. Paths are read from the place of the file.
 
@@ -369,7 +378,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 429 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 431 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

@@ -28,7 +28,7 @@ The specification is `Arkheox_Lorex_Cahier_des_Charges-v2.pdf`, in the founder's
 - No Pydantic: the engine is the only judge of the inputs. No VTK: grains are formulas, meshes serve for display and export.
 - The tool that scores a model against the truth waits until the very end.
 - The sheets of the Handbook of Mineralogy are under copyright: cite them, never commit them.
-- Every new value is exposed in `catalog/settings.yml` (429 today; the number is written in `README.md`, `docs/interface.md`,
+- Every new value is exposed in `catalog/settings.yml` (431 today; the number is written in `README.md`, `docs/interface.md`,
   `examples/guide.yml` and `TODO.md`).
 - Every finished step writes its limits in `TODO.md`.
 
@@ -40,14 +40,16 @@ simulated?", the names PPL/LPNA and XPL/LPA, the list of features, the use of on
 
 ## Next
 
-1. Asked by the specification and not done:
-   - crossed twins of staurolite, at 60 and 90 degrees;
-   - numerical aperture of the lens (today `focus.acceptance_rad` and the blur of the camera are separate settings);
-   - films in MP4 (today GIF, WebP and PNG, `python/raylith/turn.py`), without a heavy package by default;
-   - orientations given as quaternions (today `euler_deg`).
-   Then the finer limits in section 3 of `TODO.md`, such as the dispersion, measured for quartz and calcite only.
-2. The next unclear points of the README.
-3. The rest of `TODO.md`, by priority.
+The founder set this order:
+
+1. The next unclear points of the README. The four features missing from the specification (crosses of staurolite, aperture of the lens,
+   MP4, quaternions) are done; their limits are in `TODO.md`.
+2. A search for mistakes in the whole framework: design, calculation, engine, outputs, rendering. On the way, bring the 3D forward and
+   push it quite far.
+3. How researchers and users can use it easily, seen from their side.
+4. The link with the ArkheOx organisation (repositories `arkheox-docs`, perhaps `landing`).
+
+Then the rest of `TODO.md`, by priority.
 
 Needs other people: the blind test with petrographers, the proof that training on Raylith helps, free photographs of five
 rocks, the check of a `.ctf` file in MTEX, and a petrographer to read the sentences on the plate of minerals.

@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 429 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 431 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -286,6 +286,18 @@ How much the lamellae thin out and vanish, 0 to 1. High in strained rocks.
 
 ![phases.twins.taper: 0, 0.5, 1](images/guide/phase_twins_taper.jpg)
 
+### `phases.twins.share`
+
+Share of the crystals that have twins, 0 to 1. By default 0.92 in plagioclase, and 0.3 for the crosses of staurolite. The slide can miss the twins of a crystal that has some.
+
+![phases.twins.share: 0, 0.5, 1](images/guide/phase_twins_share.jpg)
+
+### `phases.twins.cross_deg`
+
+For staurolite, whose crystals grow through each other: keeps only the crosses at 60 degrees, or those at 90. Without it, 7 crosses out of 10 are at 60 degrees. Here the crystals are laid so that the slide cuts the crosses flat.
+
+![phases.twins.cross_deg: 60, 90](images/guide/phase_twins_cross_deg.jpg)
+
 ## A phase: alteration
 
 ### `phases.alteration.clouding`
@@ -425,6 +437,12 @@ Where that second axis goes, as close as the first one allows.
 Angles measured by EBSD, one drawn for each crystal. `raylith ebsd measured.ctf Quartz` writes them from a file.
 
 ![phases.lattice.euler_deg: [[0, 90, 0]], [[90, 90, 0]]](images/guide/phase_lattice_euler_deg.jpg)
+
+### `phases.lattice.quaternions`
+
+The same orientations as above, written as quaternions `[w, x, y, z]` instead of three angles. They turn the crystal onto the slide, as in MTEX; if your program does the opposite, change the sign of x, y and z.
+
+![phases.lattice.quaternions: [[0.707, 0.707, 0, 0]], [[0.5, 0.5, 0.5, 0.5]]](images/guide/phase_lattice_quaternions.jpg)
 
 ## The slide and the microscope
 

@@ -172,20 +172,19 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[Effects of light](#watch-what-the-light-does)** | Birefringence and Michel-Levy colours, extinction, wavy extinction, pleochroism, relief and Becke line, dispersion, anomalous colours |
 | **[Minerals](#the-minerals)** | 33, with solid solutions: plagioclase An 0 to 100, olivine Fo 0 to 100, orthopyroxene En 70 to 100. Add yours |
 | **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, veins, crushed bands |
-| **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite), cleavages, fractures, zoning, inclusions, halos, perthite, myrmekite, chiastolite cross |
+| **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite, [crosses of staurolite](#write-your-own-rock)), cleavages, fractures, zoning, inclusions, halos, perthite, myrmekite, chiastolite cross |
 | **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, a mineral that replaces another |
-| **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
-| **[Masks and maps](#get-the-exact-answers)** | Minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, Euler angles, thickness, twins, composition, alteration |
+| **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, [aperture of the lens](#add-the-flaws-of-a-real-slide), noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
+| **[Masks and maps](#get-the-exact-answers)** | Minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, crystal directions (Euler angles or quaternions), thickness, twins, composition, alteration |
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
-| **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr |
+| **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
-| **[Settings](#change-anything)** | 429, all open, each with its meaning |
+| **[Settings](#change-anything)** | 431, all open, each with its meaning |
 
-**Planned and not done yet:** crossed twins of staurolite, aperture of the lens, MP4 films (the turning stage is written as GIF, WebP
-or PNG), orientations given as quaternions. The rest is in [Limits](#limits).
+What it does not do yet is in [Limits](#limits).
 
 ## Start in five minutes
 
@@ -279,7 +278,8 @@ In a recipe, `composition: 0.3` on a plagioclase gives An 30, and `inside: { und
 ![Garnet mica schist on the turning stage, in both lights](docs/images/plates/stage.webp)
 
 ```python
-raylith.save_turn("schist.webp", schist)    # or .gif, .png
+raylith.save_turn("schist.mp4", schist)     # a film to post or to put in slides; needs: pip install -e ".[mp4]"
+raylith.save_turn("schist.webp", schist)    # or .gif, .png: nothing to install
 ```
 
 ### Add the flaws of a real slide
@@ -290,6 +290,16 @@ raylith.save_turn("schist.webp", schist)    # or .gif, .png
 camera = raylith.Camera(blur_um=1.0, noise=0.01, vignetting=0.2)
 schist.image("xpl", camera=camera, defocus_um=8)
 schist.image("xpl", camera=None)                                    # the perfect image
+```
+
+The objective has a number engraved on it, its **aperture**. Give it, and Raylith computes the blur of that lens, in focus and out of focus:
+
+![The same place through three lenses, in focus and 20 um out of focus](docs/images/plates/aperture.jpg)
+
+```python
+lens = raylith.Camera(aperture=0.25)                                # a usual 10x lens; 0.65 for a 40x
+schist.image("ppl", camera=lens, defocus_um=0)                      # in focus
+schist.image("ppl", camera=lens, defocus_um=20)                     # out of focus
 ```
 
 ### Study a single crystal
@@ -324,6 +334,14 @@ phases:
 
 ![Sixteen details: twins, zoning, perthite, myrmekite, strain, chiastolite, fractures and more](docs/images/plates/details.jpg)
 
+Staurolite often grows as two crystals that cross. Ask for more crosses, or for one angle only:
+
+```yaml
+- { mineral: staurolite, fraction: 0.2, habit: crystal, size_um: 900, twins: { share: 1, cross_deg: 60 } }     # or 90
+```
+
+![Crosses of staurolite at 60 and 90 degrees, in plain light, between crossed polars, and as Raylith knows them](docs/images/plates/crosses.jpg)
+
 Halos around zircon, inclusions, cleavages, polishing pits, air bubbles and stains are there too.
 **[The illustrated guide](docs/guide.md) shows each setting of a recipe with pictures.** A mistake in a recipe is
 explained, with its place and the closest valid name.
@@ -338,6 +356,7 @@ section.grain_map()            # grain of each pixel
 section.birefringence_map()    # also thickness, retardation, extinction, slow, orientation
 section.structure_map()        # pores, grains, matrix, cracks; also outline, boundary, distance
 section.twin_map()             # also intergrowth, composition, cleavage, crack, inclusion, alteration
+section.quaternion_map()       # direction of the crystal as four numbers w, x, y, z; orientation_map() gives Euler angles
 ```
 
 They are NumPy arrays. From the command line, `raylith render granite --maps mineral grain birefringence` writes them as files.
@@ -378,7 +397,7 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 | Content | Files |
 |---|---|
 | Images | PNG (8 or 16 bits), JPEG, TIFF |
-| Turning stage | one image for each angle, or a film: GIF, WebP, PNG |
+| Turning stage | one image for each angle, or a film: MP4, GIF, WebP, PNG |
 | Masks of minerals and grains | PNG, COCO |
 | Measured maps (birefringence, angles, thickness) | NumPy `.npy` |
 | Tables of grains | CSV, Parquet |
@@ -427,6 +446,14 @@ In a deformed rock the crystals line up. The recipe chooses how, the section mea
 mylonite = raylith.Rock("quartz_mylonite").cut(600, 600, seed=2)
 mylonite.pole_figure("quartz", "c")                   # times random, on an equal-area disc
 raylith.save_ebsd("mylonite.ctf", mylonite)           # an EBSD map; `raylith ebsd` reads yours into a recipe
+```
+
+Directions already measured can be given one by one, as Euler angles or as quaternions, whichever your program writes:
+
+```yaml
+lattice: [{ euler_deg: [[0, 90, 0]], spread_deg: 5 }]
+# or the same direction as w, x, y, z
+lattice: [{ quaternions: [[0.707, 0.707, 0, 0]], spread_deg: 5 }]
 ```
 
 ### Find the optic axes
@@ -482,7 +509,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 429 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 431 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
