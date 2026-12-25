@@ -179,7 +179,7 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
 | **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
-| **[3D](#see-the-rock-in-3d)** | The rock around the slide, true sizes of the grains, export to Blender and ParaView |
+| **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
 | **[Settings](#change-anything)** | 433, all open, each with its meaning |
@@ -431,6 +431,16 @@ section.grains()                              # one line for each grain, ready f
 raylith.save_solid("granite.html", section)           # a page to open, turn and take apart
 raylith.save_solid("grain.glb", section, grain=12)    # one whole grain, for Blender; .vtp for ParaView
 section.true_stats()                                  # real sizes, beside those seen in the slide
+```
+
+One slide shows a grain once. Cut several slides in the same block, and follow each grain from one to the next: they keep their numbers.
+Pieces of older rocks, as in a sandstone, open too, with the grains that they are made of.
+
+![Five slides of one schist, deeper and deeper, and a block of sandstone whose fragments show their grains](docs/images/plates/series.jpg)
+
+```python
+slides = raylith.Rock("mica_schist").cut_series(400, 400, slides=5, gap_um=150, pixel_um=10)   # 150 um lost between two slides
+[int((slide.grain_map() == 1).sum()) for slide in slides]     # area of grain 1 in each, in pixels
 ```
 
 ### Line up the crystals

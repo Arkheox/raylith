@@ -159,13 +159,14 @@ def save_solid(
     *,
     depth_um: float | None = None,
     points: int = 128,
+    particles: bool = False,
     camera: Camera | None = None,
     colors: dict[str, str] | None = None,
     picture_px: int = 1400,
     picture_quality: int = 90,
 ) -> None:
     """Writes the rock around a section in three dimensions, or one whole `grain`, by its number in
-    `particle_map`. The name chooses the format: .html, a page to look at, where the slide lies where
+    `grain_map` or `particle_map`. A fragment of rock shows the grains that it holds, or is one grain with `particles`. The name chooses the format: .html, a page to look at, where the slide lies where
     the saw has cut; .glb for Blender and most 3D software; .vtp for ParaView, with the number and the
     mineral of each grain. See `ThinSection.solid` for the other values; `camera` and
     `picture_px`, the longest side of the pictures of the slide, and their JPEG `picture_quality` are for the page. `colors` changes those of some
@@ -179,7 +180,7 @@ def save_solid(
     path = Path(path)
     if path.suffix not in (".html", ".glb", ".vtp"):
         raise RaylithError(f"{path.name}: the name must end with .html, .glb or .vtp")
-    solid = section.solid(grain, depth_um=depth_um, points=points)
+    solid = section.solid(grain, depth_um=depth_um, points=points, particles=particles)
     if path.suffix != ".html":
         path.write_bytes(_glb(solid, section.rock.name, colors) if path.suffix == ".glb" else _vtp(solid))
         return
@@ -189,6 +190,10 @@ def save_solid(
 
     # Label of each pixel of the slide, to paint the cut and to know what is clicked.
     numbers = section.particle_map()
+    if grain is not None:
+        particles = bool((numbers == grain).any())
+    if not particles:
+        numbers = section.grain_map()
     height, width = numbers.shape
     skip = max(1, -(-max(height, width) // picture_px))
     ranks = np.zeros(max(int(numbers.max()), int(labels.max())) + 1, np.uint32)
@@ -199,7 +204,7 @@ def save_solid(
     area = np.bincount(seen.ravel(), minlength=len(labels) + 1)[1:]
     names = solid["mineral"]
     minerals = sorted(set(names.tolist()), key=lambda name: -area[names == name].sum())
-    truth = section.true_grains(True)
+    truth = section.true_grains(particles)
     row = {int(n): k for k, n in enumerate(truth["grain"])}
 
     def told(number: int) -> list[float | None] | None:

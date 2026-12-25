@@ -419,6 +419,35 @@ impl PyRock {
             .map_err(invalid_rock)?;
         Ok(PyThinSection { section, rock: self.clone() })
     }
+
+    /// Several parallel slides cut in one block, as in serial sections: `gap_um` of rock is lost between two of them.
+    /// The first is what `cut` gives with the same values, the next ones lie deeper. A crystal keeps its number in
+    /// `grain_map` from one slide to the next. The other values are those of `cut`.
+    #[pyo3(signature = (width=1000, height=1000, *, slides=5, gap_um=100.0, pixel_um=2.0, seed=0,
+                        thickness_um=30.0, supersample=2))]
+    #[allow(clippy::too_many_arguments)]
+    fn cut_series(
+        &self,
+        py: Python<'_>,
+        width: usize,
+        height: usize,
+        slides: usize,
+        gap_um: f64,
+        pixel_um: f64,
+        seed: u64,
+        thickness_um: f64,
+        supersample: usize,
+    ) -> PyResult<Vec<PyThinSection>> {
+        if !(1..=1000).contains(&slides) {
+            return Err(wrong(format!("slides must be between 1 and 1000, got {slides}")));
+        }
+        let first = self.cut(py, width, height, pixel_um, seed, thickness_um, supersample)?;
+        let more = py
+            .detach(|| first.section.series(&self.rock, slides - 1, gap_um))
+            .map_err(invalid_rock)?;
+        let more = more.into_iter().map(|section| PyThinSection { section, rock: self.clone() });
+        Ok(std::iter::once(first).chain(more).collect())
+    }
 }
 
 /// What the instrument adds to the ideal image.
@@ -1134,21 +1163,23 @@ impl PyThinSection {
         Ok(out)
     }
 
-    /// Surfaces of the grains in three dimensions: one whole `grain`, by its number in `particle_map`,
+    /// Surfaces of the grains in three dimensions: one whole `grain`, by its number in `grain_map` or `particle_map`,
     /// or without it a block of the rock around the slide, `depth_um` deep (half the shortest side of
     /// the section by default). `points` are counted along the longest side: more shows finer details.
     ///
     /// points: (n, 3) micrometres; x and y as in the image, z upwards, the slide between 0 and its
     /// thickness. quads: (m, 4) ranks of points. sides: (m, 2) labels of the grains on both sides, 0
     /// for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
-    /// grains that the slide misses.
-    #[pyo3(signature = (grain=None, *, depth_um=None, points=128))]
+    /// grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
+    /// `particles`.
+    #[pyo3(signature = (grain=None, *, depth_um=None, points=128, particles=false))]
     fn solid<'py>(
         &self,
         py: Python<'py>,
         grain: Option<u32>,
         depth_um: Option<f64>,
         points: usize,
+        particles: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
         if !(8..=512).contains(&points) {
             return Err(wrong(format!("points must be between 8 and 512, got {points}")));
@@ -1161,7 +1192,7 @@ impl PyThinSection {
         let solid = py
             .detach(|| match grain {
                 Some(number) => self.section.solid_grain(number, points),
-                None => self.section.solid_block(depth, points),
+                None => self.section.solid_block(depth, points, particles),
             })
             .map_err(invalid_rock)?;
         let out = PyDict::new(py);

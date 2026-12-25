@@ -160,6 +160,21 @@ class Rock:
         supersample: int = 2,
     ) -> ThinSection:
         """Builds the grains and cuts a thin section. The same seed always gives the same one."""
+    def cut_series(
+        self,
+        width: int = 1000,
+        height: int = 1000,
+        *,
+        slides: int = 5,
+        gap_um: float = 100.0,
+        pixel_um: float = 2.0,
+        seed: int = 0,
+        thickness_um: float = 30.0,
+        supersample: int = 2,
+    ) -> list[ThinSection]:
+        """Several parallel slides cut in one block, as in serial sections: `gap_um` of rock is lost between two of them.
+        The first is what `cut` gives with the same values, the next ones lie deeper. A crystal keeps its number in
+        `grain_map` from one slide to the next. The other values are those of `cut`."""
 
 class ThinSection:
     """A thin section on the stage of the microscope."""
@@ -401,16 +416,17 @@ class ThinSection:
         minerals together.
         """
     def solid(
-        self, grain: int | None = None, *, depth_um: float | None = None, points: int = 128
+        self, grain: int | None = None, *, depth_um: float | None = None, points: int = 128, particles: bool = False
     ) -> dict[str, Any]:
-        """Surfaces of the grains in three dimensions: one whole `grain`, by its number in `particle_map`,
+        """Surfaces of the grains in three dimensions: one whole `grain`, by its number in `grain_map` or `particle_map`,
         or without it a block of the rock around the slide, `depth_um` deep (half the shortest side of
         the section by default). `points` are counted along the longest side: more shows finer details.
 
         points: (n, 3) micrometres; x and y as in the image, z upwards, the slide between 0 and its
         thickness. quads: (m, 4) ranks of points. sides: (m, 2) labels of the grains on both sides, 0
         for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
-        grains that the slide misses.
+        grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
+        `particles`.
         """
     def _pore_network(self, depth_um: float, points: int) -> dict[str, Any]: ...
     def check(self) -> dict[str, int]:

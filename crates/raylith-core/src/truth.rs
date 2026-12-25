@@ -9,11 +9,12 @@ use serde::Serialize;
 use crate::math::Vec3;
 use crate::mesh::{surface, Surface};
 use crate::recipe::RockError;
-use crate::rock::{Around, FRAGMENT};
+use crate::rock::{Around, Block, Grain, Owner, FRAGMENT};
 use crate::section::{ThinSection, NOT_A_GRAIN};
 
 /// One row per grain of the section, in the order of the numbers of the grain map. Values are NaN for
-/// the grains inside a fragment of rock, for those of the matrix, and for veins, whose end is unknown.
+/// the grains of the matrix, and for veins, whose end is unknown. A grain of a fragment of rock ends where the
+/// fragment was broken.
 #[derive(Clone, Debug, Default)]
 pub struct TrueGrains {
     pub grain: Vec<u32>,
@@ -90,6 +91,8 @@ pub struct Solid {
 /// Counts from the image alone.
 struct Seen {
     pixels: u64,
+    /// One of its pixels.
+    pixel: usize,
     cut: bool,
 }
 
@@ -173,6 +176,38 @@ fn network(void: &[bool], size: [usize; 3], step_um: Vec3) -> PoreNetwork {
     }
 }
 
+/// The rocks that fragments are pieces of, grown around the slide.
+struct Parents<'a> {
+    block: &'a Block,
+    around: &'a Around<'a>,
+    /// Rank of the fragments among the materials, and of the first material of their rock.
+    inside: Vec<(usize, usize, Around<'a>)>,
+}
+
+impl<'a> Parents<'a> {
+    /// Grain of the parent rock at a point of a fragment, and its rank among the materials of the block.
+    fn owner(&self, fragment: u32, grain: &Grain, p: Vec3) -> Option<(Owner, usize)> {
+        let (_, shift, inside) = self.inside.iter().find(|i| i.0 == grain.material)?;
+        debug_assert_eq!(self.around.grain(fragment).seed, grain.seed);
+        let (_, _, q) = self.block.enter_grain(grain, p)?;
+        let owner = inside.owner(q)?;
+        Some((owner, shift + owner.material))
+    }
+
+    /// Rock of a fragment, and the place in the section of what the fragment holds of it, around a point.
+    fn of(
+        &self,
+        fragment: u32,
+        near: Vec3,
+    ) -> Option<(&Around<'a>, impl Fn(Vec3) -> Option<Vec3> + Sync + '_)> {
+        let material = self.block.grains[fragment as usize].material;
+        let inside = &self.inside.iter().find(|i| i.0 == material)?.2;
+        let leave = self.block.leave(fragment, near)?;
+        let holds = self.around.reach_of(fragment)?;
+        Some((inside, move |q| leave(q).filter(|&p| holds(p))))
+    }
+}
+
 impl ThinSection {
     fn block_size(&self) -> [f64; 2] {
         let reach = self.folding().reach();
@@ -185,7 +220,7 @@ impl ThinSection {
         let mut out = BTreeMap::new();
         for (at, &number) in map.iter().enumerate().filter(|(_, n)| **n > 0) {
             let (i, j) = (at % width, at / width);
-            let s = out.entry(number).or_insert(Seen { pixels: 0, cut: false });
+            let s = out.entry(number).or_insert(Seen { pixels: 0, pixel: at, cut: false });
             s.pixels += 1;
             s.cut |= i == 0 || j == 0 || i + 1 == width || j + 1 == height;
         }
@@ -204,16 +239,20 @@ impl ThinSection {
             let whole = self.block.grains[l.grain as usize].parent.filter(|_| particles);
             held[whole.unwrap_or(l.grain) as usize] += f64::from(l.thickness_um);
         }
-        let numbers: Vec<u32> = seen.keys().copied().collect();
+        let within = self.parents_around(&around, None)?;
+        let from = self.block.adopted_from();
+        let numbers: Vec<(u32, usize)> = seen.iter().map(|(&n, s)| (n, s.pixel)).collect();
         let bodies: Vec<_> = numbers
             .par_iter()
             .with_max_len(8)
-            .map(|&n| {
-                let inner = self.block.grains[n as usize - 1].parent.is_some();
-                if inner || self.is_matrix(n - 1) {
+            .map(|&(n, pixel)| {
+                if let Some(&(fragment, inner)) = from.get(&(n - 1)) {
+                    let (parent, broken) = within.of(fragment, self.place_of(pixel))?;
+                    parent.body(inner, broken)
+                } else if self.is_matrix(n - 1) {
                     None
                 } else {
-                    around.body(n - 1)
+                    around.body(n - 1, Some)
                 }
             })
             .collect();
@@ -317,38 +356,103 @@ impl ThinSection {
         Ok(TrueStats { minerals, all_diameter_um: diameters(&|_| true).1 })
     }
 
-    /// A block of the rock as deep as asked, with the slide in its middle. `points` are counted along
-    /// its longest side.
-    pub fn solid_block(&self, depth_um: f64, points: usize) -> Result<Solid, RockError> {
-        let around = Around::new(&self.block, self.block_size(), Some(depth_um))?;
-        let depth = depth_um.max(self.options.thickness_um);
-        let [width, height] = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
-        let low = [0.0, 0.0, 0.5 * (self.options.thickness_um - depth)];
-        let (owners, size, step) = self.sampled(low, [width, height, depth], points, |p| {
-            around.owner(p).filter(|o| !self.block.materials[o.material].is_void())
+    /// Middle of the slide under a pixel, before folding.
+    fn place_of(&self, pixel: usize) -> Vec3 {
+        let width = self.options.width_px;
+        let [x, y] =
+            [pixel % width, pixel / width].map(|v| (v as f64 + 0.5) * self.options.pixel_um);
+        let z = self.block.base_um + 0.5 * self.options.thickness_um;
+        [x, self.folding().undo(x, y).0, z]
+    }
+
+    /// The parent rocks of the fragments, grown as [`Around::new`] says.
+    fn parents_around<'a>(
+        &'a self,
+        around: &'a Around<'a>,
+        heights: Option<[f64; 2]>,
+    ) -> Result<Parents<'a>, RockError> {
+        let parents = self.block.parents().map(|(m, shift, inside)| {
+            Ok((m, shift, Around::new(inside, inside.sides(), heights)?))
         });
-        let mut keys: Vec<(u32, usize)> =
-            owners.iter().flatten().map(|o| (o.grain, o.material)).collect();
+        Ok(Parents {
+            block: &self.block,
+            around,
+            inside: parents.collect::<Result<_, RockError>>()?,
+        })
+    }
+
+    /// A block of the rock as deep as asked, with the slide in its middle. `points` are counted along
+    /// its longest side. With `particles`, a fragment of rock is one grain.
+    pub fn solid_block(
+        &self,
+        depth_um: f64,
+        points: usize,
+        particles: bool,
+    ) -> Result<Solid, RockError> {
+        let depth = depth_um.max(self.options.thickness_um);
+        let bottom = self.block.base_um + 0.5 * (self.options.thickness_um - depth);
+        let around = Around::new(&self.block, self.block_size(), Some([bottom, bottom + depth]))?;
+        let [width, height] = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
+        let low = [0.0, 0.0, bottom];
+        let within = match particles {
+            true => None,
+            false => Some(self.parents_around(&around, Some([bottom, bottom + depth]))?),
+        };
+        // Grain of the rock, then number from 1 of the one of the parent rock if it is a fragment.
+        type Key = (u32, u32, usize);
+        let ask = |p: Vec3| -> Option<Key> {
+            let owner = around.owner(p)?;
+            let inner =
+                within.as_ref().and_then(|w| w.owner(owner.grain, around.grain_of(owner)?, p));
+            let key = inner.map_or((owner.grain, 0, owner.material), |(o, material)| {
+                (owner.grain, o.grain + 1, material)
+            });
+            (!self.block.materials[key.2].is_void()).then_some(key)
+        };
+        let (owners, size, step) = self.sampled(low, [width, height, depth], points, ask);
+        let mut keys: Vec<Key> = owners.iter().flatten().copied().collect();
         keys.par_sort_unstable();
         keys.dedup();
         let labels: Vec<u32> = owners
             .par_iter()
-            .map(|o| o.map_or(0, |o| keys.partition_point(|k| k.0 < o.grain) as u32 + 1))
+            .map(|o| o.map_or(0, |o| keys.partition_point(|k| *k < o) as u32 + 1))
+            .collect();
+        // Grains of parent rocks that no slide met have no number yet.
+        let mut spare = keys.iter().map(|k| k.0 + 1).max().unwrap_or(0).max(around.count());
+        let grains = keys
+            .iter()
+            .map(|&(grain, inner, _)| match inner {
+                0 => grain + 1,
+                _ => self.block.adopted_as(grain, inner - 1).map_or_else(
+                    || {
+                        spare += 1;
+                        spare
+                    },
+                    |rank| rank + 1,
+                ),
+            })
             .collect();
         Ok(Solid {
-            surface: surface(&labels, size, low, step, self.block.set.solid.smoothing),
-            grains: keys.iter().map(|k| k.0 + 1).collect(),
-            minerals: keys.iter().map(|k| self.solid_name(k.1)).collect(),
+            surface: surface(
+                &labels,
+                size,
+                self.over_slide(low),
+                step,
+                self.block.set.solid.smoothing,
+            ),
+            grains,
+            minerals: keys.iter().map(|k| self.solid_name(k.2)).collect(),
             known: self.block.grains.len() as u32,
         })
     }
 
     /// How the pores meet in the rock, over the area of the section and a depth centred on the slide.
     pub fn pore_network(&self, depth_um: f64, points: usize) -> Result<PoreNetwork, RockError> {
-        let around = Around::new(&self.block, self.block_size(), Some(depth_um))?;
         let depth = depth_um.max(self.options.thickness_um);
+        let bottom = self.block.base_um + 0.5 * (self.options.thickness_um - depth);
+        let around = Around::new(&self.block, self.block_size(), Some([bottom, bottom + depth]))?;
         let [width, height] = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
-        let low = [0.0, 0.0, 0.5 * (self.options.thickness_um - depth)];
+        let low = [0.0, 0.0, bottom];
         let (void, size, step) = self.sampled(low, [width, height, depth], points, |p| {
             around.owner(p).is_some_and(|o| self.block.materials[o.material].is_void())
         });
@@ -362,14 +466,32 @@ impl ThinSection {
         let Some(grain) = self.block.grains.get(rank as usize) else {
             return fail(format!("no grain {number} in this section"));
         };
-        if grain.parent.is_some() {
-            return fail(format!(
-                "grain {number} is inside a fragment of rock: take the number of the fragment in \
-                 particle_map"
-            ));
-        }
         let around = Around::new(&self.block, self.block_size(), None)?;
-        let found = around.bounds(rank).zip(around.reach_of(rank));
+        let within = self.parents_around(&around, None)?;
+        type Reaches<'a> = Box<dyn Fn(Vec3) -> bool + Sync + 'a>;
+        let found: Option<((Vec3, Vec3), Reaches)> = if let Some(&(fragment, inner)) =
+            self.block.adopted_from().get(&rank)
+        {
+            let map = self.grain_map();
+            let Some(pixel) = map.iter().position(|&n| n == number) else {
+                return fail(format!("no grain {number} in this section"));
+            };
+            let place = self.place_of(pixel);
+            within.of(fragment, place).and_then(|(parent, broken)| {
+                let bounds = parent.bounds(inner, &broken)?;
+                let reaches = parent.reach_of(inner)?;
+                let holds: Reaches = Box::new(move |p| {
+                    self.block.enter(fragment, p).is_some_and(|(_, _, q)| {
+                        // The same grain comes back where the parent rock repeats.
+                        reaches(q)
+                            && broken(q).is_some_and(|b| (0..2).all(|k| (b[k] - p[k]).abs() < 1e-3))
+                    })
+                });
+                Some((bounds, holds))
+            })
+        } else {
+            around.bounds(rank, Some).zip(around.reach_of(rank).map(|r| Box::new(r) as Reaches))
+        };
         let Some(((mut low, high), reaches)) = found else {
             return fail(format!("nothing is left of grain {number}"));
         };
@@ -380,11 +502,22 @@ impl ThinSection {
         let (owners, size, step) = self.sampled(low, size, points, |p| reaches(p).then_some(()));
         let labels: Vec<u32> = owners.iter().map(|o| u32::from(o.is_some())).collect();
         Ok(Solid {
-            surface: surface(&labels, size, low, step, self.block.set.solid.smoothing),
+            surface: surface(
+                &labels,
+                size,
+                self.over_slide(low),
+                step,
+                self.block.set.solid.smoothing,
+            ),
             grains: vec![number],
             minerals: vec![self.solid_name(grain.material)],
             known: self.block.grains.len() as u32,
         })
+    }
+
+    /// Heights count from the bottom of the slide.
+    fn over_slide(&self, low: Vec3) -> Vec3 {
+        [low[0], low[1], low[2] - self.block.base_um]
     }
 
     fn solid_name(&self, material: usize) -> String {

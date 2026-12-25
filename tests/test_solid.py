@@ -130,7 +130,7 @@ def test_truth_and_image_tell_the_same_shares():
 
 def test_page_holds_everything(tmp_path):
     section = cut("lithic_sandstone", pixels=120)
-    raylith.save_solid(tmp_path / "rock.html", section, points=48)
+    raylith.save_solid(tmp_path / "rock.html", section, points=48, particles=True)
     number = int(np.bincount(section.particle_map().ravel())[1:].argmax()) + 1
     raylith.save_solid(tmp_path / "grain.html", section, number, points=48)
     for name, single in (("rock", False), ("grain", True)):
@@ -164,9 +164,6 @@ def test_other_software_reads_the_same_grains(tmp_path, single):
 
 def test_mistakes_are_told():
     section = cut("lithic_sandstone", pixels=120)
-    inner = set(np.unique(section.grain_map())) - set(np.unique(section.particle_map()))
-    with pytest.raises(raylith.RaylithError, match="particle_map"):
-        section.solid(int(max(inner)))
     with pytest.raises(raylith.RaylithError, match="no grain 0"):
         section.solid(0)
     with pytest.raises(raylith.RaylithError, match="points must be"):
@@ -189,3 +186,122 @@ def test_colours_and_pictures_can_be_chosen(tmp_path):
     for wrong in ({"colors": {"calcite": "white"}}, {"picture_px": 0}):
         with pytest.raises(raylith.RaylithError):
             raylith.save_solid(tmp_path / "a.html", section, **wrong)
+
+
+def inner_grains(section):
+    """Numbers and pixels of the grains inside fragments of rock."""
+    numbers, counts = np.unique(section.grain_map(), return_counts=True)
+    inside = ~np.isin(numbers, section.particle_map())
+    order = np.argsort(-counts[inside])
+    return numbers[inside][order], counts[inside][order]
+
+
+def test_grains_inside_fragments_have_their_real_size():
+    section = cut("lithic_sandstone", pixels=250, pixel_um=8, seed=2)
+    truth, whole = section.true_grains(), section.true_grains(True)
+    numbers, _ = inner_grains(section)
+    row = {int(n): k for k, n in enumerate(truth["grain"])}
+    sizes = truth["volume_um3"][[row[int(n)] for n in numbers]]
+    assert np.isfinite(sizes).mean() > 0.95
+    # The surface is found by another way: from points inside or outside of it.
+    for n in numbers[:4]:
+        solid = section.solid(int(n), points=140)
+        assert volumes(solid)[0] == pytest.approx(truth["volume_um3"][row[int(n)]], rel=0.06)
+    # A fragment is larger than each grain that it holds.
+    holders = {}
+    for n in numbers[:40]:
+        holders[int(n)] = int(section.particle_map()[section.grain_map() == n][0])
+    large = {int(n): v for n, v in zip(whole["grain"], whole["volume_um3"])}
+    assert all(truth["volume_um3"][row[n]] < 1.05 * large[f] for n, f in holders.items())
+
+
+def test_the_block_shows_what_fragments_hold():
+    section = cut("lithic_sandstone", pixels=150, pixel_um=8, seed=2)
+    whole, opened = (section.solid(depth_um=500, points=90, particles=p) for p in (True, False))
+    assert len(opened["grain"]) > 1.5 * len(whole["grain"])
+    assert volumes(opened).sum() == pytest.approx(volumes(whole).sum(), rel=0.02)
+    # The grains of the slide keep their numbers and their minerals.
+    names = dict(zip(opened["grain"].tolist(), opened["mineral"].tolist()))
+    assert len(names) == len(opened["grain"])
+    numbers, counts = inner_grains(section)
+    seen, minerals = section.grain_map(), section.mineral_map()
+    large = numbers[counts > 60]
+    assert len(large) and all(names[int(n)] == section.minerals[minerals[seen == n][0]] for n in large)
+
+
+def test_slides_of_one_block_follow_each_ball():
+    """Areas of the cuts of a ball, slide after slide, must give its real diameter back."""
+    rock = raylith.Rock.from_yaml(
+        "{name: balls, mosaic: {size_um: 300}, phases: [{mineral: garnet, fraction: 0.05, habit: rounded, size_um: 600,"
+        " shape: {roughness_um: 0, size_spread: 0.2}, placement: {loose: true}}, {mineral: quartz, fraction: rest}]}"
+    )
+    values = dict(pixel_um=10, supersample=1, seed=3)
+    slides = rock.cut_series(400, 400, slides=5, gap_um=30, **values)
+    assert (slides[0].grain_map() == rock.cut(400, 400, **values).grain_map()).all()
+    assert (slides[0].image("xpl") == rock.cut(400, 400, **values).image("xpl")).all()
+    truth = slides[0].true_grains()
+    rows = slides[0].grains()
+    whole = rows["grain"][(rows["mineral"] == "garnet") & ~rows["cut"].astype(bool)]
+    checked = 0
+    for number in whole:
+        areas = np.array([(s.grain_map() == number).sum() * 100.0 for s in slides])
+        if areas.min() < 200 * 100:
+            continue
+        # Area over pi = R^2 - (z - c)^2, 60 um from one slide to the next. Rounded grains are balls within 10 %.
+        z = -60.0 * np.arange(5)
+        b, c = np.polyfit(z, areas / np.pi + z**2, 1)
+        real = truth["diameter_um"][truth["grain"] == number][0]
+        assert 2 * np.sqrt(c + b * b / 4) == pytest.approx(real, rel=0.04)
+        checked += 1
+    assert checked >= 3
+
+
+@pytest.mark.parametrize("name", ["granite", "sand", "lithic_sandstone", "mica_schist"])
+def test_every_slide_of_a_block_is_sound(name):
+    slides = raylith.Rock(name).cut_series(200, 200, slides=3, gap_um=0, pixel_um=8, supersample=1, seed=2)
+    names = {}
+    for above, slide in zip([None, *slides], slides):
+        faults = slide.check()
+        assert faults["holes"] == faults["overlaps"] == faults["broken_layers"] == 0
+        grains, minerals = slide.grain_map(), slide.mineral_map()
+        for number in np.unique(grains)[1:]:
+            name_ = slide.minerals[np.bincount(minerals[grains == number]).argmax()]
+            assert names.setdefault(int(number), name_) == name_ or (grains == number).sum() < 30
+        if above is not None:
+            # Two slides that touch look alike; far less would agree by chance.
+            assert (above.grain_map() == grains).mean() > 0.45
+
+
+def test_deeper_slides_keep_the_shares_of_the_rock():
+    first, last = {}, {}
+    for seed in range(5):
+        slides = raylith.Rock("granite").cut_series(
+            200, 200, slides=3, gap_um=600, pixel_um=30, supersample=1, seed=seed
+        )
+        for shares, slide in ((first, slides[0]), (last, slides[-1])):
+            for name, group in slide.stats()["minerals"].items():
+                shares[name] = shares.get(name, 0) + group["share"] / 5
+    for name in ("quartz", "plagioclase", "orthoclase"):
+        assert last[name] == pytest.approx(first[name], abs=0.07), name
+
+
+def test_crystals_gather_around_the_slide_too():
+    """Distance to the nearest neighbour, in a slide far below the first, against crystals thrown at random."""
+    def nearest(clustering):
+        rock = raylith.Rock.from_yaml(
+            "{name: a, mosaic: {size_um: 300}, phases: [{mineral: garnet, fraction: 0.05, habit: rounded, size_um: 150,"
+            f" shape: {{roughness_um: 0}}, placement: {{clustering: {clustering}}}}}, {{mineral: quartz, fraction: rest}}]}}"
+        )
+        slide = rock.cut_series(300, 300, slides=2, gap_um=500, pixel_um=10, supersample=1, seed=1)[1]
+        rows = slide.grains()
+        x = np.stack([rows["x_um"], rows["y_um"]], 1)[rows["mineral"] == "garnet"]
+        d = np.hypot(*(x[:, None] - x[None]).transpose(2, 0, 1)) + np.eye(len(x)) * 1e9
+        return d.min(1).mean() * np.sqrt(len(x) / 9e6) * 2
+    assert nearest(0.9) < 0.8 * nearest(0)
+
+
+def test_series_refuse_what_makes_no_sense():
+    rock = raylith.Rock("granite")
+    for wrong in ({"slides": 0}, {"gap_um": -1}, {"gap_um": float("nan")}):
+        with pytest.raises(raylith.RaylithError):
+            rock.cut_series(20, 20, **wrong)

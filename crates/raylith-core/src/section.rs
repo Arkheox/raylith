@@ -9,7 +9,7 @@ use crate::breaks::dashes;
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
-use crate::rock::{Block, Grain, Hit, Material, Nearby, Patch, AIR, PORE};
+use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -184,6 +184,39 @@ impl ThinSection {
             options.thickness_um,
             options.seed,
         )?;
+        Self::through(rock, block, options)
+    }
+
+    /// More slides cut below this one in the same block of rock, `gap_um` lost between two of them, as in serial
+    /// sections. A grain keeps its number from one to the next.
+    pub fn series(&self, rock: &Rock, more: usize, gap_um: f64) -> Result<Vec<Self>, RockError> {
+        if !gap_um.is_finite() || gap_um < 0.0 {
+            return Err(RockError::Recipe("gap_um must be 0 or more".into()));
+        }
+        let step = self.options.thickness_um + gap_um;
+        let bottoms: Vec<f64> = (1..=more).map(|k| self.block.base_um - k as f64 * step).collect();
+        let Some(&lowest) = bottoms.last() else { return Ok(Vec::new()) };
+        let size = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
+        let size = [size[0], size[1] + 2.0 * self.folding().reach()];
+        let heights = [lowest, self.block.base_um + self.options.thickness_um];
+        let mut stack = Around::new(&self.block, size, Some(heights))?.stack(&bottoms, heights)?;
+        let mut out: Vec<Self> = Vec::with_capacity(more);
+        for bottom in bottoms {
+            if let Some(before) = out.last() {
+                stack.learn(&before.block);
+            }
+            stack.lower(bottom)?;
+            out.push(Self::through(rock, stack.clone(), self.options)?);
+        }
+        Ok(out)
+    }
+
+    /// Sends the light through the slide of a block.
+    fn through(rock: &Rock, block: Block, options: CutOptions) -> Result<Self, RockError> {
+        let ss = options.supersample;
+        let (columns, rows) = (options.width_px * ss, options.height_px * ss);
+        let step_um = options.pixel_um / ss as f64;
+        let folding = Folding::new(rock.foliation.fold, options.seed, &rock.settings);
         // Rays go by small tiles, which share the list of the crystals they may meet.
         let traced: Vec<Vec<Column>> = (0..rows.div_ceil(TILE))
             .into_par_iter()
@@ -251,7 +284,7 @@ impl ThinSection {
         let resin = self.resin();
         let set = &*self.block.set;
         let (columns, step_um) = (self.columns, self.step_um);
-        let seed = self.options.seed ^ 0xC405;
+        let (seed, base) = (self.options.seed ^ 0xC405, self.block.base_um);
         self.crushed = vec![0.0; distance.len()];
         let cracks = self.cracked.par_iter_mut().zip(&mut self.crushed);
         let samples = self.dirt.par_iter_mut().zip(cracks).zip(&distance);
@@ -265,7 +298,8 @@ impl ThinSection {
                 }
                 let x = ((at % columns) as f64 + 0.5) * step_um;
                 let y = ((at / columns) as f64 + 0.5) * step_um;
-                let dark = seam(set, [x, y, 0.5], f64::from(distance), amount, step_um, seed);
+                let z = 0.5 + base / set.seam.swell_um;
+                let dark = seam(set, [x, y, z], f64::from(distance), amount, step_um, seed);
                 for (d, v) in dirt.iter_mut().zip(dark) {
                     *d += v as f32;
                 }
@@ -453,7 +487,8 @@ impl ThinSection {
             .map(|at| {
                 let place = |k: usize| (k as f64 + 0.5) * self.step_um;
                 let (x, y) = (place(at % self.columns), place(at / self.columns));
-                let expected = local_thickness(set, thickness, x, folding.undo(x, y).0, seed);
+                let y = folding.undo(x, y).0;
+                let expected = local_thickness(set, thickness, [x, y], self.block.base_um, seed);
                 let layers = self.layers_at(at);
                 let crossed: f64 = layers.iter().map(|l| f64::from(l.thickness_um)).sum();
                 let sound = |l: &&Layer| {
@@ -477,16 +512,18 @@ impl ThinSection {
 }
 
 /// The real thickness varies slightly from place to place.
-fn local_thickness(set: &Settings, nominal: f64, x: f64, y: f64, seed: u64) -> f64 {
+fn local_thickness(set: &Settings, nominal: f64, [x, y]: [f64; 2], base: f64, seed: u64) -> f64 {
+    // Each slide of one block is ground on its own.
+    let depth = 0.5 + base / nominal;
     // Uneven grinding, and a slide that is thicker at one end.
     let wedge = set.slide.wedge
-        * noise([x / set.slide.wedge_scale_um, y / set.slide.wedge_scale_um, 0.5], seed ^ 0x7419);
+        * noise([x / set.slide.wedge_scale_um, y / set.slide.wedge_scale_um, depth], seed ^ 0x7419);
     nominal
         * (1.0
             + wedge
             + set.slide.uneven
                 * noise(
-                    [x / set.slide.uneven_scale_um, y / set.slide.uneven_scale_um, 0.5],
+                    [x / set.slide.uneven_scale_um, y / set.slide.uneven_scale_um, depth],
                     seed ^ 0x7417,
                 ))
 }
@@ -570,13 +607,14 @@ fn trace(
         }
     }
     let [u, v] = place;
-    let thickness = local_thickness(set, nominal, x, y, seed);
+    let base = block.base_um;
+    let thickness = local_thickness(set, nominal, [x, y], base, seed);
     let scale = nominal / thickness;
     let nearby = tile.crystals_near([u, v]);
     // Crystals along the ray inside each fragment met so far.
     let within: RefCell<Vec<(u32, Nearby)>> = RefCell::new(Vec::new());
     let at = |z: f64| {
-        let p = [u, v, z * scale];
+        let p = [u, v, base + z * scale];
         let hit = block.locate_among(&nearby, p);
         let Some((inside, _, q)) = block.enter(hit.grain, p) else {
             return Spot { hit, fragment: None };
@@ -605,7 +643,7 @@ fn trace(
     let mut finish = |run: &[(Spot, f64, f64)]| {
         let (spot, bottom, _) = run[0];
         let top = run[run.len() - 1].2;
-        let whole = [u, v, 0.5 * (bottom + top)];
+        let whole = [u, v, base + 0.5 * (bottom + top)];
         // Inside a fragment, textures follow the frame of the parent rock.
         let (home, middle, turned) = match spot.fragment.and_then(|f| block.enter(f, whole)) {
             Some((inside, piece, q)) => (inside, q, turned + piece.turn.to_degrees()),
@@ -689,7 +727,8 @@ fn trace(
             if material.is_aggregate() && spot.hit.twin < crate::rock::LAMELLA {
                 let place = [middle[0], middle[1]];
                 let turn = turned.to_radians() as f32;
-                for (state, thickness) in material.crumbs(place, [*z0, *z1], grain.seed) {
+                for (state, thickness) in material.crumbs(place, [base + z0, base + z1], grain.seed)
+                {
                     let thickness = (thickness * (1.0 - taken)) as f32;
                     let density = |mu: [f32; 3]| mu.map(|m| m * thickness * 1e-3);
                     let [n_slow, n_fast] = dimmed([state.n_slow, state.n_fast]);
@@ -739,7 +778,7 @@ fn trace(
     finish(&run);
     if solid < 1.0 {
         // Dust and grinding powder float in the resin.
-        let p = [x, y, 0.5 * thickness];
+        let p = [x, y, base + 0.5 * thickness];
         let speck = noise(p.map(|v| v / set.resin.dust_size_um), seed ^ 0xD057);
         let crowd = fractal(p.map(|v| v / set.resin.dust_patch_um), 2, seed ^ 0xD059);
         let dust = set.resin.dust
@@ -756,7 +795,7 @@ fn trace(
     if rock.damage.weathering > 0.0 {
         let stain = solid
             * rock.damage.weathering
-            * staining(set, [x, y, 0.5 * thickness], step_um, rock.damage.weathering, seed);
+            * staining(set, [x, y, base + 0.5 * thickness], step_um, rock.damage.weathering, seed);
         for (d, tint) in dirt.iter_mut().zip(set.tint.stains) {
             *d += stain * tint;
         }
@@ -772,7 +811,7 @@ fn trace(
     }
     if rock.damage.cracks > 0.0 {
         let crowd = band.map(|b| set.shear.cracks[0] + set.shear.cracks[1] * b);
-        let (cracks, open) = rock_cracks(set, [x, y, 0.5 * thickness], step_um, crowd, seed);
+        let (cracks, open) = rock_cracks(set, [x, y, base + 0.5 * thickness], step_um, crowd, seed);
         let dark = solid * (rock.damage.cracks * cracks + powder);
         cracked += solid * rock.damage.cracks * open;
         for (d, tint) in dirt.iter_mut().zip(set.tint.cracks) {
@@ -780,7 +819,7 @@ fn trace(
         }
     }
     let top_material = {
-        let home = hit.fragment.and_then(|f| block.enter(f, [x, y, 0.0])).map_or(block, |e| e.0);
+        let home = hit.fragment.and_then(|f| block.enter(f, [x, y, base])).map_or(block, |e| e.0);
         let grain = &home.grains[hit.hit.grain as usize];
         home.materials[grain.material].rank(grain, hit.hit.twin) as u16
     };

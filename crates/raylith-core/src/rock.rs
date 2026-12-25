@@ -2,6 +2,8 @@
 //! grain it belongs to.
 
 use std::cell::Cell;
+use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, OnceLock};
 
@@ -51,7 +53,7 @@ pub(crate) const RIM: u8 = 16;
 const RIMS: usize = 6;
 
 /// Everything the grains of one phase share.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Material {
     pub phase: Phase,
     /// `None` for opaque minerals.
@@ -112,6 +114,20 @@ pub struct Piece {
     pub turn: f64,
 }
 
+impl Piece {
+    /// Any place in a parent rock of this side, so that the disc seen around `middle` stays in it.
+    fn draw(side: f64, center: Vec3, middle: [f64; 2], radius: f64, rng: &mut Rng) -> Self {
+        let margin = radius.min(0.5 * side);
+        let at = [0; 2].map(|_| rng.range(margin, side - margin));
+        let turn = rng.range(0.0, std::f64::consts::TAU);
+        let (s, c) = turn.sin_cos();
+        // What is seen falls on the place drawn, wherever the centre of the fragment is.
+        let (x, y) = (middle[0] - center[0], middle[1] - center[1]);
+        let origin = [at[0] - c * x - s * y, at[1] + s * x - c * y];
+        Self { first: 0, origin, turn }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Grain {
     pub material: usize,
@@ -127,16 +143,16 @@ pub struct Grain {
     lamella_um: f64,
     lamella: Option<State>,
     /// With its lattice, like `rims`.
-    worm: Option<(State, Mat3)>,
+    worm: Option<Box<(State, Mat3)>>,
     /// Orientations of the replacing mineral.
     rims: Vec<(State, Mat3)>,
     /// Curvature of mica sheets.
-    curl: Option<Curl>,
+    curl: Option<Box<Curl>>,
     /// Crystal frame to that of the outline, when it is turned on its own.
-    outline: Option<Mat3>,
+    outline: Option<Box<Mat3>>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
-    other: Option<Second>,
+    other: Option<Box<Second>>,
     /// Mean composition, for a solid solution.
     pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
@@ -183,13 +199,13 @@ impl Curl {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Shape {
     grain: u32,
     radius: f64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Seed {
     seed: Vec3,
     weight: f64,
@@ -214,7 +230,7 @@ enum Meets {
 }
 
 /// Uniform buckets in the plane of the section.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Buckets {
     size: f64,
     columns: usize,
@@ -238,17 +254,30 @@ impl Buckets {
 }
 
 /// A block of rock large enough for one thin section.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Block {
     pub materials: Vec<Material>,
-    pub grains: Vec<Grain>,
+    /// Shared by the slides of one rock, as are its crystals and cells.
+    pub grains: Arc<Vec<Grain>>,
     pub thickness_um: f64,
+    /// Height of the bottom of the slide: 0, but for slides cut deeper in the same rock.
+    pub base_um: f64,
+    /// Height at which the outlines of the crystals are drawn for the whole slide.
+    level_um: f64,
+    /// Heights between which every crystal is known.
+    known: [f64; 2],
+    /// Number of materials before those of the parent rocks of the fragments.
+    own: usize,
+    /// Rank, among the grains of this block, of the grains inside fragments: by fragment and number in the parent rock.
+    adopted: HashMap<(u32, u32), u32>,
     /// Crystals within this distance matter to the grains of the matrix, which altered minerals line.
     lining_um: f64,
     /// Some grains flatten against each other.
     rounded: bool,
-    shapes: Vec<Shape>,
-    cells: Vec<Seed>,
+    shapes: Arc<Vec<Shape>>,
+    cells: Arc<Vec<Seed>>,
+    /// Cubes that hold them along each axis, x first.
+    along: [Range<i64>; 3],
     buckets: Buckets,
     shapes_in: Vec<Vec<u32>>,
     zircons_in: Vec<Vec<u32>>,
@@ -561,10 +590,10 @@ impl Material {
         });
         let chip = (self.phase.habit == Habit::Angular).then(|| Box::new(self.chip(seed)));
         Grain {
-            outline,
+            outline: outline.map(Box::new),
             chip,
             rims,
-            curl,
+            curl: curl.map(Box::new),
             material,
             center,
             rotation,
@@ -575,8 +604,8 @@ impl Material {
             twinned,
             lamella_um,
             lamella,
-            worm,
-            other,
+            worm: worm.map(Box::new),
+            other: other.map(Box::new),
             mean,
             states: OnceLock::new(),
         }
@@ -625,8 +654,8 @@ impl Material {
 
     /// `None` where the light is stopped.
     pub fn state(&self, grain: &Grain, zone: f64, twin: u8) -> Option<State> {
-        match (twin, grain.lamella, grain.worm) {
-            (LAMELLA, Some(s), _) | (WORM, _, Some((s, _))) => return Some(s),
+        match (twin, grain.lamella, grain.worm.as_ref().map(|w| w.0)) {
+            (LAMELLA, Some(s), _) | (WORM, _, Some(s)) => return Some(s),
             (RIM.., ..) => return grain.rims.get(usize::from(twin - RIM)).map(|r| r.0),
             _ => {}
         }
@@ -787,7 +816,8 @@ impl Material {
             let faces = self.crystal.faces.iter();
             faces.fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - size * d))
         };
-        let other = grain.other.map_or(f64::MAX, |s| signed(apply(&s.turn, p), s.size, s.center));
+        let other =
+            grain.other.as_ref().map_or(f64::MAX, |s| signed(apply(&s.turn, p), s.size, s.center));
         signed(p, 1.0, [0.0; 3]).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
     }
 
@@ -874,13 +904,13 @@ impl Material {
             let q = self.lens(q, grain.seed);
             self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / (size * d)))
         };
-        let second = |s: Second| depth(apply(&s.turn, p), s.size, s.center);
-        [depth(p, 1.0, [0.0; 3]), grain.other.map_or(f64::INFINITY, second)]
+        let second = |s: &Second| depth(apply(&s.turn, p), s.size, s.center);
+        [depth(p, 1.0, [0.0; 3]), grain.other.as_deref().map_or(f64::INFINITY, second)]
     }
 
     /// Which twin a point (crystal frame) belongs to. In a cross, the crystal that holds it the deepest.
     fn twin(&self, grain: &Grain, q: Vec3) -> u8 {
-        let Some(other) = grain.other else {
+        let Some(other) = &grain.other else {
             return grain.twin(&self.set, &self.crystal, self.phase.twins.taper, q);
         };
         let [own, second] = self.depths(q, grain);
@@ -980,12 +1010,12 @@ impl Grain {
     /// Frame of the faces to that of the microscope, for each crystal of a cross, taken as large as the first.
     fn outlines(&self) -> impl Iterator<Item = Mat3> {
         let own = self.outline_rotation();
-        std::iter::once(own).chain(self.other.map(|s| mul(&own, &s.turn)))
+        std::iter::once(own).chain(self.other.as_ref().map(|s| mul(&own, &s.turn)))
     }
 
     /// Half turn that takes the first crystal of a cross to the one that a twin number names.
     pub(crate) fn turn_of(&self, twin: u8) -> Option<Mat3> {
-        self.other.filter(|s| s.twin == twin).map(|s| s.turn)
+        self.other.as_ref().filter(|s| s.twin == twin).map(|s| s.turn)
     }
 
     pub fn to_crystal(&self, p: Vec3) -> Vec3 {
@@ -1248,7 +1278,7 @@ fn sheet_heights(
     more: f64,
 ) -> [f64; 2] {
     // The noise that bends the sheets stays within 1.23.
-    let bend: Vec3 = grain.curl.map_or([0.0; 3], |c| {
+    let bend: Vec3 = grain.curl.as_ref().map_or([0.0; 3], |c| {
         std::array::from_fn(|k| 1.25 * (c.height * c.frame[0][k] / size[k]).abs())
     });
     for (n, d) in &material.crystal.faces {
@@ -1333,6 +1363,7 @@ impl Block {
             let phase = Phase::void(PORE);
             materials.push(Material::new(&phase, &known, &set)?);
         }
+        let own = materials.len();
         let size = (rock.mosaic.size_um * 0.5).clamp(20.0, 120.0);
         let buckets = Buckets {
             size,
@@ -1353,10 +1384,16 @@ impl Block {
                 .fold(gap_um * (1.0 + 2.2 * set.gap.uneven), f64::max),
             rounded: materials.iter().any(|m| m.phase.habit == Habit::Rounded),
             materials,
-            grains: Vec::new(),
+            grains: Arc::default(),
             thickness_um,
-            shapes: Vec::new(),
-            cells: Vec::new(),
+            base_um: 0.0,
+            level_um: 0.5 * thickness_um,
+            known: [0.0, thickness_um],
+            own,
+            adopted: HashMap::new(),
+            shapes: Arc::default(),
+            cells: Arc::default(),
+            along: [0..0, 0..0, 0..0],
             shapes_in: vec![Vec::new(); count],
             zircons_in: vec![Vec::new(); count],
             cells_in: Vec::new(),
@@ -1430,7 +1467,7 @@ impl Block {
             let middle = [0.5 * width_um, 0.5 * height_um, 0.5 * thickness_um];
             let grain = block.materials[resin].grain(resin, middle, width_um, &mut own);
             block.gap = Some((block.grains.len() as u32, gap_um));
-            block.grains.push(grain);
+            Arc::make_mut(&mut block.grains).push(grain);
         }
         block.take_fragments(catalog, extent, &mut rng)?;
         Ok(block)
@@ -1454,7 +1491,7 @@ impl Block {
             // Each fragment, the middle of what is seen of it, and the radius of a disc that holds it.
             let mut pieces: Vec<(u32, [f64; 2], f64)> = Vec::new();
             let mut largest: f64 = 100.0;
-            for shape in &self.shapes {
+            for shape in self.shapes.iter() {
                 if self.grains[shape.grain as usize].material == m {
                     let center = self.grains[shape.grain as usize].center;
                     let ends = [0, 1].map(|k| {
@@ -1482,15 +1519,8 @@ impl Block {
                 .min(set.precision.largest_fragment_um);
             let seed = rng.next_u64();
             for (grain, middle, radius) in &pieces {
-                let margin = radius.min(0.5 * side);
-                let at = [0; 2].map(|_| rng.range(margin, side - margin));
-                let turn = rng.range(0.0, std::f64::consts::TAU);
-                let (s, c) = turn.sin_cos();
-                let grain = &mut self.grains[*grain as usize];
-                // What is seen falls on the place drawn, wherever the centre of the fragment is.
-                let (x, y) = (middle[0] - grain.center[0], middle[1] - grain.center[1]);
-                let origin = [at[0] - c * x - s * y, at[1] + s * x - c * y];
-                grain.piece = Some(Piece { first: 0, origin, turn });
+                let grain = &mut Arc::make_mut(&mut self.grains)[*grain as usize];
+                grain.piece = Some(Piece::draw(side, grain.center, *middle, *radius, rng));
             }
             plans.push((m, rock, side, seed, pieces));
         }
@@ -1504,16 +1534,24 @@ impl Block {
                 Self::new(rock, catalog, *side, *side, self.thickness_um, *seed)
             })
             .collect();
+        for ((m, ..), inside) in plans.iter().zip(parents) {
+            self.materials[*m].inside = Some(Box::new(inside?));
+        }
+        self.number_pieces()
+    }
+
+    /// Gives each fragment a range of numbers for the grains of its parent rock, after those of this block.
+    fn number_pieces(&mut self) -> Result<(), RockError> {
         let mut first = self.grains.len() as u64;
-        for ((m, .., pieces), inside) in plans.iter().zip(parents) {
-            let inside = inside?;
-            for (grain, ..) in pieces {
-                if let Some(piece) = &mut self.grains[*grain as usize].piece {
-                    piece.first = first as u32;
-                }
+        if self.materials.iter().all(|m| m.inside.is_none()) {
+            return Ok(());
+        }
+        for grain in Arc::make_mut(&mut self.grains) {
+            let Some(piece) = &mut grain.piece else { continue };
+            if let Some(inside) = &self.materials[grain.material].inside {
+                piece.first = first as u32;
                 first += inside.grains.len() as u64;
             }
-            self.materials[*m].inside = Some(Box::new(inside));
         }
         if first > u64::from(u32::MAX - 1) {
             return Err(RockError::Recipe("too many fragments: cut a smaller section".into()));
@@ -1521,9 +1559,30 @@ impl Block {
         Ok(())
     }
 
+    /// Place in the section of the points of the parent rock of a fragment, around the image that holds `near`: a
+    /// parent rock repeats itself in a long fragment. The other way round is [`Self::enter`].
+    pub(crate) fn leave(&self, fragment: u32, near: Vec3) -> Option<impl Fn(Vec3) -> Option<Vec3>> {
+        let grain = &self.grains[fragment as usize];
+        let (center, piece) = (grain.center, grain.piece?);
+        let side = self.materials[grain.material].inside.as_ref()?.side;
+        let (s, c) = piece.turn.sin_cos();
+        let (x, y) = (near[0] - center[0], near[1] - center[1]);
+        let start = [piece.origin[0] + c * x + s * y, piece.origin[1] - s * x + c * y]
+            .map(|v| (v / side).floor() * side);
+        Some(move |q: Vec3| {
+            let inside = (0..2).all(|k| (0.0..side).contains(&q[k]));
+            let u = q[0] + start[0] - piece.origin[0];
+            let v = q[1] + start[1] - piece.origin[1];
+            inside.then(|| [center[0] + c * u - s * v, center[1] + s * u + c * v, q[2]])
+        })
+    }
+
     /// Parent rock of a fragment, and the same point there.
     pub fn enter(&self, fragment: u32, p: Vec3) -> Option<(&Self, Piece, Vec3)> {
-        let grain = &self.grains[fragment as usize];
+        self.enter_grain(&self.grains[fragment as usize], p)
+    }
+
+    pub(crate) fn enter_grain(&self, grain: &Grain, p: Vec3) -> Option<(&Self, Piece, Vec3)> {
         let piece = grain.piece?;
         let inside = self.materials[grain.material].inside.as_ref()?;
         let (s, c) = piece.turn.sin_cos();
@@ -1534,17 +1593,51 @@ impl Block {
         Some((inside, piece, q))
     }
 
-    /// Replaces the numbers of the inner grains in use by those of real grains of this block, and
-    /// drops the parent rocks. `ids` must be sorted. Returns the new number of each, and how far
-    /// its materials moved.
+    /// Bottom and top of the slide.
+    fn slide(&self) -> [f64; 2] {
+        [self.base_um, self.base_um + self.thickness_um]
+    }
+
+    fn middle(&self) -> f64 {
+        self.base_um + 0.5 * self.thickness_um
+    }
+
+    /// Fragment that holds a grain of [`Self::adopt`], and its number in the parent rock.
+    pub(crate) fn adopted_from(&self) -> HashMap<u32, (u32, u32)> {
+        self.adopted.iter().map(|(&from, &rank)| (rank, from)).collect()
+    }
+
+    /// Rank among the grains of this block of a grain of a parent rock, if a slide met it.
+    pub(crate) fn adopted_as(&self, fragment: u32, inner: u32) -> Option<u32> {
+        self.adopted.get(&(fragment, inner)).copied()
+    }
+
+    /// The parent rocks of the fragments: rank of the fragments among the materials, and of its first material.
+    pub(crate) fn parents(&self) -> impl Iterator<Item = (usize, usize, &Self)> {
+        let mut shift = self.own;
+        self.materials[..self.own].iter().enumerate().filter_map(move |(m, material)| {
+            let inside = material.inside.as_deref()?;
+            let first = shift;
+            shift += inside.materials.len();
+            Some((m, first, inside))
+        })
+    }
+
+    /// Size of a parent rock along x and y.
+    pub(crate) fn sides(&self) -> [f64; 2] {
+        [self.side; 2]
+    }
+
+    /// Replaces the numbers of the inner grains in use by those of real grains of this block.
+    /// `ids` must be sorted. Returns the new number of each, and how far its materials moved.
     pub fn adopt(&mut self, ids: &[u32]) -> Vec<(u32, u16)> {
         // Materials of the parent rocks come after those of the recipe.
         let mut parents = Vec::new();
         for m in 0..self.materials.len() {
-            if let Some(mut inside) = self.materials[m].inside.take() {
-                let shift = self.materials.len();
-                self.materials.append(&mut inside.materials);
-                parents.push((m, shift, inside));
+            if let Some(inside) = &self.materials[m].inside {
+                let (shift, more) = (self.materials.len(), inside.materials.clone());
+                self.materials.extend(more);
+                parents.push((m, shift));
             }
         }
         let mut pieces: Vec<(u32, u32, usize)> = Vec::new();
@@ -1555,15 +1648,27 @@ impl Block {
             }
         }
         pieces.sort_unstable();
+        for inside in self.materials[..self.own].iter_mut().filter_map(|m| m.inside.as_mut()) {
+            // No ray will cross them again: only their grains are of use.
+            (inside.shapes_in, inside.cells_in) = (Vec::new(), Vec::new());
+        }
         ids.iter()
             .map(|&id| {
                 let (first, fragment, parent) = pieces[pieces.partition_point(|p| p.0 <= id) - 1];
-                let (_, shift, inside) = &parents[parent];
-                let mut grain = inside.grains[(id - first) as usize].clone();
-                grain.material += shift;
-                grain.parent = Some(fragment);
-                self.grains.push(grain);
-                (self.grains.len() as u32 - 1, *shift as u16)
+                let (m, shift) = parents[parent];
+                // Another slide of the same rock may have met it.
+                let known = self.adopted.get(&(fragment, id - first)).copied();
+                let rank = known.unwrap_or_else(|| {
+                    let inside = self.materials[m].inside.as_ref().expect("parent");
+                    let mut grain = inside.grains[(id - first) as usize].clone();
+                    grain.material += shift;
+                    grain.parent = Some(fragment);
+                    Arc::make_mut(&mut self.grains).push(grain);
+                    let rank = self.grains.len() as u32 - 1;
+                    self.adopted.insert((fragment, id - first), rank);
+                    rank
+                });
+                (rank, shift as u16)
             })
             .collect()
     }
@@ -1671,8 +1776,8 @@ impl Block {
                     self.zircons_in[b].push(id);
                 }
             }
-            self.shapes.push(Shape { grain: self.grains.len() as u32, radius });
-            self.grains.push(grain);
+            Arc::make_mut(&mut self.shapes).push(Shape { grain: self.grains.len() as u32, radius });
+            Arc::make_mut(&mut self.grains).push(grain);
         }
     }
 
@@ -1709,76 +1814,17 @@ impl Block {
             steps(-margin, height * flat + margin),
             steps(-margin, self.thickness_um + margin),
         ];
+        self.along = along.clone();
         for k in along[2].clone() {
             for j in along[1].clone() {
                 for i in along[0].clone() {
                     let seed = [i, j, k].map(|c| (c as f64 + rng.uniform()) * h);
                     let weight = h * h * rock.mosaic.size_spread * rng.uniform();
-                    self.cells.push(Seed { seed, weight, grain: u32::MAX });
+                    Arc::make_mut(&mut self.cells).push(Seed { seed, weight, grain: u32::MAX });
                 }
             }
         }
-        // Seeds that can own at least one point of each bucket.
-        let mut reach = 1.9 * self.suture;
-        if rock.damage.open_contacts_um > 0.0 {
-            // A contact opens on both sides of the edge of a bucket.
-            reach += self.lining_um;
-        }
-        let (buckets, cells) = (&self.buckets, &self.cells);
-        let size = buckets.size;
-        self.cells_in = (0..buckets.columns * buckets.rows)
-            .into_par_iter()
-            .map(|b| {
-                let (i, j) = ((b % buckets.columns) as f64, (b / buckets.columns) as f64);
-                let low = [i * size - reach, (j * size - reach) * flat, -reach];
-                let high = [
-                    (i + 1.0) * size + reach,
-                    ((j + 1.0) * size + reach) * flat,
-                    self.thickness_um + reach,
-                ];
-                let near = |c: &Seed| -> f64 {
-                    (0..3)
-                        .map(|a| (low[a] - c.seed[a]).max(c.seed[a] - high[a]).max(0.0).powi(2))
-                        .sum::<f64>()
-                        - c.weight
-                };
-                let far = |c: &Seed| -> f64 {
-                    (0..3)
-                        .map(|a| {
-                            (c.seed[a] - low[a]).abs().max((high[a] - c.seed[a]).abs()).powi(2)
-                        })
-                        .sum::<f64>()
-                        - c.weight
-                };
-                // Every point shares its cube with a seed, less than sqrt(3) h away. With weights
-                // up to h^2, its owner is therefore less than 2 h away.
-                let window: [_; 3] = std::array::from_fn(|a| {
-                    let first = ((low[a] / h).floor() as i64 - 2).max(along[a].start);
-                    let last = ((high[a] / h).floor() as i64 + 2).min(along[a].end - 1);
-                    first..=last
-                });
-                let count = |a: usize| along[a].end - along[a].start;
-                let most = window.iter().map(|w| w.clone().count()).product();
-                // Closest and farthest distances at once: the bound is known at the end.
-                let mut around: Vec<(u32, f64)> = Vec::with_capacity(most);
-                let mut bound = f64::MAX;
-                for k in window[2].clone() {
-                    for j in window[1].clone() {
-                        for i in window[0].clone() {
-                            let row = (k - along[2].start) * count(1) + (j - along[1].start);
-                            let c = (row * count(0) + i - along[0].start) as u32;
-                            let cell = &cells[c as usize];
-                            let close = near(cell);
-                            if close <= bound {
-                                bound = bound.min(far(cell));
-                                around.push((c, close));
-                            }
-                        }
-                    }
-                }
-                around.iter().filter(|c| c.1 <= bound).map(|c| c.0).collect()
-            })
-            .collect();
+        self.list_cells(rock.damage.open_contacts_um > 0.0);
         let mut volume = vec![0usize; self.cells.len()];
         let owners: Vec<Vec<usize>> = free
             .par_iter()
@@ -1826,12 +1872,75 @@ impl Block {
         }
     }
 
+    /// Seeds that can own at least one point of each bucket.
+    fn list_cells(&mut self, opens: bool) {
+        let (h, flat, along) = (self.cube, self.flattening, &self.along);
+        let mut reach = 1.9 * self.suture;
+        if opens {
+            // A contact opens on both sides of the edge of a bucket.
+            reach += self.lining_um;
+        }
+        let (buckets, cells) = (&self.buckets, &self.cells);
+        let size = buckets.size;
+        self.cells_in = (0..buckets.columns * buckets.rows)
+            .into_par_iter()
+            .map(|b| {
+                let (i, j) = ((b % buckets.columns) as f64, (b / buckets.columns) as f64);
+                let [bottom, top] = self.slide();
+                let low = [i * size - reach, (j * size - reach) * flat, bottom - reach];
+                let high =
+                    [(i + 1.0) * size + reach, ((j + 1.0) * size + reach) * flat, top + reach];
+                let near = |c: &Seed| -> f64 {
+                    (0..3)
+                        .map(|a| (low[a] - c.seed[a]).max(c.seed[a] - high[a]).max(0.0).powi(2))
+                        .sum::<f64>()
+                        - c.weight
+                };
+                let far = |c: &Seed| -> f64 {
+                    (0..3)
+                        .map(|a| {
+                            (c.seed[a] - low[a]).abs().max((high[a] - c.seed[a]).abs()).powi(2)
+                        })
+                        .sum::<f64>()
+                        - c.weight
+                };
+                // Every point shares its cube with a seed, less than sqrt(3) h away. With weights
+                // up to h^2, its owner is therefore less than 2 h away.
+                let window: [_; 3] = std::array::from_fn(|a| {
+                    let first = ((low[a] / h).floor() as i64 - 2).max(along[a].start);
+                    let last = ((high[a] / h).floor() as i64 + 2).min(along[a].end - 1);
+                    first..=last
+                });
+                let count = |a: usize| along[a].end - along[a].start;
+                let most = window.iter().map(|w| w.clone().count()).product();
+                // Closest and farthest distances at once: the bound is known at the end.
+                let mut around: Vec<(u32, f64)> = Vec::with_capacity(most);
+                let mut bound = f64::MAX;
+                for k in window[2].clone() {
+                    for j in window[1].clone() {
+                        for i in window[0].clone() {
+                            let row = (k - along[2].start) * count(1) + (j - along[1].start);
+                            let c = (row * count(0) + i - along[0].start) as u32;
+                            let cell = &cells[c as usize];
+                            let close = near(cell);
+                            if close <= bound {
+                                bound = bound.min(far(cell));
+                                around.push((c, close));
+                            }
+                        }
+                    }
+                }
+                around.iter().filter(|c| c.1 <= bound).map(|c| c.0).collect()
+            })
+            .collect();
+    }
+
     fn add_matrix_grain(&mut self, cell: usize, m: usize, size: f64, rng: &mut Rng) {
         let mut center = self.cells[cell].seed;
         center[1] /= self.flattening;
         let grain = self.materials[m].grain(m, center, size, rng);
-        self.cells[cell].grain = self.grains.len() as u32;
-        self.grains.push(grain);
+        Arc::make_mut(&mut self.cells)[cell].grain = self.grains.len() as u32;
+        Arc::make_mut(&mut self.grains).push(grain);
     }
 
     /// How far the ideal surface can lie from the real one: (roughness, distance).
@@ -1858,7 +1967,7 @@ impl Block {
         let middle = [
             (2.0 * i as f64 + 1.0) * half - grain.center[0],
             (2.0 * j as f64 + 1.0) * half - grain.center[1],
-            0.5 * self.thickness_um - grain.center[2],
+            self.middle() - grain.center[2],
         ];
         let size = material.phase.shape.stretch.map(|s| s * grain.size_um);
         let shortest = size[0].min(size[1]).min(size[2]);
@@ -1923,7 +2032,7 @@ impl Block {
             let d = sub([x, y * self.flattening, z], cell.seed);
             dot(d, d) - cell.weight
         };
-        let half = 0.5 * self.thickness_um;
+        let half = self.middle();
         let Some(first) =
             listed.iter().copied().min_by(|&a, &b| power(a, half).total_cmp(&power(b, half)))
         else {
@@ -1931,7 +2040,7 @@ impl Block {
         };
         // Along the ray the difference of two powers is a straight line: a cell farther than another at both ends is
         // farther everywhere.
-        let ends = [0.0, self.thickness_um].map(|z| (z, power(first, z)));
+        let ends = self.slide().map(|z| (z, power(first, z)));
         listed.retain(|&c| {
             let gap = sub(self.cells[c as usize].seed, self.cells[first as usize].seed);
             let most = 2.0 * reach * dot(gap, gap).sqrt();
@@ -1946,7 +2055,7 @@ impl Block {
         let grain = &self.grains[shape.grain as usize];
         let material = &self.materials[grain.material];
         let half = 0.5 * self.thickness_um;
-        let middle = [x - grain.center[0], y - grain.center[1], half - grain.center[2]];
+        let middle = [x - grain.center[0], y - grain.center[1], self.middle() - grain.center[2]];
         let aside = middle[0].hypot(middle[1]);
         if aside > (shape.radius + radius) * (1.0 + 1e-9) {
             return Meets::Never;
@@ -2021,7 +2130,7 @@ impl Block {
         if rough != Meets::Maybe || drift >= reach || grain.outline.is_some() {
             return rough;
         }
-        judge(self.waviness(grain, material, [x, y, half]), drift / shortest)
+        judge(self.waviness(grain, material, [x, y, self.level_um]), drift / shortest)
     }
 
     /// How much the waviness of an outline can change within this distance.
@@ -2136,7 +2245,8 @@ impl Block {
             return near;
         }
         // Only what the slide holds matters.
-        let slide = [near.outer[0].max(-1e-6), near.outer[1].min(self.thickness_um + 1e-6)];
+        let [bottom, top] = self.slide();
+        let slide = [near.outer[0].max(bottom - 1e-6), near.outer[1].min(top + 1e-6)];
         near.outer = clip(slide, faces(), start, climb, more + 1e-9);
         near.aside = near.outer[0] > near.outer[1];
         if near.aside && self.lining_um > 0.0 {
@@ -2151,7 +2261,7 @@ impl Block {
     }
 
     fn in_slide(&self, [low, high]: [f64; 2]) -> bool {
-        low <= high && low <= self.thickness_um && high >= 0.0
+        low <= high && low <= self.slide()[1] && high >= self.base_um
     }
 
     /// Whether the ray is in the crystal at this height.
@@ -2186,7 +2296,7 @@ impl Block {
         };
         let real = path.real.get().unwrap_or_else(|| {
             let material = &self.materials[grain.material];
-            let shift = self.outline(grain, material, p, 0.5 * self.thickness_um, &near.outline);
+            let shift = self.outline(grain, material, p, self.level_um, &near.outline);
             let stretch = material.phase.shape.stretch;
             let start =
                 std::array::from_fn(|k| path.start[k] + shift[k] / (grain.size_um * stretch[k]));
@@ -2212,11 +2322,11 @@ impl Block {
         let set = &self.set.shape;
         let half = 0.5 * self.thickness_um;
         let shift = outline.map_or([0.0; 3], |outline| {
-            grain.to_outline(self.outline(grain, material, p, half, outline))
+            grain.to_outline(self.outline(grain, material, p, self.level_um, outline))
         });
         let shift: Vec3 =
             std::array::from_fn(|k| shift[k] / (grain.size_um * material.phase.shape.stretch[k]));
-        let q: Vec3 = std::array::from_fn(|k| round.start[k] + half * round.climb[k]);
+        let q: Vec3 = std::array::from_fn(|k| round.start[k] + self.middle() * round.climb[k]);
         let (inner, outer) = (1.0 - round.more, 1.0 + round.more);
         if let Some(chip) = &grain.chip {
             // A norm: along the ray, it changes by less than that of the way.
@@ -2226,7 +2336,8 @@ impl Block {
             let way = norm(round.climb).max(norm(round.climb.map(|v| -v)));
             let change = half * way + ROUNDING;
             let still = norm(q);
-            let whole = [[-ROUNDING, self.thickness_um + ROUNDING], NOWHERE];
+            let [bottom, top] = self.slide();
+            let whole = [[bottom - ROUNDING, top + ROUNDING], NOWHERE];
             if still - change > outer {
                 return [NOWHERE, NOWHERE];
             }
@@ -2299,7 +2410,7 @@ impl Block {
         p: Vec3,
         outline: &Cell<Option<Vec3>>,
     ) -> Option<f64> {
-        self.inside_at(grain, radius, p, 0.5 * self.thickness_um, outline)
+        self.inside_at(grain, radius, p, self.level_um, outline)
     }
 
     /// Same as [`Self::inside`], with the outline that the crystal has at the height `level`.
@@ -2355,7 +2466,7 @@ impl Block {
             Side::Out => return false,
             Side::Edge => {}
         }
-        let shift = self.outline(grain, material, p, 0.5 * self.thickness_um, outline);
+        let shift = self.outline(grain, material, p, self.level_um, outline);
         let mut q: Vec3 = std::array::from_fn(|k| q[k] + shift[k]);
         if material.crystal.mottling_deg > 0.0 {
             let ragged = sheet_ends(&self.set, q, rough, grain.seed);
@@ -2441,7 +2552,7 @@ impl Block {
             let fills = {
                 let low = near.inner[0].max(near.outer[0]);
                 let high = near.inner[1].min(near.outer[1]);
-                low < 0.0 && high > self.thickness_um
+                low < self.base_um && high > self.slide()[1]
             };
             found.push(near);
             if fills && !self.rounded {
@@ -2581,7 +2692,7 @@ impl Block {
             || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
-                self.is_close(grain, shape.radius, p, 0.5 * self.thickness_um, &n.outline, limit)
+                self.is_close(grain, shape.radius, p, self.level_um, &n.outline, limit)
             })
     }
 

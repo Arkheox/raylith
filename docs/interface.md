@@ -46,6 +46,7 @@ image = section.image("xpl", stage_deg=30)           # numpy array: height, widt
 | `rock.settings` | every setting of the engine, defaults included |
 | `rock.vary(0.2, seed=1)` | another sample of the same rock type |
 | `rock.cut(width, height, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2)` | a thin section |
+| `rock.cut_series(width, height, slides=5, gap_um=100, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2)` | a list of parallel slides of one block, `gap_um` of rock lost between two; a crystal keeps its number |
 | `raylith.rocks()`, `raylith.minerals()`, `raylith.settings()` | what is available |
 
 Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
@@ -74,7 +75,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
 | `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
-| `solid(grain=None, depth_um=None, points=128)` | surfaces of the rock around the slide, or of one whole grain |
+| `solid(grain=None, depth_um=None, points=128, particles=False)` | surfaces of the rock around the slide, or of one whole grain; with `particles`, a fragment of rock is one grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, bits=8)` | conoscopy of the crystal at a pixel |
 | `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
 | `raylith.conoscopy.figures(section, per_mineral=1, minerals=(), pick="random", least_um=50, least_purity=0.9, stage_deg=0, ..., seed=0)` | figures of grains chosen by the engine, each with its truth |
@@ -111,7 +112,8 @@ The limits are settings: `measure.crack_level`, `measure.least_aspect`.
 
 **`true_grains()`**: what no microscope can tell. `grain`, `mineral`, `matrix`, `volume_um3`, `diameter_um` (ball of the
 same volume), `length_um`, `breadth_um`, `thickness_um`, `seen_diameter_um` (its cut), `in_slide` (share of its volume
-that the slide holds), `per_mm3` (grains of the rock that this one stands for). NaN for the matrix, the veins, and the grains inside fragments.
+that the slide holds), `per_mm3` (grains of the rock that this one stands for). A grain of a
+fragment stops where the fragment was broken. NaN for the matrix and the veins.
 
 **`true_stats()`**: `minerals`, by name, with two entries, and `all_diameter_um`.
 
@@ -120,7 +122,7 @@ that the slide holds), `per_mm3` (grains of the rock that this one stands for). 
 | `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
 | `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
 
-`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, camera=None, colors=None, picture_px=1400,
+`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, particles=False, camera=None, colors=None, picture_px=1400,
 picture_quality=90)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
 

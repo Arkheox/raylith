@@ -80,9 +80,10 @@ The rock in three dimensions:
 
 - [ ] **B** Fine matrix, cement and veins: no real size (the mosaic marked as a matrix is not measured, a vein has no known
       end).
-- [ ] **B** Fragments of rock: real size of the grains inside, and their colours in the page.
-- [ ] **B** Clusters of crystals around the slide, as crowded as in it.
-- [ ] **C** Several slides cut in one block.
+- [ ] **B** Around the slide, crystals almost as wide as the image hold up to 0.1 more of the rock than in it, at the cost of the matrix
+      (`charnockite`): those that reach the slide are too many above and below it. None of this with an image five crystals wide.
+- [ ] **C** Slides of one block (`cut_series`) are parallel, and hold the memory of all their grains: 0.2 GB for each slide of `sand`.
+- [ ] **C** A parent rock repeats itself in a fragment longer than its block: the real size stops at the border of the repeat.
 
 At the very end, once the rest is done:
 

@@ -444,6 +444,27 @@ def solid():
           f"<div class=card style='padding:10px'><img src='{target.as_uri()}'></div>", 1010)
 
 
+def series():
+    slides = raylith.Rock("mica_schist").cut_series(420, 420, slides=5, gap_um=150, pixel_um=10, seed=7)
+    cells = []
+    for k, slide in enumerate(slides):
+        about = "The first slide" if k == 0 else f"{k * 180} um deeper"
+        cells.append(figure(pic(slide.image("xpl", 20), f"series{k}"), about)
+                     + figure(pic(classes(slide.mineral_map()), f"series_map{k}"), ""))
+    target = WORK / "fragments.png"
+    block = raylith.Rock("lithic_sandstone").cut(170, 170, pixel_um=12, seed=2)
+    solid_view(block, target, 1280, 760, depth_um=1000, points=200)
+    Image.open(target).crop((300, 60, 1000, 720)).save(target)
+    body = (f"<h2>Several slides in one block</h2><div class='grid c5' style='gap:14px'>"
+            f"{''.join(f'<div>{c}</div>' for c in cells)}</div>"
+            f"<div style='display:grid;grid-template-columns:620px 1fr;gap:34px;align-items:center;margin-top:26px'>"
+            f"<div class=card style='padding:10px'><img src='{target.as_uri()}'></div><div><h2>Pieces of rock, opened</h2>"
+            f"<p>A sandstone holds pieces of older rocks. Each piece shows the grains that it is made of, with their colours and their "
+            f"true sizes.</p></div></div>")
+    plate("series", "Going down into the rock",
+          "Follow a garnet, green on the maps, from one slide to the next: it is the same crystal, with the same number.", body, 1390)
+
+
 def dataset():
     import yaml
     plan = yaml.safe_load((HERE / "training.yml").read_text(encoding="utf-8"))
@@ -653,7 +674,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
