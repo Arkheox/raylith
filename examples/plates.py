@@ -484,10 +484,15 @@ def maps_edges():
     for y in range(-1, 2):
         for x in range(-1, 2):
             wide = np.fmax(wide, np.roll(angles, (y, x), (0, 1)))
+    # The part that `middle` enlarges, framed in the image, and the same frame around what it gives.
+    box = "".join(f"<rect x=33.3 y=33.3 width=33.4 height=33.4 fill=none stroke='{c}' stroke-width={w} />"
+                  for c, w in (("#fff", 3.4), ("#e0004d", 1.8)))
+    frame = "<rect x=.9 y=.9 width=98.2 height=98.2 rx=1 fill=none stroke='#e0004d' stroke-width=1.8 />"
     family("maps_edges", "Where grains meet, and where they break", "A cracked quartzite: almost only quartz.", 4, [
-        ("The image", "", s.image("xpl", 20), "Crossed polars.", ""),
-        ("Contacts, thin", "outline_map", middle(ink(s.outline_map())), "Where a grain ends, one pixel wide. Enlarged here.", ""),
-        ("Contacts, thick", "boundary_map", middle(ink(s.boundary_map())), "The pixels on both sides. The same place, enlarged.", ""),
+        ("The image", "", s.image("xpl", 20), "Crossed polars. The red frame is enlarged in the next two.", ""),
+        ("Contacts, one pixel wide", "outline_map", middle(ink(s.outline_map())), "Inside the red frame: the line where two grains touch.", ""),
+        ("Contacts, two pixels wide", "boundary_map", middle(ink(s.boundary_map())),
+         "The same line, one pixel on each side: easier for a model to learn.", ""),
         ("Distance to a contact", "distance_map", scale(s.distance_map(), 0, colors=SEA), "Helps to part grains that touch.",
          ramp("on it", "far", SEA)),
         ("Misorientation", "misorientation_map", scale(wide, 0, 100), "How much the crystal turns from one grain to its neighbour. Lines drawn thicker.",
@@ -495,7 +500,7 @@ def maps_edges():
         ("Cracks", "crack_map", scale(s.crack_map(), 0, 0.6, INK), "All that is broken, and how dark it looks.", ramp("none", "dark", INK)),
         ("Crushed contacts", "crushed_map", scale(s.crushed_map(), 0, 0.6, INK), "Only the contacts ground to powder.", ramp("none", "dark", INK)),
         ("Cracks, one by one", "fracture_map", painted(s.fracture_map()), "Each crack has its number. Crushed contacts left out.<br>One colour each.", "")],
-        1120)
+        1120, [box, frame, frame])
 
 
 def maps_light():
