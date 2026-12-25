@@ -431,7 +431,11 @@ fn families<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Preferred>
         fn visit_str<E: de::Error>(self, name: &str) -> Result<Self::Value, E> {
             NAMED
                 .get(name)
-                .map(|n| n.lattice.clone())
+                .map(|n| {
+                    let mut lattice = n.lattice.clone();
+                    lattice.iter_mut().for_each(|f| f.made_for = Some(&n.mineral));
+                    lattice
+                })
                 .ok_or_else(|| E::custom(format!("unknown fabric '{name}'")))
         }
         fn visit_seq<A: de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
@@ -970,6 +974,16 @@ impl Phase {
         }
         if let Some(size) = self.placement.domain_um {
             found.positive(&at("placement.domain_um"), size);
+        }
+        if self.placement.vein && self.shape.roughness_um <= 0.0 {
+            let reason = "needs shape.roughness_um, the height of the steps of its walls";
+            found.push(Problem::new(at("placement.vein"), reason));
+        }
+        let made_for = self.lattice.iter().find_map(|f| f.made_for);
+        if let Some(mineral) = made_for.filter(|m| *m != self.mineral && !self.mineral.is_empty()) {
+            let reason = format!("this fabric was measured on {mineral}, not on {}", self.mineral);
+            let advice = "to use it all the same, copy its list of families: raylith show NAME";
+            found.push(Problem::new(at("lattice"), reason).hint(Some(advice.into())));
         }
         let crystal = catalog.crystal(&self.mineral).unwrap_or_else(|_| Crystal::default());
         self.check_twins(&crystal, &at("twins"), found);

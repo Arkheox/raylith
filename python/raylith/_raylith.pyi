@@ -26,6 +26,9 @@ class Camera:
     darkening of the corners. tint: colour of an empty field. contrast: above 1, shadows deepen.
     aperture: number engraved on the objective, such as 0.25 on a 10x. It sets the finest detail, the blur of what is out of
     focus and the light lost on steep edges; `blur_um` then adds the faults of the lens.
+    condenser: aperture of the light under the slide, set by its diaphragm; None fills the objective. Closed, it deepens the focus
+    and loses detail. exposed_for: aperture for which the exposure was set, the image growing brighter beyond it, as its square;
+    None sets the exposure again for every lens, as automatic cameras do.
     """
 
     def __new__(
@@ -37,6 +40,8 @@ class Camera:
         tint: tuple[float, float, float] | list[float] = (1.0, 0.985, 0.95),
         contrast: float = 1.0,
         aperture: float | None = None,
+        condenser: float | None = None,
+        exposed_for: float | None = None,
         seed: int = 0,
     ) -> Camera: ...
     @property
@@ -51,6 +56,10 @@ class Camera:
     def contrast(self) -> float: ...
     @property
     def aperture(self) -> float | None: ...
+    @property
+    def condenser(self) -> float | None: ...
+    @property
+    def exposed_for(self) -> float | None: ...
     @property
     def seed(self) -> int: ...
     def replace(self, **changes: Any) -> Camera:
@@ -232,7 +241,8 @@ class ThinSection:
         `Rz(first) * Rx(second) * Rz(third)`. Each twin has its own. NaN in resin and glass."""
     def quaternion_map(self) -> npt.NDArray[np.float32]:
         """The same orientations as quaternions, (height, width, 4) float32: w, x, y, z, of length 1 with w zero or more. They
-        take the crystal to the map, as in MTEX; some programs want the opposite turn, which changes the sign of x, y and z."""
+        take the crystal to the map, as in MTEX; some programs want the opposite turn, which changes the sign of x, y and z.
+        y is down, as in the image; `raylith.flip_y` gives them with y up, for MTEX."""
     def boundary_map(self) -> npt.NDArray[np.bool_]:
         """Pixels that touch another grain, on both sides of each contact."""
     def distance_map(self) -> npt.NDArray[np.float32]:

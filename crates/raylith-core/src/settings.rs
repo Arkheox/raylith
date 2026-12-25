@@ -266,6 +266,7 @@ settings! {
         lamellar_chance: f64,
         strain_chance: f64,
         cross_chance: f64,
+        cross_size: [f64; 2],
         tartan_um: [f64; 2],
         lamellar_size: [f64; 2],
         width: f64,

@@ -35,19 +35,43 @@ pub struct Camera {
     /// Numerical aperture of the objective, as engraved on it: sets the finest detail, the blur of what is out of focus and
     /// the light lost on steep edges. Without it, `blur_um` and the settings of `focus` stand for the lens.
     pub aperture: Option<f64>,
+    /// Numerical aperture of the light that the condenser sends, set by its diaphragm. `None` fills the objective.
+    pub condenser: Option<f64>,
+    /// Aperture of the light for which the exposure was set. `None` sets it again for every lens, as automatic cameras do.
+    pub exposed_for: Option<f64>,
     pub seed: u64,
 }
 
 impl Camera {
     /// Standard deviation of the whole blur, in micrometres, for light of a wavelength and a distance to exact focus.
-    pub fn whole_blur_um(&self, wavelength_nm: f64, defocus_um: f64) -> f64 {
+    pub fn whole_blur_um(&self, mode: Mode, wavelength_nm: f64, defocus_um: f64) -> f64 {
         let Some(aperture) = self.aperture else { return self.blur_um };
+        let cone = self.cone(mode).unwrap_or(aperture);
+        // Two points are told apart when they are wavelength / (aperture + cone) from each other (Abbe).
+        let mean = 0.5 * (aperture + cone);
         // Gaussian closest to the Airy disc: Zhang, Zerubia and Olivo-Marin, Applied Optics 46, 1819 (2007).
-        let airy =
-            std::f64::consts::SQRT_2 * wavelength_nm * 1e-3 / (std::f64::consts::TAU * aperture);
+        let airy = std::f64::consts::SQRT_2 * wavelength_nm * 1e-3 / (std::f64::consts::TAU * mean);
         // Out of focus, a point becomes a disc as wide as the cone of light; half its radius is its spread along an axis.
-        let disc = 0.5 * defocus_um.abs() * aperture / (1.0 - aperture * aperture).sqrt();
+        let disc = 0.5 * defocus_um.abs() * cone / (1.0 - cone * cone).sqrt();
         (self.blur_um.powi(2) + airy * airy + disc * disc).sqrt()
+    }
+
+    /// Aperture of the light that makes the image: that of the condenser, no more than the objective takes in. In
+    /// reflected light, the objective is its own condenser.
+    fn cone(&self, mode: Mode) -> Option<f64> {
+        let aperture = self.aperture?;
+        Some(match self.condenser {
+            Some(condenser) if mode != Mode::Rl => condenser.min(aperture),
+            _ => aperture,
+        })
+    }
+
+    /// Light on the sensor over what the exposure expects, at the same magnification: it grows as the square of the aperture.
+    pub fn light(&self, mode: Mode) -> f64 {
+        match (self.cone(mode), self.exposed_for) {
+            (Some(cone), Some(usual)) => (cone / usual).powi(2),
+            _ => 1.0,
+        }
     }
 }
 
@@ -60,6 +84,8 @@ impl Default for Camera {
             tint: [1.0, 0.985, 0.95],
             contrast: 1.0,
             aperture: None,
+            condenser: None,
+            exposed_for: None,
             seed: 0,
         }
     }
@@ -265,7 +291,8 @@ impl ThinSection {
             Mode::Ppl => set.exposure.ppl,
             Mode::Xpl => set.exposure.xpl,
             Mode::Rl => set.exposure.rl,
-        }) as f32;
+        }) * view.camera.map_or(1.0, |c| c.light(view.mode));
+        let gain = gain as f32;
         let camera = view.camera;
         let (width, height) = (self.options.width_px, self.options.height_px);
         linear
@@ -312,7 +339,7 @@ impl ThinSection {
         let light_nm = self.block.set.focus.wavelength_nm;
         // The surface of a polished section is in focus.
         let defocus_um = if view.mode == Mode::Rl { 0.0 } else { view.defocus_um };
-        let blur_um = view.camera.map_or(0.0, |c| c.whole_blur_um(light_nm, defocus_um));
+        let blur_um = view.camera.map_or(0.0, |c| c.whole_blur_um(view.mode, light_nm, defocus_um));
         blur(&mut samples, self.columns, blur_um / self.step_um);
         let ss = self.options.supersample;
         let share = 1.0 / (ss * ss) as f32;

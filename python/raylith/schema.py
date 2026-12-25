@@ -82,6 +82,10 @@ def _simulation() -> dict[str, Any]:
             "vignetting": _drawn("Darkening of the corners."), "contrast": _drawn("1 as it is."),
             "aperture": {"anyOf": [_drawn("Number engraved on the objective, such as 0.25 on a 10x.",
                                           minimum=0.01, maximum=0.95), {"type": "null"}]},
+            "condenser": {"anyOf": [_drawn("Aperture of the light under the slide, set by its diaphragm. Without it, that of the objective.",
+                                           minimum=0.01, maximum=0.95), {"type": "null"}]},
+            "exposed_for": {"anyOf": [_drawn("Aperture for which the exposure was set: beyond it, the image is brighter.",
+                                             minimum=0.01, maximum=0.95), {"type": "null"}]},
             "tint": {"type": "array", "items": _drawn("Red, green, blue."), "minItems": 3, "maxItems": 3},
         }),
         "conoscopy": {"anyOf": [{"type": "null"}, _group({

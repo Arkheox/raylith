@@ -635,9 +635,10 @@ minerals:
       faces: [{ on: { prism_deg: 25.4 }, distance: 0.3 }, { on: b, distance: 0.45 }, { on: c, distance: 0.9 }]
       cleavages: [{ on: b, spacing_um: 35, quality: 0.6 }]
       twins: cross
-      # The planes are those of the sheet; the cell gives 59 and 89 degrees between the c axes. The slanted cross is the most
-      # frequent; by how much is an estimate.
-      crosses: [{ on: { plane: [2, 3, 1] }, share: 0.7 }, { on: { plane: [0, 3, 1] }, share: 0.3 }]
+      # The planes are those of the sheet; the cell gives 59 and 89 degrees between the c axes. Shares: 9 slanted crosses for 1 at a
+      # right angle in Georgia (Hurst, Donnay and Donnay, Mineralogical Magazine 31, 145, 1956, p. 152, as cited by later authors);
+      # 75 % of the crystals against less than 5 % in Virginia (C. H. Moore, American Mineralogist 22, 990, 1937).
+      crosses: [{ on: { plane: [2, 3, 1] }, share: 0.9 }, { on: { plane: [0, 3, 1] }, share: 0.1 }]
       fractures: 0.35
   chlorite:
     category: metamorphic

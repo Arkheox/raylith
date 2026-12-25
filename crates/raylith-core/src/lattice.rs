@@ -89,6 +89,10 @@ pub struct Preferred {
     /// Share of the crystals of the phase, 0..1. Those left over follow `alignment`.
     #[serde(default = "whole")]
     pub share: f64,
+    /// Mineral of the published fabric that it comes from, when the recipe gave its name.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub made_for: Option<&'static str>,
 }
 
 fn spread() -> f64 {

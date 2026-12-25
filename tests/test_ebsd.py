@@ -48,6 +48,24 @@ def test_the_file_tells_the_same_crystals_seen_with_y_up(section, file):
     np.testing.assert_allclose(matrices(rows[known, 5:8]), -seen, atol=1e-5)
 
 
+def test_quaternions_with_y_up_are_those_of_the_file(section, file):
+    _, rows = table(file)
+    known = rows[:, 0] > 0
+    ours = section.quaternion_map()[::2, ::2].reshape(-1, 4)[known]
+    dots = (raylith.flip_y(ours) * raylith.euler_to_quaternion(rows[known, 5:8])).sum(-1)
+    np.testing.assert_allclose(abs(dots), 1, atol=1e-9)
+    np.testing.assert_allclose(abs((raylith.flip_y(raylith.flip_y(ours)) * ours).sum(-1)), 1, atol=1e-6)
+
+
+def test_another_program_reads_the_same_axes(section, file):
+    """orix, by other authors: `pip install orix`. It turns the slide into the crystal, the opposite of Raylith."""
+    read = pytest.importorskip("orix.io").load(str(file))
+    known = read.phase_id >= 0
+    theirs = read.rotations.data.reshape(-1, 4)[known] * [1, -1, -1, -1]
+    ours = raylith.flip_y(section.quaternion_map()[::2, ::2].reshape(-1, 4)[known])
+    np.testing.assert_allclose(abs((theirs * ours).sum(-1)), 1, atol=1e-6)
+
+
 def test_phases_carry_their_cell_and_symmetry(section, file):
     head, rows = table(file)
     quartz = next(line for line in head if "\tquartz\t" in line)

@@ -70,7 +70,7 @@ lattice:
   - { euler_deg: [[40, 60, 25], [100, 20, 0]], spread_deg: 5, share: 0.1 }            # measured by EBSD
 ```
 
-- `quaternions: [[w, x, y, z]]` instead of `euler_deg`, crystal to slide as in MTEX.
+- `quaternions: [[w, x, y, z]]` instead of `euler_deg`, crystal to slide as in MTEX, but with y down: pass those of MTEX through `raylith.flip_y` first.
 - Published fabrics have a name: `lattice: olivine_a`. `raylith list fabrics`, then `raylith show olivine_a`.
 - `raylith ebsd measured.ctf Quartz` writes the `euler_deg` family from a real EBSD file.
 - `axis`: `a`, `a*`, `b`, `c`, `c*`, `[x, y, z]`, or `{ from_c_to_a_deg: 30 }`, `{ from_c_to_b_deg: 30 }`,

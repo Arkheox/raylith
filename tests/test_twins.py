@@ -59,11 +59,32 @@ def test_the_share_of_crosses_is_the_one_asked():
     assert 0.2 < crossed(0.5) < 0.55 < crossed(1)
 
 
-def test_both_crystals_are_whole():
-    # Of the same size and shape: each fills half of the cross.
-    for angle, (_, code) in LAWS.items():
-        twins = cut({"share": 1, "cross_deg": angle}, size_um=300).twin_map()
-        assert (twins == code).sum() / 0.3 / twins.size == pytest.approx(0.5, abs=0.08)
+def halves(size, angle=90, **more):
+    """Share of the second crystal in the crosses."""
+    rock = {**schist({"share": 1, "cross_deg": angle}, size_um=300, **more), "settings": {"twin": {"cross_size": size}}}
+    s = Rock.from_dict(rock).cut(250, 250, pixel_um=10, seed=3, supersample=1)
+    twins, own = s.twin_map(), s.mineral_map() == s.minerals.index("staurolite")
+    return (twins > 0).sum() / own.sum(), own.mean()
+
+
+def test_the_second_crystal_has_the_size_asked():
+    for angle in LAWS:
+        # Alike, each fills half of the cross.
+        assert halves([1, 1], angle)[0] == pytest.approx(0.5, abs=0.08)
+    shares = [halves([size, size])[0] for size in (0.3, 0.6, 1)]
+    assert 0 < shares[0] < 0.05 < shares[1] < 0.3 < shares[2]
+    # Whatever it is, the recipe keeps its shares.
+    for size in ([0.3, 0.3], [0.5, 1]):
+        assert halves(size)[1] == pytest.approx(0.3, abs=0.04)
+
+
+def test_the_slanted_cross_is_the_most_frequent():
+    # 9 for 1 in the catalogue, after Hurst, Donnay and Donnay (1956).
+    s = Rock.from_dict(schist({"share": 1}, size_um=150)).cut(400, 400, pixel_um=10, seed=5, supersample=1)
+    grains, twins = s.grain_map(), s.twin_map()
+    slanted, right = (len(np.unique(grains[twins == code])) for code in (1, 2))
+    assert slanted + right > 300
+    assert slanted / (slanted + right) == pytest.approx(0.9, abs=0.05)
 
 
 @pytest.mark.parametrize(("change", "message"), [

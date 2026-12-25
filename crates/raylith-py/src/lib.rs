@@ -427,6 +427,9 @@ impl PyRock {
 /// darkening of the corners. tint: colour of an empty field. contrast: above 1, shadows deepen.
 /// aperture: number engraved on the objective, such as 0.25 on a 10x. It sets the finest detail, the blur of what is out of
 /// focus and the light lost on steep edges; `blur_um` then adds the faults of the lens.
+/// condenser: aperture of the light under the slide, set by its diaphragm; None fills the objective. Closed, it deepens the focus
+/// and loses detail. exposed_for: aperture for which the exposure was set, the image growing brighter beyond it, as its square;
+/// None sets the exposure again for every lens, as automatic cameras do.
 #[pyclass(name = "Camera", module = "raylith", frozen, eq, from_py_object)]
 #[derive(Clone, PartialEq)]
 struct PyCamera(Camera);
@@ -435,7 +438,8 @@ struct PyCamera(Camera);
 impl PyCamera {
     #[new]
     #[pyo3(signature = (*, blur_um=0.7, noise=0.006, vignetting=0.12, tint=[1.0, 0.985, 0.95],
-                        contrast=1.0, aperture=None, seed=0))]
+                        contrast=1.0, aperture=None, condenser=None, exposed_for=None, seed=0))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         blur_um: f64,
         noise: f64,
@@ -443,6 +447,8 @@ impl PyCamera {
         tint: [f64; 3],
         contrast: f64,
         aperture: Option<f64>,
+        condenser: Option<f64>,
+        exposed_for: Option<f64>,
         seed: u64,
     ) -> PyResult<Self> {
         let between = |name: &str, value: f64, low: f64, high: f64| {
@@ -458,11 +464,28 @@ impl PyCamera {
         for v in tint {
             between("tint", v, 0.0, 10.0)?;
         }
-        if let Some(aperture) = aperture {
+        let lens = [("aperture", aperture), ("condenser", condenser), ("exposed_for", exposed_for)];
+        for (name, value) in lens {
+            let Some(value) = value else { continue };
             // Beyond, the lens needs oil, and light no longer goes straight up the slide.
-            between("aperture", aperture, 0.01, 0.95)?;
+            between(name, value, 0.01, 0.95)?;
+            if aperture.is_none() {
+                return Err(wrong(format!(
+                    "{name} does nothing without the aperture of the objective"
+                )));
+            }
         }
-        Ok(Self(Camera { blur_um, noise, vignetting, tint, contrast, aperture, seed }))
+        Ok(Self(Camera {
+            blur_um,
+            noise,
+            vignetting,
+            tint,
+            contrast,
+            aperture,
+            condenser,
+            exposed_for,
+            seed,
+        }))
     }
 
     #[getter]
@@ -488,6 +511,14 @@ impl PyCamera {
     #[getter]
     fn aperture(&self) -> Option<f64> {
         self.0.aperture
+    }
+    #[getter]
+    fn condenser(&self) -> Option<f64> {
+        self.0.condenser
+    }
+    #[getter]
+    fn exposed_for(&self) -> Option<f64> {
+        self.0.exposed_for
     }
     #[getter]
     fn seed(&self) -> u64 {
@@ -516,17 +547,21 @@ impl PyCamera {
         all.set_item("tint", self.0.tint)?;
         all.set_item("contrast", self.0.contrast)?;
         all.set_item("aperture", self.0.aperture)?;
+        all.set_item("condenser", self.0.condenser)?;
+        all.set_item("exposed_for", self.0.exposed_for)?;
         all.set_item("seed", self.0.seed)?;
         Ok(all)
     }
 
     fn __repr__(&self) -> String {
-        let Camera { blur_um, noise, vignetting, tint: [r, g, b], contrast, aperture, seed } =
-            self.0;
-        let aperture = aperture.map_or("None".into(), |a| a.to_string());
+        let Camera { blur_um, noise, vignetting, tint: [r, g, b], contrast, seed, .. } = self.0;
+        let [aperture, condenser, exposed_for] =
+            [self.0.aperture, self.0.condenser, self.0.exposed_for]
+                .map(|a| a.map_or("None".into(), |a| a.to_string()));
         format!(
             "Camera(blur_um={blur_um}, noise={noise}, vignetting={vignetting}, \
-             tint=({r}, {g}, {b}), contrast={contrast}, aperture={aperture}, seed={seed})"
+             tint=({r}, {g}, {b}), contrast={contrast}, aperture={aperture}, condenser={condenser}, \
+             exposed_for={exposed_for}, seed={seed})"
         )
     }
 }
@@ -780,6 +815,7 @@ impl PyThinSection {
 
     /// The same orientations as quaternions, (height, width, 4) float32: w, x, y, z, of length 1 with w zero or more. They take
     /// the crystal to the map, as in MTEX; some programs want the opposite turn, which changes the sign of x, y and z.
+    /// y is down, as in the image; `raylith.flip_y` gives them with y up, for MTEX.
     fn quaternion_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray3<f32>>> {
         let map = py.detach(|| self.section.quaternion_map().into_flattened());
         let o = self.section.options;

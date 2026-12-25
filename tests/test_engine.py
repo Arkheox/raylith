@@ -268,7 +268,8 @@ def test_domains_share_one_orientation():
 
 def test_veins_are_left_out_of_fragments():
     vein = (
-        "{ placement: { vein: true }, fraction: 0.2, habit: crystal, size_um: 300, rock: { name: v, "
+        "{ placement: { vein: true }, fraction: 0.2, habit: crystal, size_um: 300, "
+        "shape: { roughness_um: 5 }, rock: { name: v, "
         "mosaic: { size_um: 50 }, phases: [{ mineral: calcite, fraction: 1.0 }] } }"
     )
     rock = f"{vein}, {{ mineral: quartz, fraction: 0.8 }}"

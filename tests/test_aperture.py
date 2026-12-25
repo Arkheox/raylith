@@ -77,3 +77,40 @@ def test_wrong_apertures_are_told():
     simulation = {"version": 1, "rocks": ["granite"], "views": [{"mode": "ppl"}], "camera": {"aperture": {"between": [0.1, 3]}}}
     with pytest.raises(RaylithError, match="aperture"):
         raylith.Simulation(simulation)
+
+
+def brightness(section, mode="ppl", exposure=0.1, **camera):
+    lens = Camera(blur_um=0, **CLEAN, **camera)
+    return linear(section.image(mode, camera=lens, defocus_um=0, exposure=exposure, bits=16)).mean()
+
+
+def test_light_grows_as_the_square_of_the_aperture():
+    s = Rock("quartzite").cut(60, 60, pixel_um=4, seed=2, supersample=1)
+    # The exposure is set again for every lens, unless it is said for which one it was made.
+    usual = brightness(s, aperture=0.25)
+    assert brightness(s, aperture=0.25, exposed_for=0.25) == pytest.approx(usual, rel=1e-4)
+    assert brightness(s, aperture=0.5, exposed_for=0.25) == pytest.approx(4 * brightness(s, aperture=0.5), rel=1e-3)
+    # The diaphragm of the condenser holds the light back; opened wider than the lens, it adds nothing.
+    closed = brightness(s, aperture=0.5, condenser=0.25, exposed_for=0.25)
+    assert closed == pytest.approx(brightness(s, aperture=0.5), rel=1e-3)
+    assert brightness(s, aperture=0.5, condenser=0.9, exposed_for=0.5) == brightness(s, aperture=0.5)
+    # Light reflected by the slide comes through the objective.
+    assert brightness(s, "rl", aperture=0.5, condenser=0.1, exposed_for=0.5) == brightness(s, "rl", aperture=0.5)
+
+
+def test_a_closed_condenser_deepens_the_focus_and_loses_detail():
+    s = Rock("quartzite").cut(200, 200, pixel_um=0.5, seed=2, supersample=1)
+
+    def seen(condenser, defocus_um):
+        lens = Camera(aperture=0.65, condenser=condenser, blur_um=0, **CLEAN)
+        return np.abs(np.diff(s.image("xpl", 30, camera=lens, defocus_um=defocus_um).astype(float), axis=1)).mean()
+    assert seen(0.1, 0) < seen(None, 0)
+    assert seen(0.1, 15) > 1.2 * seen(None, 15)
+
+
+def test_condenser_needs_a_lens():
+    for name in ("condenser", "exposed_for"):
+        with pytest.raises(RaylithError, match=f"{name} does nothing without the aperture"):
+            Camera(**{name: 0.2})
+        with pytest.raises(RaylithError, match=f"{name} must be between"):
+            Camera(aperture=0.2, **{name: 2})

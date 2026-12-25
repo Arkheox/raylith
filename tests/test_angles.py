@@ -75,3 +75,28 @@ def test_wrong_quaternions_are_told():
             raylith.quaternion_to_euler(wrong)
     with pytest.raises(RaylithError, match="all 0"):
         raylith.quaternion_to_euler([0, 0, 0, 0])
+
+
+def turned(q, v):
+    """A quaternion times a direction, from its definition."""
+    q, back = np.asarray(q, float), np.array([1, -1, -1, -1]) * q
+    return times(times(q, np.array([0, *v], float)), back)[1:]
+
+
+def test_same_convention_as_mtex():
+    """Numbers printed by MTEX itself in its documentation."""
+    # https://mtex-toolbox.github.io/MTEXvsBungeConvention.html: ori.matrix, from the crystal to the specimen.
+    matrix = np.array([[0.8872, -0.4417, 0.1330], [0.3797, 0.5355, -0.7544], [0.2620, 0.7198, 0.6428]])
+    q = euler_to_quaternion([10, 50, 20])
+    np.testing.assert_allclose(np.transpose([turned(q, v) for v in np.eye(3)]), matrix, atol=6e-5)
+    # https://mtex-toolbox.github.io/DefinitionAsCoordinateTransform.html: ori * [100] in aluminium, a = 4.04958.
+    np.testing.assert_allclose(turned(euler_to_quaternion([10, 20, 30]), [4.04958, 0, 0]), [3.12, 2.48, 0.693], atol=5e-3)
+    # The way back, inv(ori).
+    np.testing.assert_allclose(quaternion_to_euler(q * [1, -1, -1, -1]), [160, 50, 170], atol=1e-9)
+
+
+def test_the_section_follows_it_too():
+    # The c axis of a crystal given by the angles of MTEX, seen through the quaternion of the map and the pole figure.
+    s = Rock.from_dict({"name": "t", "mosaic": {"size_um": 5000}, "phases": [{"mineral": "quartz", "fraction": 1, "inside": {
+        "undulose_deg": 0}, "lattice": [{"euler_deg": [[10, 50, 20]], "spread_deg": 0}]}]}).cut(20, 20, seed=1)
+    np.testing.assert_allclose(turned(s.quaternion_map()[10, 10], [0, 0, 1]), [0.1330, -0.7544, 0.6428], atol=1e-4)

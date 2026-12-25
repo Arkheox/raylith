@@ -158,3 +158,13 @@ def test_shipped_recipes_and_their_full_form_have_no_mistake():
     for name in raylith.rocks():
         rock = raylith.Rock(name)
         assert raylith.Rock.from_dict(rock.to_dict()) == rock
+
+
+@pytest.mark.parametrize(("phase", "place", "message"), [
+    ({"mineral": "calcite", "placement": {"vein": True}}, "phases[0].placement.vein", "needs shape.roughness_um"),
+    ({"mineral": "quartz", "lattice": "olivine_a"}, "phases[0].lattice", "measured on olivine, not on quartz"),
+])
+def test_settings_that_would_do_nothing_or_mislead_are_told(phase, place, message):
+    with pytest.raises(raylith.RaylithError, match=message) as error:
+        raylith.Rock.from_dict({"name": "t", "mosaic": {"size_um": 100}, "phases": [{"fraction": 1, **phase}]})
+    assert [p["place"] for p in error.value.problems] == [place]

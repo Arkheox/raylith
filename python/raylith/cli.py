@@ -92,7 +92,7 @@ def _check(a: argparse.Namespace) -> int:
 
 
 def _camera(a: argparse.Namespace) -> Camera | None:
-    return None if a.ideal else Camera(seed=a.seed, aperture=a.aperture)
+    return None if a.ideal else Camera(seed=a.seed, aperture=a.aperture, condenser=a.condenser)
 
 
 def _render(a: argparse.Namespace) -> None:
@@ -289,6 +289,8 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
     c.add_argument("--aperture", type=float, metavar="NA",
                    help="number engraved on the objective, such as 0.10 (4x), 0.25 (10x) or 0.65 (40x)")
+    c.add_argument("--condenser", type=float, metavar="NA",
+                   help="aperture of the light under the slide, set by its diaphragm; by default, that of the objective")
     c.add_argument("--turn", nargs="*", choices=("mp4", "gif", "webp", "png"), metavar="FORMAT",
                    help="the stage that turns, as a moving picture: gif (default), webp, png, or mp4 (pip install \"raylith[mp4]\")")
     c.add_argument("--turn-step-deg", type=float, default=5.0)

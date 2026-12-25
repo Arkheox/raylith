@@ -136,12 +136,25 @@ pub struct Grain {
     outline: Option<Mat3>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
-    /// Second crystal of a cross: its value of [`Hit::twin`], and the half turn that takes the first to it.
-    other: Option<(u8, Mat3)>,
+    other: Option<Second>,
     /// Mean composition, for a solid solution.
     pub(crate) mean: Option<f64>,
     /// See [`Material::states`]. Most grains are never crossed by a ray.
     states: OnceLock<Vec<State>>,
+}
+
+/// Second crystal of a cross.
+#[derive(Clone, Copy, Debug)]
+struct Second {
+    /// Its value of [`Hit::twin`].
+    twin: u8,
+    /// Half turn that takes the first crystal to it.
+    turn: Mat3,
+    /// Its size over that of the first, 1 at most.
+    size: f64,
+    /// Its centre in its own frame, for a size of 1. It stays inside the crystal that a size of 1 would make at the
+    /// centre of the grain: what lies out of that one is out of this one.
+    center: Vec3,
 }
 
 /// How an angular fragment departs from a ball, for a size of 1.
@@ -476,7 +489,18 @@ impl Material {
             });
             let asked = twins.cross_deg.and_then(|angle| self.crystal.nearest_cross(angle));
             let law = asked.or(drawn).unwrap_or(0);
-            (law as u8 + 1, self.crystal.cross(law))
+            let size = rng.range(set.twin.cross_size[0], set.twin.cross_size[1]);
+            // From the centre to a face, anywhere on the way.
+            let way = rng.direction();
+            let faces = self.crystal.faces.iter();
+            let edge = 1.0 / faces.fold(1e-9, |m: f64, (n, d)| m.max(dot(*n, way) / d));
+            let place = (1.0 - size) * edge * rng.uniform();
+            Second {
+                twin: law as u8 + 1,
+                turn: self.crystal.cross(law),
+                size,
+                center: way.map(|v| place * v),
+            }
         });
         let lamella_um = match self.crystal.twinning {
             Twinning::Tartan => rng.range(set.twin.tartan_um[0], set.twin.tartan_um[1]),
@@ -757,13 +781,14 @@ impl Material {
             return (self.depth_in(p, grain) - 1.0) * size_um * self.closest_face;
         }
         let stretch = self.phase.shape.stretch;
-        let signed = |p: Vec3| {
-            let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
+        let signed = |p: Vec3, size: f64, center: Vec3| {
+            let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]) - center[k]);
             let q = self.lens(q, seed);
-            self.crystal.faces.iter().fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - d))
+            let faces = self.crystal.faces.iter();
+            faces.fold(f64::MIN, |m: f64, (n, d)| m.max(dot(*n, q) - size * d))
         };
-        let other = grain.other.map_or(f64::MAX, |(_, turn)| signed(apply(&turn, p)));
-        signed(p).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
+        let other = grain.other.map_or(f64::MAX, |s| signed(apply(&s.turn, p), s.size, s.center));
+        signed(p, 1.0, [0.0; 3]).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
     }
 
     /// Rank of the material met at a hit: the grain's own, or the mineral that replaces it.
@@ -843,22 +868,24 @@ impl Material {
 
     /// The same for each crystal of a cross. Infinite for the second when there is only one.
     fn depths(&self, p: Vec3, grain: &Grain) -> [f64; 2] {
-        let depth = |p: Vec3| {
-            let q = std::array::from_fn(|k| p[k] / (grain.size_um * self.phase.shape.stretch[k]));
+        let depth = |p: Vec3, size: f64, center: Vec3| {
+            let stretch = self.phase.shape.stretch;
+            let q = std::array::from_fn(|k| p[k] / (grain.size_um * stretch[k]) - center[k]);
             let q = self.lens(q, grain.seed);
-            self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / d))
+            self.crystal.faces.iter().fold(0.0, |m: f64, (n, d)| m.max(dot(*n, q) / (size * d)))
         };
-        [depth(p), grain.other.map_or(f64::INFINITY, |(_, turn)| depth(apply(&turn, p)))]
+        let second = |s: Second| depth(apply(&s.turn, p), s.size, s.center);
+        [depth(p, 1.0, [0.0; 3]), grain.other.map_or(f64::INFINITY, second)]
     }
 
     /// Which twin a point (crystal frame) belongs to. In a cross, the crystal that holds it the deepest.
     fn twin(&self, grain: &Grain, q: Vec3) -> u8 {
-        let Some((other, _)) = grain.other else {
+        let Some(other) = grain.other else {
             return grain.twin(&self.set, &self.crystal, self.phase.twins.taper, q);
         };
         let [own, second] = self.depths(q, grain);
         if second < own {
-            other
+            other.twin
         } else {
             0
         }
@@ -950,15 +977,15 @@ impl Grain {
         })
     }
 
-    /// Frame of the faces to that of the microscope, for each crystal of a cross.
+    /// Frame of the faces to that of the microscope, for each crystal of a cross, taken as large as the first.
     fn outlines(&self) -> impl Iterator<Item = Mat3> {
         let own = self.outline_rotation();
-        std::iter::once(own).chain(self.other.map(|(_, turn)| mul(&own, &turn)))
+        std::iter::once(own).chain(self.other.map(|s| mul(&own, &s.turn)))
     }
 
     /// Half turn that takes the first crystal of a cross to the one that a twin number names.
     pub(crate) fn turn_of(&self, twin: u8) -> Option<Mat3> {
-        self.other.filter(|(own, _)| *own == twin).map(|(_, turn)| turn)
+        self.other.filter(|s| s.twin == twin).map(|s| s.turn)
     }
 
     pub fn to_crystal(&self, p: Vec3) -> Vec3 {
