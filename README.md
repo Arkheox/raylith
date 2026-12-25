@@ -13,6 +13,8 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 ## Contents
 
 - [Why](#why)
+  - [What it is, and what it is not](#what-it-is-and-what-it-is-not)
+  - [Five ways to use it](#five-ways-to-use-it)
 - [Real or simulated?](#real-or-simulated)
 - [Checked by another program](#checked-by-another-program)
 - [Everything it does](#everything-it-does)
@@ -51,6 +53,80 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 
 To train a model or to check a method, one needs sections whose content is known. A person who outlines grains by hand is slow,
 and two people do not draw the same outlines. Raylith goes the other way round: the rock is known first, the image is computed from it.
+
+### What it is, and what it is not
+
+Raylith is a petrographic microscope in software: you describe a rock, it gives the images of its thin section and what is in them.
+It replaces the long hours spent outlining grains by hand, and the trials that would each need a new slide.
+It does not replace a real slide, nor the petrographer who reads it: a computed rock shows what its recipe says, not what lies in your field.
+
+### Five ways to use it
+
+The commands below work once Raylith is [installed](#start-in-five-minutes).
+
+#### 1. Train a model to recognize minerals and grains
+
+- **The problem:** a model needs hundreds of labelled images. By hand, each grain must be outlined and named.
+- **With Raylith:** one file describes the rocks, and says what changes from one section to the next: sizes, proportions, scale, camera.
+- **You get:** 100 sections, each in 8 aligned views, with the mask of the minerals, the mask of the grains and a COCO file.
+
+```bash
+raylith run examples/training.yml --out dataset
+```
+
+Not proven yet: that a model trained on these images works on real slides. Keep real ones to test it. [More on datasets](#make-a-dataset)
+
+#### 2. Check a method of measurement
+
+- **The problem:** you count points, or a program outlines the grains. Is the result right? On a real slide, nobody knows the true answer.
+- **With Raylith:** run your method on a computed image, then compare with the truth, known for each pixel.
+- **You get:** the images, the true masks and, here, a count of 306 points: it finds 63.4 % of quartz where there is 62.5 %.
+
+```bash
+raylith render sandstone --mode ppl xpl --maps mineral grain --measure point_count --out check
+```
+
+[More on measurements](#measure)
+
+#### 3. Teach the microscope without a microscope
+
+- **The problem:** polarizing microscopes and good slides are expensive, and students have to share them.
+- **With Raylith:** any computer turns the stage, crosses the polars and opens the rock.
+- **You get:** the images, a film of the turning stage in each light, interference figures with their answers, and a page where the
+  student turns the rock in 3D.
+
+```bash
+raylith render mica_schist --mode ppl xpl --turn webp --figures optic_axis --solid html --out lesson
+```
+
+[More on the stage](#turn-the-stage), [on 3D](#see-the-rock-in-3d)
+
+#### 4. Try an idea before sawing the rock
+
+- **The problem:** what would this rock look like with finer grains, more mica, or a thicker slide? Each answer takes a new sample and a new slide.
+- **With Raylith:** change one value, and look.
+- **You get:** two images to compare. Here, the same quartzite with grains of 330 um, then of 120 um.
+
+```bash
+raylith render quartzite --mode xpl --out before
+raylith render quartzite --mode xpl --set mosaic.size_um=120 --out after
+```
+
+[More on recipes](#write-your-own-rock)
+
+#### 5. Study deformed rocks
+
+- **The problem:** in a deformed rock, the crystals line up. Measuring it takes an electron microscope (a method called EBSD), and programs
+  such as MTEX or orix to read the result.
+- **With Raylith:** choose how the crystals line up, and get the file that such an instrument would write.
+- **You get:** the image, a `.ctf` file for MTEX or orix, and how strongly each mineral is lined up. You can test your analysis on it, since
+  the answer is known.
+
+```bash
+raylith render quartz_mylonite --mode xpl --ebsd --measure lattice --out mylonite
+```
+
+[More on lined-up crystals](#line-up-the-crystals)
 
 ## Real or simulated?
 
