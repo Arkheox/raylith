@@ -153,7 +153,7 @@ def test_a_long_simulation_is_made_in_several_calls(tmp_path):
     ("simulate", {"simulation": "rocks: [/etc/x.yml]", "out": "a"}, "outside of the folder"),
     ("simulate", {"simulation": "rocks: [granite]", "out": "."}, "sub-folder"),
     ("simulate", {"simulation": "rocks: [granite]\ncut: { width: 9000 }", "out": "a"}, "pixels allowed"),
-    ("check", {"text": "name: a"}, "missing field"),
+    ("check", {"text": "name: a"}, "phases is missing"),
     ("library", {"kind": "minerals", "name": "gold"}, "no 'gold'"),
 ])
 def test_tools_refuse_with_a_reason(tmp_path, name, values, told):

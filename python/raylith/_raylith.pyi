@@ -12,7 +12,12 @@ Mode = Literal["ppl", "xpl", "rl"]
 Path = str | os.PathLike[str]
 
 class RaylithError(ValueError):
-    """A recipe, a setting or an argument that Raylith cannot use. The message says where and why."""
+    """A recipe, a setting or an argument that Raylith cannot use. The message says where and why, for every mistake found."""
+
+    @property
+    def problems(self) -> list[dict[str, Any]]:
+        """What is wrong, one dict each: `file`, `line`, `place` (such as `phases[2].size_um`), `reason`, `given`, `hint`. What
+        is not known is None."""
 
 class Camera:
     """What the instrument adds to the ideal image.
@@ -400,6 +405,9 @@ def michel_levy(width: int, height: int, max_retardation_nm: float = 2200.0) -> 
     """Michel-Levy chart as RGB bytes, row by row: retardation grows to the right."""
 
 def _parse(text: str) -> Any: ...
+def _refusal(problems: list[dict[str, Any]]) -> RaylithError: ...
+def _number_hint(text: str) -> str | None: ...
+def _line(text: str, place: str) -> int | None: ...
 def _dump(data: Any) -> str: ...
 def _source(name: str) -> str | None: ...
 def _rock_schema() -> dict[str, Any]: ...

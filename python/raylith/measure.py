@@ -2,13 +2,13 @@
 can be written as JSON."""
 from __future__ import annotations
 
-import difflib
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, get_args, get_origin, get_type_hints
 
 import numpy as np
 
 from ._raylith import RaylithError, ThinSection
+from .problems import Problems, meant
 from .files import VOIDS
 
 ALKALI = ("orthoclase", "microcline")
@@ -831,21 +831,17 @@ def _told(kind: Any) -> str:
 
 def check(name: str, options: Any, place: str = "") -> dict[str, Any]:
     """Checks the name of a measure and the kinds of its options before anything is computed."""
+    found = Problems()
     if name not in MEASURES:
-        near = difflib.get_close_matches(name, MEASURES, 1)
-        hint = f"did you mean '{near[0]}'?" if near else f"choose among {', '.join(MEASURES)}"
-        raise RaylithError(f"{place + ': ' if place else ''}unknown measure '{name}', {hint}")
+        found.add(f"{place}.{name}" if place else name, "unknown measure", name, meant(name, MEASURES))
+        found.tell()
     place = f"{place}.{name}" if place else name
-    if not isinstance(options or {}, dict):
-        raise RaylithError(f"{place} must hold names and values, got {options!r}")
     known = {k: v for k, v in get_type_hints(MEASURES[name]).items() if k not in ("section", "return")}
-    for option, value in (options or {}).items():
-        if option not in known:
-            near = difflib.get_close_matches(str(option), known, 1)
-            hint = f"did you mean '{near[0]}'?" if near else f"choose among {', '.join(known)}"
-            raise RaylithError(f"{place}: unknown name '{option}', {hint}")
-        if not _fits(value, known[option]):
-            raise RaylithError(f"{place}.{option} must be {_told(known[option])}, got {value!r}")
+    if found.names(place, options or {}, known):
+        for option, value in (options or {}).items():
+            if option in known and not _fits(value, known[option]):
+                found.add(f"{place}.{option}", f"must be {_told(known[option])}, got {value!r}", value)
+    found.tell()
     return dict(options or {})
 
 

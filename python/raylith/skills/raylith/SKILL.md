@@ -16,8 +16,8 @@ Check that it is there: `raylith --version`. If the tools of its MCP server are 
 
 1. **Start from an included rock**, never from nothing: `raylith list rocks`, then `raylith show granite > my_rock.yml`.
    Change a few lines. Their textures were tuned on real photographs.
-2. **Check**: `raylith check my_rock.yml` costs nothing. An error says where, what, and often the name that was meant.
-   Mend that place only, and check again: only the first error is told.
+2. **Check**: `raylith check my_rock.yml` costs nothing. It tells every mistake with its line, its place and often
+   what to write instead: mend them all, then check again. `--json` gives the same as data.
 3. **Try small and look**: 400 x 400 pixels, `--supersample 1`, a few seconds. Open the image. Does it look like what
    was asked? If not, change the recipe, not the size.
 4. **Then do the real run**, with the default `supersample` of 2.

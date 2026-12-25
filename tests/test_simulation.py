@@ -196,11 +196,11 @@ def test_coco_masks_decode_to_the_grains(tmp_path):
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"rock": []}, "unknown name 'rock', did you mean 'rocks'"),
+        ({"rock": []}, "rock: unknown name, did you mean 'rocks'"),
         ({"rocks": ["cheese"]}, r"rocks\[0\]: unknown rock 'cheese'"),
         ({"rocks": ["none.yml"]}, r"rocks\[0\]: .*none.yml"),
         ({"rocks": ["marble", "marble"]}, "two rocks are named 'marble'"),
-        ({"views": [{"mode": "xpl", "stage": 3}]}, r"views\[0\]: unknown name 'stage'"),
+        ({"views": [{"mode": "xpl", "stage": 3}]}, r"views\[0\].stage: unknown name"),
         ({"cut": {"pixel_um": {"between": [4, 2]}}}, r"cut.pixel_um: 'between' needs"),
         ({"camera": {"noise": 7}}, "noise must be between 0 and 1"),
         ({"settings": {"light": {"lamp": "candle"}}}, "settings.light.lamp must be one of"),
@@ -264,15 +264,15 @@ def test_module_can_be_run():
     ({"cut": {"width": 0}}, "cut.width must be at least 1"),
     ({"cut": {"pixel_um": {"between": [-1, 3]}}}, "pixel_um"),
     ({"cut": {"pixel_um": {"between": ["a", 3]}}}, "cut.pixel_um: 'between' needs"),
-    ({"camera": {"blur_um": {"between": [0, 5000]}}}, "camera: blur_um must be between"),
+    ({"camera": {"blur_um": {"between": [0, 5000]}}}, "camera.blur_um must be between"),
     ({"camera": {"tint": [1, 2]}}, "camera.tint: .* got \\[1, 2\\]"),
-    ({"views": [{"mode": "ppl", "stage_deg": "a"}]}, "views\\[0\\].stage_deg: .*got 'a'"),
+    ({"views": [{"mode": "ppl", "stage_deg": "a"}]}, "views\\[0\\].stage_deg must be a number, got 'a'"),
     ({"vary": "x"}, "vary must be a number"),
     ({"output": {"maps": "mineral"}}, "output.maps must be a list"),
     ({"output": {"labels": 3}}, "output.labels must hold"),
     ({"output": {"quality": 0}}, "output.quality"),
     ({"output": {"stats": "yes"}}, "output.stats must be true or false"),
-    ({"output": {"measures": {"pore": {}}}}, "output.measures: unknown measure 'pore', did you mean 'pores'"),
+    ({"output": {"measures": {"pore": {}}}}, "output.measures.pore: unknown measure, did you mean 'pores'"),
     ({"output": {"measures": ["pores"]}}, "output.measures must hold"),
 ])
 def test_wrong_values_are_told_before_computing(change, told):

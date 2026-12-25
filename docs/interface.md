@@ -169,8 +169,17 @@ for sample in simulation:              # or feeds a model without writing anythi
 
 ### Also
 
-- Errors are `raylith.RaylithError`, a `ValueError`, with the place in the file: `phases[2].mineral`. Files are checked in
-  full before anything is computed: names, kinds of values, and limits, both ends of each `between` included.
+- Errors are `raylith.RaylithError`, a `ValueError`. Files are checked in full before anything is computed: names, kinds of
+  values, and limits, both ends of each `between` included. The message tells every mistake at once, and `error.problems`
+  gives them as data, one dict each, with None for what is not known:
+
+  | Name | Content |
+  |---|---|
+  | `file`, `line` | where to look |
+  | `place` | `phases[2].size_um` |
+  | `reason` | `must be a number, got '300 um'` |
+  | `given` | the value found there |
+  | `hint` | what to write instead, when it can be guessed: `did you mean 'quartz'?`, `write 0.2 for 20 %` |
 - Types are published, so that editors complete names and show units.
 - `raylith.set_threads(4)` limits the processor cores used.
 
@@ -180,7 +189,7 @@ for sample in simulation:              # or feeds a model without writing anythi
 |---|---|
 | `raylith list rocks`, `raylith list minerals` | what is available |
 | `raylith show granite` | prints a recipe, a mineral or the `settings`; `> my_rock.yml` gives a starting point |
-| `raylith check my_rock.yml` | checks a rock or simulation file without computing |
+| `raylith check my_rock.yml` | checks files of rocks or simulations without computing: every mistake with its line; `--json` for programs |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
 | `raylith render granite --turn --conoscopy 300 200 --ebsd` | the turning stage as a film, an interference figure, the crystals for MTEX |
 | `raylith ebsd measured.ctf Quartz` | orientations of a real rock, as the `lattice` of a recipe |

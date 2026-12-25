@@ -32,6 +32,7 @@ from ._raylith import (
     settings,
 )
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
+from .problems import located
 from .simulation import MAPS, Simulation
 from .skill import TOPICS, skill_text
 from .solid import _colors, save_solid
@@ -140,11 +141,11 @@ class Tools:
         return inspect.getdoc(getattr(ThinSection, f"{name}_map")) or ""
 
     def check(self, text: str) -> str:
-        """Checks a rock recipe or a simulation, written in YAML or JSON, without computing images. Tells the first mistake and
-        where it is."""
+        """Checks a rock recipe or a simulation, written in YAML or JSON, without computing images. Tells every mistake,
+        with its line and often what to write instead."""
         data = _parse(text)
         if isinstance(data, dict) and "rocks" in data:
-            return f"Valid: {self._simulation(data)}"
+            return f"Valid: {self._simulation(data, text)}"
         return f"Valid: {Rock.from_yaml(text)}"
 
     def render(
@@ -264,12 +265,13 @@ class Tools:
         try 2 first and look at the images. A call works for a limited time and tells how many are done: call again with
         the same arguments to go on, until `finished` is true."""
         if "\n" in simulation or ":" in simulation:
-            data = _parse(simulation)
+            text = simulation
         else:
-            data = _parse(self._inside(simulation).read_text(encoding="utf-8"))
+            text = self._inside(simulation).read_text(encoding="utf-8")
+        data = _parse(text)
         if count is not None and isinstance(data, dict):
             data = {**data, "count": count}
-        whole = self._simulation(data)
+        whole = self._simulation(data, text)
         place = self._inside(out)
         if place == self.folder:
             raise RaylithError("out must name a sub-folder")
@@ -303,12 +305,15 @@ class Tools:
         save_solid(path, section, points=points)
         return json.dumps({"file": str(path)})
 
-    def _simulation(self, data: Any) -> Simulation:
+    def _simulation(self, data: Any, text: str) -> Simulation:
         if isinstance(data, dict):
             for source in data["rocks"] if isinstance(data.get("rocks"), list) else []:
                 if isinstance(source, str) and Path(source).suffix:
                     self._inside(source)
-        whole = Simulation(data, self.folder)
+        try:
+            whole = Simulation(data, self.folder)
+        except RaylithError as e:
+            raise located(e, text) from None
         cut = whole.data["cut"]
         sides = [v["between"][1] if isinstance(v, dict) else v for v in (cut["width"], cut["height"])]
         if sides[0] * sides[1] > self.most_pixels:

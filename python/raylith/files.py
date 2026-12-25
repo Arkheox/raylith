@@ -15,6 +15,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 from ._raylith import RaylithError
+from .problems import Problems
 
 NUMBERED = ("grain", "particle", "pore", "fracture")
 #: Minerals that are not matter: code 0 unless `output.labels` says otherwise.
@@ -113,7 +114,9 @@ class Folder:
     @staticmethod
     def check(output: dict[str, Any]) -> None:
         if output["image"] == "jpg" and output["bits"] == 16:
-            raise RaylithError("output.image: 'jpg' holds 8 bits only, choose 'png' or 'tif'")
+            found = Problems()
+            found.add("output.image", "'jpg' holds 8 bits only", "jpg", "choose 'png' or 'tif'")
+            found.tell()
         if output["image"] == "tif":
             _need("tifffile", "tiff")
         if output["stats"] and output["table"] == "parquet":

@@ -7,7 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use yaml_serde::{Mapping, Value};
 
 use crate::color::Illuminant;
-use crate::recipe::{hint, RockError};
+use crate::problem::{meant, number_hint, told, Problem, Problems};
+use crate::recipe::RockError;
 
 /// The settings shipped with Raylith, with an explanation of each.
 pub const DEFAULTS: &str = include_str!("../../../catalog/settings.yml");
@@ -597,37 +598,42 @@ fn names(map: &Mapping) -> impl Iterator<Item = &str> {
 }
 
 /// Checks a value against its default (same shape) and its limits.
-fn check(place: &str, value: &Value, model: &Value, item: &Value) -> Result<(), String> {
+fn check(place: &str, value: &Value, model: &Value, item: &Value, found: &mut Problems) {
+    let plain = || serde_json::to_value(value).unwrap_or_default();
+    let mut wrong = |reason: String, hint| {
+        let reason = format!("must be {reason}, got {}", told(&plain()));
+        found.push(Problem::new(place, reason).given(plain()).hint(hint));
+    };
     if let Some(choices) = item.get("choices").and_then(Value::as_sequence) {
-        if choices.contains(value) {
-            return Ok(());
+        if !choices.contains(value) {
+            let list: Vec<String> = choices.iter().map(text).collect();
+            let hint = value.as_str().and_then(|v| meant(v, list.iter().map(String::as_str)));
+            wrong(format!("one of {}", list.join(", ")), hint);
         }
-        let list: Vec<String> = choices.iter().map(text).collect();
-        return Err(format!("{place} must be one of {}, got {}", list.join(", "), text(value)));
+        return;
     }
     if let Some(models) = model.as_sequence() {
-        let list = value.as_sequence().filter(|v| v.len() == models.len());
-        let Some(list) = list else {
-            return Err(format!("{place} must be a list of {} values", models.len()));
+        let Some(list) = value.as_sequence().filter(|v| v.len() == models.len()) else {
+            return wrong(format!("a list of {} values", models.len()), None);
         };
         for (i, (v, m)) in list.iter().zip(models).enumerate() {
-            check(&format!("{place}[{i}]"), v, m, item)?;
+            check(&format!("{place}[{i}]"), v, m, item, found);
         }
-        return Ok(());
+        return;
     }
     let whole = model.is_u64() || model.is_i64();
     let Some(v) = value.as_f64().filter(|v| v.is_finite() && (!whole || value.is_u64())) else {
-        let kind = if whole { "a whole number" } else { "a number" };
-        return Err(format!("{place} must be {kind}, got {}", text(value)));
+        return wrong(
+            (if whole { "a whole number" } else { "a number" }).into(),
+            number_hint(&plain()),
+        );
     };
     let limit = |name: &str| item.get(name).and_then(Value::as_f64);
     if let Some(min) = limit("min").filter(|m| v < *m) {
-        return Err(format!("{place} must be at least {min}, got {v}"));
+        wrong(format!("at least {min}"), None);
+    } else if let Some(max) = limit("max").filter(|m| v > *m) {
+        wrong(format!("at most {max}"), None);
     }
-    if let Some(max) = limit("max").filter(|m| v > *m) {
-        return Err(format!("{place} must be at most {max}, got {v}"));
-    }
-    Ok(())
 }
 
 /// JSON Schema of a value like `model`, with the limits of its entry.
@@ -682,37 +688,63 @@ fn text(value: &Value) -> String {
 impl Settings {
     /// These settings with some values replaced: `changes` holds groups of names.
     pub fn with(&self, changes: &Mapping) -> Result<Self, RockError> {
-        self.merge(changes).map_err(RockError::Recipe)
+        Ok(self.merge(changes)?)
     }
 
-    fn merge(&self, changes: &Mapping) -> Result<Self, String> {
+    fn merge(&self, changes: &Mapping) -> Result<Self, Problems> {
         let mut values = self.values();
+        let mut found = Problems::default();
         for (group, items) in changes {
             let group = group.as_str().unwrap_or_default();
-            let Some(entries) = SHIPPED.entries.get(group).and_then(Value::as_mapping) else {
-                let near = hint(group, names(&SHIPPED.entries));
-                return Err(format!("settings: unknown group '{group}'{near}"));
-            };
             let place = format!("settings.{group}");
+            let Some(entries) = SHIPPED.entries.get(group).and_then(Value::as_mapping) else {
+                let near = meant(group, names(&SHIPPED.entries));
+                found
+                    .push(Problem::new(place, "unknown group of settings").given(group).hint(near));
+                continue;
+            };
             let Some(items) = items.as_mapping() else {
-                return Err(format!("{place} must hold names and values"));
+                found.push(Problem::new(place, "must hold names and values"));
+                continue;
             };
             for (name, value) in items {
                 let name = name.as_str().unwrap_or_default();
-                let Some(item) = entries.get(name).filter(|_| name != "about") else {
-                    let near = hint(name, names(entries));
-                    return Err(format!("{place}: unknown setting '{name}'{near}"));
-                };
                 let place = format!("{place}.{name}");
-                check(&place, value, &item["value"], item)?;
+                let Some(item) = entries.get(name).filter(|_| name != "about") else {
+                    let near = meant(name, names(entries));
+                    let near = near.or_else(|| {
+                        Some(format!(
+                            "choose among {}",
+                            names(entries).collect::<Vec<_>>().join(", ")
+                        ))
+                    });
+                    found.push(Problem::new(place, "unknown setting").given(name).hint(near));
+                    continue;
+                };
+                let before = found.0.len();
+                check(&place, value, &item["value"], item, &mut found);
                 let ends = value.as_sequence().map(|v| v.iter().filter_map(Value::as_f64));
-                if name.ends_with("limits") && ends.is_some_and(|v| !v.is_sorted_by(|a, b| a < b)) {
-                    return Err(format!("{place} must be in increasing order"));
+                let unsorted = ends.is_some_and(|v| !v.is_sorted_by(|a, b| a < b));
+                if name.ends_with("limits") && unsorted && found.0.len() == before {
+                    let given = serde_json::to_value(value).unwrap_or_default();
+                    let reason = format!("must be in increasing order, got {}", told(&given));
+                    found.push(Problem::new(place, reason).given(given));
                 }
                 values[group][name] = value.clone();
             }
         }
-        Self::from_values(&values).map_err(|e| format!("settings: {e}"))
+        found.ok()?;
+        Self::from_values(&values).map_err(|e| Problem::new("settings", e.to_string()).into())
+    }
+
+    /// Everything wrong in `changes`. `place` is where these settings sit in the file.
+    pub(crate) fn problems(place: &str, changes: &serde_json::Value) -> Vec<Problem> {
+        let Ok(Value::Mapping(changes)) = yaml_serde::to_value(changes) else { return Vec::new() };
+        let mut found = Self::default().merge(&changes).err().unwrap_or_default().0;
+        for p in &mut found {
+            p.place.replace_range(.."settings".len(), place);
+        }
+        found
     }
 
     /// What differs from the settings shipped with Raylith.
@@ -788,11 +820,14 @@ mod tests {
     #[test]
     fn mistakes_are_located() {
         for (text, expected) in [
-            ("halos: { radius_um: 25 }", "unknown group 'halos', did you mean 'halo'?"),
-            ("halo: { radius: 25 }", "settings.halo: unknown setting 'radius'"),
-            ("halo: { radius_um: wide }", "settings.halo.radius_um must be a number, got wide"),
+            (
+                "halos: { radius_um: 25 }",
+                "settings.halos: unknown group of settings, did you mean 'halo'?",
+            ),
+            ("halo: { radius: 25 }", "settings.halo.radius: unknown setting; choose among"),
+            ("halo: { radius_um: wide }", "settings.halo.radius_um must be a number, got 'wide'"),
             ("mount: { index: 0.5 }", "settings.mount.index must be at least 1, got 0.5"),
-            ("light: { lamp: candle }", "must be one of daylight, halogen, got candle"),
+            ("light: { lamp: candle }", "must be one of daylight, halogen, got 'candle'"),
             ("halo: { edge: 0.5 }", "settings.halo.edge must be a list of 2 values"),
             ("stain: { patch_limits: [0.5, 0.5] }", "must be in increasing order"),
             ("precision: { depths: 2.5 }", "must be a whole number"),

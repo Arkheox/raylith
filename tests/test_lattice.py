@@ -132,7 +132,7 @@ def test_named_fabrics_place_the_axes_where_they_say(name):
 
 
 def test_unknown_fabric_gives_the_nearest():
-    with pytest.raises(RaylithError, match="unknown fabric 'olivine_aa'.*olivine_a"):
+    with pytest.raises(RaylithError, match="olivine_aa.*did you mean 'olivine_a'"):
         quartz("olivine_aa")
 
 

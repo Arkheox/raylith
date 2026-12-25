@@ -142,39 +142,39 @@ impl Preferred {
         let axis = |d: Direction| crystal.direction(d);
         match (&self.axis, &self.along, self.euler_deg.is_empty()) {
             (Some(_), Some(_), true) | (None, None, false) => {}
-            _ => return Err(("", " needs an axis and along, or euler_deg alone")),
+            _ => return Err(("", "needs an axis and along, or euler_deg alone")),
         }
         if self.euler_deg.is_empty() {
             let laid = [self.axis.map(axis), self.along.map(Along::vector)];
             if laid.into_iter().flatten().any(unusable) {
                 return Err((
                     "",
-                    ": not a direction: it is [0, 0, 0], or a plane or a row of a mineral that has no cell in the \
+                    "not a direction: it is [0, 0, 0], or a plane or a row of a mineral that has no cell in the \
                      catalogue",
                 ));
             }
         } else if self.then.is_some() || self.angle_deg != 0.0 {
-            return Err((".euler_deg", " cannot go with then or angle_deg"));
+            return Err((".euler_deg", "cannot go with then or angle_deg"));
         }
         if !self.euler_deg.iter().flatten().all(|v| v.is_finite()) {
-            return Err((".euler_deg", " must hold numbers"));
+            return Err((".euler_deg", "must hold numbers"));
         }
         if !(0.0..=90.0).contains(&self.angle_deg) {
-            return Err((".angle_deg", " must be between 0 and 90"));
+            return Err((".angle_deg", "must be between 0 and 90"));
         }
         if !(0.0..=180.0).contains(&self.spread_deg) {
-            return Err((".spread_deg", " must be between 0 and 180"));
+            return Err((".spread_deg", "must be between 0 and 180"));
         }
         if !(0.0..=1.0).contains(&self.share) {
-            return Err((".share", " must be between 0 and 1"));
+            return Err((".share", "must be between 0 and 1"));
         }
         if let (Some(then), Some(first), Some(along)) = (&self.then, self.axis, self.along) {
             if self.angle_deg != 0.0 {
-                return Err((".then", " needs angle_deg at 0"));
+                return Err((".then", "needs angle_deg at 0"));
             }
             for (a, b) in [(axis(first), axis(then.axis)), (along.vector(), then.along.vector())] {
                 if unusable(b) || unusable(cross(normalize(a), normalize(b))) {
-                    return Err((".then", " must name other directions than the first"));
+                    return Err((".then", "must name other directions than the first"));
                 }
             }
         }

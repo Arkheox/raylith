@@ -152,7 +152,7 @@ fn messages_say_where_and_what() {
         ("{ mineral: olivine, fraction: 1, composition: An20 }", "write Fo50 for example"),
         (
             "{ mineral: olivine, fraction: 1, composition: { mean: Fo85, sprea: 0.1 } }",
-            "unknown field `sprea`",
+            "composition.sprea: unknown name, did you mean 'spread'?",
         ),
         ("{ mineral: quartz, fraction: half }", "'rest'"),
         ("{ mineral: quartz, fraction: 0.6 }", "fractions add up to 0.6, not 1"),

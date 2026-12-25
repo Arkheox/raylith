@@ -245,6 +245,27 @@ impl Catalog {
         Self::read(source)
     }
 
+    /// The same, leaving out the entries that cannot be used: each comes with its reason.
+    pub fn with_sound(&self, changes: &Mapping) -> (Self, Vec<(String, String)>) {
+        let (mut left, mut wrong) = (changes.clone(), Vec::new());
+        loop {
+            let (name, reason) = match self.with(&left) {
+                Ok(catalog) => return (catalog, wrong),
+                Err(CatalogError::Invalid(name, e)) => (name, e.to_string()),
+                Err(CatalogError::Entry { mineral, problem }) => (mineral, problem.to_owned()),
+                Err(e) => (String::new(), e.to_string()),
+            };
+            // A name that is not among the changes suffers from one of them: `usual`, or a host without its guest.
+            let own = left.remove(name.as_str()).is_some();
+            if own || wrong.is_empty() {
+                wrong.push((name, reason));
+            }
+            if !own {
+                return (self.clone(), wrong);
+            }
+        }
+    }
+
     /// Everything the catalogue holds about a mineral, as written.
     pub fn source(&self, name: &str) -> Result<&Value, CatalogError> {
         self.source.get(name).ok_or_else(|| CatalogError::UnknownMineral(name.into()))

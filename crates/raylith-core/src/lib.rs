@@ -15,6 +15,7 @@ pub mod measure;
 pub mod mesh;
 pub mod microscope;
 pub mod optics;
+pub mod problem;
 pub mod recipe;
 pub mod render;
 pub mod rock;
@@ -32,6 +33,7 @@ pub use optics::{Orientation, Section, Transparent};
 pub use section::Faults;
 
 pub use mesh::Surface;
+pub use problem::{Problem, Problems};
 pub use recipe::{Rock, RockError};
 pub use render::{Camera, Mode, View};
 pub use section::{CutOptions, ThinSection};

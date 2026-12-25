@@ -23,6 +23,7 @@ from ._raylith import (
 from . import measure
 from .ebsd import read_ebsd, save_ebsd
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
+from .problems import located, problem
 from .schema import schema
 from .simulation import MAPS, Simulation
 from .skill import SKILL, skill_text
@@ -63,15 +64,31 @@ def _show(a: argparse.Namespace) -> None:
     print(text, end="" if text.endswith("\n") else "\n")
 
 
-def _check(a: argparse.Namespace) -> None:
+def _check(a: argparse.Namespace) -> int:
+    results, wrong = [], False
     for path in a.files:
-        text = Path(path).read_text(encoding="utf-8")
+        problems: list[dict] = []
+        content = None
         try:
-            data = _parse(text)
-        except RaylithError as e:
-            raise RaylithError(f"{path}: {e}") from None
-        whole = isinstance(data, dict) and "rocks" in data
-        print(f"{path}: {Simulation.open(path) if whole else Rock.open(path)}")
+            text = Path(path).read_text(encoding="utf-8")
+            try:
+                data = _parse(text)
+            except RaylithError as e:
+                raise located(e, text, path) from None
+            whole = isinstance(data, dict) and "rocks" in data
+            content = str(Simulation.open(path) if whole else Rock.open(path))
+        except (RaylithError, OSError, UnicodeDecodeError) as e:
+            problems = e.problems if isinstance(e, RaylithError) else [{**problem("", str(e)), "file": path}]
+            if not a.json:
+                print(f"raylith: {e}", file=sys.stderr)
+        else:
+            if not a.json:
+                print(f"{path}: {content}")
+        wrong = wrong or bool(problems)
+        results.append({"file": path, "valid": not problems, "content": content, "problems": problems})
+    if a.json:
+        print(json.dumps(results, indent=1, ensure_ascii=False))
+    return 2 if wrong else 0
 
 
 def _render(a: argparse.Namespace) -> None:
@@ -233,6 +250,7 @@ def _parser() -> argparse.ArgumentParser:
 
     c = command("check", _check, "Checks rock or simulation files without computing images.")
     c.add_argument("files", nargs="+", metavar="FILE")
+    c.add_argument("--json", action="store_true", help="the result as JSON: every mistake with its line, place, reason and hint")
 
     c = command("render", _render, "Makes a few images of one rock.")
     c.add_argument("rock", help="a rock or a recipe file")
@@ -297,7 +315,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(arguments: list[str] | None = None) -> int:
     a = _parser().parse_args(arguments)
     try:
-        a.function(a)
+        return a.function(a) or 0
     except (RaylithError, FileNotFoundError, IsADirectoryError) as e:
         print(f"raylith: {e}", file=sys.stderr)
         return 2

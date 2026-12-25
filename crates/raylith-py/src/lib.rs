@@ -7,13 +7,14 @@ use pyo3::types::{PyBytes, PyDict};
 use raylith_core::catalog::overlay;
 use raylith_core::color::Illuminant;
 use raylith_core::lattice::FABRICS;
+use raylith_core::problem::{line_of, number_hint};
 use raylith_core::recipe::Source;
 use raylith_core::recipe::RECIPES;
 use raylith_core::rock::FRAGMENT;
 use raylith_core::settings::DEFAULTS;
 use raylith_core::{
     Analyzer, Camera, Catalog, CatalogError, CutOptions, Direction, Microscope, Mode, Orientation,
-    Rock, RockError, Section, ThinSection, View,
+    Problem, Problems, Rock, RockError, Section, ThinSection, View,
 };
 use rayon::prelude::*;
 use std::path::PathBuf;
@@ -36,7 +37,21 @@ fn invalid(e: CatalogError) -> PyErr {
 }
 
 fn invalid_rock(e: RockError) -> PyErr {
-    wrong(e.to_string())
+    match e {
+        RockError::Wrong(found) => refused(&found),
+        other => wrong(other.to_string()),
+    }
+}
+
+/// The error for one or several mistakes: a message for people, `problems` for programs.
+fn refused(found: &Problems) -> PyErr {
+    let error = wrong(found.to_string());
+    Python::attach(|py| {
+        let list = serde_json::to_string(&found.0).map_err(|e| wrong(e.to_string()))?;
+        let list = py.import("json")?.call_method1("loads", (list,))?;
+        error.value(py).setattr("_problems", list)
+    })
+    .map_or_else(|e| e, |()| error)
 }
 
 fn microscope(mode: &str, offset_deg: f64, plate_nm: Option<f64>) -> PyResult<Microscope> {
@@ -277,8 +292,7 @@ impl PyRock {
     }
 
     fn from_value(value: &Value, catalog: Arc<Catalog>) -> PyResult<Self> {
-        let text = yaml_serde::to_string(value).map_err(|e| wrong(e.to_string()))?;
-        let rock = Rock::read(&text, &catalog).map_err(invalid_rock)?;
+        let rock = Rock::from_value(value, &catalog).map_err(invalid_rock)?;
         Ok(Self { rock, catalog })
     }
 }
@@ -297,8 +311,16 @@ impl PyRock {
     #[staticmethod]
     #[pyo3(signature = (path, *, catalog=None))]
     fn open(path: PathBuf, catalog: Option<&PyCatalog>) -> PyResult<Self> {
-        Self::read(&read_file(&path)?, catalog)
-            .map_err(|e| wrong(format!("{}: {e}", path.display()).replace("RaylithError: ", "")))
+        let catalog = PyCatalog::or_shared(catalog);
+        let rock = Rock::read(&read_file(&path)?, &catalog).map_err(|e| match e {
+            RockError::Wrong(mut found) => {
+                let file = Some(path.display().to_string());
+                found.0.iter_mut().for_each(|p| p.file.clone_from(&file));
+                refused(&found)
+            }
+            other => wrong(format!("{}: {other}", path.display())),
+        })?;
+        Ok(Self { rock, catalog })
     }
 
     #[staticmethod]
@@ -1145,8 +1167,42 @@ fn set_threads(count: usize) -> PyResult<()> {
 /// YAML or JSON text to Python values.
 #[pyfunction]
 fn _parse<'py>(py: Python<'py>, text: &str) -> PyResult<Bound<'py, PyAny>> {
-    let value: Value = yaml_serde::from_str(text).map_err(|e| wrong(e.to_string()))?;
+    let value: Value =
+        yaml_serde::from_str(text).map_err(|e| refused(&Problem::unreadable(&e).into()))?;
     to_python(py, &value)
+}
+
+/// The error for a list of mistakes, each with the names of `Problem`.
+#[pyfunction]
+fn _refusal(problems: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let py = problems.py();
+    let mut found = Problems::default();
+    for p in problems.try_iter()? {
+        let p = p?;
+        found.push(Problem {
+            file: p.get_item("file")?.extract()?,
+            line: p.get_item("line")?.extract()?,
+            place: p.get_item("place")?.extract()?,
+            reason: p.get_item("reason")?.extract()?,
+            given: None,
+            hint: p.get_item("hint")?.extract()?,
+        });
+    }
+    let error = wrong(found.to_string());
+    error.value(py).setattr("_problems", problems)?;
+    Ok(error.into_value(py).into_any())
+}
+
+/// How to write a number given as a text, if it is one.
+#[pyfunction]
+fn _number_hint(text: &str) -> Option<String> {
+    number_hint(&text.into())
+}
+
+/// Line of a place such as `views[1].mode` in a text, or of the closest thing around it.
+#[pyfunction]
+fn _line(text: &str, place: &str) -> Option<usize> {
+    line_of(text, place)
 }
 
 /// Python values to YAML text.
@@ -1238,6 +1294,9 @@ fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(set_threads, m)?)?;
     m.add_function(wrap_pyfunction!(_parse, m)?)?;
     m.add_function(wrap_pyfunction!(_dump, m)?)?;
+    m.add_function(wrap_pyfunction!(_refusal, m)?)?;
+    m.add_function(wrap_pyfunction!(_line, m)?)?;
+    m.add_function(wrap_pyfunction!(_number_hint, m)?)?;
     m.add_function(wrap_pyfunction!(_source, m)?)?;
     m.add_function(wrap_pyfunction!(_rock_schema, m)?)?;
     m.add_class::<PyThinSection>()?;

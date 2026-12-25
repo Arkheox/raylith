@@ -20,12 +20,14 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       `lithic_sandstone`, 7 s for `sand`. A `sand` builds whole blocks of its parent rocks and uses little of them.
 - [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 415 settings of the engine it shows
       one; the entries of a mineral have no images either.
-- [ ] **B** Errors as data (`place`, `reason`, `given`, `hint`) beside the sentence, in Python and with `--json`.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
 - [ ] **B** Tools for agents: tried with one agent only, through the commands. To try the server in the usual applications, and with small
       local models. A `render` with many views or a slow rock can pass the time that an application allows.
-- [ ] **C** Only the first error of a file is told; the others appear once it is corrected.
+- [ ] **C** Mistakes are told all at once, except: a text that is not YAML shows its first one only, and so does each entry of `minerals`;
+      a wrong value can hide one that depends on it, such as the sum of the fractions. A simulation written in Python has no lines.
+      Messages are in English only. `--json` exists for `raylith check` alone, and `library`, `render` and the other tools of the server
+      tell sentences, not data.
 
 ## 3. Asked by the specification, not done
 

@@ -390,7 +390,7 @@ def test_finer_bands_only_refine_the_colours():
     [
         ("settings: { halos: {} }", "did you mean 'halo'"),
         ("settings: { mount: { index: 9 } }", "settings.mount.index must be at most 3"),
-        ("minerals: { biotite: { crystal: { fractures: 3 } } }", "'biotite': crystal: fractures"),
+        ("minerals: { biotite: { crystal: { fractures: 3 } } }", "minerals.biotite: crystal: fractures"),
         ("minerals: { biotite: { crystal: { cleavage: [] } } }", "unknown field `cleavage`"),
     ],
 )
@@ -409,7 +409,7 @@ def test_a_rock_survives_a_round_trip(tmp_path):
     with pytest.raises(FileNotFoundError, match="b.yml"):
         raylith.Rock.open(tmp_path / "b.yml")
     (tmp_path / "c.yml").write_text("name: c")
-    with pytest.raises(raylith.RaylithError, match="c.yml: invalid rock recipe"):
+    with pytest.raises(raylith.RaylithError, match="c.yml: 2 problems\n.*mosaic is missing\n.*phases is missing"):
         raylith.Rock.open(tmp_path / "c.yml")
 
 
@@ -454,6 +454,7 @@ def test_editors_see_the_same_names_as_python():
                      if not k.startswith("__") or k == "__new__"}
         elif inspect.isbuiltin(value):
             real[name] = value
+    real["RaylithError.problems"] = raylith.RaylithError.problems
     assert set(written) == set(real)
     for name, node in written.items():
         if callable(real[name]) and not name.endswith("__new__"):

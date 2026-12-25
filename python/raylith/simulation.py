@@ -1,7 +1,6 @@
 """Many thin sections described by one file."""
 from __future__ import annotations
 
-import difflib
 import json
 import os
 import random
@@ -15,6 +14,7 @@ import numpy as np
 
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, rocks
 from . import measure
+from .problems import Problems, located, meant
 from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
 DEFAULTS: dict[str, Any] = {
@@ -70,17 +70,6 @@ class Sample:
     measures: dict[str, Any] = field(default_factory=dict)
 
 
-def _names(place: str, given: Any, known) -> None:
-    if not isinstance(given, dict):
-        raise RaylithError(f"{place or 'a simulation'} must hold names and values")
-    for name in given:
-        if name not in known:
-            near = difflib.get_close_matches(str(name), known, 1)
-            hint = f", did you mean '{near[0]}'?" if near else ""
-            where = f"{place}: " if place else ""
-            raise RaylithError(f"{where}unknown name '{name}'{hint}")
-
-
 def _draw(value: Any, place: str, key: str) -> Any:
     """Replaces every `between: [low, high]` by a number. Each place has its own draw, so that adding
     a view does not change the others."""
@@ -114,16 +103,21 @@ def _end(value: Any, end: int, place: str) -> Any:
 
 def _told(place: str, function, **values: Any) -> Any:
     """Calls the engine; its errors say where the wrong value is."""
+    found = Problems()
     try:
         return function(**values)
     except RaylithError as e:
-        raise RaylithError(f"{place}: {e}") from None
+        name, _, reason = str(e).partition(" ")
+        with found.at(f"{place}.{name}" if name in values else place):
+            raise RaylithError(reason) if name in values else e
     except (TypeError, ValueError, OverflowError) as e:
         # The engine notes which argument it was reading.
         notes = " ".join(getattr(e, "__notes__", []))
-        name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), None)
-        given = f", got {values[name]!r}" if name else ""
-        raise RaylithError(f"{place}{f'.{name}' if name else ''}: {e}{given}") from None
+        name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), "")
+        reason = str(e).replace("must be real number, not str", "must be a number")
+        found.add(f"{place}.{name}" if name else place, f"{reason}, got {values[name]!r}" if name else reason,
+                  values.get(name))
+    return found.tell()
 
 
 class Simulation:
@@ -135,16 +129,19 @@ class Simulation:
 
     def __init__(self, data: dict[str, Any], folder: str | os.PathLike[str] = "."):
         """`folder`: where the paths of the rocks start from."""
-        _names("", data, DEFAULTS)
+        found = Problems()
+        if not found.names("", data, DEFAULTS):
+            found.tell()
         self.data = {**DEFAULTS, **data}
         for group in ("cut", "output"):
-            _names(group, self.data[group], DEFAULTS[group])
-            self.data[group] = {**DEFAULTS[group], **self.data[group]}
-        _names("camera", self.data["camera"], CAMERA)
-        self._check()
-        self.rocks = self._read_rocks(Path(folder))
-        self._try()
-        self.labels = self._read_labels()
+            given = self.data[group] if found.names(group, self.data[group], DEFAULTS[group]) else {}
+            self.data[group] = {**DEFAULTS[group], **given}
+        found.names("camera", self.data["camera"], CAMERA)
+        self._check(found)
+        self.rocks = self._read_rocks(Path(folder), found)
+        self._try(found)
+        self.labels = self._read_labels(found)
+        found.tell()
 
     @classmethod
     def open(cls, path: str | os.PathLike[str]) -> Simulation:
@@ -154,11 +151,14 @@ class Simulation:
         try:
             return cls(_parse(text), path.parent)
         except RaylithError as e:
-            raise RaylithError(f"{path}: {e}") from None
+            raise located(e, text, str(path)) from None
 
     @classmethod
     def from_yaml(cls, text: str, folder: str | os.PathLike[str] = ".") -> Simulation:
-        return cls(_parse(text), folder)
+        try:
+            return cls(_parse(text), folder)
+        except RaylithError as e:
+            raise located(e, text) from None
 
     def to_yaml(self) -> str:
         return _dump(self.data)
@@ -249,76 +249,106 @@ class Simulation:
 
     # ---- checks
 
-    def _check(self) -> None:
+    def _check(self, found: Problems) -> None:
         d, output = self.data, self.data["output"]
         if d["version"] != 1:
-            raise RaylithError(f"version must be 1, got {d['version']}")
+            found.add("version", f"must be 1, got {d['version']}", d["version"])
         for name in ("count", "seed"):
             if not isinstance(d[name], int) or isinstance(d[name], bool) or d[name] < 0:
-                raise RaylithError(f"{name} must be a whole number, zero or more, got {d[name]}")
+                found.add(name, f"must be a whole number, zero or more, got {d[name]!r}", d[name])
         if not isinstance(d["rocks"], list) or not d["rocks"]:
-            raise RaylithError("rocks must list at least one rock: a name, a file or a recipe")
+            found.add("rocks", "must list at least one rock: a name, a file or a recipe", d["rocks"])
         if not isinstance(d["views"], list) or not d["views"]:
-            raise RaylithError("views must list at least one view")
-        for i, view in enumerate(d["views"]):
-            _names(f"views[{i}]", view, VIEW)
-            if view.get("mode") not in ("ppl", "xpl", "rl"):
-                raise RaylithError(f"views[{i}].mode must be 'ppl', 'xpl' or 'rl'")
+            found.add("views", "must list at least one view", d["views"])
+        else:
+            for i, view in enumerate(d["views"]):
+                if found.names(f"views[{i}]", view, VIEW) and view.get("mode") not in ("ppl", "xpl", "rl"):
+                    found.add(f"views[{i}].mode", f"must be 'ppl', 'xpl' or 'rl', got {view.get('mode')!r}", view.get("mode"))
+
+        def refuse(name: str, reason: str) -> None:
+            found.add(f"output.{name}", f"{reason}, got {output[name]!r}", output[name])
+
         for name, known in (("format", tuple(STORES)), ("image", ("jpg", "png", "tif")),
                             ("bits", (8, 16)), ("table", ("csv", "parquet"))):
             if output[name] not in known:
-                raise RaylithError(
-                    f"output.{name} must be {' or '.join(map(repr, known))}, got {output[name]!r}")
-        STORES[output["format"]].check(output)  # tells now what is missing, not after the first sample
+                refuse(name, f"must be {' or '.join(map(repr, known))}")
+        if not found.wrong("output.format", "output.image", "output.bits", "output.table"):
+            with found.at(""):
+                STORES[output["format"]].check(output)  # tells now what is missing, not after the first sample
         for name in ("stats", "coco"):
             if not isinstance(output[name], bool):
-                raise RaylithError(f"output.{name} must be true or false, got {output[name]!r}")
-        if not isinstance(output["maps"], list):
-            raise RaylithError(f"output.maps must be a list, such as [mineral, grain], got {output['maps']!r}")
+                refuse(name, "must be true or false")
         if not isinstance(output["labels"], dict):
-            raise RaylithError(f"output.labels must hold names and codes, got {output['labels']!r}")
+            refuse("labels", "must hold names and codes")
         if not isinstance(d["vary"], (int, float)) or isinstance(d["vary"], bool):
-            raise RaylithError(f"vary must be a number, got {d['vary']!r}")
-        for name in output["maps"]:
-            if name not in MAPS:
-                raise RaylithError(f"output.maps: {name!r} is not one of {', '.join(MAPS)}")
+            found.add("vary", f"must be a number, got {d['vary']!r}", d["vary"])
+        elif not 0 <= d["vary"] <= 1:
+            hint = f"write {d['vary'] / 100:g} for {d['vary']:g} %" if 1 < d["vary"] <= 100 else None
+            found.add("vary", f"must be between 0 and 1, got {d['vary']}", d["vary"], hint)
+        if not isinstance(output["maps"], list):
+            refuse("maps", "must be a list, such as [mineral, grain]")
+        else:
+            for i, name in enumerate(output["maps"]):
+                if name not in MAPS:
+                    found.add(f"output.maps[{i}]", f"unknown map {name!r}", name, meant(name, MAPS))
+            if output["coco"] and not {"mineral", "grain"} <= set(map(str, output["maps"])):
+                found.add("output.coco", "needs the maps 'mineral' and 'grain'")
         if not isinstance(output["measures"], dict):
-            raise RaylithError("output.measures must hold names and options, such as { point_count: { points: 500 } }")
-        for name, options in output["measures"].items():
-            measure.check(name, options, "output.measures")
+            refuse("measures", "must hold names and options, such as { point_count: { points: 500 } }")
+        else:
+            for name, options in output["measures"].items():
+                with found.at(""):
+                    measure.check(name, options, "output.measures")
         for name, low, high in (("quality", 1, 100), ("coco_least_px", 1, 10**9)):
-            if not isinstance(output[name], int) or not low <= output[name] <= high:
-                raise RaylithError(f"output.{name} must be a whole number from {low} to {high}, got {output[name]!r}")
-        if output["coco"] and not {"mineral", "grain"} <= set(output["maps"]):
-            raise RaylithError("output.coco needs the maps 'mineral' and 'grain'")
+            if not isinstance(output[name], int) or isinstance(output[name], bool) or not low <= output[name] <= high:
+                refuse(name, f"must be a whole number from {low} to {high}")
 
-    def _try(self) -> None:
+    def _try(self, found: Problems) -> None:
         """Cuts and lights a single pixel with the smallest and with the largest values asked, so that every wrong one is
         told now, by the engine itself, and not after the first samples."""
+        d = self.data
         for end in (0, 1):
-            cut = _end(self.data["cut"], end, "cut")
-            for name in cut:
-                whole = name in WHOLE
-                if not isinstance(cut[name], int if whole else (int, float)) or isinstance(cut[name], bool):
-                    raise RaylithError(
-                        f"cut.{name} must be a {'whole ' if whole else ''}number, got {self.data['cut'][name]!r}")
-                if name in ("width", "height") and cut[name] < 1:
-                    raise RaylithError(f"cut.{name} must be at least 1, got {cut[name]}")
-            for rock in self.rocks.values():
-                section = _told("cut", rock.vary(self.data["vary"], 0).cut, **{**cut, "width": 1, "height": 1})
-            camera = _told("camera", Camera, **_end(self.data["camera"], end, "camera"))
-            for i, view in enumerate(self.data["views"]):
-                view = _end(view, end, f"views[{i}]")
-                angles = view.pop("stage_deg", 0.0)
-                for angle in angles if isinstance(angles, list) else [angles]:
-                    _told(f"views[{i}]", section.image, **view, stage_deg=angle, camera=camera)
-        self._settings(0)
+            cut: dict[str, Any] = {}
+            for name in DEFAULTS["cut"]:
+                with found.at(""):
+                    value = _end(d["cut"][name], end, f"cut.{name}")
+                    whole = name in WHOLE
+                    if not isinstance(value, int if whole else (int, float)) or isinstance(value, bool):
+                        found.add(f"cut.{name}", f"must be a {'whole ' if whole else ''}number, got {d['cut'][name]!r}",
+                                  d["cut"][name])
+                    elif name in ("width", "height") and value < 1:
+                        found.add(f"cut.{name}", f"must be at least 1, got {value}", value)
+                    cut[name] = value
+            # Any rock shows what is wrong in the views: one of those asked if possible.
+            rocks = list(self.rocks.values()) or [Rock("marble")]
+            section = None
+            if not found.wrong("cut", "vary"):
+                for rock in rocks:
+                    with found.at(""):
+                        section = _told("cut", rock.vary(d["vary"], 0).cut, **{**cut, "width": 1, "height": 1})
+            section = section or rocks[0].cut(1, 1, supersample=1)
+            camera = Camera()
+            if not found.wrong("camera"):
+                with found.at(""):
+                    camera = _told("camera", Camera, **_end(d["camera"], end, "camera"))
+            for i, view in enumerate(d["views"] if isinstance(d["views"], list) else []):
+                place = f"views[{i}]"
+                if found.wrong(place):
+                    continue
+                with found.at(""):
+                    view = _end(view, end, place)
+                    angles = view.pop("stage_deg", 0.0)
+                    for angle in angles if isinstance(angles, list) else [angles]:
+                        _told(place, section.image, **view, stage_deg=angle, camera=camera)
 
-    def _read_rocks(self, folder: Path) -> dict[str, Rock]:
-        found: dict[str, Rock] = {}
-        for i, source in enumerate(self.data["rocks"]):
+    def _read_rocks(self, folder: Path, found: Problems) -> dict[str, Rock]:
+        read: dict[str, Rock] = {}
+        settings = self.data["settings"]
+        with found.at(""):
+            Rock("marble").replace(settings=settings)  # told once, not for each rock
+        for i, source in enumerate(self.data["rocks"] if isinstance(self.data["rocks"], list) else []):
             place = f"rocks[{i}]"
-            try:
+            with found.at(place):
                 if isinstance(source, dict):
                     rock = Rock.from_dict(source)
                 elif isinstance(source, str) and source in rocks():
@@ -329,31 +359,30 @@ class Simulation:
                     rock = Rock(source)  # tells which name is close
                 else:
                     raise RaylithError("must be a name, a file or a recipe")
-                if self.data["settings"]:
-                    rock = rock.replace(settings=self.data["settings"])
-            except (RaylithError, FileNotFoundError) as e:
-                raise RaylithError(f"{place}: {e}") from None
-            if rock.name in found:
-                raise RaylithError(f"{place}: two rocks are named '{rock.name}'")
-            if not rock.name or Path(rock.name).name != rock.name:
-                raise RaylithError(f"{place}: the name '{rock.name}' cannot be used for files")
-            found[rock.name] = rock
-        return found
+                if settings and not found.wrong("settings"):
+                    rock = rock.replace(settings=settings)
+                if rock.name in read:
+                    raise RaylithError(f"two rocks are named '{rock.name}'")
+                if not rock.name or Path(rock.name).name != rock.name:
+                    raise RaylithError(f"the name '{rock.name}' cannot be used for files")
+                read[rock.name] = rock
+        return read
 
-    def _read_labels(self) -> dict[str, int]:
+    def _read_labels(self, found: Problems) -> dict[str, int]:
         needed = sorted(
             {m for rock in self.rocks.values() for m in rock.cut(1, 1, supersample=1).minerals}
         )
         labels = self.data["output"]["labels"]
-        if not labels:
+        if not labels or not isinstance(labels, dict):
             solid = [name for name in needed if name not in VOIDS]
             codes = {name: code for code, name in enumerate(solid, start=1)}
             return {name: codes.get(name, 0) for name in needed}
         missing = [m for m in needed if m not in labels]
         if missing:
-            raise RaylithError(f"output.labels: no code for {', '.join(missing)}")
-        if any(not isinstance(v, int) or not 0 <= v <= 255 for v in labels.values()):
-            raise RaylithError("output.labels: codes must be whole numbers from 0 to 255")
+            found.add("output.labels", f"no code for {', '.join(missing)}", labels)
+        for name, code in labels.items():
+            if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= 255:
+                found.add(f"output.labels.{name}", f"must be a whole number from 0 to 255, got {code!r}", code)
         return dict(labels)
 
     def _settings(self, index: int) -> dict[str, Any]:

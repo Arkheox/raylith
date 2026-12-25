@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use std::fmt;
+use std::sync::LazyLock;
 
 use schemars::{json_schema, schema_for, JsonSchema, Schema, SchemaGenerator};
 use serde::de::value::MapAccessDeserializer;
@@ -15,6 +16,7 @@ use crate::catalog::{Catalog, CatalogError};
 use crate::crystal::Crystal;
 use crate::lattice::{Preferred, NAMED};
 use crate::math::Rng;
+use crate::problem::{meant, Guide, Problem, Problems};
 use crate::rock::{AIR, FRAGMENT, GLASS, PORE};
 use crate::settings::Settings;
 
@@ -26,7 +28,10 @@ const NOTATIONS: [(&str, &str); 3] =
 
 #[derive(Debug, Error)]
 pub enum RockError {
-    #[error("invalid rock recipe: {0}")]
+    /// What is wrong in a recipe, all of it.
+    #[error(transparent)]
+    Wrong(#[from] Problems),
+    #[error("{0}")]
     Yaml(#[from] yaml_serde::Error),
     #[error(transparent)]
     Catalog(#[from] CatalogError),
@@ -34,8 +39,10 @@ pub enum RockError {
     Recipe(String),
 }
 
-fn fail<T>(message: String) -> Result<T, RockError> {
-    Err(RockError::Recipe(message))
+impl From<Problem> for RockError {
+    fn from(one: Problem) -> Self {
+        Self::Wrong(one.into())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
@@ -418,10 +425,10 @@ fn families<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Preferred>
             f.write_str("a list of families, or the name of a fabric such as olivine_a")
         }
         fn visit_str<E: de::Error>(self, name: &str) -> Result<Self::Value, E> {
-            NAMED.get(name).map(|n| n.lattice.clone()).ok_or_else(|| {
-                let names = NAMED.keys().map(String::as_str);
-                E::custom(format!("unknown fabric '{name}'{}", hint(name, names)))
-            })
+            NAMED
+                .get(name)
+                .map(|n| n.lattice.clone())
+                .ok_or_else(|| E::custom(format!("unknown fabric '{name}'")))
         }
         fn visit_seq<A: de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
             Vec::deserialize(de::value::SeqAccessDeserializer::new(seq))
@@ -453,7 +460,8 @@ impl JsonSchema for Amount {
             "description": "A molar share: 0.25, or a notation such as An25, Fo85 or En70.",
             "anyOf": [
                 { "type": "number", "minimum": 0, "maximum": 1 },
-                { "type": "string", "pattern": r"^(An|Fo|En)[0-9.]+$" }
+                { "type": "string", "title": "a notation such as An25, Fo85 or En70",
+                  "pattern": r"^(An|Fo|En)[0-9.]+$" }
             ]
         })
     }
@@ -622,58 +630,6 @@ builtin!(
     "tholeiitic_basalt"
 );
 
-/// Number of letters to change, add or remove to go from one word to the other.
-fn typos(a: &str, b: &str) -> usize {
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.bytes().enumerate() {
-        let mut corner = row[0];
-        row[0] = i + 1;
-        for (j, y) in b.bytes().enumerate() {
-            let best = (corner + usize::from(x != y)).min(row[j].min(row[j + 1]) + 1);
-            corner = row[j + 1];
-            row[j + 1] = best;
-        }
-    }
-    row[b.len()]
-}
-
-/// ", did you mean ...?" when one of the names is close enough.
-pub(crate) fn hint<'a>(name: &str, names: impl Iterator<Item = &'a str>) -> String {
-    names
-        .map(|n| (typos(name, n), n))
-        .min()
-        .filter(|(count, _)| *count <= 2)
-        .map_or(String::new(), |(_, n)| format!(", did you mean '{n}'?"))
-}
-
-fn within(place: &str, value: f64, low: f64, high: f64) -> Result<(), RockError> {
-    if (low..=high).contains(&value) {
-        return Ok(());
-    }
-    fail(format!("{place} must be between {low} and {high}, got {value}"))
-}
-
-fn positive(place: &str, value: f64) -> Result<(), RockError> {
-    if value.is_finite() && value > 0.0 {
-        return Ok(());
-    }
-    fail(format!("{place} must be more than 0, got {value}"))
-}
-
-fn zero_or_more(place: &str, value: f64) -> Result<(), RockError> {
-    if value.is_finite() && value >= 0.0 {
-        return Ok(());
-    }
-    fail(format!("{place} must be 0 or more, got {value}"))
-}
-
-fn finite(place: &str, value: f64) -> Result<(), RockError> {
-    if value.is_finite() {
-        return Ok(());
-    }
-    fail(format!("{place} must be a number, got {value}"))
-}
-
 impl Rock {
     /// JSON Schema of a recipe, made from the types that read it. The engine stays the judge: it also knows
     /// limits that depend on several values.
@@ -686,12 +642,69 @@ impl Rock {
         Self::read(text, Catalog::shared())
     }
 
-    /// The same with another catalogue.
+    /// The same with another catalogue. Every mistake is told at once.
     pub fn read(text: &str, catalog: &Catalog) -> Result<Self, RockError> {
-        let mut rock: Self = yaml_serde::from_str(text)?;
-        rock.fill("")?;
-        rock.check(catalog)?;
-        Ok(rock)
+        let read = yaml_serde::from_str(text).map_err(|e| Self::diagnose(text, &e, catalog));
+        let checked = read.and_then(|rock: Self| rock.finish(catalog));
+        checked.map_err(|found| found.locate(text).into())
+    }
+
+    /// The same for values already read.
+    pub fn from_value(value: &yaml_serde::Value, catalog: &Catalog) -> Result<Self, RockError> {
+        let text = yaml_serde::to_string(value)?;
+        Self::read(&text, catalog).map_err(|e| match e {
+            // There is no file to look at.
+            RockError::Wrong(mut found) => {
+                found.0.iter_mut().for_each(|p| p.line = None);
+                found.into()
+            }
+            other => other,
+        })
+    }
+
+    /// Works out the `rest` and checks everything.
+    fn finish(mut self, catalog: &Catalog) -> Result<Self, Problems> {
+        let mut found = Problems::default();
+        self.fill("", &mut found);
+        self.check_at(catalog, "", &mut found);
+        found.ok().map(|()| self)
+    }
+
+    /// Everything wrong in a text that serde refused with `first`.
+    fn diagnose(text: &str, first: &yaml_serde::Error, catalog: &Catalog) -> Problems {
+        let value: serde_json::Value = match yaml_serde::from_str(text) {
+            Ok(value) => value,
+            Err(e) => return Problem::unreadable(&e).into(),
+        };
+        if !value.is_object() {
+            let reason =
+                "a recipe holds names and values: start from one with `raylith show granite`";
+            return Problem::new("", reason).into();
+        }
+        static SCHEMA: LazyLock<serde_json::Value> = LazyLock::new(|| Rock::schema().to_value());
+        let mut guide = Guide {
+            root: &SCHEMA,
+            settings: &Settings::problems,
+            notation: &|text| AmountForm.visit_str::<de::value::Error>(text).is_ok(),
+            strict: false,
+        };
+        let mut walk = guide.walk(&SCHEMA, &value, "", true);
+        if walk.found.is_empty() {
+            guide.strict = true;
+            walk = guide.walk(&SCHEMA, &value, "", true);
+        }
+        if walk.found.is_empty() {
+            return Problem::unreadable(first).into();
+        }
+        // The rest can be checked once the wrong parts are replaced.
+        let mut whole = value;
+        walk.mend(&mut whole);
+        if let Ok(rock) = serde_json::from_value::<Self>(whole) {
+            let others = rock.finish(catalog).err().unwrap_or_default();
+            let new: Vec<_> = others.0.into_iter().filter(|p| !walk.explains(&p.place)).collect();
+            walk.found.extend(new);
+        }
+        Problems(walk.found)
     }
 
     /// The complete recipe, defaults included.
@@ -700,54 +713,50 @@ impl Rock {
     }
 
     pub fn builtin(name: &str) -> Result<Self, RockError> {
-        let Some((_, text)) = RECIPES.iter().find(|r| r.0 == name) else {
-            if [".yml", ".yaml", ".json"].iter().any(|end| name.ends_with(end)) {
-                return fail(format!(
-                    "'{name}' is a file: open it with Rock.open, this takes the name of an included rock"
-                ));
-            }
-            return fail(format!(
-                "unknown rock '{name}'{}",
-                hint(name, RECIPES.iter().map(|r| r.0))
-            ));
+        if let Some((_, text)) = RECIPES.iter().find(|r| r.0 == name) {
+            return Self::from_yaml(text);
+        }
+        let file = [".yml", ".yaml", ".json"].iter().any(|end| name.ends_with(end));
+        let problem = if file {
+            Problem::new("", format!("'{name}' is a file")).hint(Some(
+                "open it with Rock.open, this takes the name of an included rock".into(),
+            ))
+        } else {
+            Problem::new("", format!("unknown rock '{name}'"))
+                .hint(meant(name, RECIPES.iter().map(|r| r.0)))
         };
-        Self::from_yaml(text)
+        Err(problem.given(name).into())
     }
 
     /// Works out the share of the `rest`, and names the fragments.
-    fn fill(&mut self, place: &str) -> Result<(), RockError> {
+    fn fill(&mut self, place: &str, found: &mut Problems) {
         for (i, p) in self.phases.iter_mut().enumerate() {
             let place = format!("{place}phases[{i}]");
             if p.mineral.is_empty() == p.rock.is_none() {
-                return fail(format!("{place} needs either a mineral or a rock"));
+                found.push(Problem::new(&place, "needs either a mineral or a rock"));
+                p.rock = None;
             }
             if let Some(source) = &mut p.rock {
                 p.mineral = FRAGMENT.into();
                 if let Source::Recipe(inner) = source {
-                    inner.fill(&format!("{place}.rock."))?;
+                    inner.fill(&format!("{place}.rock."), found);
                 }
             }
         }
-        let given: f64 = self.phases.iter().map(|p| p.fraction).filter(|f| !f.is_nan()).sum();
-        let large = self.phases.iter().position(|p| p.fraction > 1.0);
-        let mut open = self.phases.iter_mut().filter(|p| p.fraction.is_nan());
-        if let Some(last) = open.next() {
-            if open.next().is_some() {
-                return fail(format!("{place}phases: only one fraction can be 'rest'"));
-            }
-            if let Some(i) = large {
-                return fail(format!(
-                    "{place}phases[{i}].fraction is a share between 0 and 1, such as 0.2 for 20 %"
-                ));
-            }
-            if given >= 1.0 {
-                return fail(format!(
-                    "{place}phases: nothing is left for 'rest', the other fractions add up to {given}"
-                ));
-            }
-            last.fraction = 1.0 - given;
+        let fractions = || self.phases.iter().map(|p| p.fraction);
+        let given: f64 = fractions().filter(|f| !f.is_nan()).sum();
+        let open = fractions().filter(|f| f.is_nan()).count();
+        let large = fractions().any(|f| f > 1.0);
+        let place = format!("{place}phases");
+        if open > 1 {
+            found.push(Problem::new(&place, "only one fraction can be 'rest'"));
+        } else if open == 1 && given >= 1.0 && !large {
+            let reason =
+                format!("nothing is left for 'rest', the other fractions add up to {given}");
+            found.push(Problem::new(&place, reason));
         }
-        Ok(())
+        let left = (1.0 - given).clamp(0.0, 1.0);
+        self.phases.iter_mut().filter(|p| p.fraction.is_nan()).for_each(|p| p.fraction = left);
     }
 
     /// Same rock type, different sample: proportions, sizes and alteration drift by about `amount`
@@ -770,107 +779,142 @@ impl Rock {
     }
 
     pub fn check(&self, catalog: &Catalog) -> Result<(), RockError> {
-        if self.minerals.is_empty() {
-            self.check_at(catalog, "")
-        } else {
-            self.check_at(&catalog.with(&self.minerals)?, "")
-        }
+        let mut found = Problems::default();
+        self.check_at(catalog, "", &mut found);
+        Ok(found.ok()?)
     }
 
     /// `place` is where the recipe sits in the file, for the messages.
-    fn check_at(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+    fn check_at(&self, catalog: &Catalog, place: &str, found: &mut Problems) {
         let at = |name: &str| format!("{place}{name}");
         if self.version != VERSION {
-            return fail(format!("{} must be {VERSION}, got {}", at("version"), self.version));
+            let reason = format!("must be {VERSION}, got {}", self.version);
+            found.push(Problem::new(at("version"), reason).given(self.version));
+        }
+        let own;
+        let (mut catalog, mut unusable) = (catalog, Vec::new());
+        if !self.minerals.is_empty() {
+            (own, unusable) = catalog.with_sound(&self.minerals);
+            catalog = &own;
+        }
+        for (name, reason) in &unusable {
+            found.push(Problem::new(at(&format!("minerals.{name}")), reason));
         }
         for (i, p) in self.phases.iter().enumerate() {
-            p.check(catalog, &at(&format!("phases[{i}]")))?;
+            // Its entry in `minerals` is told already.
+            if !unusable.iter().any(|(name, _)| *name == p.mineral) {
+                p.check(catalog, &at(&format!("phases[{i}]")), found);
+            }
         }
+        let phases = at("phases");
         let total: f64 = self.phases.iter().map(|p| p.fraction).sum();
-        if (total - 1.0).abs() > 1e-6 {
-            return fail(format!(
-                "{}: fractions add up to {total}, not 1; one of them can be 'rest'",
-                at("phases")
-            ));
+        // One wrong fraction explains a wrong sum.
+        if self.phases.is_empty() {
+            found.push(Problem::new(&phases, "needs at least one mineral or rock"));
         }
-        if !self.phases.iter().any(|p| p.habit == Habit::Mosaic && p.fraction > 0.0) {
-            return fail(format!(
-                "{}: at least one phase must have the habit 'mosaic', to fill the space",
-                at("phases")
-            ));
+        let told = found.0.iter().any(|p| p.place == phases)
+            || self.phases.iter().any(|p| !(0.0..=1.0).contains(&p.fraction));
+        if (total - 1.0).abs() > 1e-6 && !told {
+            let reason = format!("fractions add up to {total}, not 1");
+            found.push(
+                Problem::new(&phases, reason)
+                    .given(total)
+                    .hint(Some("one of them can be 'rest'".into())),
+            );
+        }
+        let mut fillers = self.phases.iter().filter(|p| p.habit == Habit::Mosaic).peekable();
+        // With a sum of 0, the fractions are to blame.
+        if !self.phases.is_empty()
+            && (fillers.peek().is_none() || (total > 0.0 && !fillers.any(|p| p.fraction > 0.0)))
+        {
+            let reason = "at least one phase must have the habit 'mosaic', to fill the space";
+            found.push(Problem::new(&phases, reason));
         }
         let m = &self.mosaic;
-        positive(&at("mosaic.size_um"), m.size_um)?;
-        positive(&at("mosaic.flattening"), m.flattening)?;
-        within(&at("mosaic.size_spread"), m.size_spread, 0.0, 1.0)?;
-        zero_or_more(&at("mosaic.suture_um"), m.suture_um)?;
+        found.positive(&at("mosaic.size_um"), m.size_um);
+        found.positive(&at("mosaic.flattening"), m.flattening);
+        found.within(&at("mosaic.size_spread"), m.size_spread, 0.0, 1.0);
+        found.zero_or_more(&at("mosaic.suture_um"), m.suture_um);
         let d = &self.damage;
-        within(&at("damage.weathering"), d.weathering, 0.0, 1.0)?;
-        within(&at("damage.cracks"), d.cracks, 0.0, 1.0)?;
-        within(&at("damage.breaks"), d.breaks, 0.0, 1.0)?;
-        within(&at("damage.crushed_contacts"), d.crushed_contacts, 0.0, 1.0)?;
-        zero_or_more(&at("damage.open_contacts_um"), d.open_contacts_um)?;
+        found.within(&at("damage.weathering"), d.weathering, 0.0, 1.0);
+        found.within(&at("damage.cracks"), d.cracks, 0.0, 1.0);
+        found.within(&at("damage.breaks"), d.breaks, 0.0, 1.0);
+        found.within(&at("damage.crushed_contacts"), d.crushed_contacts, 0.0, 1.0);
+        found.zero_or_more(&at("damage.open_contacts_um"), d.open_contacts_um);
         if let Some(s) = d.shear {
-            finite(&at("damage.shear.angle_deg"), s.angle_deg)?;
-            positive(&at("damage.shear.spacing_um"), s.spacing_um)?;
-            within(&at("damage.shear.crushing"), s.crushing, 0.0, 1.0)?;
+            found.finite(&at("damage.shear.angle_deg"), s.angle_deg);
+            found.positive(&at("damage.shear.spacing_um"), s.spacing_um);
+            found.within(&at("damage.shear.crushing"), s.crushing, 0.0, 1.0);
         }
-        finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg)?;
-        finite(&at("foliation.lineation_deg"), self.foliation.lineation_deg)?;
+        found.finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg);
+        found.finite(&at("foliation.lineation_deg"), self.foliation.lineation_deg);
         if let Some(f) = self.foliation.fold {
-            positive(&at("foliation.fold.wavelength_um"), f.wavelength_um)?;
-            zero_or_more(&at("foliation.fold.amplitude_um"), f.amplitude_um)?;
+            found.positive(&at("foliation.fold.wavelength_um"), f.wavelength_um);
+            found.zero_or_more(&at("foliation.fold.amplitude_um"), f.amplitude_um);
         }
-        Ok(())
     }
 }
 
-/// Checks that a mineral exists; the pseudo-minerals fill holes.
-fn known(catalog: &Catalog, place: &str, name: &str) -> Result<(), RockError> {
-    let fillings = [PORE, AIR, GLASS];
-    if fillings.contains(&name) || catalog.names().any(|n| n == name) {
-        return Ok(());
+/// Minerals that fill holes, without an entry in the catalogue.
+const FILLINGS: [&str; 3] = [PORE, AIR, GLASS];
+
+/// Checks that a mineral exists.
+fn known(catalog: &Catalog, place: &str, name: &str, found: &mut Problems) -> bool {
+    let there = FILLINGS.contains(&name) || catalog.names().any(|n| n == name);
+    if !there {
+        let near = meant(name, catalog.names().chain(FILLINGS));
+        let near = near
+            .or_else(|| Some("see `raylith list minerals`, or describe it in 'minerals'".into()));
+        found.push(Problem::new(place, format!("unknown mineral '{name}'")).given(name).hint(near));
     }
-    let hint = hint(name, catalog.names().chain(fillings));
-    fail(format!("{place}: unknown mineral '{name}'{hint}"))
+    there
 }
 
 impl Phase {
-    fn check(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+    fn check(&self, catalog: &Catalog, place: &str, found: &mut Problems) {
         let at = |name: &str| format!("{place}.{name}");
         if let Some(source) = &self.rock {
             if self.habit == Habit::Mosaic {
-                return fail(format!(
-                    "{place}: fragments of rock need a habit other than 'mosaic'"
+                found.push(Problem::new(
+                    place,
+                    "fragments of rock need a habit other than 'mosaic'",
                 ));
             }
-            let inner = source.rock()?;
-            if inner.phases.iter().any(|q| q.rock.is_some()) {
-                return fail(format!("{}: fragments cannot hold fragments", at("rock")));
+            match source.rock() {
+                Ok(inner) => {
+                    if inner.phases.iter().any(|q| q.rock.is_some()) {
+                        found.push(Problem::new(at("rock"), "fragments cannot hold fragments"));
+                    }
+                    inner.check_at(catalog, &at("rock."), found);
+                }
+                Err(RockError::Wrong(unknown)) => {
+                    found
+                        .0
+                        .extend(unknown.0.into_iter().map(|p| Problem { place: at("rock"), ..p }));
+                }
+                Err(e) => found.push(Problem::new(at("rock"), e.to_string())),
             }
-            inner.check_at(catalog, &at("rock."))?;
-            if self.alteration.replaced.is_some() {
-                return fail(format!("{} works on minerals only", at("alteration.replaced")));
+            for (name, given) in [
+                ("alteration.replaced", self.alteration.replaced.is_some()),
+                ("composition", self.composition.mean.is_some()),
+                ("lattice", !self.lattice.is_empty()),
+            ] {
+                if given {
+                    found.push(Problem::new(at(name), "works on minerals only"));
+                }
             }
-            if self.composition.mean.is_some() {
-                return fail(format!("{} works on minerals only", at("composition")));
-            }
-            if !self.lattice.is_empty() {
-                return fail(format!("{} works on minerals only", at("lattice")));
-            }
-        } else {
-            known(catalog, &at("mineral"), &self.mineral)?;
-            self.check_composition(catalog, &at("composition"))?;
+        } else if !self.mineral.is_empty() && known(catalog, &at("mineral"), &self.mineral, found) {
+            self.check_composition(catalog, &at("composition"), found);
         }
-        within(&at("fraction"), self.fraction, 0.0, 1.0)?;
-        positive(&at("size_um"), self.size_um)?;
-        within(&at("shape.size_spread"), self.shape.size_spread, 0.0, 1.0)?;
+        found.within(&at("fraction"), self.fraction, 0.0, 1.0);
+        found.positive(&at("size_um"), self.size_um);
+        found.within(&at("shape.size_spread"), self.shape.size_spread, 0.0, 1.0);
         for (i, v) in self.shape.stretch.iter().enumerate() {
-            positive(&at(&format!("shape.stretch[{i}]")), *v)?;
+            found.positive(&at(&format!("shape.stretch[{i}]")), *v);
         }
-        zero_or_more(&at("shape.roughness_um"), self.shape.roughness_um)?;
+        found.zero_or_more(&at("shape.roughness_um"), self.shape.roughness_um);
         if let Some(width) = self.twins.width_um {
-            positive(&at("twins.width_um"), width)?;
+            found.positive(&at("twins.width_um"), width);
         }
         let shares = [
             ("shape.lobes", self.shape.lobes),
@@ -886,69 +930,68 @@ impl Phase {
             ("placement.clustering", Some(self.placement.clustering)),
         ];
         for (name, value) in shares {
-            within(&at(name), value.unwrap_or(0.0), 0.0, 1.0)?;
+            found.within(&at(name), value.unwrap_or(0.0), 0.0, 1.0);
         }
-        zero_or_more(&at("inside.undulose_deg"), self.inside.undulose_deg.unwrap_or(0.0))?;
+        found.zero_or_more(&at("inside.undulose_deg"), self.inside.undulose_deg.unwrap_or(0.0));
         if let Some(size) = self.inside.aggregate_um {
             let place = at("inside.aggregate_um");
-            positive(&place, size)?;
-            let filling = [PORE, AIR, GLASS].contains(&self.mineral.as_str());
-            if self.rock.is_some() || filling || !catalog.is_transparent(&self.mineral)? {
-                return fail(format!("{place} works on transparent minerals only"));
+            found.positive(&place, size);
+            // An unknown mineral is told already.
+            let clear = catalog.is_transparent(&self.mineral).unwrap_or(true);
+            if self.rock.is_some() || FILLINGS.contains(&self.mineral.as_str()) || !clear {
+                found.push(Problem::new(place, "works on transparent minerals only"));
             }
         }
         if let Some(size) = self.placement.domain_um {
-            positive(&at("placement.domain_um"), size)?;
+            found.positive(&at("placement.domain_um"), size);
         }
         let crystal = catalog.crystal(&self.mineral).unwrap_or_else(|_| Crystal::default());
         if let Some(alignment) = self.shape.alignment {
-            within(&at("shape.alignment"), alignment, 0.0, 1.0)?;
+            found.within(&at("shape.alignment"), alignment, 0.0, 1.0);
             let own = matches!(self.habit, Habit::Rounded | Habit::Angular | Habit::Anhedral);
             if !own || crystal.mottling_deg > 0.0 {
-                return fail(format!(
-                    "{} is for rounded, angular and anhedral grains: a crystal turns with its faces, by \
+                found.push(Problem::new(
+                    at("shape.alignment"),
+                    "is for rounded, angular and anhedral grains: a crystal turns with its faces, by \
                      placement.alignment or lattice",
-                    at("shape.alignment")
                 ));
             }
         }
         for (i, family) in self.lattice.iter().enumerate() {
-            if let Err((field, problem)) = family.check(&crystal) {
-                return fail(format!("{}{field}{problem}", at(&format!("lattice[{i}]"))));
+            if let Err((field, reason)) = family.check(&crystal) {
+                found
+                    .push(Problem::new(format!("{}{field}", at(&format!("lattice[{i}]"))), reason));
             }
         }
         if self.lattice.iter().map(|f| f.share).sum::<f64>() > 1.0 + 1e-9 {
-            return fail(format!("{}: shares add up to more than 1", at("lattice")));
+            found.push(Problem::new(at("lattice"), "shares add up to more than 1"));
         }
         if let Some(r) = &self.alteration.replaced {
-            known(catalog, &at("alteration.replaced.by"), &r.by)?;
-            zero_or_more(&at("alteration.replaced.edge_um"), r.edge_um)?;
-            zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um)?;
-            within(&at("alteration.replaced.share"), r.share, 0.0, 1.0)?;
+            known(catalog, &at("alteration.replaced.by"), &r.by, found);
+            found.zero_or_more(&at("alteration.replaced.edge_um"), r.edge_um);
+            found.zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um);
+            found.within(&at("alteration.replaced.share"), r.share, 0.0, 1.0);
         }
-        Ok(())
     }
 
-    fn check_composition(&self, catalog: &Catalog, place: &str) -> Result<(), RockError> {
+    fn check_composition(&self, catalog: &Catalog, place: &str, found: &mut Problems) {
         let c = &self.composition;
-        zero_or_more(&format!("{place}.spread"), c.spread)?;
-        finite(&format!("{place}.zoning"), c.zoning)?;
-        let Some(mean) = c.mean else { return Ok(()) };
+        found.zero_or_more(&format!("{place}.spread"), c.spread);
+        found.finite(&format!("{place}.zoning"), c.zoning);
+        let Some(mean) = c.mean else { return };
         let mineral = &self.mineral;
-        let range = if [PORE, AIR, GLASS].contains(&mineral.as_str()) {
-            None
-        } else {
-            catalog.composition_range(mineral)?
-        };
+        let range = catalog.composition_range(mineral).ok().flatten();
         let Some((_, [low, high])) = range else {
-            return fail(format!("{place}: '{mineral}' has a fixed composition"));
+            found.push(Problem::new(place, format!("'{mineral}' has a fixed composition")));
+            return;
         };
         let wanted = catalog.composition_name(mineral);
         if mean.measures.is_some() && mean.measures != wanted {
             let right = NOTATIONS.iter().find(|n| Some(n.1) == wanted);
-            let advice = right.map_or(String::new(), |n| format!(", write {}50 for example", n.0));
-            return fail(format!("{place}: wrong notation for '{mineral}'{advice}"));
+            let advice = right.map(|n| format!("write {}50 for example", n.0));
+            found.push(Problem::new(place, format!("wrong notation for '{mineral}'")).hint(advice));
+            return;
         }
-        within(place, mean.value, low, high)
+        found.within(place, mean.value, low, high);
     }
 }
