@@ -847,23 +847,39 @@ def series():
 
 
 def dataset():
+    """Rocks of one simulation with their two answers, then one rock drawn again and again."""
     import yaml
     plan = yaml.safe_load((HERE / "training.yml").read_text(encoding="utf-8"))
-    plan["cut"] = {"width": 260, "height": 260, "pixel_um": {"between": [4, 9]}}
-    plan["views"] = [{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [30]}]
-    plan["rocks"] = raylith.rocks()
-    plan["rocks"].remove("sulfide_ore")
-    path = WORK / "plan.yml"
-    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
-    simulation, cells = raylith.Simulation.open(path), []
-    for k in range(12):
-        sample = simulation[k]
-        parts = [sample.images[k % 2], classes(sample.maps["mineral"]), numbers(sample.maps["grain"])]
-        joined = np.concatenate([p[:260, :260] for p in parts], 1)
-        cells.append(f"<img style='width:100%;border-radius:6px' src='{pic(joined, f'set{k}')}'>")
-    plate("dataset", "One file, thousands of labelled sections",
-          "Twelve samples of one simulation: the image, its minerals, its grains. Sizes, proportions, scale and camera change each time.",
-          f"<div class='grid c2' style='gap:14px 22px'>{''.join(cells)}</div>", 1590)
+    plan.update(cut={"width": 300, "height": 300, "pixel_um": 6}, views=[{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [30]}])
+
+    def samples(name, rocks, count, **more):
+        path = WORK / f"{name}.yml"
+        path.write_text(yaml.safe_dump({**plan, **more, "rocks": rocks, "count": count}), encoding="utf-8")
+        simulation = raylith.Simulation.open(path)
+        return [simulation[k] for k in range(count)], sorted(simulation.labels, key=simulation.labels.get)
+
+    rows = []
+    names = (("gabbro", "Gabbro"), ("mica_schist", "Mica schist"), ("tholeiitic_basalt", "Basalt"), ("sandstone", "Sandstone"))
+    drawn, minerals = samples("rocks", [n for n, _ in names], 4)
+    paint = {**{m: "#3a3a3a" for m in minerals}, **raylith.colors.MINERALS}
+    for k, sample in enumerate(drawn):
+        codes = sample.maps["mineral"]
+        seen, pixels = np.unique(codes, return_counts=True)
+        best = [minerals[c] for c, n in sorted(zip(seen, pixels), key=lambda i: -i[1])][:5]
+        colors = np.array([rgb(paint[m]) for m in minerals], np.uint8)
+        legend = key(*((paint[m], "hole" if m == "pore" else m) for m in best))
+        views = [sample.images[1], colors[codes], numbers(sample.maps["grain"])]
+        rows.append(f"<div class=name><h2>{names[k][1]}</h2>{legend}</div>" + "".join(f"<img src='{pic(v, f'set{k}{n}')}'>" for n, v in enumerate(views)))
+    again = "".join(f"<img src='{pic(s.images[1], f'again{k}')}'>" for k, s in enumerate(samples("again", ["gabbro"], 6, vary=0.4)[0]))
+    plate("dataset", "Thousands of images, each with its answers",
+          "A model learns from pictures whose content is known. Raylith gives both, with nothing to draw by hand.",
+          "<style>.set{display:grid;grid-template-columns:230px repeat(3,1fr);gap:14px 18px;align-items:center}.set img,.again img{width:100%;display:block;"
+          "border-radius:6px}.set b{font-size:22px;text-align:center}.key{margin-top:4px}.key span{display:flex;align-items:center;gap:8px;font-size:17px}"
+          ".key i{width:15px;height:15px;border-radius:3px;border:1px solid #cdbfc6}.again{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;"
+          "margin:12px 0 26px}pre{font-size:20px}</style>"
+          f"<div class=set><span></span><b>The image</b><b>Which mineral?</b><b>Which grain?</b>{''.join(rows)}</div>"
+          "<h2 style='margin-top:34px'>Never twice the same</h2><p class=small>One recipe of gabbro, drawn six times: other grains, other sizes, other shares.</p>"
+          f"<div class=again>{again}</div><pre>raylith run <i>training.yml</i> --out <i>dataset</i></pre>", 2050)
 
 
 def schist(mineral, size_um=600, stretch=(1, 1, 1), fraction=0.3, alignment=0.6, **rest):

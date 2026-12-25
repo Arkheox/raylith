@@ -632,7 +632,7 @@ Raylith gives each map on its own. The plates above were put together for this p
 
 ### Make a dataset
 
-![Twelve samples of one simulation: image, minerals, grains](docs/images/plates/dataset.jpg)
+![Four rocks, each with its image and two answers, which mineral and which grain; then one recipe of gabbro drawn six times](docs/images/plates/dataset.jpg)
 
 ```bash
 raylith run examples/training.yml --out dataset
