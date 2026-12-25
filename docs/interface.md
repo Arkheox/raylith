@@ -64,7 +64,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
 | `cleavage_map()`, `crack_map()`, `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |
-| `quaternion_map()` | the orientation of the crystal as four numbers w, x, y, z (w at least 0), twins included |
+| `quaternion_map()` | the orientation of the crystal as four numbers w, x, y, z (w at least 0), twins included; for MTEX, pass them through `raylith.flip_y` |
 | `optic_axis_map()` | direction of the lower end of the optic axis (acute bisectrix if biaxial), 0 to 360, and its dip |
 | `misorientation_map()` | on the contacts of a mineral with itself, angle between the two crystals |
 | `fracture_map()` | number of the crack of each pixel |
@@ -153,9 +153,12 @@ with y up and positions with y down, as Oxford Instruments does: load them in MT
 They give plain numbers and lists. In a simulation: `output: { measures: { point_count: { points: 500 }, pores: } }`, written
 in `manifest.jsonl`. On the command line: `--measure pores 'point_count={points: 500}'`, one JSON file each.
 
-`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0, aperture=None)` describes the
+`Camera(blur_um=0.7, noise=0.006, vignetting=0.12, tint=(1.0, 0.985, 0.95), contrast=1.0, seed=0, aperture=None, condenser=None, exposed_for=None)` describes the
 instrument. `aperture` is the numerical aperture engraved on the objective, 0.01 to 0.95: a wide one shows finer details, but blurs
-as soon as `defocus_um` leaves 0. Without it, the blur is `blur_um` alone. `raylith.photo.fit_camera` finds the one that matches a photograph.
+as soon as `defocus_um` leaves 0. Without it, the blur is `blur_um` alone. `condenser` is the aperture of the light under the
+slide, set by its diaphragm (as wide as the objective by default): closed, it deepens the focus and loses detail. The image keeps
+its brightness from one lens to another, as automatic cameras do; `exposed_for=0.25` keeps the exposure made for an aperture of 0.25,
+and light then grows as the square of the aperture, at the same magnification. `raylith.photo.fit_camera` finds the one that matches a photograph.
 
 `raylith.photo.compare(image, photo)` measures realism: distances between tones, luminance and colours
 (Wasserstein), between Fourier spectra (decibels), and ratios of edges and grain scale.
@@ -282,6 +285,8 @@ keeps those at 60 degrees, `90` the others. They need whole crystals, `habit: cr
 - `foliation: { tilt_deg, lineation_deg }` places the foliation in the image, then the lineation in the foliation: 0 in
   the image, 90 along the light. Euler angles are in this frame too.
 - Quaternions turn the crystal onto the slide, as in MTEX. For a program that does the opposite, change the sign of x, y and z.
+  y is down here, as in the image, and up in MTEX: `raylith.flip_y(quaternions)` goes from one to the other, both ways. `.ctf` files
+  are converted already.
   `raylith.euler_to_quaternion` and `raylith.quaternion_to_euler` go from one to the other.
 - Outside the mosaic, a grain turns with its faces and its `stretch`: the crystal and its shape go together.
   For `rounded`, `angular` and `anhedral` grains, `shape: { alignment }` turns the outline on its own: 1 lays it flat in the
@@ -378,7 +383,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 431 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 432 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 431 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 432 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -294,7 +294,7 @@ Share of the crystals that have twins, 0 to 1. By default 0.92 in plagioclase, a
 
 ### `phases.twins.cross_deg`
 
-For staurolite, whose crystals grow through each other: keeps only the crosses at 60 degrees, or those at 90. Without it, 7 crosses out of 10 are at 60 degrees. Here the crystals are laid so that the slide cuts the crosses flat.
+For staurolite, whose crystals grow through each other: keeps only the crosses at 60 degrees, or those at 90. Without it, 9 crosses out of 10 are at 60 degrees, as counted on real crystals. Here the crystals are laid so that the slide cuts the crosses flat.
 
 ![phases.twins.cross_deg: 60, 90](images/guide/phase_twins_cross_deg.jpg)
 
@@ -440,7 +440,7 @@ Angles measured by EBSD, one drawn for each crystal. `raylith ebsd measured.ctf 
 
 ### `phases.lattice.quaternions`
 
-The same orientations as above, written as quaternions `[w, x, y, z]` instead of three angles. They turn the crystal onto the slide, as in MTEX; if your program does the opposite, change the sign of x, y and z.
+The same orientations as above, written as quaternions `[w, x, y, z]` instead of three angles. They turn the crystal onto the slide, as in MTEX; if your program does the opposite, change the sign of x, y and z. Here y is down, as in the image: `raylith.flip_y` converts those of MTEX, where it is up.
 
 ![phases.lattice.quaternions: [[0.707, 0.707, 0, 0]], [[0.5, 0.5, 0.5, 0.5]]](images/guide/phase_lattice_quaternions.jpg)
 

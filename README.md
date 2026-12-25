@@ -182,7 +182,7 @@ python examples/blind_test.py     # shuffles real and simulated views, to submit
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, true sizes of the grains, export to Blender and ParaView |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, and the gap measured |
-| **[Settings](#change-anything)** | 431, all open, each with its meaning |
+| **[Settings](#change-anything)** | 432, all open, each with its meaning |
 
 What it does not do yet is in [Limits](#limits).
 
@@ -300,6 +300,8 @@ The objective has a number engraved on it, its **aperture**. Give it, and Raylit
 lens = raylith.Camera(aperture=0.25)                                # a usual 10x lens; 0.65 for a 40x
 schist.image("ppl", camera=lens, defocus_um=0)                      # in focus
 schist.image("ppl", camera=lens, defocus_um=20)                     # out of focus
+raylith.Camera(aperture=0.65, condenser=0.2)                        # diaphragm closed: sharp deeper, less detail
+raylith.Camera(aperture=0.5, exposed_for=0.25)                      # same exposure as with the 0.25 lens: 4 times more light
 ```
 
 ### Study a single crystal
@@ -456,6 +458,9 @@ lattice: [{ euler_deg: [[0, 90, 0]], spread_deg: 5 }]
 lattice: [{ quaternions: [[0.707, 0.707, 0, 0]], spread_deg: 5 }]
 ```
 
+Raylith counts y downwards, as images do. MTEX counts it upwards: `raylith.flip_y(quaternions)` goes from one to the other. The `.ctf`
+files need nothing.
+
 ### Find the optic axes
 
 ![Interference figures of grains from four rocks; red circles: optic axes as given by the engine](docs/images/conoscopy.jpg)
@@ -509,7 +514,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 431 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 432 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

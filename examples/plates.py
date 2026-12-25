@@ -383,7 +383,7 @@ def details():
 def crosses():
     """Crossed twins of staurolite, cut so that both crystals lie flat in the slide."""
     # Axis of the crystal that looks at the light: the one across both long axes of the cross.
-    laws = ((60, "[0.5803, -0.8144, 0]", 1, "Cross at 60°", "the most common: a slanted cross",
+    laws = ((60, "[0.5803, -0.8144, 0]", 1, "Cross at 60°", "9 crosses out of 10: a slanted cross",
              "one crystal is dark, the other is not: they are not turned alike"),
             (90, "a", 2, "Cross at 90°", "the other one: a cross with right angles",
              "both go dark together: a crystal goes dark every quarter turn"))

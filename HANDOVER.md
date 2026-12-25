@@ -28,7 +28,7 @@ The specification is `Arkheox_Lorex_Cahier_des_Charges-v2.pdf`, in the founder's
 - No Pydantic: the engine is the only judge of the inputs. No VTK: grains are formulas, meshes serve for display and export.
 - The tool that scores a model against the truth waits until the very end.
 - The sheets of the Handbook of Mineralogy are under copyright: cite them, never commit them.
-- Every new value is exposed in `catalog/settings.yml` (431 today; the number is written in `README.md`, `docs/interface.md`,
+- Every new value is exposed in `catalog/settings.yml` (432 today; the number is written in `README.md`, `docs/interface.md`,
   `examples/guide.yml` and `TODO.md`).
 - Every finished step writes its limits in `TODO.md`.
 
@@ -52,7 +52,7 @@ The founder set this order:
 Then the rest of `TODO.md`, by priority.
 
 Needs other people: the blind test with petrographers, the proof that training on Raylith helps, free photographs of five
-rocks, the check of a `.ctf` file in MTEX, and a petrographer to read the sentences on the plate of minerals.
+rocks, a `.ctf` file opened in MTEX itself (orix reads it right), and a petrographer to read the sentences on the plate of minerals.
 
 ## Commands
 
