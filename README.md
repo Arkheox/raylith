@@ -283,7 +283,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 | **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite, [crosses of staurolite](#write-your-own-rock)), cleavages, fractures, zoning, inclusions, halos, colour that drifts, perthite, myrmekite, chiastolite cross |
 | **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, anywhere or along the cracks, a mineral that replaces another |
 | **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, [aperture of the lens](#add-the-flaws-of-a-real-slide), noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
-| **[Masks and maps](#get-the-exact-answers)** | Minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, crystal directions (Euler angles or quaternions), thickness, twins, composition, alteration |
+| **[Masks and maps](#get-the-exact-answers)** | 27 of them: minerals, grains, contacts, distances, pores, cracks, birefringence, retardation, extinction angle, crystal directions (Euler angles or quaternions), thickness, twins, composition, alteration |
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
 | **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
@@ -469,7 +469,50 @@ explained, with its place and the closest valid name.
 
 ### Get the exact answers
 
-![Twelve maps aligned with the image](docs/images/plates/maps.jpg)
+With each image come up to 27 maps: the true answer for every pixel. Nothing is drawn by hand. Here they all are, in four families.
+
+![Minerals, grains, fragments, pores, structure and purity, beside the image](docs/images/plates/maps_what.jpg)
+
+![Contacts, distance, misorientation and cracks, beside the image](docs/images/plates/maps_edges.jpg)
+
+![Thickness, birefringence, retardation, extinction angle and crystal directions, beside the image](docs/images/plates/maps_light.jpg)
+
+![Twins, composition, cleavage, inclusions, alteration and intergrowths, beside the image](docs/images/plates/maps_inside.jpg)
+
+<details>
+<summary><b>The 27 maps, and what each is good for</b></summary>
+
+| Map | Good for |
+|---|---|
+| **What is there** | |
+| `mineral_map` | Teach a model to name the minerals (semantic segmentation) |
+| `grain_map` | Teach a model to part the grains (instance segmentation); measure their sizes |
+| `particle_map` | The same, when a piece of rock must count as one grain |
+| `pore_map` | Porosity, size of the holes |
+| `structure_map` | Tell grains from cement, pores and cracks |
+| `purity_map` | Leave out of a training the pixels where the answer itself is unsure |
+| **Where grains meet, and where they break** | |
+| `outline_map`, `boundary_map` | Teach a model to draw the contacts, thin or thick |
+| `distance_map` | Part grains that touch (U-Net, watershed) |
+| `misorientation_map` | Find which contacts part two crystals turned almost alike |
+| `crack_map` | All the damage: cracks and crushed contacts |
+| `crushed_map` | Crushed contacts alone |
+| `fracture_map` | Count the cracks, measure their length and direction |
+| **What the light meets** | |
+| `thickness_map` | Check or correct the effect of an uneven slide |
+| `birefringence_map`, `retardation_map` | Read the interference colours, test a method that measures them |
+| `extinction_map`, `slow_map` | Test a method that turns the stage or adds a plate |
+| `optic_axis_map` | Study how the crystals line up |
+| `orientation_map`, `quaternion_map` | Give the full direction of each crystal to another program |
+| **Inside the grains** | |
+| `twin_map` | Find the twins, which are not separate grains |
+| `composition_map` | See the zones of a crystal, and its growth |
+| `cleavage_map` | Tell cleavages from cracks |
+| `inclusion_map` | Find bubbles and specks |
+| `alteration_map` | Measure how altered the rock is |
+| `intergrowth_map` | Find a second mineral inside the first |
+
+</details>
 
 ```python
 section.mineral_map()          # mineral of each pixel

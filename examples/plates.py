@@ -354,25 +354,176 @@ def instrument():
           "<div class='grid c4'>" + "".join(figure(pic(i, f"flaw_{k}"), t, d) for k, (t, d, i) in enumerate(shots)) + "</div>", 1010)
 
 
-def maps():
+# The maps: four families, every map once, each with the meaning of its colours.
+
+FIRE = ("#1d1147", "#a3195b", "#f0803c", "#fdf3c0")
+INK = ("#ffffff", "#c9a9b8", "#2a1420")
+RUST = ("#ffffff", "#e9b44c", "#8a3a12")
+SEA = ("#ffffff", "#3d6fb6", "#1d1147")
+ANGLES = [f"rgb({','.join(str(int(127 + 110 * np.cos(2 * np.pi * (t / 8 - k / 3)))) for k in range(3))})" for t in range(9)]
+
+
+def key(*pairs):
+    """Legend: a square of colour, then its name."""
+    return "<div class=key>" + "".join(f"<span><i style='background:{c}'></i>{n}</span>" for c, n in pairs) + "</div>"
+
+
+def ramp(low, high, colors=FIRE):
+    """Legend: a band of colours between two values."""
+    return f"<div class=ramp>{low}<i style='background:linear-gradient(90deg,{','.join(colors)})'></i>{high}</div>"
+
+
+def family(name, title, about, columns, shots, height):
+    css = ("<style>.key{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px}.key span{display:flex;align-items:center;gap:6px}"
+           ".key i{width:15px;height:15px;border-radius:3px;border:1px solid #cdbfc6}.ramp{display:flex;align-items:center;gap:9px;"
+           "margin-top:7px;white-space:nowrap}.ramp i{flex:1;height:13px;border-radius:3px;border:1px solid #cdbfc6}"
+           "figcaption code{font:15px 'JetBrains Mono',monospace;color:#a3195b;display:block}</style>")
+    cells = "".join(f"<figure><img src='{pic(image, f'{name}{k}')}'><figcaption><b>{head}</b>{f'<code>{call}</code>' if call else ''}{text}"
+                    f"{legend}</figcaption></figure>" for k, (head, call, image, text, legend) in enumerate(shots))
+    plate(name, title, about, f"{css}<div class='grid c{columns}' style='gap:26px 20px'>{cells}</div>", height)
+
+
+def ink(mask):
+    return np.where(mask[..., None], np.uint8([42, 20, 32]), np.uint8([247, 245, 243]))
+
+
+def by_mineral(section):
+    """Colours of the minerals; the pores keep one of their own."""
+    codes = section.mineral_map()
+    out = classes(codes)
+    if "pore" in section.minerals:
+        out[codes == section.minerals.index("pore")] = rgb("#5ec4d8")
+    return out
+
+
+def named(section):
+    """Legend of the minerals that can be seen, the most common first."""
+    codes, pixels = np.unique(section.mineral_map(), return_counts=True)
+    seen = [c for c, n in sorted(zip(codes, pixels), key=lambda i: -i[1]) if n > 0.004 * pixels.sum()]
+    return key(*(("#5ec4d8" if section.minerals[c] == "pore" else MINERAL_COLORS[c % len(MINERAL_COLORS)], section.minerals[c])
+                 for c in seen))
+
+
+def middle(image, times=3):
+    """The middle of a map, enlarged without blur."""
+    n = len(image) // times
+    a = (len(image) - n) // 2
+    return image[a : a + n, a : a + n].repeat(times, 0).repeat(times, 1)
+
+
+def maps_what():
+    s = raylith.Rock.from_yaml("""
+name: sandstone with pieces of lava
+mosaic: { size_um: 170, size_spread: 0.5, suture_um: 5, matrix: true }
+damage: { cracks: 0.3 }
+phases:
+  - fraction: 0.24
+    habit: rounded
+    size_um: 620
+    shape: { size_spread: 0.25, roughness_um: 12 }
+    rock:
+      name: lava
+      mosaic: { size_um: 110, size_spread: 0.6 }
+      phases:
+        - { mineral: plagioclase, fraction: 0.45, habit: crystal, size_um: 130, shape: { stretch: [2.4, 0.5, 0.8] }, composition: 0.4 }
+        - { mineral: augite, fraction: rest }
+  - { mineral: quartz, fraction: 0.4, habit: rounded, size_um: 330, shape: { size_spread: 0.25, roughness_um: 5 } }
+  - { mineral: calcite, fraction: rest }
+  - { mineral: pore, fraction: 0.13 }
+""").cut(420, 420, pixel_um=4.5, seed=3)
+    one = "<br>One colour each."
+    family("maps_what", "What is there", "A sandstone with pieces of lava. Each map is aligned with the image, pixel by pixel.", 4, [
+        ("The image, plain light", "", s.image("ppl"), "What the microscope shows.", ""),
+        ("The image, crossed polars", "", s.image("xpl", 20), "The same place.", ""),
+        ("Minerals", "mineral_map", by_mineral(s), "The mineral at each pixel.", named(s)),
+        ("Grains", "grain_map", painted(s.grain_map()), "Which grain each pixel belongs to." + one, key(("#ffffff", "pore"))),
+        ("Fragments", "particle_map", painted(s.particle_map()), "A piece of rock counts as one grain, however many crystals it holds.",
+         key(("#ffffff", "pore"))),
+        ("Pores", "pore_map", painted(s.pore_map()), "The holes, numbered." + one, key(("#ffffff", "no pore"))),
+        ("Structure", "structure_map", classes(np.array([9, 1, 6, 2], np.uint8)[s.structure_map()]), "What the rock is made of.",
+         key(("#5ec4d8", "pore"), ("#e9b44c", "grain"), ("#7f8c8d", "cement"), ("#a3195b", "crack"))),
+        ("Purity", "purity_map", scale(s.purity_map(), 0, 1), "At a slanted edge, a pixel sees two grains. Here, how much belongs to its own.",
+         ramp("0", "100 %"))], 1145)
+
+
+def painted(values):
+    out = numbers(values)
+    out[values == 0] = 255
+    return out
+
+
+def maps_edges():
+    s = raylith.Rock("quartzite").replace(damage={"cracks": 0.7, "crushed_contacts": 0.7}).cut(420, 420, pixel_um=4, seed=6)
+    angles = s.misorientation_map()
+    wide = np.full(angles.shape, np.nan, np.float32)
+    for y in range(-1, 2):
+        for x in range(-1, 2):
+            wide = np.fmax(wide, np.roll(angles, (y, x), (0, 1)))
+    family("maps_edges", "Where grains meet, and where they break", "A cracked quartzite: almost only quartz.", 4, [
+        ("The image", "", s.image("xpl", 20), "Crossed polars.", ""),
+        ("Contacts, thin", "outline_map", middle(ink(s.outline_map())), "Where a grain ends, one pixel wide. Enlarged here.", ""),
+        ("Contacts, thick", "boundary_map", middle(ink(s.boundary_map())), "The pixels on both sides. The same place, enlarged.", ""),
+        ("Distance to a contact", "distance_map", scale(s.distance_map(), 0, colors=SEA), "Helps to part grains that touch.",
+         ramp("on it", "far", SEA)),
+        ("Misorientation", "misorientation_map", scale(wide, 0, 100), "How much the crystal turns from one grain to its neighbour. Lines drawn thicker.",
+         ramp("0", "100°")),
+        ("Cracks", "crack_map", scale(s.crack_map(), 0, 0.6, INK), "All that is broken, and how dark it looks.", ramp("none", "dark", INK)),
+        ("Crushed contacts", "crushed_map", scale(s.crushed_map(), 0, 0.6, INK), "Only the contacts ground to powder.", ramp("none", "dark", INK)),
+        ("Cracks, one by one", "fracture_map", painted(s.fracture_map()), "Each crack has its number. Crushed contacts left out.<br>One colour each.", "")],
+        1120)
+
+
+def maps_light():
     s = cut("granite", 420, 5, 5)
-    axes = s.orientation_map()
-    shots = [("Image", s.image("xpl", 30), "what a model sees"), ("Minerals", classes(s.mineral_map()), "one class each"),
-             ("Grains", numbers(s.grain_map()), "one number each"),
-             ("Contacts", np.where(s.outline_map()[..., None], 20, 245).astype(np.uint8).repeat(3, -1), "where two grains meet"),
-             ("Distance to a contact", scale(s.distance_map(), colors=("#ffffff", "#3d6fb6", "#1d1147")), "to part grains that touch"),
-             ("Structure", classes(s.structure_map() + 6), "pores, grains, matrix, cracks"),
-             ("Crystal orientation", np.stack([round_scale(axes[..., 0], 360)[..., 0], scale(axes[..., 1], 0, 180)[..., 0],
-                                               round_scale(axes[..., 2], 360)[..., 1]], -1), "three Euler angles"),
-             ("Birefringence", scale(s.birefringence_map()), "as cut, not the most it can be"),
-             ("Extinction angle", round_scale(s.extinction_map(), 90), "stage angle where it is dark"),
-             ("Composition", scale(s.composition_map(), 0, 0.5), "zoned plagioclase, An 0 to 50"),
-             ("Twins", classes(s.twin_map() + 1), "albite, Carlsbad, tartan"),
-             ("Alteration", scale(s.alteration_map(), 0, 0.6, ("#ffffff", "#e9b44c", "#8a3a12")), "stains, clouds and dust")]
-    plate("maps", "The answers that come with the image",
-          "Twelve of the maps given for each section, aligned to the pixel, as numbers. Nothing is drawn by hand.",
-          "<div class='grid c4' style='gap:20px'>" + "".join(figure(pic(i, f"map{k}"), t, d) for k, (t, i, d) in enumerate(shots))
-          + "</div>", 1340)
+    axes, four, axis = s.orientation_map(), s.quaternion_map(), s.optic_axis_map()
+    known = np.isfinite(four[..., :1])
+    turned = np.where(known, 127 + 120 * np.nan_to_num(four[..., 1:]), 235).astype(np.uint8)
+    blind = key(("#ebebeb", "dark at every angle, or opaque"))
+    way = "<br>One colour for each direction."
+    family("maps_light", "What the light meets", "A granite. These are the numbers behind the colours of the image.", 3, [
+        ("The image", "", s.image("xpl", 30), "Crossed polars.", ""),
+        ("Thickness", "thickness_map", scale(s.thickness_map()), "Of the slide: never quite even.",
+         ramp(*(f"{np.quantile(s.thickness_map(), q):.1f}{u}" for q, u in ((0.01, ""), (0.99, " um"))))),
+        ("Birefringence", "birefringence_map", scale(s.birefringence_map(), 0, 0.02), "How strongly the crystal splits light, in the direction it is cut.",
+         ramp("0", "0.02 or more")),
+        ("Retardation", "retardation_map", scale(s.retardation_map(), 0, 600), "How late one half of the light comes out. It makes the colour.",
+         ramp("0", "600 nm or more")),
+        ("Extinction angle", "extinction_map", round_scale(s.extinction_map(), 90), "How far to turn the stage until the grain goes dark.",
+         ramp("0", "90°", ANGLES) + blind),
+        ("Slow direction", "slow_map", round_scale(s.slow_map(), 180), "Along which line the light is slowest.", ramp("0", "180°", ANGLES) + blind),
+        ("Optic axis", "optic_axis_map", np.where(np.isfinite(axis[..., :1]), round_scale(axis[..., 0], 360) * (0.45 + 0.55 * np.cos(np.radians(
+            np.nan_to_num(axis[..., 1:]))) ) , 235).astype(np.uint8), "The line in the crystal along which light is not split.",
+         ramp("0", "360°", ANGLES) + "Darker: it dips more."),
+        ("Orientation, three angles", "orientation_map", np.stack([round_scale(axes[..., 0], 360)[..., 0], scale(axes[..., 1], 0, 180)[..., 0],
+                                                      round_scale(axes[..., 2], 360)[..., 1]], -1), "How the crystal is turned, as Euler angles." + way, ""),
+        ("Orientation, four numbers", "quaternion_map", turned, "The same, as quaternions: easier to compute with." + way, "")], 1960)
+
+
+def maps_inside():
+    s = raylith.Rock.from_yaml("""
+name: granite that shows everything
+mosaic: { size_um: 700, size_spread: 0.4, suture_um: 20 }
+damage: { weathering: 0.4, cracks: 0.1 }
+phases:
+  - { mineral: biotite, fraction: 0.1, habit: crystal, size_um: 520, alteration: { replaced: { by: chlorite, edge_um: 50, cracks_um: 20 } } }
+  - { mineral: plagioclase, fraction: 0.32, habit: crystal, size_um: 900, composition: { mean: 0.2, zoning: 0.15 },
+      alteration: { clouding: 0.2, sericite: 0.5 }, inside: { myrmekite: 0.8 } }
+  - { mineral: microcline, fraction: 0.16 }
+  - { mineral: orthoclase, fraction: 0.22, alteration: { clouding: 0.8 }, inside: { exsolution: 0.25 } }
+  - { mineral: quartz, fraction: rest, inside: { undulose_deg: 5 } }
+""").cut(420, 420, pixel_um=4, seed=5)
+    family("maps_inside", "Inside the grains", "Another granite, made to show it all.", 4, [
+        ("The image, plain light", "", s.image("ppl"), "", ""),
+        ("The image, crossed polars", "", s.image("xpl", 30), "", ""),
+        ("Twins", "twin_map", classes(np.array([1, 2, 3, 4], np.uint8)[s.twin_map()]), "Parts of one crystal that grew turned over.",
+         key(("#e9b44c", "the crystal"), ("#a3195b", "1st family"), ("#4aa37a", "2nd"), ("#8c6bb1", "both"))),
+        ("Composition", "composition_map", scale(s.composition_map(), 0, 0.3), "Plagioclase, from sodium to calcium. Its zones show.",
+         ramp("0", "30 % Ca") + key(("#ebebeb", "other minerals"))),
+        ("Cleavage", "cleavage_map", scale(s.cleavage_map(), 0, 0.3, INK), "Fine parallel breaks.", ramp("none", "dark", INK)),
+        ("Inclusions", "inclusion_map", scale(s.inclusion_map(), 0, 0.15, INK), "Bubbles and specks caught in the crystals.", ramp("none", "dark", INK)),
+        ("Alteration", "alteration_map", scale(s.alteration_map(), 0, 0.6, RUST), "Clouds and brown stains.", ramp("none", "strong", RUST)),
+        ("Intergrowths", "intergrowth_map", classes(np.array([8, 1, 2, 9, 3], np.uint8)[s.intergrowth_map()]), "A second mineral inside the first.",
+         key(("#2a1420", "none"), ("#e9b44c", "lamellae"), ("#a3195b", "myrmekite"), ("#5ec4d8", "replaced"), ("#4aa37a", "white mica")))], 1155)
 
 
 def details():
@@ -734,7 +885,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
