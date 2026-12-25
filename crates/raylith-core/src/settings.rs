@@ -166,6 +166,7 @@ settings! {
         breaks: [f64; 3],
         cracks: [f64; 3],
         contacts: [f64; 3],
+        patches: [[f64; 3]; 2],
     }
     line: Line {
         contrast: [f64; 2],
@@ -552,6 +553,19 @@ settings! {
         speck: f64,
         speck_limits: [f64; 2],
         levels: [[f64; 2]; 2],
+    }
+    patch: Patch {
+        spread: f64,
+        soft: f64,
+        kind_size: f64,
+        kind_limits: [f64; 2],
+        fibre_um: [f64; 2],
+        contrast: f64,
+        dust: [f64; 2],
+        strength: f64,
+        least: f64,
+        eaten: f64,
+        turn_deg: f64,
     }
     measure: Measure {
         crack_level: f64,

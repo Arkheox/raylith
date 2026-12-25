@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::breaks::dashes;
 use crate::catalog::Catalog;
 use crate::math::*;
-use crate::recipe::{Fold, Rock, RockError, Shear};
+use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
 use crate::rock::{Block, Grain, Hit, Material, Nearby, Patch, AIR, PORE};
 use crate::settings::Settings;
 
@@ -617,7 +617,7 @@ fn trace(
         }
         // A parent rock may have settings of its own.
         let set = &*home.set;
-        let mut taken = 0.0;
+        let (mut taken, mut disturbed, mut eaten) = (0.0, 0.0, 0.0);
         if ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
             solid += (top - bottom) / thickness;
         }
@@ -636,15 +636,33 @@ fn trace(
                 *d += cracks + cloud * tint;
             }
             alteration += cloud * tints[1];
+            if let Some(zones) = rock.damage.patches {
+                // The zones belong to the whole rock, the fibres to each crystal.
+                let [brown, green, products] = zone(set, zones, material, grain, whole, seed);
+                let [warm, cold] = set.tint.patches;
+                let tinted = |k: usize| (brown * warm[k] + green * cold[k]) * share;
+                for (k, d) in dirt.iter_mut().enumerate() {
+                    *d += tinted(k);
+                }
+                alteration += tinted(1);
+                eaten = set.patch.eaten * products;
+                disturbed = set.patch.turn_deg * products;
+            }
             if let Some(flake) = secondary_mica(set, material, grain, middle, top - bottom) {
                 taken = f64::from(flake.thickness_um) / (top - bottom);
                 layers.push(flake);
             }
         }
-        let bend = turned + strain(set, grain, material, middle);
+        let bend = turned + disturbed + strain(set, grain, material, middle);
         let halo = if material.crystal.halos { home.halo(middle) } else { 0.0 };
         for (spot, z0, z1) in run {
             let mut layer = layer(set, grain, material, spot.hit, bend, (z1 - z0) * (1.0 - taken));
+            // Products too fine to act on polarized light: the crystal keeps its thickness, not its birefringence.
+            let dimmed = |[slow, fast]: [f32; 2]| {
+                let part = 0.5 * eaten as f32 * (slow - fast);
+                [slow - part, fast + part]
+            };
+            [layer.n_slow, layer.n_fast] = dimmed([layer.n_slow, layer.n_fast]);
             layer.grain = number(spot);
             let rank = usize::from(layer.material);
             let composition = if rank == grain.material {
@@ -664,11 +682,12 @@ fn trace(
                 for (state, thickness) in material.crumbs(place, [*z0, *z1], grain.seed) {
                     let thickness = (thickness * (1.0 - taken)) as f32;
                     let density = |mu: [f32; 3]| mu.map(|m| m * thickness * 1e-3);
+                    let [n_slow, n_fast] = dimmed([state.n_slow, state.n_fast]);
                     layers.push(Layer {
                         thickness_um: thickness,
                         angle: state.angle + turn,
-                        n_slow: state.n_slow,
-                        n_fast: state.n_fast,
+                        n_slow,
+                        n_fast,
                         density_slow: density(state.absorption_slow),
                         density_fast: density(state.absorption_fast),
                         ..layer
@@ -1271,6 +1290,48 @@ fn staining(set: &Settings, p: Vec3, step_um: f64, amount: f64, seed: u64) -> f6
         + set.stain.speck
             * dirty
             * smoothstep(set.stain.speck_limits[0], set.stain.speck_limits[1], speck)
+}
+
+/// Zones where the rock is more altered: density of the brown and of the green products, and how far they replace
+/// the crystal, 0 to 1.
+fn zone(
+    set: &Settings,
+    zones: Patches,
+    material: &Material,
+    grain: &Grain,
+    p: Vec3,
+    seed: u64,
+) -> [f64; 3] {
+    let a = material.phase.alteration.clouding;
+    if a <= 0.0 || zones.share <= 0.0 {
+        return [0.0; 3];
+    }
+    let place = p.map(|v| v / zones.size_um);
+    // Noise level passed by the share asked for.
+    let share = zones.share.min(0.999);
+    let level = 0.55 * set.patch.spread * ((1.0 - share) / share).ln();
+    let there = smoothstep(
+        level - set.patch.soft,
+        level + set.patch.soft,
+        fractal(place, 5, seed ^ 0x2A01),
+    );
+    if there <= 0.0 {
+        return [0.0; 3];
+    }
+    let kind = fractal(place.map(|v| v / set.patch.kind_size), 3, seed ^ 0x2A02);
+    let green = smoothstep(set.patch.kind_limits[0], set.patch.kind_limits[1], kind);
+    let [wide, long] = set.patch.fibre_um;
+    let q = grain.to_crystal(p);
+    let threads = fractal([q[0] / wide, q[1] / wide, q[2] / long], 3, grain.seed ^ 0x2A03);
+    let fibres = 0.5 + set.patch.contrast * threads;
+    let suffers = set.patch.least + (1.0 - set.patch.least) * a;
+    let products = there * suffers * fibres.clamp(0.0, 1.0) * zones.strength;
+    let density = there
+        * suffers
+        * zones.strength
+        * set.patch.strength
+        * (set.patch.dust[0] + set.patch.dust[1] * (fibres - 0.5)).max(0.0);
+    [density * (1.0 - green), density * green, products]
 }
 
 /// Brownish dust that clouds altered feldspars, as an optical density.

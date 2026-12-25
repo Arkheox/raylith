@@ -20,7 +20,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       `lithic_sandstone` and `sand`. Half of a `sand` goes to following the rays, a quarter to placing its crystals.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 417 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 429 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -101,20 +101,23 @@ Maps, each aligned with the images:
 - [ ] **B** `quartz_mylonite`: mica does not bend around the feldspars, the ribbons are straight, and there is no photograph to compare.
 - [ ] **C** Crossed twins of staurolite. The cross of chiastolite follows the edges of the prism, and has no dark core apart from it.
 - [ ] **C** Iddingsite has estimated indices and colours, and no shipped rock uses it.
-- [ ] **B** `gabbro`: tones between crossed polars are no closer to the photograph than before its laths were widened (13 of 255). Brown and
-      green patches of alteration are missing. Neighbouring pyroxenes do not share the close colours of the real ones.
+- [ ] **B** `gabbro`: colour changes little by little inside one real pyroxene; ours changes from one crystal to the next, or in the zones of
+      alteration. Its green products lie between the feldspars in the photograph, and mostly in the pyroxenes here.
+- [ ] **B** Zones of alteration (`damage.patches`): their products are a tint and a loss of colour between crossed polars, not minerals:
+      the mineral map ignores them, `alteration_map()` shows them. They do not follow cracks or veins.
 - [ ] **B** `muscovite_schist`: the widest sheets still end squarely.
 - [ ] **B** `charnockite`: its pyroxene has 40 % of enstatite; the indices follow the straight line of the Handbook of Mineralogy, but
       its 2V is an estimate. The catalogue itself still stops at 70 %. Neighbouring pyroxenes never share an orientation.
-- [ ] **B** `granite`: a few flakes of biotite are still smooth ovals, and brown alteration is not crowded enough. Tones between crossed polars are further from the photograph than before its contacts opened.
+- [ ] **B** `granite`: tones between crossed polars depend on the draw (10 to 26 of 255 over 6 draws) and are no closer than before. The
+      cracks across its quartz are paler than the real ones.
 - [ ] **B** Open contacts (`open_contacts_um`) take their room from the minerals, whose shares of the slide drop. All the resin
       is one grain of `pore`, and a contact opens by the same width whatever the minerals.
 - [ ] **B** `lithic_sandstone`: the colours of its clay are chosen from the photograph, not measured, and the orange grains of the real
       rock, thicker than the others, are missing. Pieces of schist are too striped in plane-polarized light.
 - [ ] **B** Masses of tiny crystals (`inside.aggregate_um`): their crystals are turned at random, never aligned as in a shale; a mineral
       that replaces another cannot be one; the interference figure and true sizes of their crystals are not given.
-- [ ] **B** `basalt`: edges are still a little too many between crossed polars. Its paste is a mass of tiny crystals whose colours are
-      chosen from the photograph, and it lacks the darker and lighter patches of the real one.
+- [ ] **B** `basalt`: edges are still a little too many between crossed polars. The colours of its paste and glass are chosen from the
+      photograph.
 - [ ] **C** Splinters of crushed bands (`damage.shear`) have two sizes only, and are as long as wide.
 - [ ] **C** `placement.vein` does nothing without `shape.roughness_um` and a thin sheet, and nothing tells the user.
 - [ ] **C** Fragments of rock break across their crystals; real ones often break along them.
@@ -136,12 +139,12 @@ at 30 um for the comparison, against 26 before.
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
 |---|---|---|---|---|---|---|---|---|
-| `basalt` | 3.9 | 4.8 | 1.28 | 1.49 | 0.50 | 0.60 | 0.7 | 2.2 |
+| `basalt` | 2.5 | 5.1 | 1.22 | 1.46 | 0.56 | 0.70 | 0.5 | 1.4 |
 | `charnockite` | 11.6 | 12.4 | 1.04 | 0.87 | 1.00 | 0.69 | 1.5 | 1.8 |
 | `dunite` | 5.7 | 18.4 | 0.94 | 0.84 | 0.92 | 0.66 | 1.3 | 1.2 |
 | `foliated_gabbro` | 3.3 | 5.0 | 0.93 | 1.22 | 0.79 | 0.54 | 0.9 | 0.8 |
-| `gabbro` | 5.1 | 13.2 | 1.22 | 1.05 | 0.72 | 0.94 | 0.7 | 0.7 |
-| `granite` | 2.3 | 12.1 | 1.66 | 1.42 | 1.05 | 0.67 | 1.4 | 2.0 |
+| `gabbro` | 6.0 | 12.1 | 1.11 | 1.02 | 0.84 | 1.06 | 0.7 | 0.7 |
+| `granite` | 2.4 | 12.2 | 1.73 | 1.60 | 1.11 | 0.51 | 1.2 | 1.7 |
 | `lithic_sandstone` | 5.5 | 6.9 | 1.23 | 1.15 | 0.59 | 1.06 | 1.2 | 1.1 |
 | `muscovite_schist` | 2.1 | 10.3 | 0.98 | 0.95 | 0.64 | 1.17 | 1.4 | 1.3 |
 | `sand` | 6.1 | 10.7 | 1.27 | 1.13 | 0.85 | 0.60 | 1.0 | 1.4 |

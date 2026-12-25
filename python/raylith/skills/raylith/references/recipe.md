@@ -19,7 +19,7 @@ phases:                      # from the first to crystallize to the last
 | `name` | used for the files |
 | `mosaic` | interlocking grains that fill the space left by the others: `size_um`; `size_spread` 0 even to 1 very uneven (0.3); `suture_um` waviness of the contacts; `flattening` width over height (1); `matrix: true` if it is a matrix or a cement, for the measures only |
 | `foliation` | `tilt_deg` slope in the image; `lineation_deg` 0 in the image, 90 along the light; `fold: { wavelength_um, amplitude_um }` |
-| `damage` | each from 0 to 1: `weathering` brown stains and dust; `cracks` dark open cracks; `breaks` long straight breaks through several grains; `crushed_contacts` seams of powder between grains; `open_contacts_um` contacts that came apart and hold resin, largest width in micrometres (0; it takes its room from the grains, so the shares of the minerals drop); `shear: { angle_deg, spacing_um, crushing }` crushed bands |
+| `damage` | each from 0 to 1: `weathering` brown stains and dust; `cracks` dark open cracks; `breaks` long straight breaks through several grains; `crushed_contacts` seams of powder between grains; `open_contacts_um` contacts that came apart and hold resin, largest width in micrometres (0; it takes its room from the grains, so the shares of the minerals drop); `shear: { angle_deg, spacing_um, crushing }` crushed bands; `patches: { size_um, share, strength }` zones with brown and green products, in the minerals whose `clouding` is above 0 |
 | `phases` | list, see below |
 | `settings` | settings of the engine that differ: `raylith show settings` |
 | `minerals` | entries of the catalogue to change or add: `raylith show biotite`. The entry `usual` is what minerals are when they do not say |

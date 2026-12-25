@@ -3,8 +3,11 @@
 version: 1
 name: gabbro
 mosaic: { size_um: 7500, size_spread: 0.4, suture_um: 160 }
-damage: { weathering: 0.35, cracks: 0.08 }
+damage: { weathering: 0.35, cracks: 0.08, patches: { size_um: 2600, share: 0.3, strength: 1.0 } }
 settings:
+  patch: { fibre_um: [70, 500], contrast: 0.7, least: 0.05 }
+  shape: { domain_wobble_rad: 0.13 }
+  slide: { wedge: 0.09, wedge_scale_um: 6000 }
   twin: { width_spread: 0.7, albite_chance: 0.75 }
 phases:
   - fraction: 0.0015

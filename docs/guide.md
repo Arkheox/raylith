@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 417 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 429 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -139,6 +139,24 @@ Usual distance between two bands, in micrometres.
 From cracked, 0, to crushed, 1: wider bands, and smaller splinters.
 
 ![damage.shear.crushing: 0.2, 0.6, 1](images/guide/damage_shear_crushing.jpg)
+
+### `damage.patches.share`
+
+Zones where fluids altered the rock: the share of the rock that they cover. A mineral suffers as its `alteration.clouding` says.
+
+![damage.patches.share: 0, 0.3, 0.7](images/guide/damage_patches_share.jpg)
+
+### `damage.patches.size_um`
+
+Usual distance between two zones, in micrometres.
+
+![damage.patches.size_um: 200, 500, 1200](images/guide/damage_patches_size_um.jpg)
+
+### `damage.patches.strength`
+
+From faint, 0, to dark, 1. Brown and green tints: `raylith show settings`, groups `patch` and `tint`.
+
+![damage.patches.strength: 0.2, 0.6, 1](images/guide/damage_patches_strength.jpg)
 
 ## A phase: which mineral, how much, what shape
 

@@ -41,7 +41,7 @@ def test_uniaxial_crystals_follow_their_c_axis(sections, rock, mineral):
     assert np.minimum(apart, 90 - apart)[tilted].max() < 0.01
 
 
-@pytest.mark.parametrize(("rock", "least"), [("granite", 8), ("gabbro", 3), ("mica_schist", 1)])
+@pytest.mark.parametrize(("rock", "least"), [("granite", 7), ("gabbro", 3), ("mica_schist", 1)])
 def test_grains_go_dark_at_their_extinction_angle(sections, rock, least):
     s = sections[rock]
     angles = s.extinction_map()

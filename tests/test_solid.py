@@ -109,7 +109,8 @@ def test_the_rock_around_follows_the_recipe():
     shares = {}
     for seed in range(4):
         solid = cut("granite", pixels=250, pixel_um=12, seed=seed, supersample=1).solid(depth_um=3000, points=60)
-        held = volumes(solid) / (3000**3 * 4)
+        # Shares of the minerals, as in the recipe: the granite has pores between them.
+        held = volumes(solid) / volumes(solid).sum() / 4
         for name in np.unique(solid["mineral"]).tolist():
             shares[name] = shares.get(name, 0) + held[solid["mineral"] == name].sum()
     recipe = {}

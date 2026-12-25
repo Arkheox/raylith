@@ -283,7 +283,7 @@ phases:
 | `matrix:` and `habit: matrix` | `mosaic:` and `habit: mosaic` | in a granite, a petrographer does not call the last quartz a matrix |
 | shares must add up to exactly 1 | the same, and one phase may say `rest` | no arithmetic by hand |
 | `composition: 0.22` | the same, or `An22`, `Fo85`, `En70` | the usual notation |
-| `cracking`, `breaks`, `crushing`, `weathering`, `shear` | `damage: { cracks, breaks, crushed_contacts, weathering, shear }` | five close words, now in one place |
+| `cracking`, `breaks`, `crushing`, `weathering`, `shear` | `damage: { cracks, breaks, crushed_contacts, weathering, shear, patches }` | five close words, now in one place |
 | `tilt_deg`, `fold`, phase `alignment` | `foliation: { tilt_deg, fold }`, phase `placement: { alignment }` | what bends or orients the rock |
 | `size_spread`, `stretch`, `roughness_um`, `lobes` | `shape: {...}` | outline of the grains |
 | `composition_spread`, `zoning` | `composition: { mean, spread, zoning }` | |
@@ -369,7 +369,7 @@ An optional `settings` section changes the engine for all the rocks. `between` d
 
 - **Exposed**: everything above. It is documented, tested, and changes only with a new major version after 1.0.
 - **Marked experimental**: `raylith.photo`, and settings whose effect is still being tuned.
-- **Exposed for researchers**: the 417 settings of the engine (`catalog/settings.yml`) and the full description of each
+- **Exposed for researchers**: the 429 settings of the engine (`catalog/settings.yml`) and the full description of each
   mineral (`catalog/mineral_catalog.yml`). Each has a name, a meaning, limits and an origin. Their names may still
   change when an effect is rewritten; the version of Raylith is saved with every output.
 - **Fixed in the code**: the CIE and sRGB standards, conversions of units, the formulas themselves, and the numbers that

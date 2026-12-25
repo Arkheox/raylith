@@ -3,9 +3,11 @@
 version: 1
 name: basalt
 mosaic: { size_um: 90, size_spread: 0.9, suture_um: 25, matrix: true }
-damage: { weathering: 0.2 }
+damage: { weathering: 0.2, patches: { size_um: 1300, share: 0.35, strength: 1.0 } }
 settings:
-  tint: { clouds: [1.05, 1.0, 1.0] }
+  patch: { fibre_um: [20, 60], eaten: 0.3, turn_deg: 0, strength: 2.8, soft: 0.3, dust: [0.6, 0.8] }
+  glass: { absorption_per_mm: [38, 35, 36] }
+  tint: { clouds: [1.05, 1.0, 1.0], patches: [[1.15, 1.02, 0.95], [1.1, 0.95, 1.05]] }
   aggregate: { coarse: 0.01 }
 minerals:
   chlorite: { thin_section_color: { X: [0.48, 0.48, 0.43], Y: [0.43, 0.44, 0.38], Z: [0.43, 0.44, 0.38], quality: estimate } }
@@ -16,8 +18,8 @@ phases:
   - { mineral: olivine, fraction: 0.01, habit: crystal, size_um: 420,
       shape: { size_spread: 0.4, roughness_um: 14 }, composition: { mean: 0.82, zoning: 0.12 },
       alteration: { replaced: { by: lizardite, edge_um: 25, cracks_um: 4 } } }
-  - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 720,
-      shape: { size_spread: 0.6, stretch: [1.6, 0.6, 1.0], roughness_um: 34 },
+  - { mineral: plagioclase, fraction: 0.10, habit: crystal, size_um: 620,
+      shape: { size_spread: 0.6, stretch: [1.8, 0.45, 0.9], roughness_um: 34 },
       composition: { mean: 0.68, zoning: 0.2 }, twins: { width_um: 40 }, placement: { clustering: 0.94 } }
   - { mineral: plagioclase, fraction: 0.42, habit: crystal, size_um: 240,
       shape: { size_spread: 0.7, stretch: [2.8, 0.19, 0.32], roughness_um: 5 },
@@ -25,5 +27,5 @@ phases:
   - { mineral: magnetite, fraction: 0.006, habit: anhedral, size_um: 16, shape: { size_spread: 0.5 } }
   # Felt of needles too fine to be told apart, and glass.
   - { mineral: augite, fraction: 0.18, inside: { aggregate_um: 1 }, alteration: { clouding: 1.0 } }
-  - { mineral: glass, fraction: 0.12, alteration: { clouding: 0.7 } }
+  - { mineral: glass, fraction: 0.08, alteration: { clouding: 0.4 } }
   - { mineral: chlorite, fraction: rest, inside: { aggregate_um: 3 }, alteration: { clouding: 1.0 } }

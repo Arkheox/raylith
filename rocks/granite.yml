@@ -2,14 +2,15 @@
 version: 1
 name: granite
 mosaic: { size_um: 900, size_spread: 0.7, suture_um: 10 }
-damage: { weathering: 0.5, cracks: 0.06, crushed_contacts: 0.8, open_contacts_um: 80 }
+damage: { weathering: 0.5, cracks: 0.06, crushed_contacts: 0.8, open_contacts_um: 80, patches: { size_um: 800, share: 0.25, strength: 1.0 } }
 settings:
+  patch: { fibre_um: [13, 17], kind_limits: [3, 4], contrast: 1.3, dust: [0.3, 1.5] }
   seam: { reach_um: 45 }
   gap: { patch_um: 520, limits: [-0.1, 0.5] }
   stain: { bend: 0.05 }
-  mica: { wedge_radius: 0.8, wedge_blunt: 4, frill_um: [30, 30, 6], fray_um: 25 }
+  mica: { wedge_radius: 1.3, wedge_blunt: 4, frill_um: [30, 30, 6], fray_um: 25 }
   tint: { clouds: [1.6, 1.15, 0.8] }
-  cloud: { crowd_um: 60, coarse_um: 9, fine_um: 4.5, grain: [0.2, 2.4], patch_um: 230, strength: 0.8, dust: [0.3, 1.8], crowding: 0.65 }
+  cloud: { crowd_um: 60, coarse_um: 9, fine_um: 4.5, grain: [0.2, 2.4], patch_um: 230, strength: 0.45, dust: [0.3, 1.8], crowding: 0.65 }
 minerals:
   biotite: { thin_section_color: { X: [0.90, 0.84, 0.62], Y: [0.55, 0.42, 0.22], Z: [0.52, 0.40, 0.20], quality: estimate } }
 phases:

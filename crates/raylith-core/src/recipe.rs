@@ -566,6 +566,22 @@ pub struct Damage {
     #[serde(skip_serializing_if = "is_zero")]
     pub open_contacts_um: f64,
     pub shear: Option<Shear>,
+    /// Zones where fluids altered the rock more than elsewhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patches: Option<Patches>,
+}
+
+/// Zones of the rock where altered minerals hold more fine brown and green products. Their `alteration.clouding` says how
+/// much each mineral suffers: 0 leaves it clean.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Patches {
+    /// Typical distance between two zones.
+    pub size_um: f64,
+    /// Share of the rock that they cover, 0..1.
+    pub share: f64,
+    /// From faint, 0, to nearly opaque, 1.
+    pub strength: f64,
 }
 
 /// Bands where the rock is cracked and crushed.
@@ -845,6 +861,11 @@ impl Rock {
             found.finite(&at("damage.shear.angle_deg"), s.angle_deg);
             found.positive(&at("damage.shear.spacing_um"), s.spacing_um);
             found.within(&at("damage.shear.crushing"), s.crushing, 0.0, 1.0);
+        }
+        if let Some(p) = d.patches {
+            found.positive(&at("damage.patches.size_um"), p.size_um);
+            found.within(&at("damage.patches.share"), p.share, 0.0, 1.0);
+            found.within(&at("damage.patches.strength"), p.strength, 0.0, 1.0);
         }
         found.finite(&at("foliation.tilt_deg"), self.foliation.tilt_deg);
         found.finite(&at("foliation.lineation_deg"), self.foliation.lineation_deg);

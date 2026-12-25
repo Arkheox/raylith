@@ -38,8 +38,8 @@ def test_each_map_tells_how_much_darker_the_image_is(rock, name, change):
     full, bare = (raylith.Rock.from_dict(r).cut(200, 200, pixel_um=2, seed=3, supersample=1) for r in recipes)
     assert np.array_equal(full.grain_map(), bare.grain_map())
     light, more = green(full), green(bare)
-    # Weathering stains the contacts too, which the maps leave out.
-    seen = (light > 0.02) & (full.distance_map() > 40)
+    # Weathering stains the contacts too, which the maps leave out: up to 65 um away in the granite.
+    seen = (light > 0.02) & (full.distance_map() > 75)
     gained = getattr(full, f"{name}_map")() - getattr(bare, f"{name}_map")()
     assert gained.min() >= 0 and gained.max() > 0.1 and seen.sum() > 1000
     assert np.abs(np.log(more[seen] / light[seen]) - gained[seen]).max() < 0.01
@@ -245,3 +245,33 @@ def test_a_mass_of_tiny_crystals_has_no_orientation():
         phase = {**wrong, "fraction": 1, "inside": {"aggregate_um": 2}}
         with pytest.raises(raylith.RaylithError, match="aggregate_um works on transparent"):
             raylith.Rock.from_dict({"name": "a", "mosaic": {"size_um": 300}, "phases": [phase]}).cut(9, 9, pixel_um=9)
+
+
+def test_zones_of_alteration():
+    """They cover the share asked for, darken the minerals that suffer, and leave the others and the labels alone."""
+    phases = [{"mineral": "orthoclase", "fraction": "rest", "alteration": {"clouding": 1.0}},
+              {"mineral": "quartz", "fraction": 0.4}]
+    rock = raylith.Rock.from_dict({"name": "t", "mosaic": {"size_um": 300}, "phases": phases})
+
+    def cut(**patches):
+        zones = {"size_um": 150, "share": 0.3, "strength": 1.0} | patches
+        return rock.replace(damage={"patches": zones}).cut(300, 300, pixel_um=8, seed=2, supersample=1)
+
+    plain = rock.cut(300, 300, pixel_um=8, seed=2, supersample=1)
+    feldspar = plain.mineral_map() == plain.minerals.index("orthoclase")
+    covered = []
+    for share in (0.0, 0.3, 0.7):
+        zoned = cut(share=share)
+        assert (zoned.mineral_map() == plain.mineral_map()).all()
+        assert abs(zoned.thickness_map() - plain.thickness_map()).max() < 1e-3
+        added = zoned.alteration_map() - plain.alteration_map()
+        # Along slanted contacts, a feldspar lies under the quartz.
+        assert abs(added[~feldspar & (plain.purity_map() > 0.999)]).max() < 1e-6
+        covered.append((added[feldspar] > 0.02).mean())
+        inside = feldspar & (plain.distance_map() > 40)
+        assert np.abs(np.log(green(plain)[inside] / green(zoned)[inside]) - added[inside]).max() < 0.01
+    assert covered[0] == 0
+    assert covered[1] == pytest.approx(0.3, abs=0.15) and covered[2] == pytest.approx(0.7, abs=0.15)
+    assert cut(strength=0.3).image("ppl").mean() > cut().image("ppl").mean()
+    with pytest.raises(ValueError, match="damage.patches.share"):
+        cut(share=1.5)
