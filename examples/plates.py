@@ -1,0 +1,382 @@
+"""The plates of the README: docs/images/plates/NAME.jpg, and the rotating stage.
+
+Usage: python examples/plates.py [name ...]     needs Chromium or Chrome: set CHROME to its path if it is not found
+
+Every picture of rock is computed here, except the photograph of `need`, which is real and cited.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import raylith
+from PIL import Image
+
+HERE = Path(__file__).parent
+DOCS = HERE.parent / "docs" / "images"
+OUT = DOCS / "plates"
+WORK = Path(tempfile.mkdtemp(prefix="plates_"))
+CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, (
+    "chromium", "chromium-browser", "google-chrome", "chrome"))), "/opt/pw-browsers/chromium")
+MINERAL_COLORS = ["#3d6fb6", "#e9b44c", "#a3195b", "#4aa37a", "#8c6bb1", "#e07b39", "#7f8c8d", "#c5d86d", "#2a1420",
+                  "#5ec4d8", "#d98cb3", "#8d6e47"]
+
+
+def shoot(page, target, width, height, scale=1.5, wait_ms=2000):
+    picture = WORK / "shot.png"
+    subprocess.run([CHROME, "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
+                    "--enable-unsafe-swiftshader", f"--force-device-scale-factor={scale}",
+                    f"--window-size={width},{height}", f"--virtual-time-budget={wait_ms}", f"--screenshot={picture}",
+                    page.as_uri()], check=True, capture_output=True, timeout=100)
+    Image.open(picture).convert("RGB").save(target, quality=90)
+
+
+def plate(name, title, about, body, height):
+    css = (HERE / "plates.css").read_text(encoding="utf-8")
+    page = WORK / f"{name}.html"
+    page.write_text(f"<!doctype html><meta charset=utf-8><style>{css}body{{height:{height}px}}</style>"
+                    f"<h1>{title}</h1><p>{about}</p>{body}", encoding="utf-8")
+    shoot(page, OUT / f"{name}.jpg", 1400, height)
+
+
+def pic(array, name):
+    path = WORK / f"{name}.png"
+    Image.fromarray(array).save(path)
+    return path.as_uri()
+
+
+def figure(source, title, text=""):
+    return f"<figure><img src='{source}'><figcaption><b>{title}</b>{text}</figcaption></figure>"
+
+
+def cut(rock, side, pixel_um, seed, **more):
+    return raylith.Rock(rock).cut(side, side, pixel_um=pixel_um, seed=seed, **more)
+
+
+# Colours of the maps.
+
+def rgb(code):
+    return [int(code[i : i + 2], 16) for i in (1, 3, 5)]
+
+
+def classes(values):
+    return np.array([rgb(c) for c in MINERAL_COLORS], np.uint8)[values % len(MINERAL_COLORS)]
+
+
+def numbers(values):
+    """A colour of its own for each grain."""
+    draw = np.random.default_rng(4).integers(60, 250, (int(values.max()) + 1, 3), dtype=np.uint8)
+    return draw[values]
+
+
+def scale(values, low=None, high=None, colors=("#1d1147", "#a3195b", "#f0803c", "#fdf3c0")):
+    known = np.isfinite(values)
+    low = np.quantile(values[known], 0.01) if low is None else low
+    high = np.quantile(values[known], 0.99) if high is None else high
+    t = np.clip((np.where(known, values, low) - low) / max(high - low, 1e-9), 0, 1) * (len(colors) - 1)
+    stops = np.array([rgb(c) for c in colors], float)
+    k = np.minimum(t.astype(int), len(colors) - 2)
+    out = stops[k] + (stops[k + 1] - stops[k]) * (t - k)[..., None]
+    return np.where(known[..., None], out, 235).astype(np.uint8)
+
+
+def round_scale(values, period):
+    """Colours that come back to the start, for directions."""
+    known = np.isfinite(values)
+    turn = 2 * np.pi * np.where(known, values, 0) / period
+    out = np.stack([127 + 110 * np.cos(turn - k * 2 * np.pi / 3) for k in range(3)], -1)
+    return np.where(known[..., None], out, 235).astype(np.uint8)
+
+
+# The plates.
+
+def hero():
+    fields = []
+    for k, (rock, pixel_um, seed, about) in enumerate((
+            ("mica_schist", 2.4, 7, "Garnet mica schist"), ("gabbro", 13, 8, "Gabbro"),
+            ("granite", 4, 5, "Granite"), ("tholeiitic_basalt", 3.5, 3, "Basalt"))):
+        section = cut(rock, 640, pixel_um, seed)
+        half = section.image("ppl")
+        half[:, 320:] = section.image("xpl", 20)[:, 320:]
+        fields.append(f"<div><img src='{pic(half, f'hero{k}')}'><span>{about}</span></div>")
+    logo = (DOCS / "logo" / "raylith-tuile.svg").as_uri()
+    page = WORK / "hero.html"
+    page.write_text(f"""<!doctype html><meta charset=utf-8><style>{(HERE / 'plates.css').read_text()}
+body {{ height: 620px; background: #2a1420; color: #fff; padding: 46px 52px; }}
+header {{ display: flex; gap: 26px; align-items: center; margin-bottom: 36px; }} header img {{ width: 104px; }}
+h1 {{ color: #fff; font-size: 62px; }} header p {{ font-size: 27px; color: #ecd3df; margin: 4px 0 0; max-width: none; }}
+.row {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; text-align: center; }}
+.row img {{ width: 100%; border-radius: 50%; border: 5px solid #f6e9ef; display: block; margin-bottom: 14px; }}
+.row span {{ font-size: 21px; }} footer {{ margin-top: 20px; color: #cba9b9; font-size: 19px; text-align: center; }}
+</style><header><img src='{logo}'><div><h1>Raylith</h1><p>Thin sections of rock, computed from the physics of light.</p>
+</div></header><div class=row>{''.join(fields)}</div>
+<footer>No photograph here. Left half of each field: plane-polarized light. Right half: crossed polars.</footer>""",
+                    encoding="utf-8")
+    shoot(page, OUT / "hero.jpg", 1400, 620)
+
+
+def need():
+    real = pic(np.asarray(Image.open(HERE.parent / "references/gabbro/xpl.jpg").convert("RGB")), "need_real")
+    s = cut("gabbro", 700, 17, 8)
+    views = [figure(pic(s.image("xpl"), "need0"), "The image"),
+             figure(pic(classes(s.mineral_map()), "need1"), "Every mineral"),
+             figure(pic(numbers(s.grain_map()), "need2"), "Every grain"),
+             figure(pic(round_scale(s.orientation_map()[..., 0], 360), "need3"), "Every crystal direction")]
+    uses = (("Train a model", "Thousands of labelled sections, with no hand drawing and no labelling mistakes."),
+            ("Test a method", "Run your segmentation or your point count on a rock whose true answer is known."),
+            ("Teach", "Turn the stage, change the thickness or a mineral, and see what happens."),
+            ("Try an idea", "What would this texture look like with bigger grains, or more strain? Ask before you saw."))
+    body = f"""<div style="display:grid;grid-template-columns:560px 1fr;gap:30px;align-items:stretch">
+<div class=card><h2>A photograph</h2><p class=small style="margin-bottom:14px">Real, but silent. Someone must draw the grains by
+hand, name them, and nobody can check the result.</p><img src='{real}'>
+<p class=small style="margin-top:12px">Real gabbro, crossed polars. IODP Expedition 345, CC BY 4.0.</p></div>
+<div class=card><h2>A Raylith section</h2><p class=small style="margin-bottom:14px">Computed, so each pixel comes with its answer.
+The maps below are not guessed from the image: the image is made from them.</p><div class='grid c4'
+style="grid-template-columns:repeat(2,1fr);gap:16px 22px;width:590px;margin:auto">{''.join(views)}</div></div></div>
+<div class='grid c4' style="margin-top:28px">{''.join(f'<div><h2>{a}</h2><p class=small>{b}</p></div>' for a, b in uses)}</div>"""
+    plate("need", "Why artificial thin sections?",
+          "Rock microscopy lacks images whose content is known for certain.", body, 1165)
+
+
+def solid_view(section, target, width, height, **options):
+    page = WORK / "solid.html"
+    raylith.save_solid(page, section, **options)
+    shoot(page, target, width, height, 1, 9000)
+
+
+def architecture():
+    s = cut("granite", 420, 6, 5)
+    solid = WORK / "solid.png"
+    block = raylith.Rock("granite").cut(160, 160, pixel_um=16, seed=5)
+    solid_view(block, solid, 1200, 700)
+    Image.open(solid).crop((330, 90, 870, 650)).save(solid)
+    clean = s.image("xpl", 30, camera=None)
+    seen = s.image("xpl", 30, camera=raylith.Camera(blur_um=3, noise=0.03, vignetting=0.35))
+    steps = [
+        ("1. Recipe", "<pre>phases:\n- mineral: <i>biotite</i>\n  fraction: <i>0.05</i>\n  habit: <i>crystal</i>\n- mineral: <i>quartz</i>\n"
+                      "  fraction: <i>rest</i></pre>", "Minerals, sizes, textures, damage. Plain text."),
+        ("2. Rock in 3D", f"<img src='{solid.as_uri()}'>", "Each grain is a formula: planes, cells, ellipsoids. No mesh, no gap."),
+        ("3. Slice, 30 um", f"<img src='{pic(numbers(s.grain_map()), 'arch_grains')}'>", "A ray goes down each pixel and meets one or "
+         "several crystals."),
+        ("4. Light", f"<img src='{pic(clean, 'arch_light')}'>", "Polarized light crosses them, colour by colour."),
+        ("5. Camera", f"<img src='{pic(seen, 'arch_camera')}'>", "Blur, noise, dark corners (exaggerated here)."),
+    ]
+    cards = "".join(f"<div class=card style='padding:16px'><h2 style='font-size:21px'>{a}</h2><div class=view>{b}</div>"
+                    f"<p class=small style='font-size:17px'>{c}</p></div>" for a, b, c in steps)
+    settings = sum(len(group) for group in raylith.Rock("granite").settings.values())
+    bars = (("#a3195b", "#fff", "You use", "Python &nbsp;·&nbsp; command line &nbsp;·&nbsp; YAML files &nbsp;·&nbsp; "
+                                          "an AI agent if you wish (skill, MCP server)"),
+            ("#4a0d2b", "#fff", "Python layer", "simulations in series, measurements, files (PNG, TIFF, HDF5, Zarr, COCO), 3D pages, "
+                                               "messages that say what to correct"),
+            ("#e8c98f", "#2a1420", "Rust core", "rock, slice, optics, camera, maps. All processor cores, no graphics card, no "
+                                               "screen, same seed same image"),
+            ("#dfe9ee", "#2a1420", "Open data", f"{len(raylith.Catalog().names())} minerals with their sources &nbsp;·&nbsp; {settings} settings of the engine in a file, "
+                                               "each with its meaning"))
+    body = (f"<style>.view{{height:236px;margin:10px 0 12px;overflow:hidden;border-radius:6px}}.view img{{height:236px;object-fit:cover}}"
+            f".view pre{{height:236px;font-size:14px;padding:12px}}</style>"
+            f"<div class='grid c5' style='gap:14px'>{cards}</div><h2 style='margin:34px 0 0'>What it is made of</h2>"
+            + "".join(f"<div class=bar style='background:{a};color:{b}'><b>{c}</b><span>{d}</span></div>" for a, b, c, d in bars))
+    plate("architecture", "From a recipe to an image",
+          "The colours are never painted: they come out of the crystals, as under a microscope.", body, 1010)
+
+
+def light():
+    stage = [("Lamp", "Daylight or halogen: a whole spectrum."), ("Polarizer", "The light vibrates in one direction."),
+             ("Rock slice", "Each crystal splits the light in two waves. One comes out late."),
+             ("Accessory plate", "530 nm, quarter wave or quartz wedge, if you ask."),
+             ("Analyser", "Crossed: only the light that was turned goes through."), ("Eye", "Spectrum to colour, CIE 1931.")]
+    train = "".join(f"<div class=card style='text-align:center;padding:18px 12px'><h2 style='font-size:21px'>{a}</h2>"
+                    f"<p class=small style='font-size:16.5px'>{b}</p></div>" for a, b in stage)
+    laws = [
+        ("How late", "<math><mi>Γ</mi><mo>=</mo><mi>d</mi><mo>·</mo><mo>(</mo><msub><mi>n</mi><mn>2</mn></msub><mo>−</mo><msub><mi>n</mi>"
+                     "<mn>1</mn></msub><mo>)</mo></math>", "Thickness times the gap between the two indices that the light meets in this "
+                                                           "crystal, turned this way."),
+        ("How bright, crossed polars", "<math><mi>I</mi><mo>=</mo><msub><mi>I</mi><mn>0</mn></msub><mo>·</mo><msup><mi>sin</mi><mn>2</mn>"
+         "</msup><mn>2</mn><mi>α</mi><mo>·</mo><msup><mi>sin</mi><mn>2</mn></msup><mfrac><mrow><mi>π</mi><mi>Γ</mi></mrow><mi>λ</mi>"
+         "</mfrac></math>", "For one crystal. The first part is extinction as the stage turns, the second gives the colours of Newton."),
+        ("Through several crystals", "<math><mover><mi>E</mi><mo>→</mo></mover><mo>=</mo><msub><mi>J</mi><mi>A</mi></msub><mo>·</mo>"
+         "<msub><mi>J</mi><mi>plate</mi></msub><mo>·</mo><msub><mi>J</mi><mi>n</mi></msub><mo>⋯</mo><msub><mi>J</mi><mn>1</mn></msub>"
+         "<mo>·</mo><msub><mover><mi>E</mi><mo>→</mo></mover><mn>0</mn></msub></math>",
+         "Jones matrices, one for each crystal on the way: the slanted contacts get their coloured fringes."),
+        ("Colour of the mineral", "<math><mi>I</mi><mo>=</mo><msub><mi>I</mi><mn>0</mn></msub><mo>·</mo><msup><mi>e</mi><mrow><mo>−</mo>"
+         "<mi>μ</mi><mo>(</mo><mi>λ</mi><mo>)</mo><mi>d</mi></mrow></msup></math>", "Beer-Lambert, along each of the two directions: "
+         "biotite goes from straw to brown as it turns."),
+    ]
+    rules = "".join(f"<div class=card><h2>{a}</h2><div style='height:78px;display:flex;align-items:center'>{b}</div><p class=small>{c}</p>"
+                    f"</div>" for a, b, c in laws)
+    chart = (DOCS / "michel_levy.png").as_uri()
+    plate("light", "The light, step by step", "The same path as in a petrographic microscope.",
+          f"<div class='grid c6' style='gap:12px'>{train}</div><div class='grid c2' style='margin-top:24px'>{rules}</div>"
+          f"<div class=card style='margin-top:24px;display:grid;grid-template-columns:1fr 360px;gap:26px;align-items:center'>"
+          f"<img src='{chart}'><div><h2>A first check</h2><p class=small>The Michel-Levy chart, known by every student of petrography, comes out of "
+          f"these equations by itself. White line: 30 um, the usual thickness.</p></div></div>", 1270)
+
+
+def modes():
+    s = cut("mica_schist", 520, 3, 7)
+    ore = cut("sulfide_ore", 520, 2.5, 7)
+    cone = raylith.Catalog().interference_figure("calcite", euler_deg=(0, 0, 0), size_px=520)
+    shots = [("ppl", s.image("ppl"), "Plane-polarized light", "own colours, relief, cleavages"),
+             ("xpl", s.image("xpl"), "Crossed polars", "interference colours"),
+             ("turned", s.image("xpl", 45), "Stage turned by 45°", "each crystal darkens in turn"),
+             ("plate", s.image("xpl", 45, plate_nm=530), "Accessory plate, 530 nm", "slow and fast directions"),
+             ("rl", ore.image("rl"), "Reflected light", "opaque minerals: pyrite, chalcopyrite, galena"),
+             ("cone", cone, "Conoscopy", "calcite seen along its axis: cross and rings")]
+    plate("modes", "Every way to look at it", "One section, all the views of the microscope. They overlap to the pixel.",
+          "<div class='grid c3'>" + "".join(figure(pic(i, f"mode_{n}"), t, d) for n, i, t, d in shots) + "</div>", 1190)
+
+
+def maps():
+    s = cut("granite", 420, 5, 5)
+    axes = s.orientation_map()
+    shots = [("Image", s.image("xpl", 30), "what a model sees"), ("Minerals", classes(s.mineral_map()), "one class each"),
+             ("Grains", numbers(s.grain_map()), "one number each"),
+             ("Contacts", np.where(s.outline_map()[..., None], 20, 245).astype(np.uint8).repeat(3, -1), "where two grains meet"),
+             ("Distance to a contact", scale(s.distance_map(), colors=("#ffffff", "#3d6fb6", "#1d1147")), "to part grains that touch"),
+             ("Structure", classes(s.structure_map() + 6), "pores, grains, matrix, cracks"),
+             ("Crystal orientation", np.stack([round_scale(axes[..., 0], 360)[..., 0], scale(axes[..., 1], 0, 180)[..., 0],
+                                               round_scale(axes[..., 2], 360)[..., 1]], -1), "three Euler angles"),
+             ("Birefringence", scale(s.birefringence_map()), "as cut, not the most it can be"),
+             ("Extinction angle", round_scale(s.extinction_map(), 90), "stage angle where it is dark"),
+             ("Composition", scale(s.composition_map(), 0, 0.5), "zoned plagioclase, An 0 to 50"),
+             ("Twins", classes(s.twin_map() + 1), "albite, Carlsbad, tartan"),
+             ("Alteration", scale(s.alteration_map(), 0, 0.6, ("#ffffff", "#e9b44c", "#8a3a12")), "stains, clouds and dust")]
+    plate("maps", "The answers that come with the image",
+          "Twelve of the maps given for each section, aligned to the pixel, as numbers. Nothing is drawn by hand.",
+          "<div class='grid c4' style='gap:20px'>" + "".join(figure(pic(i, f"map{k}"), t, d) for k, (t, i, d) in enumerate(shots))
+          + "</div>", 1340)
+
+
+def details():
+    """Close views, taken from the illustrated guide: the last or the middle value of a setting."""
+    chosen = [("phase_twins_width_um", 1, "Twins", "lamellae of plagioclase"), ("phase_composition_zoning", 2, "Zoning", "core and rim differ"),
+              ("phase_inside_exsolution", 1, "Perthite", "two feldspars parted by cooling"),
+              ("phase_inside_myrmekite", 2, "Myrmekite", "worms of quartz"), ("phase_inside_undulose_deg", 2, "Strain", "undulose extinction"),
+              ("phase_inside_cross", 1, "Chiastolite", "its dark cross"), ("minerals", 2, "Fractures", "in garnet"),
+              ("phase_alteration_replaced_cracks_um", 1, "Replacement", "serpentine eats olivine"),
+              ("phase_alteration_sericite", 1, "Sericite", "white mica in feldspar"), ("damage_patches_share", 1, "Altered zones", "brown and green"),
+              ("foliation_fold_amplitude_um", 2, "Folds", "of a schist"), ("damage_shear_crushing", 2, "Crushed bands", "splinters, powder"),
+              ("phase_placement_vein", 1, "Veins", "that cut the rock"), ("phase_rock", 0, "Fragments", "pieces of another rock"),
+              ("phase_lattice_along", 0, "Lined-up crystals", "as in a deformed rock"), ("damage_open_contacts_um", 2, "Open contacts", "filled with resin")]
+    cells = []
+    for name, k, title, text in chosen:
+        sheet = Image.open(DOCS / "guide" / f"{name}.jpg").convert("RGB")
+        x = min(k * 308, sheet.width - 300)
+        cells.append(figure(pic(np.asarray(sheet.crop((x, 30, x + 300, 330))), f"d_{name}"), title, text))
+    plate("details", "The details that make a rock look real",
+          "Each one is a setting of the recipe.",
+          f"<div class='grid c4' style='gap:20px'>{''.join(cells)}</div>", 1740)
+
+
+def solid():
+    target = WORK / "block.png"
+    solid_view(cut("gabbro", 180, 30, 8), target, 1280, 760)
+    plate("solid", "The rock in three dimensions",
+          "A slice cuts grains at random, so they look smaller than they are. Raylith knows the rock around the slice, and gives the true sizes.",
+          f"<div class=card style='padding:10px'><img src='{target.as_uri()}'></div>", 1010)
+
+
+def dataset():
+    import yaml
+    plan = yaml.safe_load((HERE / "training.yml").read_text(encoding="utf-8"))
+    plan["cut"] = {"width": 260, "height": 260, "pixel_um": {"between": [4, 9]}}
+    plan["views"] = [{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [30]}]
+    plan["rocks"] = raylith.rocks()
+    plan["rocks"].remove("sulfide_ore")
+    path = WORK / "plan.yml"
+    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    simulation, cells = raylith.Simulation.open(path), []
+    for k in range(12):
+        sample = simulation[k]
+        parts = [sample.images[k % 2], classes(sample.maps["mineral"]), numbers(sample.maps["grain"])]
+        joined = np.concatenate([p[:260, :260] for p in parts], 1)
+        cells.append(f"<img style='width:100%;border-radius:6px' src='{pic(joined, f'set{k}')}'>")
+    plate("dataset", "One file, thousands of labelled sections",
+          "Twelve samples of one simulation: the image, its minerals, its grains. Sizes, proportions, scale and camera change each time.",
+          f"<div class='grid c2' style='gap:14px 22px'>{''.join(cells)}</div>", 1590)
+
+
+def minerals():
+    cells = []
+    for name in raylith.Catalog().names():
+        recipe = {"name": name, "mosaic": {"size_um": 260, "size_spread": 0.6, "suture_um": 14},
+                  "phases": [{"mineral": name, "fraction": 1.0}]}
+        s = raylith.Rock.from_dict(recipe).cut(240, 240, pixel_um=3, seed=3)
+        clear = np.isfinite(s.birefringence_map()).any() and s.image("ppl").mean() > 40
+        image = s.image("xpl", 20) if clear else s.image("rl")
+        if clear:
+            image[:, :120] = s.image("ppl")[:, :120]
+        cells.append(figure(pic(image, f"min_{name}"), name.capitalize()))
+    plate("minerals", f"{len(cells)} minerals, with their sources",
+          "Left half in plane-polarized light, right half between crossed polars. Opaque minerals in reflected light.",
+          "<style>figcaption b{font-size:17px}.grid{gap:14px 12px!important;grid-template-columns:repeat(9,1fr)}figcaption{margin-top:4px}"
+          "</style>" + f"<div class=grid>{''.join(cells)}</div>", 880)
+
+
+def bars(rows, top, unit, names, width=640):
+    """Each row: name, dot with its error, tick of the truth."""
+    left, right, step = 150, 70, 44
+    x = lambda v: left + v / top * (width - left - right)
+    out = [f"<svg viewBox='0 0 {width} {step * len(rows) + 34}' style='width:100%'>"]
+    for value in np.linspace(0, top, 5):
+        out.append(f"<line x1={x(value):.1f} x2={x(value):.1f} y1=0 y2={step * len(rows)} stroke='#ece3e2'/>"
+                   f"<text x={x(value):.1f} y={step * len(rows) + 22} text-anchor=middle class=axis>{value:g}</text>")
+    for k, (name, seen, error, true) in enumerate(rows):
+        y = step * k + step / 2
+        out.append(f"<text x=0 y={y + 5} class=name>{name}</text>")
+        low, high = (max(0, seen - error), seen + error) if error is not None else sorted((seen, true))
+        out.append(f"<line x1={x(low):.1f} x2={x(min(high, top)):.1f} y1={y} y2={y} stroke='#c9b8bd' stroke-width=2 />"
+                   f"<circle cx={x(seen):.1f} cy={y} r=7 fill='#2b7bba' stroke=white stroke-width=2 />")
+        out.append(f"<rect x={x(true) - 3:.1f} y={y - 12} width=6 height=24 rx=2 fill='#a3195b' stroke=white stroke-width=1.5 />")
+        out.append(f"<text x={width} y={y + 5} text-anchor=end class=axis>{true:.0f} {unit}</text>")
+    key = (f"<div class=key><i style='background:#2b7bba;border-radius:50%;width:13px'></i>{names[0]}"
+           f"<i style='background:#a3195b;border-radius:2px;width:6px;height:18px;margin-left:22px'></i>{names[1]}</div>")
+    return key + "".join(out) + "</svg>"
+
+
+def measures():
+    section = raylith.Rock("granite").cut(900, 900, pixel_um=8, seed=4)
+    count = raylith.measure.point_count(section, 300)
+    shares = [(n.capitalize(), 100 * c["share"], 100 * c["error"], 100 * c["true_share"])
+              for n, c in sorted(count["counts"].items(), key=lambda i: -i[1]["true_share"]) if c["true_share"] > 0.01][:7]
+    grains = section.true_stats()["minerals"]
+    known = {n: g["diameter_um"] for n, g in grains.items() if g["grains"] >= 20 and g["diameter_um"] and g["diameter_um"]["rock"]}
+    sizes = [(n.capitalize(), d["seen"], None, d["rock"]) for n, d in sorted(known.items(), key=lambda i: -i[1]["rock"])][:7]
+    top = max(max(s[1], s[3]) for s in sizes)
+    top = 200 * np.ceil(top / 200)
+    name = raylith.measure.rock_name(section)["name"]
+    body = ("<style>.axis{font:15px Inter;fill:#6b5560}.name{font:600 16px Inter;fill:#2a1420}.key{display:flex;align-items:center;"
+            "gap:9px;font-size:16px;margin:14px 0 16px}.key i{display:inline-block;height:13px}</style>"
+            "<div class='grid c2' style='gap:26px'>"
+            f"<div class=card><h2>A point count, and its error</h2><p>{count['points']} points on a grid, as at the microscope. Grey line: the error "
+            f"expected at 95 %.</p>{bars(shares, 40, '%', ('counted', 'true share of the slide'))}</div>"
+            f"<div class=card><h2>Seen in the slide, true in the rock</h2><p>Mean diameter of the grains, in micrometres. The slide rarely cuts a "
+            f"grain at its widest.</p>{bars(sizes, top, 'um', ('seen in the slide', 'whole grains of the rock'))}</div></div>"
+            f"<p style='margin-top:22px'>Name found from the shares of quartz and feldspars (QAPF): <b>{name}</b>. Also measured: size "
+            "distribution, pores, contacts between minerals, triple junctions, roundness, pole figures, misorientation, cracks.</p>")
+    plate("measures", "Measure, and know if you are right",
+          "One simulated granite. Every measurement can be checked against the truth.", body, 790)
+
+
+def stage():
+    """Turning stage, as a moving picture."""
+    s = cut("mica_schist", 340, 3.6, 7)
+    camera = raylith.Camera(noise=0)
+    frames = []
+    for angle in range(0, 180, 6):
+        both = [s.image(m, angle, camera=camera) for m in ("ppl", "xpl")]
+        frames.append(Image.fromarray(np.concatenate([both[0], np.full((340, 8, 3), 255, np.uint8), both[1]], 1)))
+    frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
+
+
+PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, maps, details, solid, dataset, measures, minerals, stage)}
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    for chosen in sys.argv[1:] or PLATES:
+        PLATES[chosen]()
+        print(chosen, flush=True)
+    shutil.rmtree(WORK)

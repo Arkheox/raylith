@@ -12,6 +12,8 @@ been run yet.
 
 ## From recipe to image
 
+![Recipe, rock in 3D, slice, light, camera; and the layers of the software](images/plates/architecture.jpg)
+
 | Step | File | What it does |
 |---|---|---|
 | Catalogue | `catalog.rs` | Sourced optical data of the minerals |
@@ -86,7 +88,7 @@ Compared so far, by eye and by measure: ten rocks, listed with their sources in
 
 ## Known gaps
 
-- Light travels straight: no refraction at slanted boundaries, no light cone, no conoscopy.
+- Light travels straight: no refraction at slanted boundaries. Conoscopy is computed apart, for one crystal at a time.
 - Dispersion of birefringence is known for quartz and calcite only.
 - Crystal outlines keep the same waviness through the 30 um; only their overall slope changes.
 - Fragments cannot hold fragments, and leave out the folds, stains and cracks of their parent rock.
