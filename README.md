@@ -678,7 +678,7 @@ slides = raylith.Rock("mica_schist").cut_series(400, 400, slides=5, gap_um=150, 
 
 In a deformed rock the crystals line up. The recipe chooses how, the section measures it, and pole figures show it.
 
-![The same grains, turned at random and then lined up, with their pole figures](docs/images/orientation.jpg)
+![The same grains twice: their crystals pointing everywhere, then many of them the same way](docs/images/plates/lined_up.jpg)
 
 ```yaml
 - mineral: quartz
@@ -706,7 +706,7 @@ files need nothing.
 
 ### Find the optic axes
 
-![Interference figures of grains from four rocks; red circles: optic axes as given by the engine](docs/images/conoscopy.jpg)
+![The figure of quartz, calcite, muscovite and olivine, perfect and as a camera takes it](docs/images/plates/fingerprint.jpg)
 
 ```python
 section.interference_figure(column=400, row=400)           # the crystal at this pixel
@@ -715,11 +715,9 @@ raylith.conoscopy.figures(section, pick="optic_axis")      # the most telling gr
 section.interference_figure(400, 400, camera=raylith.Camera())    # as a camera takes it: noise, blur, dust
 ```
 
-![Four interference figures, ideal above, taken by a camera below](docs/images/conoscopy_camera.jpg)
-
 ### Fill the pores with blue resin
 
-![The same sandstone in clear and in blue resin](docs/images/blue_resin.jpg)
+![The same sandstone in clear and in blue resin](docs/images/plates/blue_resin.jpg)
 
 ```bash
 raylith render sandstone --set 'settings.mount.absorption_per_mm=[2, 12, 60]'
@@ -829,9 +827,7 @@ Sixteen rocks are included. All these images are computed.
 | ![](docs/images/rocks/tholeiitic_basalt.jpg) **Tholeiitic basalt**: intersertal, crossed laths | ![](docs/images/rocks/lithic_sandstone.jpg) **Lithic sandstone**: clastic, pieces of rock |
 | ![](docs/images/rocks/quartz_mylonite.jpg) **Quartz mylonite**: mylonitic, ribbons | ![](docs/images/rocks/mica_schist.jpg) **Mica schist**: folded schist, garnets |
 
-Gabbro on the rotating stage, at 0, 20, 45 and 70 degrees:
-
-![](docs/images/rocks/gabbro_rotation.jpg)
+![The same gabbro turned by 0, 20, 45 and 70 degrees: the outlined crystal goes black, then bright again](docs/images/plates/turning.jpg)
 
 ## Limits
 

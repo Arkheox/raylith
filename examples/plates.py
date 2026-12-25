@@ -1028,6 +1028,18 @@ def meeting(section, reach=16):
     raise ValueError("no clear meeting of three grains")
 
 
+def pointing(section, x, y, radius, dot):
+    """Drawing: one dot for the optic axis of each quartz crystal, 150 at most, seen from above."""
+    table, axis = section.grains(), section.optic_axis_map().reshape(-1, 2)
+    ids, first = np.unique(section.grain_map(), return_index=True)
+    whole = np.isin(ids, table["grain"][(table["mineral"] == "quartz") & (table["area_px"] > 60)])
+    way, dip = np.radians(axis[np.random.default_rng(1).permutation(first[whole])[:150]]).T
+    far = radius * np.sqrt(2) * np.sin((np.pi / 2 - dip) / 2)                 # equal areas, lower half
+    return (f"<circle cx={x} cy={y} r={radius} fill='#f6f1ec' stroke='#7a6a72' stroke-width=.5 />"
+            + "".join(f"<circle cx={x + r * np.cos(w):.1f} cy={y + r * np.sin(w):.1f} r={dot} fill='#2b7bba' opacity=.75 />"
+                      for r, w in zip(far, way) if np.isfinite(r)))
+
+
 def measures_how():
     measure = raylith.measure
     label = "font-family=Inter font-size=4.6 fill='#2a1420'"
@@ -1086,14 +1098,7 @@ phases:
     dots, lined = "", []
     for k, (rock, title) in enumerate((("quartzite", "quartzite"), ("quartz_mylonite", "sheared quartz"))):
         s = raylith.Rock(rock).cut(700, 700, pixel_um=5, seed=2)
-        table, axis = s.grains(), s.optic_axis_map().reshape(-1, 2)
-        ids, first = np.unique(s.grain_map(), return_index=True)
-        whole = np.isin(ids, table["grain"][(table["mineral"] == "quartz") & (table["area_px"] > 60)])
-        way, dip = np.radians(axis[np.random.default_rng(1).permutation(first[whole])[:150]]).T
-        far = 22 * np.sqrt(2) * np.sin((np.pi / 2 - dip) / 2)                 # equal areas, lower half
-        dots += (f"<circle cx={26 + 48 * k} cy=50 r=22 fill='#f6f1ec' stroke='#7a6a72' stroke-width=.5 />"
-                 + "".join(f"<circle cx={26 + 48 * k + r * np.cos(w):.1f} cy={50 + r * np.sin(w):.1f} r=.9 fill='#2b7bba' opacity=.75 />"
-                           for r, w in zip(far, way) if np.isfinite(r))
+        dots += (pointing(s, 26 + 48 * k, 50, 22, 0.9)
                  + f"<text x={26 + 48 * k} y=22 text-anchor=middle {label} font-weight=700>{title}</text>")
         lined.append((title.capitalize(), f"{measure.lattice(s)['quartz']['m_index']:.2f}", "0"))
     dots += (f"<text x=50 y=84 text-anchor=middle {label}>each dot: where one crystal points</text>")
@@ -1130,6 +1135,71 @@ phases: [{ mineral: quartz, fraction: rest, placement: { domain_um: 900 } }]
         1560, ["", lines, "", "", dots])
 
 
+def blue_resin():
+    clear = cut("sandstone", 500, 3, 1)
+    blue = raylith.Rock("sandstone").replace(settings={"mount": {"absorption_per_mm": [2, 12, 60]}}).cut(500, 500, pixel_um=3, seed=1)
+    holes = 100 * clear.stats()["pores"]
+    shots = (("Clear resin", clear, "Holes and grains look the same."),
+             ("Blue resin", blue, f"The holes stand out: {holes:.0f} % of this rock."))
+    plate("blue_resin", "Where are the holes?", "The same slice of sandstone. Before cutting it, the laboratory fills its holes with resin.",
+          f"<div class='grid c2'>{''.join(figure(pic(s.image('ppl'), f'resin{k}'), head, text) for k, (head, s, text) in enumerate(shots))}</div>", 910)
+
+
+def turning():
+    """One slide turned between the polarizers, with one crystal outlined."""
+    s = raylith.Rock("gabbro").cut(800, 800, pixel_um=8, seed=7)
+    part = np.s_[170:570, 400:800]
+    grains = s.grain_map()
+    chosen = grains == grains[380, 640]
+    grown = np.asarray(Image.fromarray(chosen).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
+    line = (grown & ~chosen)[part]
+    cells = []
+    for angle, text in ((0, "The outlined crystal is grey."), (20, "Still grey."), (45, "It goes black."), (70, "Light comes back.")):
+        view = s.image("xpl", angle)[part].copy()
+        view[line] = rgb("#e0004d")
+        cells.append(figure(pic(view, f"turn{angle}"), f"Turned by {angle}°", text))
+    plate("turning", "Turn the slide: crystals go dark, then bright",
+          "The same place between two crossed polarizers. Each crystal goes black at its own angle, four times in a full turn.",
+          f"<div class='grid c4'>{''.join(cells)}</div>", 600)
+
+
+def lined_up():
+    """The same grains, their crystals turned at random and then lined up."""
+    oriented = raylith.Rock("quartz_mylonite").to_dict()
+    random = {**oriented, "phases": [{k: v for k, v in p.items() if k != "lattice"} for p in oriented["phases"]]}
+    cells = []
+    for name, rock, text in (("Pointing everywhere", random, "The dots are spread over the disc."),
+                             ("Many point the same way", oriented, "The dots gather, as in a rock that was sheared.")):
+        s = raylith.Rock.from_dict(rock).cut(700, 700, pixel_um=2.2, seed=7)
+        found = raylith.measure.lattice(s)["quartz"]
+        cells.append(f"<div class=card><h2>{name}</h2><div style='display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:10px 0 12px'>"
+                     f"<img src='{pic(s.image('xpl', 45), 'lined' + name[-3:])}'><svg viewBox='0 0 100 100'>{pointing(s, 50, 50, 48, 1.5)}</svg></div>"
+                     f"<p class=small>{text}</p><p class=small>Lined up, from 0 to 1: <b style='color:#2b7bba'>{found['m_index']:.2f}</b> "
+                     f"<span style='font-size:15px'>(M-index; J-index {found['j_index']:.1f})</span></p></div>")
+    plate("lined_up", "Do the crystals point the same way?",
+          "The same grains of quartz twice. By eye, it is hard to tell. On each disc, one dot shows where one crystal points.",
+          f"<div class='grid c2'>{''.join(cells)}</div>", 690)
+
+
+def fingerprint():
+    """Interference figures of four minerals, ideal and as a camera takes them."""
+    catalog, cells = raylith.Catalog(), []
+    for k, (mineral, turn, stage_deg, text, experts) in enumerate((
+            ("quartz", (0, 0, 0), 0, "A cross: one special direction.", "uniaxial, positive"),
+            ("calcite", (0, 0, 0), 0, "A cross and many rings: it splits light far more than quartz.", "uniaxial, negative"),
+            ("muscovite", (0, 90, 90), 45, "Two curves: two special directions, close together.", "biaxial, negative, 2V 38°"),
+            ("olivine", (0, 45, 90), 45, "One straight bar: two directions so far apart that only one is in view.", "biaxial, positive, 2V 87°"))):
+        views = [catalog.interference_figure(mineral, turn, stage_deg, size_px=400, camera=camera)
+                 for camera in (None, raylith.Camera(noise=0.03, blur_um=3, seed=k))]
+        cells.append("<figure>" + "".join(f"<img src='{pic(v, f'finger{k}{n}')}' style='border-radius:50%;margin-bottom:14px'>" for n, v in enumerate(views))
+                     + f"<figcaption><b>{mineral.capitalize()}</b>{text}<br><span style='font-size:15px'>{experts}</span></figcaption></figure>")
+    side = "".join(f"<div style='height:283px;margin-bottom:14px;display:flex;align-items:center'><b>{n}</b></div>" for n in ("Perfect", "As a camera<br>takes it"))
+    plate("fingerprint", "The fingerprint of a crystal",
+          "Here the microscope no longer shows the rock, but one crystal crossed by light in many directions at once. "
+          "Minerals that look alike can be told apart by their figure.",
+          f"<div style='display:grid;grid-template-columns:120px repeat(4,1fr);gap:20px'><div>{side}</div>{''.join(cells)}</div>", 960)
+
+
 def stage():
     """Turning stage, as a moving picture."""
     s = cut("mica_schist", 340, 3.6, 7)
@@ -1141,7 +1211,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

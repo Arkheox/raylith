@@ -1,4 +1,4 @@
-"""Thin sections of every shipped rock, and one rock on the rotating stage.
+"""Thin sections of every shipped rock.
 
 Usage: python examples/gallery.py [output_dir] [rock ...]
 """
@@ -36,6 +36,3 @@ for name in ROCKS:
         continue
     pair = side_by_side([section.image("ppl"), section.image("xpl", 20)])
     pair.save(OUT / f"{name}.jpg", quality=90)
-    if name == "gabbro":
-        turns = [section.image("xpl", angle)[:400, :400] for angle in (0, 20, 45, 70)]
-        side_by_side(turns).save(OUT / "gabbro_rotation.jpg", quality=90)
