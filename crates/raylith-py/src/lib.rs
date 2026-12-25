@@ -1254,6 +1254,55 @@ impl PyThinSection {
         Ok(out)
     }
 
+    /// The rock around the slide in small cubes, as a scanner gives it, with the slide in the middle.
+    ///
+    /// `depth_um`: height of the block, half the shortest side of the section by default. `step_um`: side of a
+    /// cube, 1/200 of the longest side by default. With `particles`, a fragment of rock keeps one number.
+    /// More than `most_cubes` is refused, to spare the memory: a cube takes 5 bytes.
+    ///
+    /// mineral: (layers, rows, columns) uint8, index in `minerals`, before alteration; 255 where nothing is.
+    /// grain: same shape, uint32, numbers of `grain_map`, 0 for a hole. The first layer is the top one, and each
+    /// is seen as the image is. step_um: side of a cube. top_um: height of the top above the bottom of the
+    /// slide.
+    #[pyo3(signature = (*, depth_um=None, step_um=None, particles=false, most_cubes=500_000_000))]
+    fn volume<'py>(
+        &self,
+        py: Python<'py>,
+        depth_um: Option<f64>,
+        step_um: Option<f64>,
+        particles: bool,
+        most_cubes: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let o = self.section.options;
+        let sides = [o.width_px, o.height_px].map(|n| n as f64 * o.pixel_um);
+        let depth = depth_um.unwrap_or(0.5 * sides[0].min(sides[1]));
+        let step = step_um.unwrap_or(sides[0].max(sides[1]) / 200.0);
+        for (name, value) in [("depth_um", depth), ("step_um", step)] {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(wrong(format!("{name} must be positive, got {value}")));
+            }
+        }
+        let names = self.minerals();
+        let volume = py
+            .detach(|| self.section.volume(depth, step, particles, most_cubes))
+            .map_err(invalid_rock)?;
+        let mut index = [raylith_core::NO_MATTER; 256];
+        for (m, material) in self.section.block.materials.iter().enumerate().take(255) {
+            if let Some(at) = names.iter().position(|n| *n == material.phase.mineral) {
+                index[m] = at as u8;
+            }
+        }
+        let shape = [volume.size[2], volume.size[1], volume.size[0]];
+        let mineral = volume.material.into_iter().map(|m| index[usize::from(m)]).collect();
+        let out = PyDict::new(py);
+        out.set_item("mineral", PyArray1::from_vec(py, mineral).reshape(shape)?)?;
+        out.set_item("grain", PyArray1::from_vec(py, volume.grain).reshape(shape)?)?;
+        out.set_item("minerals", names)?;
+        out.set_item("step_um", step)?;
+        out.set_item("top_um", volume.top_um)?;
+        Ok(out)
+    }
+
     /// Pores of the rock around the slide, see `raylith.measure.pores`.
     fn _pore_network<'py>(
         &self,

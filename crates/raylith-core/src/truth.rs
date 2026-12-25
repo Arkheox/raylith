@@ -1,6 +1,6 @@
 //! What no microscope can tell: the real size of the grains that the slide cuts, and the rock around.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::PI;
 
 use rayon::prelude::*;
@@ -36,6 +36,22 @@ pub struct TrueGrains {
     /// stands for fewer.
     pub per_mm3: Vec<f64>,
     cut: Vec<bool>,
+}
+
+/// A cube that no grain holds.
+pub const NO_MATTER: u8 = u8::MAX;
+
+/// The rock around the slide, cut in small cubes.
+#[derive(Clone, Debug)]
+pub struct Volume {
+    /// Along x, y, and downwards.
+    pub size: [usize; 3],
+    /// Height of the top above the bottom of the slide.
+    pub top_um: f64,
+    /// Rank of the material of each cube, before alteration, or [`NO_MATTER`].
+    pub material: Vec<u8>,
+    /// Number in the grain map, 0 for a hole.
+    pub grain: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -442,6 +458,82 @@ impl ThinSection {
             minerals: keys.iter().map(|k| self.solid_name(k.2)).collect(),
             known: self.block.grains.len() as u32,
         })
+    }
+
+    /// The rock in small cubes of side `step_um`, with the slide in the middle, layer by layer from the top. A layer
+    /// is written row by row, as an image. Cubes that would stick out of the box are left out.
+    pub fn volume(
+        &self,
+        depth_um: f64,
+        step_um: f64,
+        particles: bool,
+        most_cubes: usize,
+    ) -> Result<Volume, RockError> {
+        let depth = depth_um.max(step_um);
+        let [width, height] = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
+        let count = [width, height, depth].map(|v| (v / step_um + 1e-6).floor() as usize);
+        let cubes = count.iter().map(|&n| n as f64).product::<f64>();
+        if cubes < 1.0 {
+            return Err(RockError::Recipe(format!("step_um is wider than the section: {step_um}")));
+        }
+        if cubes > most_cubes as f64 {
+            return Err(RockError::Recipe(format!(
+                "this volume holds {} x {} x {} cubes, more than most_cubes ({most_cubes}): make step_um larger",
+                count[0], count[1], count[2]
+            )));
+        }
+        let middle = self.block.base_um + 0.5 * self.options.thickness_um;
+        let bottom = middle - 0.5 * count[2] as f64 * step_um;
+        let top = bottom + count[2] as f64 * step_um;
+        let slide = [self.block.base_um, self.block.base_um + self.options.thickness_um];
+        let heights = [bottom.min(slide[0]), top.max(slide[1])];
+        let around = Around::new(&self.block, self.block_size(), Some(heights))?;
+        let within = self.parents_around(&around, Some(heights))?;
+        let folding = self.folding();
+        let area = count[0] * count[1];
+        let mut out = Volume {
+            size: count,
+            top_um: top - self.block.base_um,
+            material: Vec::with_capacity(area * count[2]),
+            grain: Vec::with_capacity(area * count[2]),
+        };
+        // Grains of parent rocks that no slide met have no number yet.
+        let mut spare: HashMap<(u32, u32), u32> = HashMap::new();
+        let first_spare = around.count() + 1;
+        for layer in 0..count[2] {
+            let z = top - (layer as f64 + 0.5) * step_um;
+            // Material, number if it is known, and otherwise the fragment and the grain in its parent rock.
+            type Found = (u8, Result<u32, (u32, u32)>);
+            let found: Vec<Found> = (0..area)
+                .into_par_iter()
+                .with_min_len(256)
+                .map(|n| {
+                    let [x, y] = [n % count[0], n / count[0]].map(|v| (v as f64 + 0.5) * step_um);
+                    let p = [x, folding.undo(x, y).0, z];
+                    let Some(owner) = around.owner(p) else { return (NO_MATTER, Ok(0)) };
+                    let inner = around.grain_of(owner).and_then(|g| within.owner(g, p));
+                    let material = inner.map_or(owner.material, |(_, m)| m);
+                    let number = match inner {
+                        Some(_) if particles => Ok(owner.grain + 1),
+                        _ if self.block.materials[material].is_void() => Ok(0),
+                        None => Ok(owner.grain + 1),
+                        Some((o, _)) => match self.block.adopted_as(owner.grain, o.grain) {
+                            Some(rank) => Ok(rank + 1),
+                            None => Err((owner.grain, o.grain)),
+                        },
+                    };
+                    (material as u8, number)
+                })
+                .collect();
+            for (material, number) in found {
+                out.material.push(material);
+                out.grain.push(number.unwrap_or_else(|key| {
+                    let next = first_spare + spare.len() as u32;
+                    *spare.entry(key).or_insert(next)
+                }));
+            }
+        }
+        Ok(out)
     }
 
     /// How the pores meet in the rock, over the area of the section and a depth centred on the slide.

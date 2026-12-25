@@ -21,6 +21,7 @@ from .schema import schema
 from .simulation import Sample, Simulation
 from .solid import save_solid
 from .turn import save_turn
+from .volume import save_volume
 
 __all__ = [
     "Camera",
@@ -45,6 +46,7 @@ __all__ = [
     "save_ebsd",
     "save_solid",
     "save_turn",
+    "save_volume",
     "schema",
     "set_threads",
     "settings",

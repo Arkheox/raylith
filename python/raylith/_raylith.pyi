@@ -433,6 +433,21 @@ class ThinSection:
         grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
         `particles`.
         """
+    def volume(
+        self, *, depth_um: float | None = None, step_um: float | None = None, particles: bool = False,
+        most_cubes: int = 500_000_000
+    ) -> dict[str, Any]:
+        """The rock around the slide in small cubes, as a scanner gives it, with the slide in the middle.
+
+        `depth_um`: height of the block, half the shortest side of the section by default. `step_um`: side of a
+        cube, 1/200 of the longest side by default. With `particles`, a fragment of rock keeps one number.
+        More than `most_cubes` is refused, to spare the memory: a cube takes 5 bytes.
+
+        mineral: (layers, rows, columns) uint8, index in `minerals`, before alteration; 255 where nothing is.
+        grain: same shape, uint32, numbers of `grain_map`, 0 for a hole. The first layer is the top one, and each
+        is seen as the image is. step_um: side of a cube. top_um: height of the top above the bottom of the
+        slide.
+        """
     def _pore_network(self, depth_um: float, points: int) -> dict[str, Any]: ...
     def check(self) -> dict[str, int]:
         """Checks that the grains fill the slide exactly along every ray. Gives the number of samples with

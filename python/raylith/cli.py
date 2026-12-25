@@ -31,6 +31,7 @@ from .simulation import MAPS, Simulation
 from .skill import SKILL, skill_text
 from .solid import save_solid
 from .turn import save_turn
+from .volume import save_volume
 
 
 def _rock(name: str) -> Rock:
@@ -198,6 +199,15 @@ def _render(a: argparse.Namespace) -> None:
         path = out / f"{rock.name}_solid.{kind}"
         save_solid(path, section, camera=_camera(a))
         print(path)
+    for form in () if a.volume is None else a.volume or ("npz",):
+        path = out / f"{rock.name}_volume{'_mineral' if form == 'tif' else ''}.{form}"
+        volume = save_volume(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um)
+        print(path)
+        if form == "tif":  # it holds one thing only
+            path = out / f"{rock.name}_volume_grain.tif"
+            save_volume(path, section, kind="grain", depth_um=a.volume_depth_um, step_um=a.volume_step_um)
+            print(path)
+        print("mineral:", ", ".join(f"{k} {name}" for k, name in enumerate(volume["minerals"]) if (volume["mineral"] == k).any()))
 
 
 def _print_stats(stats: dict) -> None:
@@ -329,6 +339,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--solid", nargs="*", choices=("html", "glb", "vtp"), metavar="FORMAT",
                    help="the rock around the slide in three dimensions: html (a page to look at), glb (Blender), "
                         "vtp (ParaView)")
+    c.add_argument("--volume", nargs="*", choices=("npz", "tif", "vti"), metavar="FORMAT",
+                   help="the rock around the slide in small cubes, as a scanner gives it: npz (Python), tif (Fiji), vti (ParaView)")
+    c.add_argument("--volume-depth-um", type=float, help="height of this block; by default half the shortest side of the image")
+    c.add_argument("--volume-step-um", type=float, help="side of a cube; by default 1/200 of the longest side of the image")
     c.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                    help="changes the recipe, as in settings.light.lamp=halogen; can be repeated")
 

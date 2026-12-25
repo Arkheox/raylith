@@ -37,6 +37,7 @@ from .problems import located
 from .simulation import MAPS, Simulation
 from .skill import TOPICS, skill_text
 from .solid import _colors, save_solid
+from .volume import save_volume
 
 ABOUT = """Raylith makes artificial thin sections of rocks: images as in a petrographic microscope, with the exact mineral, \
 grain and orientation of every pixel. Call `guide` first if you have not read the skill 'raylith'. Then: `library` to choose \
@@ -287,7 +288,7 @@ class Tools:
         self,
         rock: str,
         changes: dict[str, Any] | None = None,
-        format: Literal["html", "glb", "vtp"] = "html",
+        format: Literal["html", "glb", "vtp", "npz", "tif", "vti"] = "html",
         width: int = 300,
         height: int = 300,
         pixel_um: float = 8.0,
@@ -296,13 +297,20 @@ class Tools:
         name: str | None = None,
     ) -> str:
         """Writes the rock around the slide in three dimensions: "html" is a page to open in a browser, "glb" is for Blender and
-        most 3D software, "vtp" for ParaView."""
-        if format not in ("html", "glb", "vtp"):
-            raise RaylithError("format must be 'html', 'glb' or 'vtp'")
+        most 3D software, "vtp" for ParaView. In small cubes, as a scanner gives it: "npz" for Python, "tif" for Fiji (the minerals),
+        "vti" for ParaView. `points` are counted along the longest side."""
+        if format not in ("html", "glb", "vtp", "npz", "tif", "vti"):
+            raise RaylithError("format must be 'html', 'glb', 'vtp', 'npz', 'tif' or 'vti'")
+        if format in ("npz", "tif", "vti") and not 8 <= points <= 512:
+            raise RaylithError(f"points must be between 8 and 512, got {points}")
         recipe = self._rock(rock, changes)
         section = self._cut(recipe, width, height, pixel_um, seed, 30.0, 1)
-        path = self._inside(f"{_file_name(name or recipe.name)}_solid.{format}")
+        cubes = format in ("npz", "tif", "vti")
+        path = self._inside(f"{_file_name(name or recipe.name)}_{'volume' if cubes else 'solid'}.{format}")
         path.parent.mkdir(parents=True, exist_ok=True)
+        if cubes:
+            volume = save_volume(path, section, step_um=max(width, height) * pixel_um / points)
+            return json.dumps({"file": str(path), "minerals": dict(enumerate(volume["minerals"])), "step_um": volume["step_um"]})
         save_solid(path, section, points=points)
         return json.dumps({"file": str(path)})
 

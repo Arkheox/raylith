@@ -75,6 +75,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
 | `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
+| `volume(depth_um=None, step_um=None, particles=False, most_cubes=500_000_000)` | the rock around the slide in small cubes, as a scanner gives it: `mineral` and `grain`, (layers, rows, columns), from the top |
 | `solid(grain=None, depth_um=None, points=128, particles=False)` | surfaces of the rock around the slide, or of one whole grain; with `particles`, a fragment of rock is one grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8)` | conoscopy of the crystal at a pixel; ideal, or as a `Camera` takes it: noise, tint, blur and dust (settings `figure`) |
 | `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
@@ -126,6 +127,10 @@ fragment stops where the fragment was broken. NaN for the matrix and the veins.
 `raylith.save_solid(path, section, grain=None, depth_um=None, points=128, particles=False, camera=None, colors=None, picture_px=1400,
 picture_quality=90)` writes the rock in three
 dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
+
+`raylith.save_volume(path, section, kind="mineral", depth_um=None, step_um=None, particles=False, most_cubes=500_000_000)` writes
+the rock in small cubes: `.npz` for Python; `.vti` for ParaView; `.tif` for Fiji, one page for each layer, which holds the minerals or
+the grains (`kind`). It needs `pip install "raylith[tiff]"`.
 
 `raylith.save_turn(path, section, mode="xpl", step_deg=5, turn_deg=360, frame_ms=80, turn_image=True, camera=Camera(), quality=85,
 **view)` films the turning stage as `.mp4`, `.gif`, `.webp` or `.png`.

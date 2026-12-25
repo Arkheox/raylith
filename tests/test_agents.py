@@ -115,11 +115,14 @@ def text(result):
 def test_an_agent_makes_a_section_and_measures_it(tmp_path):
     agent = Agent(tmp_path / "work", "--preview-px", "50")
     cut = {"rock": "granite", "width": 80, "height": 60, "pixel_um": 20, "seed": 3}
-    made, measured, table, solid = agent(
+    made, measured, table, solid, cubes = agent(
         ("render", {**cut, "maps": ["mineral", "pore", "crack"], "stage_deg": [0, 45], "modes": ["xpl"]}),
         ("measure", {**cut, "measures": {"point_count": {"points": 40}}}),
         ("measure", {**cut, "table": "grains", "real": True}),
-        ("export_3d", {"rock": "marble", "width": 40, "height": 40, "points": 20}))
+        ("export_3d", {"rock": "marble", "width": 40, "height": 40, "points": 20}),
+        ("export_3d", {"rock": "marble", "width": 40, "height": 40, "points": 20, "format": "npz"}))
+    held = json.loads(text(cubes))
+    assert np.load(held["file"])["mineral"].shape == (10, 20, 20) and held["step_um"] == 16
     assert all(tool.description for tool in agent.tools.values()) and len(agent.tools) == 7
     told = json.loads(text(made))
     assert told["files"] == ["granite_xpl_0.png", "granite_xpl_45.png", "granite_mineral.png", "granite_pore.png",

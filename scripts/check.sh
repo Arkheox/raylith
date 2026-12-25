@@ -7,7 +7,7 @@ tests() { name=$1; shift; run "$name" python -m pytest -q "${@/#/tests/test_}"; 
 tests light conoscopy.py simulation.py &
 tests engine engine.py ebsd.py &
 tests inputs agents.py problems.py lattice.py catalog.py photo.py turn.py twins.py angles.py aperture.py &
-tests maps guide.py maps.py &
+tests maps guide.py maps.py fixes.py flaws.py volume.py &
 wait
 tests measure measure.py &
 tests solid solid.py &

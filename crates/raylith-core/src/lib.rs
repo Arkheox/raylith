@@ -38,4 +38,4 @@ pub use recipe::{Rock, RockError};
 pub use render::{photograph_figure, Camera, Mode, View};
 pub use section::{CutOptions, ThinSection};
 pub use settings::Settings;
-pub use truth::{Solid, TrueGrains, TrueStats};
+pub use truth::{Solid, TrueGrains, TrueStats, Volume, NO_MATTER};

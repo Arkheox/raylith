@@ -826,6 +826,70 @@ def nature():
           f"<div class='grid c2' style='gap:22px'>{''.join(cells)}</div>", 1060)
 
 
+def cubes(volume, shown, colors, side=800, notch=0.0):
+    """Drawing of a block of small cubes, seen from above a corner. `shown`: those to draw; `notch`: size of the corner taken out."""
+    solid = np.pad(shown[::-1].transpose(2, 1, 0)[:, ::-1], 1)                  # x, y away from the reader, z upwards
+    codes = np.pad(volume["mineral"][::-1].transpose(2, 1, 0)[:, ::-1], 1)
+    size = np.array(solid.shape)
+    if notch:
+        a, _, c = (size * (1 - notch)).astype(int)
+        solid[a:, : int(size[1] * notch), c:] = False
+    ahead = np.array([-0.62, 0.62, -0.48])
+    ahead /= np.linalg.norm(ahead)
+    right = np.array([1, 1, 0]) / 2**0.5
+    up = np.cross(right, ahead)
+    corners = np.array([[i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)]) * size - size / 2
+    half = 1.03 * max(abs(corners @ right).max(), abs(corners @ up).max())
+    u, v = np.meshgrid(np.linspace(-half, half, side), np.linspace(half, -half, side))
+    start = size / 2 + u[..., None] * right + v[..., None] * up
+    colors = np.array([*colors, (0, 0, 0)], float)
+    image = np.full((side * side, 3), rgb("#ffffff"), float)
+    # Where each ray enters the block, then from cube to cube, by the face that comes first.
+    start = start.reshape(-1, 3)
+    faces = np.sort(np.stack([-start / ahead, (size - start) / ahead]), 0)
+    enter, face = faces[0].max(1), faces[0].argmax(1)
+    ray = np.flatnonzero(enter < faces[1].min(1) - 1e-9)
+    face, at = face[ray], start[ray] + (enter[ray, None] + 1e-7) * ahead
+    cell, step = np.floor(at).astype(int), np.sign(ahead).astype(int)
+    ahead_of = enter[ray, None] + (cell + (step > 0) - at) / ahead
+    light = np.array([0.80, 0.66, 1.0])
+    while len(ray):
+        inside = ((cell >= 0) & (cell < size)).all(1)
+        ray, cell, ahead_of, face = ray[inside], cell[inside], ahead_of[inside], face[inside]
+        hit = solid[tuple(cell.T)]
+        image[ray[hit]] = colors[np.minimum(codes[tuple(cell[hit].T)], len(colors) - 1)] * light[face[hit]][:, None]
+        ray, cell, ahead_of = ray[~hit], cell[~hit], ahead_of[~hit]
+        face, rows = ahead_of.argmin(1), np.arange(len(ray))
+        cell[rows, face] += step[face]
+        ahead_of[rows, face] += 1 / abs(ahead[face])
+    image = image.reshape(side, side, 3)
+    return np.clip(image, 0, 255).astype(np.uint8)
+
+
+def scanner():
+    """A sandstone in small cubes: whole, its cement alone, its holes alone, and three of its layers."""
+    s = raylith.Rock("sandstone").cut(300, 300, pixel_um=8, seed=5)
+    volume = s.volume(step_um=10, depth_um=1800)
+    held, code = volume["mineral"], volume["minerals"].index
+    # Quartz in grey, so that the holes stand out.
+    colors = {**raylith.colors.MINERALS, "pore": "#0a84d6", "quartz": "#dcd6d2"}
+    paint = np.array([rgb(colors[m]) for m in volume["minerals"]], np.uint8)
+    share = lambda name: f"{100 * (held == code(name)).mean():.0f} %"
+    blocks = [("The whole block", "Every small cube knows its mineral and its grain. A corner is taken out.", cubes(volume, held != 255, paint, notch=0.42)),
+              ("The cement alone", f"Calcite, {share('calcite')} of the rock: what glues the grains.", cubes(volume, held == code("calcite"), paint)),
+              ("The holes alone", f"{share('pore')} of the rock: where water or oil can pass.", cubes(volume, held == code("pore"), paint))]
+    last = len(held) - 1
+    layers = [(name, about, paint[held[k]]) for name, about, k in (
+        ("Top layer", "layer 1", 0), ("In the middle: the thin section", f"layer {last // 2 + 1}", last // 2), ("Bottom layer", f"layer {last + 1}", last))]
+    body = "".join(figure(pic(image, f"scan{k}"), name, about) for k, (name, about, image) in enumerate(blocks + layers))
+    present = [m for k, m in enumerate(volume["minerals"]) if (held == k).any()]
+    plate("scanner", "Scan the whole rock",
+          "Not only the slice: the volume, in ten million small cubes. A real scanner gives shades of grey; here each cube also knows its mineral.",
+          "<style>.key{display:flex;gap:26px;font-size:21px}.key span{display:flex;align-items:center;gap:9px}"
+          ".key i{width:19px;height:19px;border-radius:4px;border:1px solid #cdbfc6}</style>"
+          f"<div class='grid c3'>{body}</div><div style='margin-top:18px'>{key(*((colors[m], 'hole' if m == 'pore' else m) for m in present))}</div>", 1290)
+
+
 def series():
     slides = raylith.Rock("mica_schist").cut_series(420, 420, slides=5, gap_um=150, pixel_um=10, seed=7)
     cells = []
@@ -1320,7 +1384,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, scanner, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

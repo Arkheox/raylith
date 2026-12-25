@@ -94,6 +94,8 @@ The rock in three dimensions:
 - [ ] **B** Fine matrix, cement and veins: no real size (the mosaic marked as a matrix is not measured, a vein has no known
       end).
 - [ ] **C** Slides of one block (`cut_series`) are parallel, and hold the memory of all their grains: 0.2 GB for each slide of `sand`.
+- [ ] **B** `volume`: the minerals are those before alteration, without cracks; it gives no direction of the crystals, and a simulation file
+      (`raylith run`) cannot ask for it.
 - [ ] **C** A parent rock repeats itself in a fragment longer than its block: the real size stops at the border of the repeat.
 
 At the very end, once the rest is done:

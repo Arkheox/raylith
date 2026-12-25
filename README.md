@@ -364,7 +364,7 @@ More in [the architecture](docs/architecture.md): the choices, what is measured 
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
 | **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
-| **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, true sizes of the grains, export to Blender and ParaView |
+| **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, the volume in small cubes as from a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, [thickness of the slide](#match-your-own-microscope) found from it, and the gap measured |
 | **[Settings](#change-anything)** | 445, all open, each with its meaning |
@@ -596,6 +596,22 @@ raylith.save_solid("grain.glb", section, grain=12)    # one whole grain, for Ble
 section.true_stats()                                  # real sizes, beside those seen in the slide
 ```
 
+**Like a scanner:** the whole volume in small cubes, to test a program that works in 3D, to follow the holes, or to teach. Each cube knows its
+mineral and its grain; the thin section lies in the middle.
+
+![A sandstone in small cubes: the whole block, its cement alone, its holes alone, then three layers from top to bottom](docs/images/plates/scanner.webp)
+
+```bash
+raylith render sandstone --volume tif --volume-step-um 10        # tif for Fiji, vti for ParaView, npz for Python
+```
+
+```python
+volume = raylith.save_volume("sandstone.npz", section)         # or section.volume(), without a file
+(volume["mineral"] == volume["minerals"].index("pore")).mean()  # share of the holes in the volume
+```
+
+These are the minerals before alteration, without the cracks. A `.tif` needs `pip install "raylith[tiff]"`.
+
 One slide shows a grain once. Cut several slides in the same block, and follow each grain from one to the next: they keep their numbers.
 Pieces of older rocks, as in a sandstone, open too, with the grains that they are made of.
 
@@ -648,7 +664,7 @@ sample = simulation[0]     # sample.images, sample.maps, sample.settings
 | Tables of grains | CSV, Parquet |
 | Statistics, seed and full recipe | JSON |
 | Everything in one file | HDF5, Zarr |
-| 3D | HTML page, `.glb`, `.vtp` |
+| 3D | HTML page, `.glb`, `.vtp`; in small cubes `.tif`, `.vti`, `.npz` |
 | Crystal orientations | `.ctf` |
 
 ### For specialists
@@ -811,7 +827,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **562** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **576** automatic tests
 
 #### Speed
 
