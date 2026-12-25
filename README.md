@@ -13,6 +13,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 ## Contents
 
 - [Why](#why)
+  - [How it started](#how-it-started)
   - [What it is, and what it is not](#what-it-is-and-what-it-is-not)
   - [Five ways to use it](#five-ways-to-use-it)
 - [Real or simulated?](#real-or-simulated)
@@ -53,6 +54,19 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 
 To train a model or to check a method, one needs sections whose content is known. A person who outlines grains by hand is slow,
 and two people do not draw the same outlines. Raylith goes the other way round: the rock is known first, the image is computed from it.
+
+### How it started
+
+![Twenty-four coloured squares among three thousand grey ones: the annotations of one morning, and those that a model needs](docs/images/plates/story.jpg)
+
+> One morning, from 6 a.m. to noon, I outlined grains by hand on photographs of thin sections, to train PetroNet, a model that
+> recognizes minerals. **Six hours later I had 24 annotations.** Drawing was slow, and deciding the exact name of each mineral was
+> harder still. A model needs thousands.
+>
+> Two other problems had been on my mind for a long time. Which piece of rock should go to the laboratory, when each thin section
+> costs time and money? And how do you teach microscopy in a university that has few microscopes, or none?
+>
+> The three have one answer: compute the thin section from the rock. **That is Raylith.**
 
 ### What it is, and what it is not
 

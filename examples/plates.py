@@ -141,6 +141,21 @@ style="grid-template-columns:repeat(2,1fr);gap:16px 22px;width:590px;margin:auto
           "Rock microscopy lacks images whose content is known for certain.", body, 1165)
 
 
+def story():
+    """What a morning of work by hand gives, beside what a model needs."""
+    columns, rows, step = 75, 40, 12
+    done = 24
+    squares = "".join(
+        f"<rect x={k % columns * step} y={k // columns * step} width={step - 3} height={step - 3} rx=1.5 "
+        f"fill='{'#a3195b' if k < done else '#e6dcd6'}'/>" for k in range(columns * rows))
+    body = ("<style>.big{font:800 190px/1 Inter;color:#a3195b;letter-spacing:-8px;margin:6px 0 4px}.half{display:grid;"
+            "grid-template-columns:330px 1fr;gap:56px;align-items:center;margin-top:26px}.half b{font-size:26px;color:#2a1420}</style>"
+            f"<div class=half><div><div class=big>{done}</div><b>annotations</b><p>by hand, from 6 a.m. to noon</p></div>"
+            f"<div><svg width={columns * step} height={rows * step}>{squares}</svg>"
+            f"<p style='margin-top:12px'>One square is one annotation. In colour, that morning. In grey, the rest of {columns * rows:,}.</p></div></div>")
+    plate("story", "One morning of work", "A model needs thousands of annotated grains.", body, 740)
+
+
 def solid_view(section, target, width, height, **options):
     page = WORK / "solid.html"
     raylith.save_solid(page, section, **options)
@@ -718,7 +733,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, architecture, light, modes, recipe, effects, instrument, maps, details, crosses, aperture, solid, series, nature, dataset, measures, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
