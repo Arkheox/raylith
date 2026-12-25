@@ -93,11 +93,15 @@ def _check(a: argparse.Namespace) -> int:
 
 
 def _camera(a: argparse.Namespace) -> Camera | None:
-    return None if a.ideal else Camera(seed=a.seed, aperture=a.aperture, condenser=a.condenser)
+    chosen = {name: getattr(a, name) for name in ("blur_um", "noise", "vignetting") if getattr(a, name) is not None}
+    if a.ideal and chosen:
+        raise RaylithError(f"--{next(iter(chosen)).replace('_', '-')} is a defect of the camera, and --ideal leaves them all out: keep one")
+    return None if a.ideal else Camera(seed=a.seed, aperture=a.aperture, condenser=a.condenser, **chosen)
 
 
 def _render(a: argparse.Namespace) -> None:
     # Told before anything is computed.
+    _camera(a)
     measures = [(name, measure.check(name, _parse(options) if options else {}, "--measure"))
                 for name, _, options in (asked.partition("=") for asked in a.measure)]
     rock = _rock(a.rock)
@@ -120,7 +124,7 @@ def _render(a: argparse.Namespace) -> None:
     for mode in a.mode:
         for angle in a.stage_deg:
             view = {"mode": mode, "stage_deg": angle, "plate_nm": plate_nm,
-                    "exposure": a.exposure, "defocus_um": a.defocus_um}
+                    "exposure": a.exposure, "defocus_um": a.defocus_um, "analyzer_offset_deg": a.analyzer_offset_deg}
             camera = _camera(a)
             # The picture carries what is needed to make it again.
             note = json.dumps({
@@ -135,7 +139,7 @@ def _render(a: argparse.Namespace) -> None:
             path = out / f"{rock.name}_{mode}_turn.{kind}"
             save_turn(path, section, mode, step_deg=a.turn_step_deg, turn_image=not isinstance(plate_nm, list),
                       plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
-                      camera=_camera(a))
+                      analyzer_offset_deg=a.analyzer_offset_deg, camera=_camera(a))
             print(path)
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
@@ -296,6 +300,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--defocus-um", type=float, default=5.5)
     c.add_argument("--bits", type=int, choices=(8, 16), default=8, help="levels of the images")
     c.add_argument("--ideal", action="store_true", help="without the defects of a camera")
+    c.add_argument("--blur-um", type=float, help="blur of the lens: 0.7 as a rule")
+    c.add_argument("--noise", type=float, help="grain of the camera, as a share of white: 0.006 as a rule")
+    c.add_argument("--vignetting", type=float, help="light lost in the corners, as a share: 0.12 as a rule")
+    c.add_argument("--analyzer-offset-deg", type=float, default=0.0, metavar="ANGLE", help="polarizers not quite crossed, by this angle")
     c.add_argument("--aperture", type=float, metavar="NA",
                    help="number engraved on the objective, such as 0.10 (4x), 0.25 (10x) or 0.65 (40x)")
     c.add_argument("--condenser", type=float, metavar="NA",

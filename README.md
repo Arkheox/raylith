@@ -275,7 +275,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ## Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **553** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **555** automatic tests
 
 ### Speed
 
@@ -470,7 +470,18 @@ raylith.save_turn("schist.webp", schist)    # or .gif, .png: nothing to install
 
 ### Add the flaws of a real slide
 
-![Perfect image, blur, noise, dark corners, focus, polars not quite crossed, uneven thickness, scratches](docs/images/plates/instrument.jpg)
+![Without and with: blur, noise, dark corners, out of focus, polarizers not quite crossed, slide too thick, scratches; and the usual image](docs/images/plates/instrument.jpg)
+
+Images come with light flaws, as from a good microscope. Change them, or leave them all out:
+
+```bash
+raylith render my_rock.yml --blur-um 2 --noise 0.02 --vignetting 0.3     # the camera
+raylith render my_rock.yml --defocus-um 15 --analyzer-offset-deg 3       # the settings of the microscope
+raylith render my_rock.yml --thickness-um 36                             # the slide: 30 um is the rule
+raylith render my_rock.yml --ideal                                       # the perfect image
+```
+
+The same in Python:
 
 ```python
 camera = raylith.Camera(blur_um=1.0, noise=0.01, vignetting=0.2)

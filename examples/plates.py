@@ -386,26 +386,37 @@ def effects():
 
 
 def instrument():
-    """What the slide and the microscope add to the image, each one alone."""
-    side = 380
-    calm = {"slide": {"wedge": 0.0, "uneven": 0.0}}
-    rock = raylith.Rock("granite").replace(settings=calm)
-    s = rock.cut(side, side, pixel_um=4, seed=4)
-    quartz = raylith.Rock("quartzite")
-    wedge = quartz.replace(settings={"slide": {"wedge": 0.3, "wedge_scale_um": 1000.0}}).cut(side, side, pixel_um=4, seed=4, thickness_um=36)
-    clean = {"noise": 0, "blur_um": 0, "vignetting": 0}
-    camera = lambda **k: raylith.Camera(**{**clean, **k})
-    ore = raylith.Rock("sulfide_ore").replace(settings={"scratch": {"spacing_um": 90.0}}).cut(side, side, pixel_um=1.2, seed=7)
-    shots = [("Perfect image", "no flaw at all", s.image("xpl", 30, camera=None)),
-             ("Blur", "limit of the lens", s.image("xpl", 30, camera=camera(blur_um=14))),
-             ("Noise", "grain of the camera", s.image("xpl", 30, camera=camera(noise=0.06))),
-             ("Dark corners", "vignetting", s.image("xpl", 30, camera=camera(vignetting=0.6))),
-             ("Focus", "raised a little: contacts and cracks stand out", s.image("ppl", camera=None, defocus_um=25)),
-             ("Polars not quite crossed", "analyser 20° off", s.image("xpl", 30, camera=None, analyzer_offset_deg=20)),
-             ("Slide ground unevenly", "thicker side: quartz turns yellow", wedge.image("xpl", 20, camera=None)),
-             ("Scratches", "on a polished surface", ore.image("rl", camera=None))]
-    plate("instrument", "The flaws that make it look real", "Each one alone, and stronger than usual so that it shows. You set them, or leave them all out.",
-          "<div class='grid c4'>" + "".join(figure(pic(i, f"flaw_{k}"), t, d) for k, (t, d, i) in enumerate(shots)) + "</div>", 1010)
+    """What the slide and the microscope add, each alone: half of each picture without it, half with the command that is written below."""
+    def photo(rock, options):
+        place = Path(tempfile.mkdtemp(dir=WORK))
+        subprocess.run([sys.executable, "-m", "raylith", "render", rock, "--width", "420", "--height", "420", "--seed", "4", "--out", str(place),
+                        *options], check=True, capture_output=True)
+        return np.asarray(Image.open(next(place.glob("*.png"))).convert("RGB"))
+
+    calm = "--blur-um 0 --noise 0 --vignetting 0 --defocus-um 0"
+    flaws = (("Blur", "The lens is not perfectly sharp.", "gabbro", "--mode xpl --pixel-um 9 " + calm, "--blur-um 30"),
+             ("Noise", "The camera adds grain.", "gabbro", "--mode xpl --pixel-um 9 " + calm, "--noise 0.09"),
+             ("Dark corners", "The lens gives less light at its edge.", "gabbro", "--mode ppl --pixel-um 9 " + calm, "--vignetting 0.9"),
+             ("Out of focus", "The slide is not at the right height: edges and cracks stand out.", "granite", "--mode ppl --pixel-um 3 " + calm, "--defocus-um 30"),
+             ("Polarizers not quite crossed", "Black crystals turn grey or brown.", "gabbro", "--mode xpl --pixel-um 9 " + calm, "--analyzer-offset-deg 20"),
+             ("Slide too thick", "Grey quartz turns yellow and orange.", "quartzite", "--mode xpl --pixel-um 5 " + calm, "--thickness-um 45"),
+             ("Scratches", "Left by the polishing of an ore.", "sulfide_ore", "--mode rl --pixel-um 1.2 --set settings.scratch.dark=0 " + calm,
+              "--mode rl --set settings.scratch.dark=0.7 --set settings.scratch.spacing_um=40"),
+             ("What you get by default", "All the usual flaws, light. <code>--ideal</code> leaves them out.", "granite", "--mode xpl --pixel-um 2 --ideal", ""))
+    cells = []
+    for k, (title, text, rock, plain, flaw) in enumerate(flaws):
+        view = photo(rock, plain.split()).copy()
+        view[:, 210:] = photo(rock, (plain.replace("--ideal", "") + " " + flaw).split())[:, 210:]
+        view[:, 209:211] = 255
+        shown = "<br>".join(re.findall(r"--(?:(?! --).)+", flaw)) or "raylith render granite"
+        cells.append(f"<figure><div class=pic><img src='{pic(view, f'flaw_{k}')}'><i style='left:9px'>without</i><i style='right:9px'>with</i></div>"
+                     f"<figcaption><b>{title}</b>{text}<code class=how>{shown}</code></figcaption></figure>")
+    plate("instrument", "Real photos have flaws. Raylith can add them.",
+          "Same rock, same light: without the flaw, then with it, stronger than usual so that it shows. "
+          "Add what is in colour to <code>raylith render my_rock.yml</code>.",
+          "<style>.pic{position:relative}.pic i{position:absolute;top:9px;background:#fff;border-radius:5px;padding:0 8px;font:600 15px/1.6 Inter}"
+          "code{font-family:'JetBrains Mono',monospace;font-size:.88em;color:#a3195b}.how{display:block;font-size:13.5px;margin-top:5px}</style>"
+          f"<div class='grid c4'>{''.join(cells)}</div>", 1120)
 
 
 # The maps: four families, every map once, each with the meaning of its colours.

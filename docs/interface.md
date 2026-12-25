@@ -207,6 +207,7 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith show granite` | prints a recipe, a mineral or the `settings`; `> my_rock.yml` gives a starting point |
 | `raylith check my_rock.yml` | checks files of rocks or simulations without computing: every mistake with its line; `--json` for programs |
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
+| `raylith render granite --blur-um 2 --noise 0.02 --vignetting 0.3 --analyzer-offset-deg 3` | the flaws of the camera and of the polarizers, stronger than usual; `--ideal` leaves out those of the camera |
 | `raylith render granite --turn --conoscopy 300 200 --ebsd` | the turning stage as a film, an interference figure, the crystals for MTEX |
 | `raylith render granite --figures optic_axis` | an interference figure for each mineral, with sign, 2V and optic axes in a .json |
 | `raylith ebsd measured.ctf Quartz` | orientations of a real rock, as the `lattice` of a recipe |
