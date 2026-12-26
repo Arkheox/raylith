@@ -6,7 +6,7 @@
 use rayon::prelude::*;
 
 use crate::lattice::least_angle;
-use crate::math::{apply, mul, rotation, Mat3};
+use crate::math::{apply, mul, Mat3};
 use crate::optics::{OpticAxes, Orientation, Transparent};
 use crate::recipe::Habit;
 use crate::rock::{LAMELLA, RIM, WORM};
@@ -277,7 +277,7 @@ impl ThinSection {
         let grain = &self.block.grains[l.grain as usize];
         let materials = &self.block.materials;
         materials[usize::from(l.material)].is_crystal().then(|| {
-            let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+            let bend = self.turn_of(l);
             mul(&bend, &grain.lattice(l.twin, &materials[grain.material].crystal))
         })
     }
@@ -314,7 +314,7 @@ impl ThinSection {
             // The acute bisectrix is on the side of the larger step.
             let k = order[if middle - slow >= fast - middle { 0 } else { 2 }];
             let axes = material.crystal.optical_axes(composition);
-            let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+            let bend = self.turn_of(l);
             let own = &self.block.materials[grain.material].crystal;
             let turned = mul(&bend, &grain.lattice(l.twin, own));
             lower_end(apply(&turned, [axes[0][k], axes[1][k], axes[2][k]])).map(|v| v as f32)
@@ -331,7 +331,7 @@ impl ThinSection {
             let own = material == grain.material;
             let crystal = &materials[grain.material].crystal;
             let turn = if own { grain.rotation } else { grain.lattice(l.twin, crystal) };
-            let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+            let bend = self.turn_of(l);
             materials[material].is_crystal().then(|| (l.grain, material, mul(&bend, &turn)))
         });
         let turns: Vec<Vec<Mat3>> = materials.iter().map(|m| m.crystal.laue.turns()).collect();
@@ -379,7 +379,7 @@ impl ThinSection {
         }?;
         let axes = material.crystal.optical_axes(composition);
         let lattice = grain.lattice(l.twin, &self.block.materials[grain.material].crystal);
-        let bend = rotation([0.0, 0.0, 1.0], f64::from(l.bend));
+        let bend = self.turn_of(l);
         let own_layers = layers.iter().filter(|o| o.grain == l.grain);
         let thickness_um = own_layers.map(|o| f64::from(o.thickness_um)).sum();
         let axes = Orientation(mul(&bend, &mul(&lattice, &axes)));

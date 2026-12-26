@@ -87,13 +87,17 @@ Limits of the orientation of crystals:
       `quartz_mylonite` are estimates.
 - [ ] **C** `alignment` spreads by a law of its own, with too many crystals close to the foliation; `lattice` is exact.
 - [ ] **C** Twins and minerals that replace others are left out of `lattice` and of the pole figures.
-- [ ] **C** The slide is always perpendicular to the foliation.
 
 The rock in three dimensions:
 
 - [ ] **B** Fine matrix, cement and veins: no real size (the mosaic marked as a matrix is not measured, a vein has no known
       end).
 - [ ] **C** Slides of one block (`cut_series`) are parallel, and hold the memory of all their grains: 0.2 GB for each slide of `sand`.
+- [ ] **C** Slides cut in another direction (`direction`, `across`): inside the pieces of older rocks, the small grains are drawn anew in
+      each slide, and only the pieces themselves carry on. The slow bends of a crystal (`undulose_deg`, curved micas) always turn
+      about the light: two slides give one crystal directions up to a few degrees apart. Dust and cleavage gaps do not carry on either. Such a
+      slide gives no 3D around it: ask the first one.
+- [ ] **C** `placement.domain_um` draws upright columns: a slide cut across shows their length, not their width.
 - [ ] **B** `volume`: the minerals are those before alteration, without cracks; it gives no direction of the crystals, and a simulation file
       (`raylith run`) cannot ask for it.
 - [ ] **C** A parent rock repeats itself in a fragment longer than its block: the real size stops at the border of the repeat.

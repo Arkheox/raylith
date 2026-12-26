@@ -13,7 +13,7 @@ use crate::crystal::Direction;
 use crate::fabric::{fractures, layering, lengths, one_by_one, roses, Fractures, Layering, Rose};
 use crate::lattice::{self, Lattice};
 use crate::maps::euler_deg;
-use crate::math::{mul, rotation, Mat3, Rng};
+use crate::math::{mul, Mat3, Rng};
 use crate::section::ThinSection;
 
 /// One row per grain and mineral, in the order of the grain numbers. A grain eaten by another mineral
@@ -358,25 +358,31 @@ impl ThinSection {
 
     /// Mean lattice of each label, bent and folded as the slide shows it.
     fn turns(&self, labels: &Labels, particles: bool) -> Vec<Option<Mat3>> {
-        let seen: Vec<Option<(u32, f32)>> = self.per_pixel(|main, _| {
+        let seen: Vec<Option<(u32, f32, f32)>> = self.per_pixel(|main, _| {
             let l = main?;
             let grain = &self.block.grains[l.grain as usize];
             let own = usize::from(l.material) == grain.material;
             let whole = particles && grain.parent.is_some();
             (own && !whole && self.block.materials[grain.material].is_crystal())
-                .then_some((l.grain, l.bend))
+                .then_some((l.grain, l.bend, l.flow))
         });
-        let mut sums = vec![(u32::MAX, 0.0, 0.0); labels.keys.len()];
+        let mut sums = vec![(u32::MAX, [0.0; 2], [0.0; 2]); labels.keys.len()];
         for (k, seen) in labels.of.iter().zip(seen) {
-            if let Some((grain, bend)) = seen {
-                let (sin, cos) = f64::from(bend).sin_cos();
+            if let Some((grain, bend, flow)) = seen {
+                let add = |sum: [f64; 2], angle: f32| {
+                    let (sin, cos) = f64::from(angle).sin_cos();
+                    [sum[0] + sin, sum[1] + cos]
+                };
                 let sum = &mut sums[*k as usize];
-                *sum = (grain, sum.1 + sin, sum.2 + cos);
+                *sum = (grain, add(sum.1, bend), add(sum.2, flow));
             }
         }
-        let turn = |(grain, sin, cos): (u32, f64, f64)| {
+        let turn = |(grain, bend, flow): (u32, [f64; 2], [f64; 2])| {
             let grain = self.block.grains.get(grain as usize)?;
-            Some(mul(&rotation([0.0, 0.0, 1.0], sin.atan2(cos)), &grain.rotation))
+            Some(mul(
+                &self.turn_by(bend[0].atan2(bend[1]), flow[0].atan2(flow[1])),
+                &grain.rotation,
+            ))
         };
         sums.into_iter().map(turn).collect()
     }

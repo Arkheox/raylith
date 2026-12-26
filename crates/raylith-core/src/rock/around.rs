@@ -19,7 +19,8 @@ struct Placed {
 }
 
 /// Lists of the crystals that may hold a point, over a box. Points outside use the nearest cell.
-struct Grid {
+#[derive(Clone)]
+pub(super) struct Grid {
     low: Vec3,
     step: Vec3,
     cells: Vec<Vec<u32>>,
@@ -28,7 +29,7 @@ struct Grid {
 impl Grid {
     const SIDE: usize = 48;
 
-    fn new(low: Vec3, high: Vec3) -> Self {
+    pub(super) fn new(low: Vec3, high: Vec3) -> Self {
         let step = std::array::from_fn(|k| (high[k] - low[k]) / Self::SIDE as f64);
         Self { low, step, cells: vec![Vec::new(); Self::SIDE.pow(3)] }
     }
@@ -39,7 +40,7 @@ impl Grid {
         })
     }
 
-    fn insert(&mut self, id: u32, center: Vec3, radius: f64) {
+    pub(super) fn insert(&mut self, id: u32, center: Vec3, radius: f64) {
         let first = self.cell(center.map(|v| v - radius));
         let last = self.cell(center.map(|v| v + radius));
         for k in first[2]..=last[2] {
@@ -51,7 +52,25 @@ impl Grid {
         }
     }
 
-    fn at(&self, p: Vec3) -> &[u32] {
+    /// Lists of the crystals that a box may hold, once each, first grown first.
+    pub(super) fn within(&self, low: Vec3, high: Vec3) -> Vec<u32> {
+        let (first, last) = (self.cell(low), self.cell(high));
+        let mut out = Vec::new();
+        for k in first[2]..=last[2] {
+            for j in first[1]..=last[1] {
+                for i in first[0]..=last[0] {
+                    out.extend_from_slice(&self.cells[(k * Self::SIDE + j) * Self::SIDE + i]);
+                }
+            }
+        }
+        if first != last {
+            out.sort_unstable();
+            out.dedup();
+        }
+        out
+    }
+
+    pub(super) fn at(&self, p: Vec3) -> &[u32] {
         let [i, j, k] = self.cell(p);
         &self.cells[(k * Self::SIDE + j) * Self::SIDE + i]
     }
@@ -252,6 +271,11 @@ impl<'a> Around<'a> {
         size: [f64; 2],
         heights: Option<[f64; 2]>,
     ) -> Result<Self, RockError> {
+        if block.oblique.is_some() {
+            return Err(RockError::Recipe(
+                "this slide was cut across another one: ask that one for the rock around".into(),
+            ));
+        }
         let materials = &block.materials;
         let slide = ([0.0, 0.0, block.known[0]], [size[0], size[1], block.known[1]]);
         // Rounded grains share their contacts, so that they grow together.
@@ -668,6 +692,29 @@ impl<'a> Around<'a> {
     /// Slides are then chosen by [`Block::lower`].
     pub fn stack(&self, bottoms: &[f64], heights: [f64; 2]) -> Result<Block, RockError> {
         let block = self.block;
+        // The owner of a point is less than two cubes away: the others need no crystal.
+        let far = 3.0 * block.cube + 4.0 * block.suture + block.lining_um;
+        let mut out = self.filled(heights, |seed| {
+            let used = |z: &f64| seed[2] > z - far && seed[2] < z + block.thickness_um + far;
+            bottoms.iter().any(used)
+        })?;
+        for m in 0..block.own {
+            if let Some(inside) = &block.materials[m].inside {
+                let around = Around::new(inside, [inside.side; 2], Some(heights))?;
+                out.materials[m].inside = Some(Box::new(around.stack(bottoms, heights)?));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The block with all that grew around it. `used`: which seeds of the matrix need a crystal, by their place in
+    /// the frame where flattened grains are round.
+    pub(super) fn filled(
+        &self,
+        heights: [f64; 2],
+        used: impl Fn(Vec3) -> bool,
+    ) -> Result<Block, RockError> {
+        let block = self.block;
         let mut out = block.clone();
         out.wrap.clone_from(&self.wrap);
         out.known = heights;
@@ -682,16 +729,13 @@ impl<'a> Around<'a> {
         out.shapes = Arc::new(shapes.collect());
         out.along =
             std::array::from_fn(|k| self.cubes.first[k]..self.cubes.first[k] + self.cubes.count[k]);
-        // The owner of a point is less than two cubes away: the others need no crystal.
-        let far = 3.0 * block.cube + 4.0 * block.suture + block.lining_um;
         let first = block.grains.len() + self.extra.len();
         let mut spare = first as u32;
         let mut cells = Vec::with_capacity(self.cubes.seeds.len());
         for (at, &(seed, weight, known)) in self.cubes.seeds.iter().enumerate() {
-            let used = |z: &f64| seed[2] > z - far && seed[2] < z + block.thickness_um + far;
             let grain = if let Some(cell) = block.cells.get(known as usize) {
                 cell.grain
-            } else if bottoms.iter().any(used) {
+            } else if used(seed) {
                 let m = self.filling(at).ok_or_else(|| RockError::Recipe("no matrix".into()))?;
                 let mut center = seed;
                 center[1] /= block.flattening;
@@ -705,13 +749,12 @@ impl<'a> Around<'a> {
             cells.push(Seed { seed, weight, grain });
         }
         out.cells = Arc::new(cells);
-        for m in 0..block.own {
-            if let Some(inside) = &block.materials[m].inside {
-                let around = Around::new(inside, [inside.side; 2], Some(heights))?;
-                out.materials[m].inside = Some(Box::new(around.stack(bottoms, heights)?));
-            }
-        }
         Ok(out)
+    }
+
+    /// The block of the slide that this rock grew around.
+    pub(super) fn first(&self) -> &Block {
+        self.block
     }
 
     /// Grain that holds a point, None in a cell that misses the slide.
@@ -915,18 +958,7 @@ impl<'a> Around<'a> {
 
     /// Crystals that grew before a grain, or into it, close enough to cut it.
     fn rivals(&self, place: Place, center: Vec3, radius: f64) -> Vec<u32> {
-        let first = self.grid.cell(center.map(|v| v - radius));
-        let last = self.grid.cell(center.map(|v| v + radius));
-        let mut out = Vec::new();
-        for k in first[2]..=last[2] {
-            for j in first[1]..=last[1] {
-                for i in first[0]..=last[0] {
-                    out.extend_from_slice(&self.grid.cells[(k * Grid::SIDE + j) * Grid::SIDE + i]);
-                }
-            }
-        }
-        out.sort_unstable();
-        out.dedup();
+        let mut out = self.grid.within(center.map(|v| v - radius), center.map(|v| v + radius));
         out.retain(|&id| {
             let shape = &self.shapes[id as usize];
             let d = sub(shape.center, center);

@@ -364,7 +364,7 @@ More in [the architecture](docs/architecture.md): the choices, what is measured 
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
 | **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
-| **[3D](#see-the-rock-in-3d)** | The rock around the slide, several slides in one block, the volume in small cubes as from a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
+| **[3D](#see-the-rock-in-3d)** | The rock around the slide, a cut in any direction, several slides in one block, the volume in small cubes as from a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, [thickness of the slide](#match-your-own-microscope) found from it, and the gap measured |
 | **[Settings](#change-anything)** | 445, all open, each with its meaning |
@@ -595,6 +595,22 @@ raylith.save_solid("granite.html", section)           # a page to open, turn and
 raylith.save_solid("grain.glb", section, grain=12)    # one whole grain, for Blender; .vtp for ParaView
 section.true_stats()                                  # real sizes, beside those seen in the slide
 ```
+
+**Cut it in any direction:** geologists often cut one rock three times, since a schist looks different from the front and from the side.
+
+![One schist cut in three directions: the faces of a block, then each slide in both lights](docs/images/plates/directions.webp)
+
+```bash
+raylith render mica_schist --three                 # three slides at right angles in one block: top, front, side
+raylith render mica_schist --direction 60,30       # one slide that leans by 60 degrees, towards 30
+```
+
+```python
+top = raylith.Rock("mica_schist").cut(700, 700, pixel_um=4, seed=7)
+front, slanted = top.across(["front", (45, 90)])   # the same grains, under the same numbers
+```
+
+Every image, map and measurement works on these slides too, and `cut: { direction: front }` asks for them in a simulation file.
 
 **Like a scanner:** the whole volume in small cubes, to test a program that works in 3D, to follow the holes, or to teach. Each cube knows its
 mineral and its grain; the thin section lies in the middle.
@@ -827,7 +843,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **576** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **591** automatic tests
 
 #### Speed
 

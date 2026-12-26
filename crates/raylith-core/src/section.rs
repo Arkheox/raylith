@@ -9,7 +9,7 @@ use crate::breaks::{dashes, Breaks};
 use crate::catalog::Catalog;
 use crate::math::*;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
-use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, AIR, PORE};
+use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -40,6 +40,9 @@ pub struct Layer {
     pub angle: f32,
     /// Turn of the crystal about the light path that `angle` includes, radians.
     pub bend: f32,
+    /// In a slide cut across another one: turn of the crystal about the upright of the rock, by folds and flow, that
+    /// `angle` also includes, radians. See [`ThinSection::turn_of`].
+    pub flow: f32,
     /// Molar fraction that the recipe gives (An, Fo, En...); NaN when it is fixed.
     pub composition: f32,
     pub n_slow: f32,
@@ -211,12 +214,113 @@ impl ThinSection {
         Ok(out)
     }
 
+    /// Slides cut across this one in the same block of rock, which keeps its grains and their numbers. The block is as
+    /// wide and high as this slide, and `depth_um` deep, half above it and half below. `planes` count from the
+    /// corner of the image, and from the middle of this slide.
+    pub fn across(
+        &self,
+        rock: &Rock,
+        planes: &[Plane],
+        depth_um: f64,
+        pixel_um: f64,
+        supersample: usize,
+    ) -> Result<Vec<Self>, RockError> {
+        let fail = |m: String| Err(RockError::Recipe(m));
+        let sides = [self.columns, self.rows].map(|v| v as f64 * self.step_um);
+        let half = [0.5 * sides[0], 0.5 * sides[1], 0.5 * depth_um];
+        let slack = pixel_um + 0.5 * self.options.thickness_um;
+        for plane in planes {
+            for k in 0..4 {
+                let u = if k & 1 == 0 { -0.5 } else { 0.5 } * plane.size[0];
+                let v = if k & 2 == 0 { -0.5 } else { 0.5 } * plane.size[1];
+                let corner = apply(&plane.frame, [u, v, 0.0]);
+                let middle = [half[0], half[1], 0.0];
+                if (0..3).any(|k| (corner[k] + plane.middle[k] - middle[k]).abs() > half[k] + slack)
+                {
+                    return fail(format!(
+                        "this slide leaves the block of rock, {:.0} x {:.0} um and {depth_um:.0} um deep: make it \
+                         smaller, move it, or raise depth_um",
+                        sides[0], sides[1]
+                    ));
+                }
+            }
+        }
+        let middle = self.block.base_um + 0.5 * self.options.thickness_um;
+        let least = 0.5 * self.options.thickness_um;
+        let deep = (0.5 * depth_um).max(least);
+        let heights = [middle - deep, middle + deep];
+        let size = [sides[0], sides[1] + 2.0 * self.folding().reach()];
+        let around = Around::new(&self.block, size, Some(heights))?;
+        let planes: Vec<Plane> = planes
+            .iter()
+            .map(|p| Plane { middle: [p.middle[0], p.middle[1], p.middle[2] + middle], ..*p })
+            .collect();
+        let whole = around.whole(&planes, rock.foliation.fold, heights)?;
+        let mut out: Vec<Self> = Vec::with_capacity(planes.len());
+        for plane in &planes {
+            let [width_px, height_px] =
+                plane.size.map(|v| (v / pixel_um).round().max(1.0) as usize);
+            let options = CutOptions { width_px, height_px, pixel_um, supersample, ..self.options };
+            let mut block = whole.cut(plane)?;
+            if let Some(before) = out.last() {
+                block.skip(&before.block);
+            }
+            out.push(Self::through(rock, block, options)?);
+        }
+        Ok(out)
+    }
+
+    /// A slide of this size cut in another direction than the usual one, see [`Plane::new`], in a block just large enough.
+    pub fn cut_along(
+        rock: &Rock,
+        catalog: &Catalog,
+        options: CutOptions,
+        [tilt, toward]: [f64; 2],
+    ) -> Result<Self, RockError> {
+        let size = [options.width_px, options.height_px].map(|n| n as f64 * options.pixel_um);
+        let plane = Plane::new(tilt, toward, [0.0; 3], size);
+        let reach = |row: Vec3| size[0] * row[0].abs() + size[1] * row[1].abs();
+        let side = plane.frame.into_iter().map(reach).fold(options.thickness_um, f64::max);
+        if !side.is_finite() || options.width_px == 0 || options.height_px == 0 {
+            return Self::cut(rock, catalog, options);
+        }
+        // The face of the block, which nobody looks at.
+        const ROUGH: usize = 64;
+        let face = CutOptions {
+            width_px: ROUGH,
+            height_px: ROUGH,
+            pixel_um: side / ROUGH as f64,
+            supersample: 1,
+            ..options
+        };
+        let first = Self::cut(rock, catalog, face)?;
+        let plane = Plane { middle: [0.5 * side, 0.5 * side, 0.0], ..plane };
+        let mut found =
+            first.across(rock, &[plane], side, options.pixel_um, options.supersample)?;
+        Ok(found.remove(0))
+    }
+
+    /// Turn of the crystal of a layer: it bends about the light, and folds turned it about the upright of the rock.
+    pub(crate) fn turn_of(&self, l: &Layer) -> Mat3 {
+        self.turn_by(f64::from(l.bend), f64::from(l.flow))
+    }
+
+    pub(crate) fn turn_by(&self, bend: f64, flow: f64) -> Mat3 {
+        let bend = rotation([0.0, 0.0, 1.0], bend);
+        match &self.block.oblique {
+            Some(oblique) if flow != 0.0 => mul(&bend, &oblique.turn(flow)),
+            _ => bend,
+        }
+    }
+
     /// Sends the light through the slide of a block.
     fn through(rock: &Rock, block: Block, options: CutOptions) -> Result<Self, RockError> {
         let ss = options.supersample;
         let (columns, rows) = (options.width_px * ss, options.height_px * ss);
         let step_um = options.pixel_um / ss as f64;
-        let folding = Folding::new(rock.foliation.fold, options.seed, &rock.settings);
+        // The rock of a slide cut across another one undoes the folds itself.
+        let fold = rock.foliation.fold.filter(|_| block.oblique.is_none());
+        let folding = Folding::new(fold, options.seed, &rock.settings);
         let zones = rock.damage.patches.map(|patches| {
             let size = [columns, rows].map(|v| v as f64 * step_um);
             Zones::new(rock, &block, patches, size, options.seed)
@@ -267,7 +371,7 @@ impl ThinSection {
             crushed: Vec::new(),
             inside: Vec::with_capacity(count),
             matrix: rock.mosaic.matrix,
-            fold: rock.foliation.fold,
+            fold,
             phases: rock.phases.len(),
             top: Vec::with_capacity(count),
             top_material: Vec::with_capacity(count),
@@ -298,7 +402,8 @@ impl ThinSection {
         let resin = self.resin();
         let set = &*self.block.set;
         let (columns, step_um) = (self.columns, self.step_um);
-        let (seed, base) = (self.options.seed ^ 0xC405, self.block.base_um);
+        let salt = self.block.oblique.as_ref().map_or(0, |o| o.salt());
+        let (seed, base) = (self.options.seed ^ 0xC405 ^ salt, self.block.base_um);
         self.crushed = vec![0.0; distance.len()];
         let cracks = self.cracked.par_iter_mut().zip(&mut self.crushed);
         let samples = self.dirt.par_iter_mut().zip(cracks).zip(&distance);
@@ -492,6 +597,7 @@ pub struct Faults {
 impl ThinSection {
     /// Checks that the grains fill the slide exactly, along every ray.
     pub fn check(&self) -> Faults {
+        let salt = self.block.oblique.as_ref().map_or(0, |o| o.salt());
         let set = &*self.block.set;
         let folding = Folding::new(self.fold, self.options.seed, set);
         let (thickness, seed) = (self.options.thickness_um, self.options.seed);
@@ -502,7 +608,8 @@ impl ThinSection {
                 let place = |k: usize| (k as f64 + 0.5) * self.step_um;
                 let (x, y) = (place(at % self.columns), place(at / self.columns));
                 let y = folding.undo(x, y).0;
-                let expected = local_thickness(set, thickness, [x, y], self.block.base_um, seed);
+                let expected =
+                    local_thickness(set, thickness, [x, y], self.block.base_um, seed ^ salt);
                 let layers = self.layers_at(at);
                 let crossed: f64 = layers.iter().map(|l| f64::from(l.thickness_um)).sum();
                 let sound = |l: &&Layer| {
@@ -552,7 +659,7 @@ pub(crate) struct Folding<'a> {
 }
 
 impl<'a> Folding<'a> {
-    fn new(fold: Option<Fold>, seed: u64, set: &'a Settings) -> Self {
+    pub(crate) fn new(fold: Option<Fold>, seed: u64, set: &'a Settings) -> Self {
         let fold = fold.unwrap_or(Fold { wavelength_um: 1.0, amplitude_um: 0.0 });
         Self {
             fold,
@@ -611,7 +718,14 @@ fn trace(
     // In crushed bands the rock is broken into turned splinters.
     let (mut turned, mut place) = (turned, [x, y]);
     let mut powder = 0.0;
-    let level = rock.damage.shear.map(|s| band(set, s, x, y, seed));
+    // What belongs to the whole rock lies in its own frame, wherever it is cut.
+    let oblique = block.oblique.as_deref();
+    let in_rock = |p: Vec3| oblique.map_or(p, |o| o.to_rock(p));
+    let half_way = block.base_um + 0.5 * nominal;
+    let level = rock.damage.shear.map(|s| {
+        let [x, y, _] = in_rock([x, y, half_way]);
+        band(set, s, x, y, seed)
+    });
     let band = level.map(|v| smoothstep(set.shear.limits[0], set.shear.limits[1], v));
     if let (Some(shear), Some(level)) = (rock.damage.shear, level) {
         let [most, least] = set.shear.crushed_limits;
@@ -624,7 +738,8 @@ fn trace(
     }
     let [u, v] = place;
     let base = block.base_um;
-    let thickness = local_thickness(set, nominal, [x, y], base, seed);
+    let thickness =
+        local_thickness(set, nominal, [x, y], base, seed ^ oblique.map_or(0, |o| o.salt()));
     let scale = nominal / thickness;
     let nearby = tile.crystals_near([u, v]);
     // Crystals along the ray inside each fragment met so far.
@@ -671,6 +786,19 @@ fn trace(
         };
         let grain = &home.grains[spot.hit.grain as usize];
         let material = &home.materials[grain.material];
+        // In a slide cut across a folded rock, the turn is not about the light.
+        let flow = match oblique {
+            Some(o) if spot.fragment.is_none() => o.turned(spot.hit.grain, seen),
+            _ => 0.0,
+        };
+        let bent;
+        let grain = match oblique {
+            Some(o) if flow != 0.0 => {
+                bent = material.turned_around(grain, &o.turn(flow), middle);
+                &bent
+            }
+            _ => grain,
+        };
         if let Some(f) = spot.fragment {
             let fragment = &block.grains[f as usize];
             let cloud = weathered(set, &block.materials[fragment.material], fragment, whole)
@@ -707,7 +835,7 @@ fn trace(
             if let Some(zones) = zones {
                 // The zones belong to the whole rock, the fibres to each crystal.
                 let [brown, green, products] =
-                    zone(set, zones, material, grain, [seen, whole], seed);
+                    zone(set, zones, material, grain, [in_rock(seen), whole], seed);
                 let [warm, cold] = set.tint.patches;
                 let tinted = |k: usize| (brown * warm[k] + green * cold[k]) * share;
                 for (k, d) in dirt.iter_mut().enumerate() {
@@ -740,6 +868,7 @@ fn trace(
             };
             [layer.n_slow, layer.n_fast] = dimmed([layer.n_slow, layer.n_fast]);
             layer.grain = number(spot);
+            layer.flow = flow as f32;
             let rank = usize::from(layer.material);
             let composition = if rank == grain.material {
                 material.composition(grain, &spot.hit)
@@ -806,7 +935,7 @@ fn trace(
     finish(&run);
     if solid < 1.0 {
         // Dust and grinding powder float in the resin.
-        let p = [x, y, base + 0.5 * thickness];
+        let p = in_rock([x, y, base + 0.5 * thickness]);
         let speck = noise(p.map(|v| v / set.resin.dust_size_um), seed ^ 0xD057);
         let crowd = fractal(p.map(|v| v / set.resin.dust_patch_um), 2, seed ^ 0xD059);
         let dust = set.resin.dust
@@ -825,13 +954,21 @@ fn trace(
     if matter && rock.damage.weathering > 0.0 {
         let stain = solid
             * rock.damage.weathering
-            * staining(set, [x, y, base + 0.5 * thickness], step_um, rock.damage.weathering, seed);
+            * staining(
+                set,
+                in_rock([x, y, base + 0.5 * thickness]),
+                [x, y],
+                step_um,
+                rock.damage.weathering,
+                seed,
+            );
         for (d, tint) in dirt.iter_mut().zip(set.tint.stains) {
             *d += stain * tint;
         }
         alteration += stain * set.tint.stains[1];
     }
     if let Some(breaks) = block.breaks.as_ref().filter(|_| matter) {
+        let [u, v, _] = oblique.map_or([u, v, 0.0], |o| o.unfolded(in_rock([u, v, half_way])).0);
         let (dark, open) = breaks.darkness(u, v, step_um);
         let dark = solid * dark;
         cracked += solid * open;
@@ -841,7 +978,8 @@ fn trace(
     }
     if matter && rock.damage.cracks > 0.0 {
         let crowd = band.map(|b| set.shear.cracks[0] + set.shear.cracks[1] * b);
-        let (cracks, open) = rock_cracks(set, [x, y, base + 0.5 * thickness], step_um, crowd, seed);
+        let (cracks, open) =
+            rock_cracks(set, in_rock([x, y, base + 0.5 * thickness]), step_um, crowd, seed);
         let dark = solid * (rock.damage.cracks * cracks + powder);
         cracked += solid * rock.damage.cracks * open;
         for (d, tint) in dirt.iter_mut().zip(set.tint.cracks) {
@@ -908,6 +1046,7 @@ fn layer(
             twin: hit.twin,
             angle: 0.0,
             bend: bend.to_radians() as f32,
+            flow: 0.0,
             composition: f32::NAN,
             n_slow: set.mount.index as f32,
             n_fast: set.mount.index as f32,
@@ -923,6 +1062,7 @@ fn layer(
         twin: hit.twin,
         angle: state.angle + bend.to_radians() as f32,
         bend: bend.to_radians() as f32,
+        flow: 0.0,
         composition: f32::NAN,
         n_slow: state.n_slow,
         n_fast: state.n_fast,
@@ -1329,7 +1469,15 @@ fn seam(
 }
 
 /// Hairline cracks that ignore grain boundaries, lined with iron oxides, and scattered specks.
-fn staining(set: &Settings, p: Vec3, step_um: f64, amount: f64, seed: u64) -> f64 {
+/// `p` is in the rock, `x` and `y` in the slide.
+fn staining(
+    set: &Settings,
+    p: Vec3,
+    [x, y]: [f64; 2],
+    step_um: f64,
+    amount: f64,
+    seed: u64,
+) -> f64 {
     let mut density = 0.0;
     for (k, [scale, chance]) in set.stain.levels.into_iter().enumerate() {
         let seed = seed ^ (0x57A1 + k as u64);
@@ -1359,7 +1507,7 @@ fn staining(set: &Settings, p: Vec3, step_um: f64, amount: f64, seed: u64) -> f6
         set.stain.patch_limits[1],
         fractal(p.map(|v| v / set.stain.patch_um), 2, seed ^ 0x57A5),
     );
-    let speck = noise([p[0] / set.stain.speck_um, p[1] / set.stain.speck_um, 0.5], seed ^ 0x57A7);
+    let speck = noise([x / set.stain.speck_um, y / set.stain.speck_um, 0.5], seed ^ 0x57A7);
     density
         + set.stain.speck
             * dirty
@@ -1597,6 +1745,7 @@ fn secondary_mica(
         material: u16::MAX,
         twin: 0,
         bend: 0.0,
+        flow: 0.0,
         composition: f32::NAN,
         thickness_um: thickness as f32,
         angle: (unit(hash(h ^ 1)) * std::f64::consts::PI) as f32,

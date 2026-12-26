@@ -11,7 +11,7 @@ own, and all its views share it. `raylith schema simulation` prints the same as 
 | `seed` | the same seed gives the same sections | 0 |
 | `vary` | how far each section drifts from its recipe | 0.2 |
 | `settings` | settings of the engine for all the rocks | |
-| `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample` | 1000, 1000, 2, 30, 2 |
+| `cut` | `width`, `height` (pixels), `pixel_um`, `thickness_um`, `supersample`, `direction` (`front`, `side`, or `[tilt, toward]` in degrees: another face of the rock; a foliation lies flat in `front`) | 1000, 1000, 2, 30, 2, none |
 | `views` | list of `{ mode: ppl, xpl or rl, stage_deg, plate_nm, analyzer_offset_deg, exposure, defocus_um }`; `stage_deg` can be a list; `plate_nm: [0, 1600]` is a quartz wedge | ppl, and xpl at 7 angles |
 | `camera` | `blur_um`, `noise`, `vignetting`, `tint: [r, g, b]`, `contrast`, `aperture` of the objective (0.25 for a usual 10x, 0.65 for a 40x), `condenser` (light under the slide), `exposed_for` | |
 | `conoscopy` | interference figures, see below | none |

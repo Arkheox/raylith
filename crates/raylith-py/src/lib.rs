@@ -3,7 +3,7 @@
 use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray2};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict};
+use pyo3::types::{PyBytes, PyDict, PyList};
 use raylith_core::catalog::overlay;
 use raylith_core::color::Illuminant;
 use raylith_core::lattice::FABRICS;
@@ -14,7 +14,7 @@ use raylith_core::rock::FRAGMENT;
 use raylith_core::settings::DEFAULTS;
 use raylith_core::{
     Analyzer, Camera, Catalog, CatalogError, CutOptions, Direction, Microscope, Mode, Orientation,
-    Problem, Problems, Rock, RockError, Section, ThinSection, View,
+    Plane, Problem, Problems, Rock, RockError, Section, ThinSection, View,
 };
 use rayon::prelude::*;
 use std::path::PathBuf;
@@ -430,8 +430,12 @@ impl PyRock {
     }
 
     /// Builds the grains and cuts a thin section. The same seed always gives the same one.
+    ///
+    /// direction: None for the usual slide; "front" and "side" for the two other faces of the block; or (tilt, toward) in
+    /// degrees, see `ThinSection.across`. The included rocks have their foliation upright in the usual slide, as
+    /// petrographers cut them: it crosses "side" too, and lies flat in "front".
     #[pyo3(signature = (width=1000, height=1000, *, pixel_um=2.0, seed=0, thickness_um=30.0,
-                        supersample=2))]
+                        supersample=2, direction=None))]
     #[allow(clippy::too_many_arguments)]
     fn cut(
         &self,
@@ -442,7 +446,9 @@ impl PyRock {
         seed: u64,
         thickness_um: f64,
         supersample: usize,
+        direction: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<PyThinSection> {
+        let way = direction.map(way).transpose()?;
         let options = CutOptions {
             width_px: width,
             height_px: height,
@@ -452,9 +458,38 @@ impl PyRock {
             seed,
         };
         let section = py
-            .detach(|| ThinSection::cut(&self.rock, &self.catalog, options))
+            .detach(|| match way {
+                Some(way) => ThinSection::cut_along(&self.rock, &self.catalog, options, way),
+                None => ThinSection::cut(&self.rock, &self.catalog, options),
+            })
             .map_err(invalid_rock)?;
         Ok(PyThinSection { section, rock: self.clone() })
+    }
+
+    /// Three slides cut in one block, at right angles: [top, front, side]. The first is what `cut` gives with the same
+    /// values; see `ThinSection.across`, with its depth, for the others.
+    #[pyo3(signature = (width=1000, height=1000, *, depth_um=None, pixel_um=2.0, seed=0,
+                        thickness_um=30.0, supersample=2))]
+    #[allow(clippy::too_many_arguments)]
+    fn cut_three<'py>(
+        &self,
+        py: Python<'py>,
+        width: usize,
+        height: usize,
+        depth_um: Option<f64>,
+        pixel_um: f64,
+        seed: u64,
+        thickness_um: f64,
+        supersample: usize,
+    ) -> PyResult<Vec<Bound<'py, PyAny>>> {
+        let first = self.cut(py, width, height, pixel_um, seed, thickness_um, supersample, None)?;
+        let ways = PyList::new(py, ["front", "side"])?.into_any();
+        let others = first.across(py, Some(&ways), None, depth_um, None, None)?;
+        let mut out = vec![Bound::new(py, first)?.into_any()];
+        for other in others.try_iter()? {
+            out.push(other?);
+        }
+        Ok(out)
     }
 
     /// Several parallel slides cut in one block, as in serial sections: `gap_um` of rock is lost between two of them.
@@ -478,13 +513,34 @@ impl PyRock {
         if !(1..=1000).contains(&slides) {
             return Err(wrong(format!("slides must be between 1 and 1000, got {slides}")));
         }
-        let first = self.cut(py, width, height, pixel_um, seed, thickness_um, supersample)?;
+        let first = self.cut(py, width, height, pixel_um, seed, thickness_um, supersample, None)?;
         let more = py
             .detach(|| first.section.series(&self.rock, slides - 1, gap_um))
             .map_err(invalid_rock)?;
         let more = more.into_iter().map(|section| PyThinSection { section, rock: self.clone() });
         Ok(std::iter::once(first).chain(more).collect())
     }
+}
+
+/// The two angles of a direction to cut in, from its name or its values, in radians.
+fn way(asked: &Bound<'_, PyAny>) -> PyResult<[f64; 2]> {
+    let [tilt, toward]: [f64; 2] = match (asked.extract::<&str>(), asked.extract()) {
+        (Ok("front"), _) => [90.0, 90.0],
+        (Ok("side"), _) => [90.0, 0.0],
+        (Err(_), Ok(angles)) => angles,
+        _ => {
+            return Err(wrong(format!(
+                "direction must be \"front\", \"side\" or two angles in degrees, tilt and toward, got {}",
+                asked.repr()?
+            )))
+        }
+    };
+    if !(0.0..=180.0).contains(&tilt) || !toward.is_finite() {
+        return Err(wrong(format!(
+            "direction must have a tilt from 0 to 180 degrees, then an angle, got [{tilt}, {toward}]"
+        )));
+    }
+    Ok([tilt.to_radians(), toward.to_radians()])
 }
 
 /// What the instrument adds to the ideal image.
@@ -1301,6 +1357,83 @@ impl PyThinSection {
         out.set_item("step_um", step)?;
         out.set_item("top_um", volume.top_um)?;
         Ok(out)
+    }
+
+    /// The same rock cut in another direction, as a geologist cuts one sample three times. The grains are those of this
+    /// slide, and those that grew around it, under the same numbers.
+    ///
+    /// directions: "front" and "side", the faces of the block that this slide is the top of; or (tilt, toward) in degrees:
+    /// how far the new slide leans from this one, and where to, from x towards y. "front" is (90, 90), "side" is
+    /// (90, 0). A list gives one slide for each. through_um: a point the slide passes through: x and y from the
+    /// corner of the image, and height above the middle of this slide; by default the middle. depth_um: how deep the
+    /// block is, half above and half below; by default the height of the image. Two calls with the same depth cut the
+    /// same block. width, height: of the image, in pixels; by default the largest that stays in the block.
+    #[pyo3(signature = (directions=None, *, through_um=None, depth_um=None, width=None, height=None),
+           text_signature = "($self, directions='front', *, through_um=None, depth_um=None, width=None, height=None)")]
+    fn across<'py>(
+        &self,
+        py: Python<'py>,
+        directions: Option<&Bound<'py, PyAny>>,
+        through_um: Option<[f64; 3]>,
+        depth_um: Option<f64>,
+        width: Option<usize>,
+        height: Option<usize>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let o = self.section.options;
+        let sides = [o.width_px, o.height_px].map(|n| n as f64 * o.pixel_um);
+        let depth = depth_um.unwrap_or(sides[1]);
+        if !(depth.is_finite() && depth > 0.0) {
+            return Err(wrong(format!("depth_um must be positive, got {depth}")));
+        }
+        let middle = [0.5 * sides[0], 0.5 * sides[1], 0.0];
+        let through = through_um.unwrap_or(middle);
+        if through.iter().any(|v| !v.is_finite()) {
+            return Err(wrong("through_um must hold three lengths"));
+        }
+        if width == Some(0) || height == Some(0) {
+            return Err(wrong("width and height must be at least 1"));
+        }
+        // A list of names or of pairs, or one of them alone.
+        let many = directions.filter(|d| d.cast::<PyList>().is_ok() && way(d).is_err());
+        let ways = match (many, directions) {
+            (Some(many), _) => {
+                many.try_iter()?.map(|one| way(&one?)).collect::<PyResult<Vec<_>>>()?
+            }
+            (None, Some(one)) => vec![way(one)?],
+            (None, None) => vec![[0.5 * std::f64::consts::PI; 2]],
+        };
+        let planes = ways
+            .into_iter()
+            .map(|[tilt, toward]| {
+                let mut plane = Plane::new(tilt, toward, through, [0.0; 2]);
+                let widest = plane.widest(middle, [sides[0], sides[1], depth]);
+                let whole = |v: f64| (v / o.pixel_um + 1e-6).floor();
+                let size = [width, height];
+                plane.size = std::array::from_fn(|k| {
+                    size[k].map_or(whole(widest[k]), |n| n as f64) * o.pixel_um
+                });
+                if plane.size.iter().any(|v| *v < o.pixel_um) {
+                    return Err(wrong(
+                        "through_um is out of the block: raise depth_um, or move it",
+                    ));
+                }
+                Ok(plane)
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        let sections = py
+            .detach(|| {
+                let rock = &self.rock.rock;
+                self.section.across(rock, &planes, depth, o.pixel_um, o.supersample)
+            })
+            .map_err(invalid_rock)?;
+        let mut out: Vec<PyThinSection> = sections
+            .into_iter()
+            .map(|section| PyThinSection { section, rock: self.rock.clone() })
+            .collect();
+        if many.is_none() {
+            return Ok(Bound::new(py, out.remove(0))?.into_any());
+        }
+        Ok(out.into_pyobject(py)?.into_any())
     }
 
     /// Pores of the rock around the slide, see `raylith.measure.pores`.

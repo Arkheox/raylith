@@ -6,6 +6,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 from ._raylith import (
     Camera,
@@ -13,6 +14,7 @@ from ._raylith import (
     RaylithError,
     _read_text,
     Rock,
+    ThinSection,
     __version__,
     _dump,
     _parse,
@@ -36,6 +38,13 @@ from .volume import save_volume
 
 def _rock(name: str) -> Rock:
     return Rock.open(name) if Path(name).suffix in (".yml", ".yaml", ".json") else Rock(name)
+
+
+def _way(text: str) -> str | list[float]:
+    """A name, or two angles."""
+    if "," not in text:
+        return text
+    return [float(v) for v in text.split(",")]
 
 
 def _change(text: str) -> dict:
@@ -115,11 +124,24 @@ def _render(a: argparse.Namespace) -> None:
     if a.color is not None and not a.maps:
         raise RaylithError("--color needs --maps: the maps to show in colours")
     cut = {name: getattr(a, name) for name in
-           ("width", "height", "pixel_um", "seed", "thickness_um", "supersample")}
+           ("width", "height", "pixel_um", "seed", "thickness_um", "supersample", "direction")}
+    if a.three and a.direction is not None:
+        raise RaylithError("--three already gives the front and the side: leave --direction out")
     if a.plate_nm is not None and len(a.plate_nm) > 2:
         raise RaylithError("--plate-nm takes one value, or two for a wedge")
     plate_nm = a.plate_nm[0] if a.plate_nm and len(a.plate_nm) == 1 else a.plate_nm
-    section = rock.cut(**cut)
+    if a.three and (a.solid is not None or a.volume is not None):
+        raise RaylithError("--solid and --volume show the whole block already: ask for them without --three")
+    if a.three:
+        del cut["direction"]
+        for face, section in zip(("top", "front", "side"), rock.cut_three(**cut)):
+            _write(a, rock, section, f"{rock.name}_{face}", {**cut, "face": face}, measures, colors, plate_nm)
+        return
+    _write(a, rock, rock.cut(**cut), rock.name, cut, measures, colors, plate_nm)
+
+
+def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, cut: dict[str, Any],
+           measures: list[tuple[str, Any]], colors: dict[str, str], plate_nm: Any) -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     recipe = rock.to_dict()
@@ -133,19 +155,19 @@ def _render(a: argparse.Namespace) -> None:
                 "raylith": __version__, "cut": cut, "view": view,
                 "camera": camera and camera.to_dict(), "rock": recipe,
             })
-            path = out / f"{rock.name}_{mode}_{angle:g}.png"
+            path = out / f"{title}_{mode}_{angle:g}.png"
             save_image(path, section.image(**view, camera=camera, bits=a.bits), note)
             print(path)
     for kind in () if a.turn is None else a.turn or ("gif",):
         for mode in a.mode:
-            path = out / f"{rock.name}_{mode}_turn.{kind}"
+            path = out / f"{title}_{mode}_turn.{kind}"
             save_turn(path, section, mode, step_deg=a.turn_step_deg, turn_image=not isinstance(plate_nm, list),
                       plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
                       analyzer_offset_deg=a.analyzer_offset_deg, camera=_camera(a))
             print(path)
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
-            path = out / f"{rock.name}_figure_{column}_{row}_{angle:g}.png"
+            path = out / f"{title}_figure_{column}_{row}_{angle:g}.png"
             save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits,
                                                          camera=_camera(a) if a.figure_camera else None), "")
             print(path)
@@ -155,24 +177,24 @@ def _render(a: argparse.Namespace) -> None:
         made = conoscopy.figures(section, pick=a.figures, stage_deg=a.stage_deg, plate_nm=plate, exposure=a.exposure,
                                  seed=a.seed, bits=a.bits, camera=_camera(a) if a.figure_camera else None)
         for k, figure in enumerate(conoscopy.renumbered(made, section.grain_map()), start=1):
-            path = out / f"{rock.name}_figure_{k}.png"
+            path = out / f"{title}_figure_{k}.png"
             save_image(path, figure.image)
             truths.append({"file": path.name, **figure.truth})
             print(path)
-        path = out / f"{rock.name}_figures.json"
+        path = out / f"{title}_figures.json"
         path.write_text(json.dumps(truths, indent=1) + "\n", encoding="utf-8")
         print(path)
     if a.ebsd:
-        path = out / f"{rock.name}.ctf"
+        path = out / f"{title}.ctf"
         save_ebsd(path, section)
         print(path)
     for name in a.maps:
         values = getattr(section, f"{name}_map")()
-        path = out / f"{rock.name}_{name}.{map_kind(name)}"
+        path = out / f"{title}_{name}.{map_kind(name)}"
         if name in NUMBERED:
             values = ranks(values)
         elif name == "mineral":
-            codes_path = out / f"{rock.name}_labels.json"
+            codes_path = out / f"{title}_labels.json"
             codes = {m: k for k, m in enumerate(section.minerals)}
             codes_path.write_text(json.dumps(codes, indent=1) + "\n", encoding="utf-8")
             print("mineral:", ", ".join(f"{k} {m}" for m, k in codes.items()))
@@ -180,31 +202,31 @@ def _render(a: argparse.Namespace) -> None:
         save_map(path, name, values)
         print(path)
         if a.color is not None:
-            path = out / f"{rock.name}_{name}_color.png"
+            path = out / f"{title}_{name}_color.png"
             save_image(path, color_map(section, name, colors=colors))
             print(path)
     if a.stats:
         table = section.grains()
         table["grain"] = ranks(table["grain"])
-        path = out / f"{rock.name}_grains.csv"
+        path = out / f"{title}_grains.csv"
         save_table(path, table)
         print(path)
         _print_stats(section.stats())
     for name, options in measures:
-        path = out / f"{rock.name}_{name}.json"
+        path = out / f"{title}_{name}.json"
         path.write_text(json.dumps(measure.run(section, name, options), indent=1) + "\n",
                         encoding="utf-8")
         print(path)
     for kind in () if a.solid is None else a.solid or ("html",):
-        path = out / f"{rock.name}_solid.{kind}"
+        path = out / f"{title}_solid.{kind}"
         save_solid(path, section, camera=_camera(a))
         print(path)
     for form in () if a.volume is None else a.volume or ("npz",):
-        path = out / f"{rock.name}_volume{'_mineral' if form == 'tif' else ''}.{form}"
+        path = out / f"{title}_volume{'_mineral' if form == 'tif' else ''}.{form}"
         volume = save_volume(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um)
         print(path)
         if form == "tif":  # it holds one thing only
-            path = out / f"{rock.name}_volume_grain.tif"
+            path = out / f"{title}_volume_grain.tif"
             save_volume(path, section, kind="grain", depth_um=a.volume_depth_um, step_um=a.volume_step_um)
             print(path)
         print("mineral:", ", ".join(f"{k} {name}" for k, name in enumerate(volume["minerals"]) if (volume["mineral"] == k).any()))
@@ -303,6 +325,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--pixel-um", type=float, default=2.0)
     c.add_argument("--thickness-um", type=float, default=30.0)
     c.add_argument("--supersample", type=int, default=2)
+    c.add_argument("--direction", type=_way, metavar="WAY",
+                   help="cut another face of the rock: front, side, or two angles as 60,90: how far the slide leans, and where to")
+    c.add_argument("--three", action="store_true",
+                   help="cut three slides at right angles in one block, and write everything for each: top, front and side")
     c.add_argument("--seed", type=int, default=0)
     c.add_argument("--vary", type=float, default=0.0, help="another sample of the same rock type: 0.2 drifts by 20 %%")
     c.add_argument("--plate-nm", type=float, nargs="+", metavar="NM",

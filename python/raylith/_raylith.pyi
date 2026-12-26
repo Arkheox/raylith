@@ -1,7 +1,7 @@
 """The engine, compiled from Rust."""
 import os
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any, Literal, overload
 
 import numpy as np
 import numpy.typing as npt
@@ -9,6 +9,7 @@ import numpy.typing as npt
 __version__: str
 
 Mode = Literal["ppl", "xpl", "rl"]
+Direction = Literal["front", "side"] | tuple[float, float] | list[float]
 Path = str | os.PathLike[str]
 
 class RaylithError(ValueError):
@@ -160,8 +161,27 @@ class Rock:
         seed: int = 0,
         thickness_um: float = 30.0,
         supersample: int = 2,
+        direction: Direction | None = None,
     ) -> ThinSection:
-        """Builds the grains and cuts a thin section. The same seed always gives the same one."""
+        """Builds the grains and cuts a thin section. The same seed always gives the same one.
+
+        direction: None for the usual slide; "front" and "side" for the two other faces of the block; or (tilt, toward) in
+        degrees, see `ThinSection.across`. The included rocks have their foliation upright in the usual slide, as
+        petrographers cut them: it crosses "side" too, and lies flat in "front".
+        """
+    def cut_three(
+        self,
+        width: int = 1000,
+        height: int = 1000,
+        *,
+        depth_um: float | None = None,
+        pixel_um: float = 2.0,
+        seed: int = 0,
+        thickness_um: float = 30.0,
+        supersample: int = 2,
+    ) -> list[ThinSection]:
+        """Three slides cut in one block, at right angles: [top, front, side]. The first is what `cut` gives with the same
+        values; see `ThinSection.across`, with its depth, for the others."""
     def cut_series(
         self,
         width: int = 1000,
@@ -432,6 +452,26 @@ class ThinSection:
         for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
         grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
         `particles`.
+        """
+    @overload
+    def across(
+        self, directions: Direction = "front", *, through_um: Sequence[float] | None = None, depth_um: float | None = None,
+        width: int | None = None, height: int | None = None
+    ) -> ThinSection: ...
+    @overload
+    def across(
+        self, directions: list[Literal["front", "side"] | tuple[float, float]], *, through_um: Sequence[float] | None = None, depth_um: float | None = None,
+        width: int | None = None, height: int | None = None
+    ) -> list[ThinSection]:
+        """The same rock cut in another direction, as a geologist cuts one sample three times. The grains are those of this
+        slide, and those that grew around it, under the same numbers.
+
+        directions: "front" and "side", the faces of the block that this slide is the top of; or (tilt, toward) in degrees:
+        how far the new slide leans from this one, and where to, from x towards y. "front" is (90, 90), "side" is
+        (90, 0). A list gives one slide for each. through_um: a point the slide passes through: x and y from the
+        corner of the image, and height above the middle of this slide; by default the middle. depth_um: how deep the
+        block is, half above and half below; by default the height of the image. Two calls with the same depth cut the
+        same block. width, height: of the image, in pixels; by default the largest that stays in the block.
         """
     def volume(
         self, *, depth_um: float | None = None, step_um: float | None = None, particles: bool = False,

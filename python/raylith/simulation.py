@@ -25,7 +25,7 @@ DEFAULTS: dict[str, Any] = {
     "seed": 0,
     "vary": 0.2,
     "settings": {},
-    "cut": {"width": 1000, "height": 1000, "pixel_um": 2.0, "thickness_um": 30.0, "supersample": 2},
+    "cut": {"width": 1000, "height": 1000, "pixel_um": 2.0, "thickness_um": 30.0, "supersample": 2, "direction": None},
     "views": [{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [0, 15, 30, 45, 60, 75, 90]}],
     "camera": {},
     "conoscopy": None,
@@ -312,6 +312,9 @@ class Simulation:
             for name in DEFAULTS["cut"]:
                 with found.at(""):
                     value = _end(d["cut"][name], end, f"cut.{name}")
+                    if name == "direction":  # the engine checks it
+                        cut[name] = value
+                        continue
                     whole = name in WHOLE
                     if not isinstance(value, int if whole else (int, float)) or isinstance(value, bool):
                         found.add(f"cut.{name}", f"must be a {'whole ' if whole else ''}number, got {d['cut'][name]!r}",

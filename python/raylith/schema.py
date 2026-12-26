@@ -64,6 +64,9 @@ def _simulation() -> dict[str, Any]:
             "width": _drawn("Pixels.", "integer", minimum=1), "height": _drawn("Pixels.", "integer", minimum=1),
             "pixel_um": _drawn("Size of a pixel."), "thickness_um": _drawn("Of the slide, 30 as a rule."),
             "supersample": _drawn("Rays along each side of a pixel: 1 is faster, with harder edges.", "integer", minimum=1),
+            "direction": {"anyOf": [{"type": "null"}, {"enum": ["front", "side"]},
+                                    {"type": "array", "items": _drawn("Tilt, 0 to 180, then toward."), "minItems": 2, "maxItems": 2}],
+                          "description": "Where the slide is cut: the usual face, two others of the block, or [tilt, toward] in degrees."},
         }),
         "views": {"type": "array", "minItems": 1, "description": "Images of each section, all aligned.", "items": _group({
             "mode": {"enum": ["ppl", "xpl", "rl"], "description":

@@ -890,6 +890,42 @@ def scanner():
           f"<div class='grid c3'>{body}</div><div style='margin-top:18px'>{key(*((colors[m], 'hole' if m == 'pore' else m) for m in present))}</div>", 1290)
 
 
+def block_of(faces, name, side):
+    """A cube seen from a corner, from the images of its top, its front and its right side."""
+    c, d = 0.866 * side, 0.5 * side
+    place = ((0.866, 0.5, -0.866, 0.5, c, 0), (0.866, 0.5, 0, 1, 0, d), (0.866, -0.5, 0, 1, c, 2 * d))
+    shades = (1.0, 0.94, 0.84)
+    drawn = "".join(
+        f"<img src='{pic(face, f'{name}{k}')}' style='position:absolute;left:0;top:0;width:{side}px;height:{side}px;border-radius:0;"
+        f"transform-origin:0 0;transform:matrix({','.join(map(str, at))});filter:brightness({shade})'>"
+        for k, (face, at, shade) in enumerate(zip(faces, place, shades)))
+    return f"<div style='position:relative;width:{2 * c:.0f}px;height:{4 * d:.0f}px;margin:0 auto'>{drawn}</div>"
+
+
+def directions():
+    """One schist cut in three directions: the faces of a block, then each slide on its own."""
+    side, pixel_um = 700, 4
+    long = side * pixel_um
+    schist = raylith.Rock("mica_schist").cut(side, side, pixel_um=pixel_um, seed=7)
+    # Three slides on the faces of the block: they meet on its edges.
+    middle, half = long / 2, long / 2
+    faces = [schist.across(way, through_um=at) for way, at in (
+        ((0, 90), (middle, middle, half)), ("front", (middle, long, 0)), ("side", (long, middle, 0)))]
+    lit = [f.image("xpl", 20) for f in faces]
+    plain = [f.image("ppl") for f in faces]
+    texts = (("From above", "The usual slide. Micas are seen edge on: thin stripes, bent by a fold."),
+             ("In front", "Cut along the layers. The same micas lie flat: wide plates, and no more stripes."),
+             ("From the side", "Across the layers again, but along the fold: the stripes are straight."))
+    rows = "".join(f"<div><img src='{pic(x, f'dx{k}')}'><img src='{pic(p, f'dp{k}')}'><p><b>{name}</b><br>{text}</p></div>"
+                   for k, (x, p, (name, text)) in enumerate(zip(lit, plain, texts)))
+    plate("directions", "One rock, three faces",
+          "The same schist, cut in three directions. The crystals carry on from one face to the next: it is one block.",
+          "<style>.ways{display:grid;grid-template-columns:730px 1fr;gap:44px;align-items:center;margin-top:20px}"
+          ".ways .each>div{display:grid;grid-template-columns:176px 176px 1fr;gap:14px;align-items:center;margin:16px 0}.each img{width:176px;border-radius:6px;display:block}"
+          ".each p{margin:0;font-size:20px;line-height:1.35}</style>"
+          f"<div class=ways>{block_of(lit, 'cube', 415)}<div class=each>{rows}</div></div>", 1040)
+
+
 def series():
     slides = raylith.Rock("mica_schist").cut_series(420, 420, slides=5, gap_um=150, pixel_um=10, seed=7)
     cells = []
@@ -1384,7 +1420,7 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, scanner, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
+PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, directions, scanner, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

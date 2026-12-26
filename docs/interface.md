@@ -45,7 +45,8 @@ image = section.image("xpl", stage_deg=30)           # numpy array: height, widt
 | `rock.replace(damage={"cracks": 0.3})` | the same rock with some sections changed |
 | `rock.settings` | every setting of the engine, defaults included |
 | `rock.vary(0.2, seed=1)` | another sample of the same rock type |
-| `rock.cut(width, height, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2)` | a thin section |
+| `rock.cut(width, height, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2, direction=None)` | a thin section; `direction`: `"front"`, `"side"` or `(tilt, toward)` in degrees for another face of the rock |
+| `rock.cut_three(width, height, depth_um=None, ...)` | `[top, front, side]`: three slides of one block, at right angles |
 | `rock.cut_series(width, height, slides=5, gap_um=100, pixel_um=2.0, seed=0, thickness_um=30.0, supersample=2)` | a list of parallel slides of one block, `gap_um` of rock lost between two; a crystal keeps its number |
 | `raylith.rocks()`, `raylith.minerals()`, `raylith.settings()` | what is available |
 
@@ -75,6 +76,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
 | `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
+| `across(directions="front", through_um=None, depth_um=None, width=None, height=None)` | the same rock cut in another direction, or in each of a list; the grains keep their numbers. `"front"` is `(90, 90)`, `"side"` is `(90, 0)`: how far the slide leans, and where to, from x towards y. `through_um`: a point it passes through, the middle by default |
 | `volume(depth_um=None, step_um=None, particles=False, most_cubes=500_000_000)` | the rock around the slide in small cubes, as a scanner gives it: `mineral` and `grain`, (layers, rows, columns), from the top |
 | `solid(grain=None, depth_um=None, points=128, particles=False)` | surfaces of the rock around the slide, or of one whole grain; with `particles`, a fragment of rock is one grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8)` | conoscopy of the crystal at a pixel; ideal, or as a `Camera` takes it: noise, tint, blur and dust (settings `figure`) |

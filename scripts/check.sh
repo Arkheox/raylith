@@ -10,7 +10,7 @@ tests inputs agents.py problems.py lattice.py catalog.py photo.py turn.py twins.
 tests maps guide.py maps.py fixes.py flaws.py volume.py &
 wait
 tests measure measure.py &
-tests solid solid.py &
+tests solid solid.py across.py &
 tests inside inside.py &
 tests realism realism.py &
 wait

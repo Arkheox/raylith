@@ -75,12 +75,12 @@ class Tools:
         return found.replace(**changes) if changes else found
 
     def _cut(self, rock: Rock, width: int, height: int, pixel_um: float, seed: int, thickness_um: float,
-             supersample: int) -> ThinSection:
+             supersample: int, direction: str | list[float] | None) -> ThinSection:
         if width * height > self.most_pixels:
             raise RaylithError(f"{width} x {height} is more than the {self.most_pixels} pixels allowed here: cut smaller, "
                                "or ask the user to start the server with a higher --most-pixels")
         cut: dict[str, Any] = {"width": width, "height": height, "pixel_um": pixel_um, "seed": seed, "thickness_um": thickness_um,
-               "supersample": supersample}
+               "supersample": supersample, "direction": direction}
         key = rock.to_yaml() + json.dumps(cut)
         if key not in self._sections:
             self._sections[key] = rock.cut(**cut)
@@ -163,6 +163,7 @@ class Tools:
         seed: int = 0,
         thickness_um: float = 30.0,
         supersample: int = 1,
+        direction: str | list[float] | None = None,
         plate_nm: float | None = None,
         name: str | None = None,
     ) -> list[Any]:
@@ -174,14 +175,15 @@ class Tools:
         `modes`: "ppl" plane-polarized light, "xpl" crossed polars, "rl" reflected light for ores; ppl and xpl by default.
         `stage_deg`: turns of the stage, one image each. `maps`: exact maps to write too, such as "mineral" and "grain" (see
         `library`); mineral and grain are also shown in colours. The field is `width` x `pixel_um`; `seed` gives another sample; `supersample` 2 is
-        softer and slower, for the final images. `plate_nm`: 530 for the red plate. `name` of the files, that of the rock
+        softer and slower, for the final images. `direction`: "front" or "side" cuts another face of the rock, or [tilt, toward] in
+        degrees; a foliation lies flat in "front". `plate_nm`: 530 for the red plate. `name` of the files, that of the rock
         by default."""
         recipe = self._rock(rock, changes)
         for asked in maps or []:
             if asked not in MAPS:
                 raise RaylithError(f"unknown map '{asked}': choose among {', '.join(MAPS)}")
         base = _file_name(name or recipe.name)
-        section = self._cut(recipe, width, height, pixel_um, seed, thickness_um, supersample)
+        section = self._cut(recipe, width, height, pixel_um, seed, thickness_um, supersample, direction)
         self.folder.mkdir(parents=True, exist_ok=True)
         shown: list[Any] = []
         files = []
@@ -235,6 +237,7 @@ class Tools:
         seed: int = 0,
         thickness_um: float = 30.0,
         supersample: int = 1,
+        direction: str | list[float] | None = None,
         real: bool = False,
         table: str | None = None,
     ) -> str:
@@ -245,7 +248,7 @@ class Tools:
         the true sizes in three dimensions. `table`: name of a CSV file of the folder for one row per grain."""
         for asked, options in (measures or {}).items():
             measures_.check(asked, options, "measures")
-        section = self._cut(self._rock(rock, changes), width, height, pixel_um, seed, thickness_um, supersample)
+        section = self._cut(self._rock(rock, changes), width, height, pixel_um, seed, thickness_um, supersample, direction)
         out: dict[str, Any] = {asked: measures_.run(section, asked, options) for asked, options in (measures or {}).items()}
         if not measures:
             out["stats"] = section.stats()
@@ -304,7 +307,7 @@ class Tools:
         if format in ("npz", "tif", "vti") and not 8 <= points <= 512:
             raise RaylithError(f"points must be between 8 and 512, got {points}")
         recipe = self._rock(rock, changes)
-        section = self._cut(recipe, width, height, pixel_um, seed, 30.0, 1)
+        section = self._cut(recipe, width, height, pixel_um, seed, 30.0, 1, None)
         cubes = format in ("npz", "tif", "vti")
         path = self._inside(f"{_file_name(name or recipe.name)}_{'volume' if cubes else 'solid'}.{format}")
         path.parent.mkdir(parents=True, exist_ok=True)

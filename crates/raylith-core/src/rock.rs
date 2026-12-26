@@ -17,12 +17,16 @@ use crate::math::*;
 use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
+use oblique::Lump;
 use wrap::Wrap;
 
 mod around;
+mod oblique;
 mod wrap;
 
 pub use around::{Around, Body, Owner};
+pub(crate) use oblique::Oblique;
+pub use oblique::Plane;
 
 /// Pseudo-mineral: a hole filled with epoxy.
 pub const PORE: &str = "pore";
@@ -302,6 +306,8 @@ pub struct Block {
     gap: Option<(u32, f64)>,
     /// Where every phase but the hard grains is drawn, when the rock flowed around them.
     wrap: Option<Wrap>,
+    /// For a slide cut across another one: the rock as that one knows it.
+    pub(crate) oblique: Option<Arc<Oblique>>,
     pub set: Arc<Settings>,
 }
 
@@ -1196,6 +1202,8 @@ pub struct Near {
     /// Where the ray passes, for this crystal.
     at: [f64; 2],
     outline: Cell<Option<Vec3>>,
+    /// Height at which this outline is drawn.
+    level: f64,
     /// The ray is surely out of the crystal beyond these heights.
     outer: [f64; 2],
     /// The ray is surely inside between these heights.
@@ -1214,6 +1222,8 @@ pub struct Patch {
     cells: Rc<[u32]>,
     /// Disc that holds the same rays before the rock flowed, if it did.
     from: Option<([f64; 2], f64)>,
+    /// For a slide cut across another one.
+    lump: Option<Rc<Lump>>,
 }
 
 /// The same for one ray, which knows how it crosses the crystals.
@@ -1223,6 +1233,14 @@ pub struct Nearby {
     cells: Option<Rc<[u32]>>,
     /// See [`Block::before`].
     from: [f64; 2],
+    /// For a slide cut across another one, instead of all the rest.
+    lump: Option<Rc<Lump>>,
+}
+
+impl Nearby {
+    fn of(lump: Rc<Lump>) -> Self {
+        Self { crystals: Vec::new(), cells: None, from: [0.0; 2], lump: Some(lump) }
+    }
 }
 
 impl Near {
@@ -1447,6 +1465,7 @@ impl Block {
             breaks: Breaks::new(rock.damage.breaks, seed, set.clone()),
             gap: None,
             wrap: None,
+            oblique: None,
             set: set.clone(),
         };
         let mut rng = Rng::new(seed);
@@ -1762,6 +1781,9 @@ impl Block {
 
     /// The point where a grain is drawn, for a point of the slide, and how much the rock turned there, in radians.
     pub fn drawn(&self, grain: u32, p: Vec3) -> (Vec3, f64) {
+        if let Some(oblique) = &self.oblique {
+            return oblique.drawn(grain, p);
+        }
         let Some(wrap) = &self.wrap else { return (p, 0.0) };
         if self.is_hard(self.grains[grain as usize].material) {
             return (p, 0.0);
@@ -1886,7 +1908,7 @@ impl Block {
                 continue;
             }
             free[b].retain(|&p| {
-                let inside = self.holds(&grain, radius, p, &Cell::new(None));
+                let inside = self.holds(&grain, radius, p, self.level_um, &Cell::new(None));
                 if inside {
                     held.push((b, p));
                 }
@@ -1985,7 +2007,7 @@ impl Block {
             // A little beyond the outline, so that some resin remains between the grains.
             let gap = self.set.shape.clearance * r;
             let beyond: Vec3 = [p[0] + gap * cos, p[1] + gap * sin, z];
-            self.holds(grain, radius, p, &Cell::new(None))
+            self.holds(grain, radius, p, self.level_um, &Cell::new(None))
                 && (self.is_taken(p) || self.is_taken(beyond))
         })
     }
@@ -2068,13 +2090,13 @@ impl Block {
 
     /// Seeds that can own at least one point of each bucket.
     fn list_cells(&mut self, opens: bool) {
-        let (h, flat, along) = (self.cube, self.flattening, &self.along);
+        let flat = self.flattening;
         let mut reach = 1.9 * self.suture;
         if opens {
             // A contact opens on both sides of the edge of a bucket.
             reach += self.lining_um;
         }
-        let (buckets, cells) = (&self.buckets, &self.cells);
+        let buckets = &self.buckets;
         let size = buckets.size;
         self.cells_in = (0..buckets.columns * buckets.rows)
             .into_par_iter()
@@ -2084,49 +2106,53 @@ impl Block {
                 let low = [i * size - reach, (j * size - reach) * flat, bottom - reach];
                 let high =
                     [(i + 1.0) * size + reach, ((j + 1.0) * size + reach) * flat, top + reach];
-                let near = |c: &Seed| -> f64 {
-                    (0..3)
-                        .map(|a| (low[a] - c.seed[a]).max(c.seed[a] - high[a]).max(0.0).powi(2))
-                        .sum::<f64>()
-                        - c.weight
-                };
-                let far = |c: &Seed| -> f64 {
-                    (0..3)
-                        .map(|a| {
-                            (c.seed[a] - low[a]).abs().max((high[a] - c.seed[a]).abs()).powi(2)
-                        })
-                        .sum::<f64>()
-                        - c.weight
-                };
-                // Every point shares its cube with a seed, less than sqrt(3) h away. With weights
-                // up to h^2, its owner is therefore less than 2 h away.
-                let window: [_; 3] = std::array::from_fn(|a| {
-                    let first = ((low[a] / h).floor() as i64 - 2).max(along[a].start);
-                    let last = ((high[a] / h).floor() as i64 + 2).min(along[a].end - 1);
-                    first..=last
-                });
-                let count = |a: usize| along[a].end - along[a].start;
-                let most = window.iter().map(|w| w.clone().count()).product();
-                // Closest and farthest distances at once: the bound is known at the end.
-                let mut around: Vec<(u32, f64)> = Vec::with_capacity(most);
-                let mut bound = f64::MAX;
-                for k in window[2].clone() {
-                    for j in window[1].clone() {
-                        for i in window[0].clone() {
-                            let row = (k - along[2].start) * count(1) + (j - along[1].start);
-                            let c = (row * count(0) + i - along[0].start) as u32;
-                            let cell = &cells[c as usize];
-                            let close = near(cell);
-                            if close <= bound {
-                                bound = bound.min(far(cell));
-                                around.push((c, close));
-                            }
-                        }
-                    }
-                }
-                around.iter().filter(|c| c.1 <= bound).map(|c| c.0).collect()
+                self.cells_of(low, high)
             })
             .collect();
+    }
+
+    /// The same for a box, in the frame where flattened grains are round.
+    fn cells_of(&self, low: Vec3, high: Vec3) -> Vec<u32> {
+        let (h, along, cells) = (self.cube, &self.along, &self.cells);
+        let near = |c: &Seed| -> f64 {
+            (0..3)
+                .map(|a| (low[a] - c.seed[a]).max(c.seed[a] - high[a]).max(0.0).powi(2))
+                .sum::<f64>()
+                - c.weight
+        };
+        let far = |c: &Seed| -> f64 {
+            (0..3)
+                .map(|a| (c.seed[a] - low[a]).abs().max((high[a] - c.seed[a]).abs()).powi(2))
+                .sum::<f64>()
+                - c.weight
+        };
+        // Every point shares its cube with a seed, less than sqrt(3) h away. With weights
+        // up to h^2, its owner is therefore less than 2 h away.
+        let window: [_; 3] = std::array::from_fn(|a| {
+            let first = ((low[a] / h).floor() as i64 - 2).max(along[a].start);
+            let last = ((high[a] / h).floor() as i64 + 2).min(along[a].end - 1);
+            first..=last
+        });
+        let count = |a: usize| along[a].end - along[a].start;
+        let most = window.iter().map(|w| w.clone().count()).product();
+        // Closest and farthest distances at once: the bound is known at the end.
+        let mut around: Vec<(u32, f64)> = Vec::with_capacity(most);
+        let mut bound = f64::MAX;
+        for k in window[2].clone() {
+            for j in window[1].clone() {
+                for i in window[0].clone() {
+                    let row = (k - along[2].start) * count(1) + (j - along[1].start);
+                    let c = (row * count(0) + i - along[0].start) as u32;
+                    let cell = &cells[c as usize];
+                    let close = near(cell);
+                    if close <= bound {
+                        bound = bound.min(far(cell));
+                        around.push((c, close));
+                    }
+                }
+            }
+        }
+        around.iter().filter(|c| c.1 <= bound).map(|c| c.0).collect()
     }
 
     fn add_matrix_grain(&mut self, cell: usize, m: usize, size: f64, rng: &mut Rng) {
@@ -2179,6 +2205,10 @@ impl Block {
     /// Crystals that vertical rays may meet in a disc seen from above, first grown first. Rays that
     /// are close together share this list: sorting them out once is much quicker than for each.
     pub fn patch(&self, at: [f64; 2], radius: f64) -> Patch {
+        if let Some(oblique) = &self.oblique {
+            let lump = Some(Rc::new(oblique.lump(at, radius)));
+            return Patch { crystals: Vec::new(), cells: Rc::new([]), from: None, lump };
+        }
         if self.wrap.is_none() {
             return self.patch_of(at, radius, |_| true);
         }
@@ -2193,7 +2223,7 @@ impl Block {
         let mut hard = self.patch_of(at, radius, |id| self.is_hard_shape(id));
         let soft = self.patch_of(from, wide, |id| !self.is_hard_shape(id));
         hard.crystals.extend(soft.crystals);
-        Patch { crystals: hard.crystals, cells: soft.cells, from: Some((from, wide)) }
+        Patch { crystals: hard.crystals, cells: soft.cells, from: Some((from, wide)), lump: None }
     }
 
     fn patch_of(&self, [x, y]: [f64; 2], radius: f64, own: impl Fn(u32) -> bool) -> Patch {
@@ -2222,7 +2252,7 @@ impl Block {
             }
         }
         let cells = self.cells_around([x, y], radius).into();
-        Patch { crystals: kept, cells, from: None }
+        Patch { crystals: kept, cells, from: None, lump: None }
     }
 
     /// Cells of the matrix that vertical rays may meet in a disc.
@@ -2383,6 +2413,7 @@ impl Block {
             shape: id,
             at: [x, y],
             outline: Cell::new(None),
+            level: self.level_um,
             outer: [c[2] - half - 1e-6, c[2] + half + 1e-6],
             inner: NOWHERE,
             aside: false,
@@ -2513,7 +2544,7 @@ impl Block {
                     return answer;
                 }
             }
-            return self.holds(grain, shape.radius, p, &near.outline);
+            return self.holds(grain, shape.radius, p, near.level, &near.outline);
         };
         let real = path.real.get().unwrap_or_else(|| {
             let material = &self.materials[grain.material];
@@ -2673,7 +2704,14 @@ impl Block {
     }
 
     /// Whether the point is inside the crystal: same answer as [`Self::inside`], quicker.
-    fn holds(&self, grain: &Grain, radius: f64, p: Vec3, outline: &Cell<Option<Vec3>>) -> bool {
+    fn holds(
+        &self,
+        grain: &Grain,
+        radius: f64,
+        p: Vec3,
+        level: f64,
+        outline: &Cell<Option<Vec3>>,
+    ) -> bool {
         let d = sub(p, grain.center);
         if dot(d, d) > radius * radius {
             return false;
@@ -2689,7 +2727,7 @@ impl Block {
             Side::Out => return false,
             Side::Edge => {}
         }
-        let shift = self.outline(grain, material, p, self.level_um, outline);
+        let shift = self.outline(grain, material, p, level, outline);
         let mut q: Vec3 = std::array::from_fn(|k| q[k] + shift[k]);
         if material.crystal.mottling_deg > 0.0 {
             let ragged = sheet_ends(&self.set, q, rough, grain.seed);
@@ -2752,13 +2790,18 @@ impl Block {
             }
             let shape = &self.shapes[id as usize];
             let d = sub(p, shape.center);
-            dot(d, d) <= shape.radius * shape.radius
-                && self.holds(&self.grains[shape.grain as usize], shape.radius, p, &Cell::new(None))
+            dot(d, d) <= shape.radius * shape.radius && {
+                let grain = &self.grains[shape.grain as usize];
+                self.holds(grain, shape.radius, p, self.level_um, &Cell::new(None))
+            }
         })
     }
 
     /// Crystals that a vertical ray at (x, y) may meet, first grown first.
     pub fn crystals_near(&self, x: f64, y: f64) -> Nearby {
+        if let Some(oblique) = &self.oblique {
+            return Nearby::of(Rc::new(oblique.lump([x, y], 0.0)));
+        }
         let from = self.before([x, y]);
         let of = |at: [f64; 2]| self.shapes_in[self.buckets.index(at[0], at[1])].iter().copied();
         let crystals = if self.wrap.is_some() {
@@ -2768,11 +2811,14 @@ impl Block {
         } else {
             self.crossed(of([x, y]), [x, y], from)
         };
-        Nearby { crystals, cells: None, from }
+        Nearby { crystals, cells: None, from, lump: None }
     }
 
     /// The same among the crystals listed for a [`Self::patch`] that holds the ray.
     pub fn crystals_among(&self, patch: &Patch, x: f64, y: f64) -> Nearby {
+        if let Some(lump) = &patch.lump {
+            return Nearby::of(lump.clone());
+        }
         let from = self.before([x, y]);
         if let Some((middle, radius)) = patch.from {
             if (from[0] - middle[0]).hypot(from[1] - middle[1]) > radius {
@@ -2780,7 +2826,7 @@ impl Block {
             }
         }
         let crystals = self.crossed(patch.crystals.iter().copied(), [x, y], from);
-        Nearby { crystals, cells: Some(patch.cells.clone()), from }
+        Nearby { crystals, cells: Some(patch.cells.clone()), from, lump: None }
     }
 
     /// `from`: where the ray passed before the rock flowed, see [`Self::before`].
@@ -2814,7 +2860,11 @@ impl Block {
     /// Radiation damage around zircons, 0..1.
     pub fn halo(&self, p: Vec3) -> f64 {
         let set = &*self.set;
-        self.zircons_in[self.buckets.index(p[0], p[1])]
+        let zircons = match &self.oblique {
+            Some(oblique) => oblique.zircons(p),
+            None => &self.zircons_in[self.buckets.index(p[0], p[1])],
+        };
+        zircons
             .iter()
             .map(|&id| {
                 let grain = &self.grains[self.shapes[id as usize].grain as usize];
@@ -2936,17 +2986,17 @@ impl Block {
     }
 
     /// Whether a point of a matrix grain is closer than `limit` to a cell or a crystal around it.
-    fn is_apart(&self, near: &[Near], at: usize, p: Vec3, limit: f64) -> bool {
-        self.is_near_cell(at, p, limit)
+    fn is_apart(&self, near: &[Near], cells: &[u32], at: usize, p: Vec3, limit: f64) -> bool {
+        self.is_near_cell(cells, at, p, limit)
             || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
-                self.is_close(grain, shape.radius, n.point(p), self.level_um, &n.outline, limit)
+                self.is_close(grain, shape.radius, n.point(p), n.level, &n.outline, limit)
             })
     }
 
-    /// Whether a point of a cell of the matrix is closer than `limit` to another cell.
-    fn is_near_cell(&self, at: usize, p: Vec3, limit: f64) -> bool {
+    /// Whether a point of a cell of the matrix is closer than `limit` to another cell, among those around it.
+    fn is_near_cell(&self, cells: &[u32], at: usize, p: Vec3, limit: f64) -> bool {
         let own = &self.cells[at];
         let near_cell = |mut q: Vec3, limit: f64| {
             q[1] *= self.flattening;
@@ -2955,13 +3005,11 @@ impl Block {
                 dot(d, d) - c.weight
             };
             let mine = power(own);
-            self.cells_in[self.buckets.index(p[0], p[1])].iter().filter(|&&c| c as usize != at).any(
-                |&c| {
-                    let other = &self.cells[c as usize];
-                    let gap = sub(other.seed, own.seed);
-                    (power(other) - mine) / (2.0 * dot(gap, gap).sqrt()) < limit
-                },
-            )
+            cells.iter().filter(|&&c| c as usize != at).any(|&c| {
+                let other = &self.cells[c as usize];
+                let gap = sub(other.seed, own.seed);
+                (power(other) - mine) / (2.0 * dot(gap, gap).sqrt()) < limit
+            })
         };
         // Waviness moves a point by this much at most: far from the cells, it changes nothing.
         let reach = 2.2 * self.suture * self.flattening.max(1.0);
@@ -2969,8 +3017,8 @@ impl Block {
     }
 
     /// Whether a point of a matrix grain is closer than `limit` to its neighbours, roughly.
-    fn is_lining(&self, near: &[Near], at: usize, p: Vec3, limit: f64) -> bool {
-        self.is_near_cell(at, p, limit)
+    fn is_lining(&self, near: &[Near], cells: &[u32], at: usize, p: Vec3, limit: f64) -> bool {
+        self.is_near_cell(cells, at, p, limit)
             || near.iter().any(|n| {
                 let shape = &self.shapes[n.shape as usize];
                 let grain = &self.grains[shape.grain as usize];
@@ -3023,7 +3071,14 @@ impl Block {
     }
 
     /// Quartz worms, in plagioclase bordering potassic feldspar.
-    fn is_myrmekite(&self, grain: &Grain, material: &Material, p: Vec3, q: Vec3) -> bool {
+    fn is_myrmekite(
+        &self,
+        grain: &Grain,
+        material: &Material,
+        cells: &[u32],
+        p: Vec3,
+        q: Vec3,
+    ) -> bool {
         let set = &*self.set;
         let depth = (1.0 - material.depth(q, grain)) * grain.size_um * material.closest_face;
         let lobe = fractal(p.map(|v| v / set.myrmekite.patch_um), 2, grain.seed ^ 0xA1);
@@ -3048,7 +3103,7 @@ impl Block {
             return false;
         }
         // The matrix cell hidden under the crystal is its neighbour here.
-        let neighbour = &self.grains[self.cells[self.cell_at(p)].grain as usize];
+        let neighbour = &self.grains[self.cells[self.cell_among(cells, p)].grain as usize];
         self.materials[neighbour.material].crystal.grows_myrmekite
     }
 
@@ -3082,12 +3137,15 @@ impl Block {
     fn margin(&self, near: &Near, p: Vec3) -> f64 {
         let p = near.point(p);
         let shape = &self.shapes[near.shape as usize];
-        self.inside(&self.grains[shape.grain as usize], shape.radius, p, &near.outline)
-            .unwrap_or(0.0)
+        let grain = &self.grains[shape.grain as usize];
+        self.inside_at(grain, shape.radius, p, near.level, &near.outline).unwrap_or(0.0)
     }
 
     /// Same as [`Self::locate`], with the crystals of one vertical ray.
     pub fn locate_among(&self, nearby: &Nearby, p: Vec3) -> Hit {
+        if let Some(oblique) = &self.oblique {
+            return oblique.locate(nearby.lump.as_deref(), p);
+        }
         let near = &nearby.crystals[..];
         let set = &*self.set;
         let crystal = self.crystal_among(near, p);
@@ -3101,6 +3159,11 @@ impl Block {
         let id = crystal.unwrap_or_else(|| self.cells[cell].grain);
         let grain = &self.grains[id as usize];
         let material = &self.materials[grain.material];
+        // Without a slide around it, a point comes with its own cells.
+        let around = match &nearby.cells {
+            Some(cells) if self.cells_in.is_empty() => &cells[..],
+            _ => &self.cells_in[self.buckets.index(p[0], p[1])][..],
+        };
         let q = grain.to_crystal(p);
         let mut twin = material.twin(grain, q);
         if let Some((e, ..)) = &material.lamella {
@@ -3126,7 +3189,7 @@ impl Block {
                 return false;
             }
             if crystal.is_none() {
-                return self.is_lining(near, cell, p, limit);
+                return self.is_lining(near, around, cell, p, limit);
             }
             let held = near.iter().find(|n| self.shapes[n.shape as usize].grain == id);
             held.is_none_or(|n| self.margin(n, p) < limit)
@@ -3134,7 +3197,7 @@ impl Block {
         if let Some((resin, width)) = self.opening(grain.size_um, material, p) {
             let open = match near.iter().find(|n| self.shapes[n.shape as usize].grain == id) {
                 Some(n) => self.margin(n, p) < width,
-                None => self.is_apart(near, cell, p, width),
+                None => self.is_apart(near, around, cell, p, width),
             };
             if open {
                 return Hit { grain: resin, twin: 0, zone: 0.0 };
@@ -3143,7 +3206,7 @@ impl Block {
         if let Some(k) = self.replacement(grain, material, p, q, edge_within) {
             return Hit { grain: id, twin: RIM + k, zone: 0.0 };
         }
-        if material.worm.is_some() && self.is_myrmekite(grain, material, p, q) {
+        if material.worm.is_some() && self.is_myrmekite(grain, material, around, p, q) {
             twin = WORM;
         }
         // Growth is uneven: thin oscillations over the core-to-rim trend.
