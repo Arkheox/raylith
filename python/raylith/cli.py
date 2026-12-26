@@ -32,7 +32,8 @@ from .schema import schema
 from .simulation import MAPS, Simulation
 from .skill import SKILL, skill_text
 from .solid import save_solid
-from .turn import save_turn
+from .scanner import save_scan
+from .turn import save_dive, save_turn
 from .volume import save_volume
 
 
@@ -130,8 +131,8 @@ def _render(a: argparse.Namespace) -> None:
     if a.plate_nm is not None and len(a.plate_nm) > 2:
         raise RaylithError("--plate-nm takes one value, or two for a wedge")
     plate_nm = a.plate_nm[0] if a.plate_nm and len(a.plate_nm) == 1 else a.plate_nm
-    if a.three and (a.solid is not None or a.volume is not None):
-        raise RaylithError("--solid and --volume show the whole block already: ask for them without --three")
+    if a.three and any(v is not None for v in (a.solid, a.volume, a.scan, a.dive)):
+        raise RaylithError("--solid, --volume, --scan and --dive show the whole block already: ask for them without --three")
     if a.three:
         del cut["direction"]
         for face, section in zip(("top", "front", "side"), rock.cut_three(**cut)):
@@ -165,6 +166,13 @@ def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, 
                       plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
                       analyzer_offset_deg=a.analyzer_offset_deg, camera=_camera(a))
             print(path)
+    for kind in () if a.dive is None else a.dive or ("webp",):
+        path = out / f"{title}_{a.dive_view}_dive.{kind}"
+        light = {"plate_nm": plate_nm, "exposure": a.exposure, "defocus_um": a.defocus_um, "analyzer_offset_deg": a.analyzer_offset_deg}
+        more: dict[str, Any] = {"scan": {"energy_kev": a.energy_kev, "seed": a.seed}, "mineral": {}}.get(a.dive_view, light)
+        save_dive(path, section, a.dive_view, direction=a.dive_direction, length_um=a.dive_length_um, step_um=a.dive_step_um,
+                  stage_deg=a.stage_deg[0], camera=_camera(a), colors=colors, **more)
+        print(path)
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
             path = out / f"{title}_figure_{column}_{row}_{angle:g}.png"
@@ -221,6 +229,11 @@ def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, 
         path = out / f"{title}_solid.{kind}"
         save_solid(path, section, camera=_camera(a))
         print(path)
+    for form in () if a.scan is None else a.scan or ("tif",):
+        path = out / f"{title}_scan.{form}"
+        scanned = save_scan(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um, energy_kev=a.energy_kev, seed=a.seed)
+        print(path)
+        print("per cm:", ", ".join(f"{name} {value:.3g}" for name, value in scanned["attenuation_per_cm"].items()))
     for form in () if a.volume is None else a.volume or ("npz",):
         path = out / f"{title}_volume{'_mineral' if form == 'tif' else ''}.{form}"
         volume = save_volume(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um)
@@ -348,6 +361,14 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--turn", nargs="*", choices=("mp4", "gif", "webp", "png"), metavar="FORMAT",
                    help="the stage that turns, as a moving picture: gif (default), webp, png, or mp4 (pip install \"raylith[mp4]\")")
     c.add_argument("--turn-step-deg", type=float, default=5.0)
+    c.add_argument("--dive", nargs="*", choices=("mp4", "gif", "webp", "png"), metavar="FORMAT",
+                   help="a film that goes through the rock, slide after slide: webp (default), gif, png or mp4")
+    c.add_argument("--dive-view", choices=("ppl", "xpl", "rl", "mineral", "scan"), default="xpl",
+                   help="what it shows: a light (xpl as a rule), or, much faster, the minerals in flat colours or the grey of a scanner")
+    c.add_argument("--dive-direction", choices=("top", "front", "side"), default="top",
+                   help="down from slide to slide (top), or through another face")
+    c.add_argument("--dive-length-um", type=float, help="how far it goes, around the middle: 400 as a rule")
+    c.add_argument("--dive-step-um", type=float, default=10.0, help="from one picture to the next: 10 as a rule")
     c.add_argument("--conoscopy", nargs=2, type=int, action="append", default=[], metavar=("COLUMN", "ROW"),
                    help="interference figure of the crystal at a pixel; can be repeated")
     c.add_argument("--figure-camera", action="store_true", help="interference figures with the noise, blur and dust of a camera")
@@ -367,6 +388,9 @@ def _parser() -> argparse.ArgumentParser:
                         "vtp (ParaView)")
     c.add_argument("--volume", nargs="*", choices=("npz", "tif", "vti"), metavar="FORMAT",
                    help="the rock around the slide in small cubes, as a scanner gives it: npz (Python), tif (Fiji), vti (ParaView)")
+    c.add_argument("--scan", nargs="*", choices=("tif", "npz"), metavar="FORMAT",
+                   help="the same block in grey, as an X-ray scanner (micro-CT) gives it: tif (Fiji), npz (Python, with the truth)")
+    c.add_argument("--energy-kev", type=float, default=50.0, help="energy of the X-rays of --scan, from 10 to 200: 50 as a rule")
     c.add_argument("--volume-depth-um", type=float, help="height of this block; by default half the shortest side of the image")
     c.add_argument("--volume-step-um", type=float, help="side of a cube; by default 1/200 of the longest side of the image")
     c.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",

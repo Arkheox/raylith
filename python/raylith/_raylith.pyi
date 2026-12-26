@@ -441,7 +441,8 @@ class ThinSection:
         minerals together.
         """
     def solid(
-        self, grain: int | None = None, *, depth_um: float | None = None, points: int = 128, particles: bool = False
+        self, grain: int | None = None, *, depth_um: float | None = None, points: int = 128, particles: bool = False,
+        cubes: int = 0
     ) -> dict[str, Any]:
         """Surfaces of the grains in three dimensions: one whole `grain`, by its number in `grain_map` or `particle_map`,
         or without it a block of the rock around the slide, `depth_um` deep (half the shortest side of
@@ -452,6 +453,9 @@ class ThinSection:
         for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
         grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
         `particles`.
+
+        With `cubes`, the inside too: (layers, rows, columns) of labels in small cubes, that many along the longest side,
+        from the bottom of the block to its top. Some grains show there only, too small for the surfaces.
         """
     @overload
     def across(
@@ -460,7 +464,13 @@ class ThinSection:
     ) -> ThinSection: ...
     @overload
     def across(
-        self, directions: list[Literal["front", "side"] | tuple[float, float]], *, through_um: Sequence[float] | None = None, depth_um: float | None = None,
+        self, directions: Direction = "front", *, through_um: Sequence[Sequence[float]], depth_um: float | None = None,
+        width: int | None = None, height: int | None = None
+    ) -> list[ThinSection]: ...
+    @overload
+    def across(
+        self, directions: list[Literal["front", "side"] | tuple[float, float]], *,
+        through_um: Sequence[float] | Sequence[Sequence[float]] | None = None, depth_um: float | None = None,
         width: int | None = None, height: int | None = None
     ) -> list[ThinSection]:
         """The same rock cut in another direction, as a geologist cuts one sample three times. The grains are those of this
@@ -469,7 +479,8 @@ class ThinSection:
         directions: "front" and "side", the faces of the block that this slide is the top of; or (tilt, toward) in degrees:
         how far the new slide leans from this one, and where to, from x towards y. "front" is (90, 90), "side" is
         (90, 0). A list gives one slide for each. through_um: a point the slide passes through: x and y from the
-        corner of the image, and height above the middle of this slide; by default the middle. depth_um: how deep the
+        corner of the image, and height above the middle of this slide; by default the middle. A list of points gives a
+        slide for each: with one direction for all, or as many. depth_um: how deep the
         block is, half above and half below; by default the height of the image. Two calls with the same depth cut the
         same block. width, height: of the image, in pixels; by default the largest that stays in the block.
         """

@@ -9,6 +9,8 @@
 # `laue_class` says otherwise.
 # `cell` holds a, b, c in angstroms, then alpha, beta, gamma. It gives crystal planes by their Miller indices, and goes in
 # files for other programs.
+# `chemistry` gives what X-rays meet, for the images of a scanner: a formula, and how many times it is in the cell, from which the
+# density follows; or a `density`, in g/cm3. The `ends` of a solid solution lie at x of its composition.
 schema_version: 1
 sources:
   hom: "Anthony, Bideaux, Bladh & Nichols, Handbook of Mineralogy, Mineral Data Publishing (2001-2005), one sheet per mineral"
@@ -30,6 +32,7 @@ minerals:
     crystal_system: trigonal
     cell: [4.9133, 4.9133, 5.4053, 90, 90, 120]
     cell_source: textbook
+    chemistry: { formula: SiO2, per_cell: 3 }
     optical_class: uniaxial
     optical_sign: "+"
     indices: { omega: 1.5442, epsilon: 1.5533 }
@@ -50,6 +53,7 @@ minerals:
     crystal_system: trigonal
     cell: [4.9896, 4.9896, 17.061, 90, 90, 120]
     cell_source: textbook
+    chemistry: { formula: CaCO3, per_cell: 6 }
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.6583, epsilon: 1.4861 }
@@ -71,6 +75,7 @@ minerals:
     crystal_system: triclinic
     cell: [8.152, 12.821, 7.139, 93.99, 116.46, 88.58]
     cell_source: hom
+    chemistry: { source: textbook, ends: [{ x: 0, formula: NaAlSi3O8, density: 2.62 }, { x: 1, formula: CaAl2Si2O8, density: 2.76 }] }
     optical_class: biaxial
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
@@ -147,6 +152,7 @@ minerals:
     crystal_system: orthorhombic
     cell: [4.756, 10.207, 5.98, 90, 90, 90]
     cell_source: textbook
+    chemistry: { source: textbook, ends: [{ x: 0, formula: Fe2SiO4, density: 4.39 }, { x: 1, formula: Mg2SiO4, density: 3.22 }] }
     optical_class: biaxial
     orientation: { X: b, Y: c, Z: a }
     orientation_source: hom
@@ -189,6 +195,7 @@ minerals:
     crystal_system: monoclinic
     cell: [5.3, 9.2, 10.2, 90, 100, 90]
     cell_source: hom
+    chemistry: { formula: KMg1.5Fe1.5AlSi3O12H2, per_cell: 2, quality: estimate }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.58, beta: 1.6343, gamma: 1.635 }
@@ -220,6 +227,7 @@ minerals:
     crystal_system: monoclinic
     cell: [5.19, 9.04, 20.08, 90, 95.5, 90]
     cell_source: hom
+    chemistry: { formula: KAl3Si3O12H2, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.558, beta: 1.5935, gamma: 1.598 }
@@ -244,6 +252,7 @@ minerals:
     crystal_system: monoclinic
     cell: [9.699, 8.844, 5.272, 90, 106.97, 90]
     cell_source: hom
+    chemistry: { formula: Ca0.85Mg0.9Fe0.25Si2O6, per_cell: 4, quality: estimate }
     optical_class: biaxial
     optical_sign: "+"
     indices: { alpha: 1.688, beta: 1.6914, gamma: 1.714 }
@@ -287,6 +296,7 @@ minerals:
     crystal_system: monoclinic
     cell: [8.8877, 5.6275, 10.1517, 90, 115.383, 90]
     cell_source: hom
+    chemistry: { formula: Ca2Al2FeSi3O13H, per_cell: 2 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.725, beta: 1.7462, gamma: 1.76 }
@@ -314,6 +324,7 @@ minerals:
     crystal_system: tetragonal
     cell: [6.607, 6.607, 5.982, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: ZrSiO4, per_cell: 4 }
     optical_class: uniaxial
     optical_sign: "+"
     indices: { omega: 1.925, epsilon: 1.984 }
@@ -338,6 +349,7 @@ minerals:
     crystal_system: trigonal
     cell: [15.98, 15.98, 7.155, 90, 90, 120]
     cell_source: hom
+    chemistry: { formula: NaFe3Al6Si6B3O31H4, per_cell: 3 }
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.6655, epsilon: 1.6425 }
@@ -356,6 +368,7 @@ minerals:
     crystal_system: monoclinic
     cell: [8.5632, 12.963, 7.299, 90, 116.073, 90]
     cell_source: hom
+    chemistry: { formula: KAlSi3O8, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.518, beta: 1.5235, gamma: 1.525 }
@@ -389,6 +402,7 @@ minerals:
     crystal_system: triclinic
     cell: [8.5784, 12.96, 7.2112, 90.3, 115.97, 87.13]
     cell_source: hom
+    chemistry: { formula: KAlSi3O8, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.518, beta: 1.5218, gamma: 1.525 }
@@ -425,6 +439,7 @@ minerals:
     crystal_system: monoclinic
     cell: [9.8308, 18.0659, 5.2968, 90, 104.771, 90]
     cell_source: hom
+    chemistry: { formula: Ca2Mg3Fe1.5Al1.5Si7O24H2, per_cell: 2, quality: estimate }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.64, beta: 1.6547, gamma: 1.666 }
@@ -457,6 +472,7 @@ minerals:
     crystal_system: orthorhombic
     cell: [18.23, 8.84, 5.19, 90, 90, 90]
     cell_source: hom
+    chemistry: { source: textbook, ends: [{ x: 0, formula: Fe2Si2O6, density: 3.96 }, { x: 1, formula: Mg2Si2O6, density: 3.2 }] }
     optical_class: biaxial
     orientation: { X: b, Y: a, Z: c }
     orientation_source: hom
@@ -518,6 +534,7 @@ minerals:
     crystal_system: cubic
     cell: [11.526, 11.526, 11.526, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Fe3Al2Si3O12, per_cell: 8 }
     optical_class: isotropic
     n: 1.830
     n_source: hom
@@ -540,6 +557,7 @@ minerals:
     crystal_system: triclinic
     cell: [7.1262, 7.852, 5.5724, 89.99, 101.11, 106.03]
     cell_source: hom
+    chemistry: { formula: Al2SiO5, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.713, beta: 1.7217, gamma: 1.728 }
@@ -565,6 +583,7 @@ minerals:
     crystal_system: orthorhombic
     cell: [7.4883, 7.6808, 5.7774, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Al2SiO5, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "+"
     indices: { alpha: 1.658, beta: 1.659, gamma: 1.679 }
@@ -585,6 +604,7 @@ minerals:
     crystal_system: orthorhombic
     cell: [7.798, 7.9031, 5.5566, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Al2SiO5, per_cell: 4 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.632, beta: 1.6386, gamma: 1.643 }
@@ -613,6 +633,7 @@ minerals:
     crystal_system: monoclinic
     cell: [7.87, 16.57, 5.65, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Fe1.5Mg0.5Al9Si4O24H2, per_cell: 2, quality: estimate }
     optical_class: biaxial
     optical_sign: "+"
     indices: { alpha: 1.739, beta: 1.7449, gamma: 1.752 }
@@ -645,6 +666,7 @@ minerals:
     crystal_system: monoclinic
     cell: [5.35, 9.267, 14.27, 90, 96.35, 90]
     cell_source: hom
+    chemistry: { formula: Mg3.75Fe1.25Al2Si3O18H8, per_cell: 2, quality: estimate }
     optical_class: biaxial
     optical_sign: "+"
     indices: { alpha: 1.58, beta: 1.5804, gamma: 1.588 }
@@ -671,6 +693,7 @@ minerals:
       mottling_deg: 3.0
   iddingsite:
     category: metamorphic
+    chemistry: { formula: MgFe2Si3O14H8, density: 2.65, quality: estimate }
     optical_class: uniaxial
     optical_sign: "-"
     # Not a mineral: smectite and iron oxides that replace olivine in lavas, all turned alike. Its indices and colours change from
@@ -692,6 +715,7 @@ minerals:
     crystal_system: monoclinic
     cell: [5.35, 9.267, 14.27, 90, 96.35, 90]
     cell_source: hom
+    chemistry: { formula: Mg5Al2Si3O18H8, per_cell: 2, quality: estimate }
     optical_class: biaxial
     optical_sign: "+"
     # The variety of chlorite whose birefringence nearly vanishes in yellow light, and not in blue: it shows the
@@ -722,6 +746,7 @@ minerals:
     cell: [5.325, 5.325, 7.259, 90, 90, 120]
     cell_source: hom
     laue_class: "-31m"
+    chemistry: { formula: Mg3Si2O9H4, per_cell: 1 }
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.553, epsilon: 1.546 }
@@ -745,6 +770,7 @@ minerals:
     crystal_system: monoclinic
     cell: [43.53, 9.259, 7.263, 90, 91.14, 90]
     cell_source: hom
+    chemistry: { formula: Mg48Si34O147H62, per_cell: 1 }
     optical_class: biaxial
     optical_sign: "-"
     indices: { alpha: 1.5625, beta: 1.5671, gamma: 1.568 }
@@ -774,6 +800,7 @@ minerals:
     cell: [9.3973, 9.3973, 6.8782, 90, 90, 120]
     cell_source: hom
     laue_class: "6/m"
+    chemistry: { formula: Ca5P3O12F, per_cell: 2 }
     optical_class: uniaxial
     optical_sign: "-"
     indices: { omega: 1.635, epsilon: 1.631 }
@@ -792,6 +819,7 @@ minerals:
     cell: [5.4179, 5.4179, 5.4179, 90, 90, 90]
     cell_source: hom
     laue_class: "m-3"
+    chemistry: { formula: FeS2, per_cell: 4 }
     optical_class: opaque
     reflected_color: "creamy white"
     # Percent, in air
@@ -811,6 +839,7 @@ minerals:
     crystal_system: orthorhombic
     cell: [10.95, 21.862, 10.95, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Cu5FeS4, per_cell: 16 }
     optical_class: opaque
     reflected_color: "pinkish brown when fresh"
     # Percent, in air
@@ -824,6 +853,7 @@ minerals:
     crystal_system: cubic
     cell: [10.19, 10.19, 10.19, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Cu12As4S13, per_cell: 2 }
     optical_class: opaque
     reflected_color: "gray"
     # Percent, in air
@@ -843,6 +873,7 @@ minerals:
     crystal_system: cubic
     cell: [8.397, 8.397, 8.397, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: Fe3O4, per_cell: 8 }
     optical_class: opaque
     reflected_color: "gray with brownish tint"
     # Percent, in air
@@ -863,6 +894,7 @@ minerals:
     cell: [5.08854, 5.08854, 14.0924, 90, 90, 120]
     cell_source: hom
     laue_class: "-3"
+    chemistry: { formula: FeTiO3, per_cell: 6 }
     optical_class: opaque
     reflected_color: "gray with brownish tint"
     # Percent, in air
@@ -879,6 +911,7 @@ minerals:
     crystal_system: tetragonal
     cell: [5.281, 5.281, 10.401, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: CuFeS2, per_cell: 4 }
     optical_class: opaque
     reflected_color: "brass-yellow"
     # Percent, in air
@@ -894,6 +927,7 @@ minerals:
     crystal_system: cubic
     cell: [5.936, 5.936, 5.936, 90, 90, 90]
     cell_source: hom
+    chemistry: { formula: PbS, per_cell: 4 }
     optical_class: opaque
     reflected_color: "white"
     # Percent, in air
@@ -914,6 +948,7 @@ minerals:
     cell: [5.406, 5.406, 5.406, 90, 90, 90]
     cell_source: hom
     # Transparent to translucent in thin section unless iron-rich
+    chemistry: { formula: ZnS, per_cell: 4 }
     optical_class: isotropic
     n: 2.369
     n_source: hom

@@ -1270,7 +1270,10 @@ impl PyThinSection {
     /// for void. grain, mineral: number and mineral of the labels from 1. Numbers above `known` are
     /// grains that the slide misses. A fragment of rock shows the grains that it holds, or is one grain with
     /// `particles`.
-    #[pyo3(signature = (grain=None, *, depth_um=None, points=128, particles=false))]
+    ///
+    /// With `cubes`, the inside too: (layers, rows, columns) of labels in small cubes, that many along the longest side,
+    /// from the bottom of the block to its top. Some grains show there only, too small for the surfaces.
+    #[pyo3(signature = (grain=None, *, depth_um=None, points=128, particles=false, cubes=0))]
     fn solid<'py>(
         &self,
         py: Python<'py>,
@@ -1278,7 +1281,11 @@ impl PyThinSection {
         depth_um: Option<f64>,
         points: usize,
         particles: bool,
+        cubes: usize,
     ) -> PyResult<Bound<'py, PyDict>> {
+        if cubes > 512 {
+            return Err(wrong(format!("cubes must be between 0 and 512, got {cubes}")));
+        }
         if !(8..=512).contains(&points) {
             return Err(wrong(format!("points must be between 8 and 512, got {points}")));
         }
@@ -1290,7 +1297,7 @@ impl PyThinSection {
         let solid = py
             .detach(|| match grain {
                 Some(number) => self.section.solid_grain(number, points),
-                None => self.section.solid_block(depth, points, particles),
+                None => self.section.solid_block(depth, points, particles, cubes),
             })
             .map_err(invalid_rock)?;
         let out = PyDict::new(py);
@@ -1307,6 +1314,10 @@ impl PyThinSection {
         let names = py.import("numpy")?.call_method1("array", (solid.minerals, "U"))?;
         out.set_item("mineral", names)?;
         out.set_item("known", solid.known)?;
+        if cubes > 0 && grain.is_none() {
+            let [x, y, z] = solid.cubes_size;
+            out.set_item("cubes", PyArray1::from_vec(py, solid.cubes).reshape([z, y, x])?)?;
+        }
         Ok(out)
     }
 
@@ -1365,7 +1376,8 @@ impl PyThinSection {
     /// directions: "front" and "side", the faces of the block that this slide is the top of; or (tilt, toward) in degrees:
     /// how far the new slide leans from this one, and where to, from x towards y. "front" is (90, 90), "side" is
     /// (90, 0). A list gives one slide for each. through_um: a point the slide passes through: x and y from the
-    /// corner of the image, and height above the middle of this slide; by default the middle. depth_um: how deep the
+    /// corner of the image, and height above the middle of this slide; by default the middle. A list of points gives a
+    /// slide for each: with one direction for all, or as many. depth_um: how deep the
     /// block is, half above and half below; by default the height of the image. Two calls with the same depth cut the
     /// same block. width, height: of the image, in pixels; by default the largest that stays in the block.
     #[pyo3(signature = (directions=None, *, through_um=None, depth_um=None, width=None, height=None),
@@ -1374,7 +1386,7 @@ impl PyThinSection {
         &self,
         py: Python<'py>,
         directions: Option<&Bound<'py, PyAny>>,
-        through_um: Option<[f64; 3]>,
+        through_um: Option<&Bound<'py, PyAny>>,
         depth_um: Option<f64>,
         width: Option<usize>,
         height: Option<usize>,
@@ -1386,10 +1398,16 @@ impl PyThinSection {
             return Err(wrong(format!("depth_um must be positive, got {depth}")));
         }
         let middle = [0.5 * sides[0], 0.5 * sides[1], 0.0];
-        let through = through_um.unwrap_or(middle);
-        if through.iter().any(|v| !v.is_finite()) {
-            return Err(wrong("through_um must hold three lengths"));
+        let one = through_um.and_then(|t| t.extract::<[f64; 3]>().ok());
+        let points = match (one, through_um) {
+            (Some(point), _) => vec![point],
+            (None, None) => vec![middle],
+            (None, Some(list)) => list.extract::<Vec<[f64; 3]>>().unwrap_or_default(),
+        };
+        if points.is_empty() || points.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(wrong("through_um must hold three lengths, or a list of such points"));
         }
+        let several = through_um.is_some() && one.is_none();
         if width == Some(0) || height == Some(0) {
             return Err(wrong("width and height must be at least 1"));
         }
@@ -1402,9 +1420,15 @@ impl PyThinSection {
             (None, Some(one)) => vec![way(one)?],
             (None, None) => vec![[0.5 * std::f64::consts::PI; 2]],
         };
-        let planes = ways
-            .into_iter()
-            .map(|[tilt, toward]| {
+        if ways.is_empty() {
+            return Err(wrong("directions must hold at least one"));
+        }
+        if several && many.is_some() && ways.len() != points.len() {
+            return Err(wrong("directions and through_um must be as many"));
+        }
+        let planes = (0..ways.len().max(points.len()))
+            .map(|k| {
+                let ([tilt, toward], through) = (ways[k % ways.len()], points[k % points.len()]);
                 let mut plane = Plane::new(tilt, toward, through, [0.0; 2]);
                 let widest = plane.widest(middle, [sides[0], sides[1], depth]);
                 let whole = |v: f64| (v / o.pixel_um + 1e-6).floor();
@@ -1430,7 +1454,7 @@ impl PyThinSection {
             .into_iter()
             .map(|section| PyThinSection { section, rock: self.rock.clone() })
             .collect();
-        if many.is_none() {
+        if many.is_none() && !several {
             return Ok(Bound::new(py, out.remove(0))?.into_any());
         }
         Ok(out.into_pyobject(py)?.into_any())

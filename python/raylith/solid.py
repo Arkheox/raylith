@@ -160,6 +160,7 @@ def save_solid(
     depth_um: float | None = None,
     points: int = 128,
     particles: bool = False,
+    saw_points: int = 200,
     camera: Camera | None = None,
     colors: dict[str, str] | None = None,
     picture_px: int = 1400,
@@ -168,7 +169,7 @@ def save_solid(
     """Writes the rock around a section in three dimensions, or one whole `grain`, by its number in
     `grain_map` or `particle_map`. A fragment of rock shows the grains that it holds, or is one grain with `particles`. The name chooses the format: .html, a page to look at, where the slide lies where
     the saw has cut; .glb for Blender and most 3D software; .vtp for ParaView, with the number and the
-    mineral of each grain. See `ThinSection.solid` for the other values; `camera` and
+    mineral of each grain. See `ThinSection.solid` for the other values; `saw_points`: how fine the inside is under the saw of the page, 256 at most, 0 for a lighter page without it; `camera` and
     `picture_px`, the longest side of the pictures of the slide, and their JPEG `picture_quality` are for the page. `colors` changes those of some
     minerals: `{"quartz": "#c9ccd1"}`; the usual ones are in `raylith.solid.COLORS`."""
     colors = colors or {}
@@ -180,7 +181,10 @@ def save_solid(
     path = Path(path)
     if path.suffix not in (".html", ".glb", ".vtp"):
         raise RaylithError(f"{path.name}: the name must end with .html, .glb or .vtp")
-    solid = section.solid(grain, depth_um=depth_um, points=points, particles=particles)
+    if not 0 <= saw_points <= 256:  # what every graphics card takes
+        raise RaylithError(f"saw_points must be between 0 and 256, got {saw_points}")
+    page_of_rock = path.suffix == ".html" and grain is None
+    solid = section.solid(grain, depth_um=depth_um, points=points, particles=particles, cubes=saw_points if page_of_rock else 0)
     if path.suffix != ".html":
         path.write_bytes(_glb(solid, section.rock.name, colors) if path.suffix == ".glb" else _vtp(solid))
         return
@@ -229,6 +233,8 @@ def save_solid(
         "quads": _packed(solid["quads"]),
         "sides": _packed(solid["sides"]),
         "seen": _packed(seen),
+        "cubes": _packed(solid["cubes"]) if "cubes" in solid else "",
+        "cubes_size": list(solid["cubes"].shape[::-1]) if "cubes" in solid else [],
         "seen_size": [seen.shape[1], seen.shape[0]],
         "xpl": _picture(section.image("xpl", camera=camera), picture_px, picture_quality),
         "ppl": _picture(section.image("ppl", camera=camera), picture_px, picture_quality),

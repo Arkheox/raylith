@@ -116,6 +116,9 @@ raylith.measure.point_count(section, 300)
 raylith.Rock.open("my_rock.yml")                            # a file; Rock("granite") is an included one
 ```
 
+In three dimensions: `--solid html` (a page with a saw), `--three` (top, front and side of one block), `--dive webp` (a film through the rock), `--volume tif`
+(minerals and grains in small cubes), `--scan tif` (the greys of an X-ray scanner, with `--volume` for their answers).
+
 Points to count for a share p known within e (both from 0 to 1, two standard deviations): n = 4 p (1 - p) / e^2. A porosity
 of 0.2 within 0.03 needs 711 points; within 3 % of its value (0.006), 17800. Ask which one is meant.
 

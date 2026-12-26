@@ -17,10 +17,11 @@ from ._raylith import (
 from .angles import euler_to_quaternion, flip_y, quaternion_to_euler
 from .colors import color_map
 from .ebsd import read_ebsd, save_ebsd
+from .scanner import attenuation, density, save_scan, scan
 from .schema import schema
 from .simulation import Sample, Simulation
 from .solid import save_solid
-from .turn import save_turn
+from .turn import save_dive, save_turn
 from .volume import save_volume
 
 __all__ = [
@@ -32,8 +33,10 @@ __all__ = [
     "Simulation",
     "ThinSection",
     "__version__",
+    "attenuation",
     "color_map",
     "conoscopy",
+    "density",
     "euler_to_quaternion",
     "flip_y",
     "fabrics",
@@ -43,10 +46,13 @@ __all__ = [
     "quaternion_to_euler",
     "read_ebsd",
     "rocks",
+    "save_dive",
     "save_ebsd",
+    "save_scan",
     "save_solid",
     "save_turn",
     "save_volume",
+    "scan",
     "schema",
     "set_threads",
     "settings",

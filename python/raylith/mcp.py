@@ -36,6 +36,7 @@ from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .problems import located
 from .simulation import MAPS, Simulation
 from .skill import TOPICS, skill_text
+from .scanner import save_scan
 from .solid import _colors, save_solid
 from .volume import save_volume
 
@@ -298,10 +299,14 @@ class Tools:
         seed: int = 0,
         points: int = 128,
         name: str | None = None,
+        scanner: bool = False,
     ) -> str:
         """Writes the rock around the slide in three dimensions: "html" is a page to open in a browser, "glb" is for Blender and
         most 3D software, "vtp" for ParaView. In small cubes, as a scanner gives it: "npz" for Python, "tif" for Fiji (the minerals),
-        "vti" for ParaView. `points` are counted along the longest side."""
+        "vti" for ParaView. `points` are counted along the longest side.
+        With `scanner`, "npz" and "tif" hold grey images as those of an X-ray scanner (micro-CT); the "npz" keeps the truth beside."""
+        if scanner and format not in ("npz", "tif"):
+            raise RaylithError("with scanner, format must be 'npz' or 'tif'")
         if format not in ("html", "glb", "vtp", "npz", "tif", "vti"):
             raise RaylithError("format must be 'html', 'glb', 'vtp', 'npz', 'tif' or 'vti'")
         if format in ("npz", "tif", "vti") and not 8 <= points <= 512:
@@ -309,8 +314,11 @@ class Tools:
         recipe = self._rock(rock, changes)
         section = self._cut(recipe, width, height, pixel_um, seed, 30.0, 1, None)
         cubes = format in ("npz", "tif", "vti")
-        path = self._inside(f"{_file_name(name or recipe.name)}_{'volume' if cubes else 'solid'}.{format}")
+        path = self._inside(f"{_file_name(name or recipe.name)}_{'scan' if scanner else 'volume' if cubes else 'solid'}.{format}")
         path.parent.mkdir(parents=True, exist_ok=True)
+        if scanner:
+            grey = save_scan(path, section, step_um=max(width, height) * pixel_um / points, seed=seed)
+            return json.dumps({"file": str(path), "attenuation_per_cm": _short(grey["attenuation_per_cm"]), "step_um": grey["step_um"]})
         if cubes:
             volume = save_volume(path, section, step_um=max(width, height) * pixel_um / points)
             return json.dumps({"file": str(path), "minerals": dict(enumerate(volume["minerals"])), "step_um": volume["step_um"]})

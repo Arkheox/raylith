@@ -26,6 +26,9 @@ input[type=checkbox] { accent-color: var(--main); width: 16px; height: 16px; mar
 .choice { display: flex; gap: 6px; margin: 4px 0 12px; }
 button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 7px; min-height: 32px; padding: 2px 10px; cursor: pointer; }
 .choice button { flex: 1 1 auto; padding: 2px 6px; font-size: 14px; }
+#way { gap: 4px; }
+#way button { padding: 2px 3px; }
+#play { margin-bottom: 10px; }
 button[aria-pressed=true] { background: var(--main); border-color: var(--main); color: #fff; }
 @media (prefers-color-scheme: dark) { button[aria-pressed=true] { color: #17131a; } }
 :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
@@ -51,8 +54,22 @@ button[aria-pressed=true] { background: var(--main); border-color: var(--main); 
 <div id="panel" class="card">
   <h1 id="title"></h1>
   <p id="size"></p>
+  <div id="saw" hidden>
+    <div data-t="saw"></div>
+    <div class="choice" id="way">
+      <button data-v="" aria-pressed="true" data-t="noSaw"></button>
+      <button data-v="top" aria-pressed="false" data-t="top"></button>
+      <button data-v="front" aria-pressed="false" data-t="front"></button>
+      <button data-v="side" aria-pressed="false" data-t="side"></button>
+    </div>
+    <div id="cutting" hidden>
+      <label><span data-t="move"></span><input id="at" type="range" min="0" max="1000"></label>
+      <label><span data-t="lean"></span><input id="lean" type="range" min="-60" max="60" value="0"></label>
+      <button id="play" data-t="play"></button>
+    </div>
+  </div>
   <label id="gap-row"><span data-t="open"></span><input id="gap" type="range" min="0" max="100" value="45"></label>
-  <div data-t="slide"></div>
+  <div id="light-name" data-t="slide"></div>
   <div class="choice" id="light">
     <button data-v="xpl" aria-pressed="true" data-t="xpl"></button>
     <button data-v="ppl" aria-pressed="false" data-t="ppl"></button>
@@ -68,6 +85,7 @@ button[aria-pressed=true] { background: var(--main); border-color: var(--main); 
 const DATA = /*DATA*/null;
 const FR = (navigator.language || "en").toLowerCase().startsWith("fr");
 const T = FR ? {
+  saw: "Scier la roche", noSaw: "Non", top: "Dessus", front: "Devant", side: "Côté", move: "Avancer la scie", lean: "Pencher la scie", play: "Scier tout seul", stop: "Arrêter",
   open: "Écarter la roche", slide: "Lame mince", xpl: "Polarisée", ppl: "Naturelle", none: "Cachée",
   hint: "Glisser pour tourner, molette pour approcher, cliquer sur un grain pour l'isoler",
   grain: "Grain", seen: "Diamètre vu dans la lame", real: "Vrai diamètre", axes: "Vraies dimensions", held: "Part de son volume dans la lame",
@@ -76,6 +94,7 @@ const T = FR ? {
   fail: "Ce navigateur ne sait pas afficher la 3D (WebGL 2).",
   names: { quartz: "quartz", orthoclase: "orthose", microcline: "microcline", plagioclase: "plagioclase", calcite: "calcite", olivine: "olivine", hornblende: "hornblende", orthopyroxene: "orthopyroxène", garnet: "grenat", epidote: "épidote", kyanite: "disthène", staurolite: "staurotide", andalusite: "andalousite", glass: "verre", magnetite: "magnétite", ilmenite: "ilménite", galena: "galène", sphalerite: "sphalérite", tourmaline: "tourmaline" },
 } : {
+  saw: "Saw the rock", noSaw: "No", top: "Top", front: "Front", side: "Side", move: "Move the saw", lean: "Tilt the saw", play: "Saw by itself", stop: "Stop",
   open: "Open the rock", slide: "Thin section", xpl: "Crossed", ppl: "Plain", none: "Hidden",
   hint: "Drag to turn, scroll to come closer, click a grain to see it alone",
   grain: "Grain", seen: "Diameter seen in the slide", real: "Real diameter", axes: "Real dimensions", held: "Share of its volume in the slide",
@@ -105,11 +124,11 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 at; in vec3 n; flat in vec4 look; flat in float id;
-uniform vec2 kept; uniform bool pick; uniform vec3 eye, low, high;
+uniform vec2 kept; uniform vec4 saw; uniform bool pick; uniform vec3 eye, low, high;
 uniform bool boxed;
 out vec4 color;
 void main() {
-  if (at.z < kept.x || at.z > kept.y) discard;
+  if (at.z < kept.x || at.z > kept.y || dot(at, saw.xyz) > saw.w) discard;
   if (pick) { float v = id; color = vec4(mod(v, 256.), mod(floor(v / 256.), 256.), floor(v / 65536.), 255.) / 255.; return; }
   vec3 m = normalize(n), e = normalize(eye);
   // The sides of the block are flat, whatever the contacts behind them.
@@ -151,6 +170,55 @@ void main() {
   bool edge = false;
   for (int i = 0; i < 2; i++) edge = edge || texelFetch(seen, min(c + ivec2(1 - i, i), size - 1), 0).r != k;
   color = vec4(look.rgb * (edge ? .55 : 1.) * shade, 1.);
+}`;
+
+// The face that the saw has just cut, painted from the small cubes that fill the block.
+const CUT_VERTEX = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 corner;
+uniform mat4 camera; uniform vec3 middle, heart, right, up; uniform float reach;
+out vec3 at;
+void main() {
+  at = heart + (corner.x - .5) * reach * right + (corner.y - .5) * reach * up;
+  vec3 p = at - middle;
+  gl_Position = camera * vec4(p.x, p.z, p.y, 1.);
+}`;
+const CUT_FRAGMENT = `#version 300 es
+precision highp float; precision highp usampler3D;
+in vec3 at;
+uniform vec3 low, high, right, up; uniform bool pick; uniform float shade;
+uniform sampler2D looks; uniform usampler3D cubes;
+out vec4 color;
+// The eight cubes around vote, the closest ones more: contacts come out smooth.
+uint held(vec3 p) {
+  ivec3 size = textureSize(cubes, 0);
+  vec3 place = (p - low) / (high - low) * vec3(size) - .5, part = fract(place);
+  ivec3 first = ivec3(floor(place));
+  uint label[8]; float weight[8];
+  for (int k = 0; k < 8; k++) {
+    ivec3 step = ivec3(k & 1, k >> 1 & 1, k >> 2);
+    label[k] = texelFetch(cubes, clamp(first + step, ivec3(0), size - 1), 0).r;
+    vec3 near = mix(1. - part, part, vec3(step));
+    weight[k] = near.x * near.y * near.z;
+  }
+  uint best = 0u; float most = 0.;
+  for (int k = 0; k < 8; k++) {
+    float all = 0.;
+    for (int i = 0; i < 8; i++) if (label[i] == label[k]) all += weight[i];
+    if (all > most) { most = all; best = label[k]; }
+  }
+  return best;
+}
+void main() {
+  vec3 uvw = (at - low) / (high - low);
+  if (any(lessThan(uvw, vec3(0.))) || any(greaterThan(uvw, vec3(1.)))) discard;
+  uint k = held(at);
+  vec4 look = texelFetch(looks, ivec2(int(k) % 2048, int(k) / 2048), 0);
+  if (k == 0u || look.a < .5) discard;
+  if (pick) { float v = float(k); color = vec4(mod(v, 256.), mod(floor(v / 256.), 256.), floor(v / 65536.), 255.) / 255.; return; }
+  float line = .45 * (high.x - low.x) / float(textureSize(cubes, 0).x);
+  bool edge = held(at + line * right) != k || held(at + line * up) != k;
+  color = vec4(look.rgb * (edge ? .6 : 1.) * shade, 1.);
 }`;
 
 async function unpack(text, Kind) {
@@ -219,7 +287,7 @@ async function start() {
     }
     return { p, at };
   };
-  const body = program(VERTEX, FRAGMENT), flat = program(FLAT_VERTEX, FLAT_FRAGMENT);
+  const body = program(VERTEX, FRAGMENT), flat = program(FLAT_VERTEX, FLAT_FRAGMENT), cut = program(CUT_VERTEX, CUT_FRAGMENT);
 
   const [places, quads, sides, seen] = await Promise.all([
     unpack(DATA.points, Uint16Array), unpack(DATA.quads, Uint32Array),
@@ -264,7 +332,15 @@ async function start() {
     gl.generateMipmap(gl.TEXTURE_2D);
   }));
 
-  const state = { turn: DATA.single ? .6 : -.55, tilt: .5, far: 1, shift: [0, 0], gap: DATA.single ? 0 : .45, light: "xpl", alone: DATA.single ? 1 : 0, hidden: new Set() };
+  if (DATA.cubes) {
+    // Unit 4: grain of each small cube.
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, t);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_3D, name, value);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R32UI, ...DATA.cubes_size, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, await unpack(DATA.cubes, Uint32Array));
+  }
+
+  const state = { way: "", at: .6, lean: 0, turn: DATA.single ? .6 : -.55, tilt: .5, far: 1, shift: [0, 0], gap: DATA.single ? 0 : .45, light: "xpl", alone: DATA.single ? 1 : 0, hidden: new Set() };
   function paint() {
     DATA.grains.forEach(([n, m], k) => {
       const hex = DATA.minerals[m][1], at = (k + 1) * 4;
@@ -284,10 +360,24 @@ async function start() {
     ? (() => { const w = 1.25 * Math.max(DATA.high[0] - DATA.low[0], DATA.high[1] - DATA.low[1]); return [middle[0] - w / 2, middle[1] - w / 2, w, w]; })()
     : [0, 0, DATA.width, DATA.height];
 
+  /** Plane of the saw, in the frame of the slide: what lies beyond `end` along `normal` is taken away. */
+  function sawing() {
+    if (!state.way) return null;
+    const [n0, n1, right] = { top: [[0, 0, 1], [0, 1, 0], [1, 0, 0]], front: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], side: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] }[state.way];
+    const [s, c] = [Math.sin(state.lean * Math.PI / 180), Math.cos(state.lean * Math.PI / 180)];
+    const normal = n0.map((v, k) => c * v + s * n1[k]), up = n0.map((v, k) => c * n1[k] - s * v);
+    const heart = [0, 1, 2].map((k) => (DATA.low[k] + DATA.high[k]) / 2);
+    const half = [0, 1, 2].reduce((sum, k) => sum + Math.abs(normal[k]) * (DATA.high[k] - DATA.low[k]) / 2, 0);
+    const from = (2 * state.at - 1) * half * .999;
+    const at = heart.map((v, k) => v + from * normal[k]);
+    return { normal, up, right, heart: at, end: at.reduce((sum, v, k) => sum + v * normal[k], 0) };
+  }
+
   function render(pick) {
     const [w, h] = [canvas.width, canvas.height];
     const small = innerWidth <= 720;
-    const gap = state.gap * (DATA.high[2] - DATA.low[2]) * 1.1;
+    const saw = sawing();
+    const gap = saw ? 0 : state.gap * (DATA.high[2] - DATA.low[2]) * 1.1;
     const far = (extent + .5 * gap) * 1.55 * state.far / Math.min(1, w / h * 1.25);
     const [st, ct, si, ci] = [Math.sin(state.turn), Math.cos(state.turn), Math.sin(state.tilt), Math.cos(state.tilt)];
     // Axes of the view: right, up, towards the eye.
@@ -307,13 +397,25 @@ async function start() {
     gl.uniformMatrix4fv(body.at.camera, false, camera);
     gl.uniform3fv(body.at.middle, middle); gl.uniform1i(body.at.looks, 0); gl.uniform1i(body.at.pick, pick);
     gl.uniform3f(body.at.eye, e[0], e[2], e[1]); gl.uniform1i(body.at.boxed, !DATA.single);
+    gl.uniform4f(body.at.saw, ...(saw ? [...saw.normal, saw.end] : [0, 0, 1, 1e9]));
     gl.uniform3fv(body.at.low, DATA.low); gl.uniform3fv(body.at.high, DATA.high);
     if (!gap) parts.push([0, t, 0]);
     for (const [low, high, lift] of parts) {
       gl.uniform2f(body.at.kept, low, high); gl.uniform1f(body.at.lift, lift);
       gl.drawElements(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_INT, 0);
     }
-    gl.useProgram(flat.p); gl.bindVertexArray(square); gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(square); gl.disable(gl.CULL_FACE);
+    if (saw) {
+      gl.useProgram(cut.p);
+      gl.uniformMatrix4fv(cut.at.camera, false, camera);
+      gl.uniform3fv(cut.at.middle, middle); gl.uniform1i(cut.at.pick, pick); gl.uniform1f(cut.at.reach, 2 * extent);
+      gl.uniform3fv(cut.at.heart, saw.heart); gl.uniform3fv(cut.at.right, saw.right); gl.uniform3fv(cut.at.up, saw.up);
+      gl.uniform3fv(cut.at.low, DATA.low); gl.uniform3fv(cut.at.high, DATA.high);
+      gl.uniform1i(cut.at.looks, 0); gl.uniform1i(cut.at.cubes, 4); gl.uniform1f(cut.at.shade, .97);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      return;
+    }
+    gl.useProgram(flat.p);
     gl.uniformMatrix4fv(flat.at.camera, false, camera);
     gl.uniform3fv(flat.at.middle, middle); gl.uniform1i(flat.at.pick, pick);
     gl.uniform2f(flat.at.whole, DATA.width, DATA.height); gl.uniform4fv(flat.at.area, area);
@@ -422,6 +524,45 @@ async function start() {
     else if (e.key === "-") zoom(1.1);
     else if (e.key === "Escape" && !DATA.single) choose(0);
   });
+  let playing = 0, ahead = -1;
+  function play(on) {
+    cancelAnimationFrame(playing);
+    playing = 0;
+    $("play").textContent = on ? T.stop : T.play;
+    let last = performance.now();
+    const tick = (now) => {
+      state.at += ahead * Math.min(now - last, 100) / 9000;
+      last = now;
+      if (state.at < .04 || state.at > 1) { ahead = -ahead; state.at = Math.max(.04, Math.min(1, state.at)); }
+      $("at").value = state.at * 1000;
+      render(false);
+      playing = requestAnimationFrame(tick);
+    };
+    if (on) playing = requestAnimationFrame(tick);
+  }
+  function chooseSaw(way) {
+    // The face that is cut looks at the reader.
+    if (way) [state.turn, state.tilt] = { top: [-.45, .85], front: [.4, .35], side: [1.1, .35] }[way];
+    state.way = way;
+    for (const b of $("way").children) b.setAttribute("aria-pressed", b.dataset.v === way);
+    $("cutting").hidden = !way;
+    for (const id of ["gap-row", "light-name", "light"]) $(id).hidden = !!way;
+    if (!way) play(false);
+    draw();
+  }
+  $("saw").hidden = !DATA.cubes;
+  // rock.html#front,0.6,20 opens with the saw there: way, place from 0 to 1, tilt in degrees.
+  const [way, place, lean] = location.hash.slice(1).split(",");
+  if (DATA.cubes && ["top", "front", "side"].includes(way)) {
+    if (place) state.at = Math.max(0, Math.min(1, +place || 0));
+    if (lean) $("lean").value = state.lean = Math.max(-60, Math.min(60, +lean || 0));
+    chooseSaw(way);
+  }
+  $("way").addEventListener("click", (e) => { if (e.target.matches("button")) chooseSaw(e.target.dataset.v); });
+  $("at").value = state.at * 1000;
+  $("at").addEventListener("input", (e) => { play(false); state.at = e.target.value / 1000; draw(); });
+  $("lean").addEventListener("input", (e) => { state.lean = +e.target.value; draw(); });
+  $("play").onclick = () => play(!playing);
   $("gap").value = state.gap * 100;
   $("gap").addEventListener("input", (e) => { state.gap = e.target.value / 100; draw(); });
   $("light").addEventListener("click", (e) => {
@@ -446,7 +587,7 @@ async function start() {
   addEventListener("resize", resize);
   resize();
   choose(state.alone);
-  window.raylith = { state, choose, draw, pickAt };
+  window.raylith = { state, choose, chooseSaw, draw, pickAt };
 }
 start().catch((e) => { $("fail").hidden = false; $("fail").textContent = e.message; });
 </script>

@@ -16,6 +16,10 @@ Every number carries its origin:
 
 `reported` keeps the published range. `todo` lists what is still missing for a mineral.
 
+**Chemistry.** `chemistry` holds an ideal formula, or a mean one marked `quality: estimate`. The density is not copied: it follows from the
+formula, the number of formulas in the cell and the cell, and `tests/test_scan.py` compares it with textbooks. Only the ends of solid solutions and
+iddingsite, which has no cell, give a density (`textbook`).
+
 **Beta and 2V.** With three-decimal indices, an error of 0.001 on beta moves 2V by many degrees. The catalogue
 therefore keeps the measured 2V and derives beta from alpha, gamma and 2V. When that moves beta outside the published
 value, the entry says by how much (`beta_tolerance`): olivine end-members, enstatite, andalusite, antigorite.

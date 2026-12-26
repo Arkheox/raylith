@@ -809,6 +809,7 @@ mod tests {
                 n_fast: s.n_fast as f32,
                 density_slow: density(s.absorption_slow_per_mm).map(|v| v * thickness_um / 30.0),
                 density_fast: density(s.absorption_fast_per_mm).map(|v| v * thickness_um / 30.0),
+                flow: 0.0,
             };
             let ratios = [spectrum.dispersion(Some(&mineral))];
             for (crossed, plate) in [(true, None), (false, None), (true, Some(530.0))] {

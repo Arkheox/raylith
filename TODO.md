@@ -100,6 +100,11 @@ The rock in three dimensions:
 - [ ] **C** `placement.domain_um` draws upright columns: a slide cut across shows their length, not their width.
 - [ ] **B** `volume`: the minerals are those before alteration, without cracks; it gives no direction of the crystals, and a simulation file
       (`raylith run`) cannot ask for it.
+- [ ] **B** `scan`: never compared with a real scan. One energy stands for the whole spectrum of the tube; blur, noise, rings and `cupping` are drawn on
+      the images, not computed from X-ray views, so that no streak leaves the heaviest grains (galena, zircon). The formulas marked
+      `estimate` (`augite`, `biotite`, `chlorite`, `hornblende`...) and the glass are means: a real one can be lighter or darker.
+- [ ] **C** `save_dive` in `ppl`, `xpl` or `rl` computes each slide anew: as long as so many images.
+- [ ] **C** The saw of the page shows flat colours, not the slide in polarized light, and small cubes when seen close (`saw_points`).
 - [ ] **C** A parent rock repeats itself in a fragment longer than its block: the real size stops at the border of the repeat.
 
 At the very end, once the rest is done:

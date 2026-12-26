@@ -364,7 +364,7 @@ More in [the architecture](docs/architecture.md): the choices, what is measured 
 | **[Datasets](#make-a-dataset)** | Thousands of sections from one file, each different, all repeatable from their seed |
 | **[Files](#choose-the-files)** | PNG 8 or 16 bits, JPEG, TIFF, NumPy, CSV, Parquet, JSON, COCO, HDF5, Zarr, films in MP4, GIF, WebP |
 | **[Measurements](#measure)** | Point count, grain sizes, contacts, triple junctions, pores, cracks, roundness, name of the rock |
-| **[3D](#see-the-rock-in-3d)** | The rock around the slide, a cut in any direction, several slides in one block, the volume in small cubes as from a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
+| **[3D](#see-the-rock-in-3d)** | The rock around the slide, a cut in any direction, several slides in one block, a saw, a film through the rock, the volume in small cubes, the grey images of a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, [thickness of the slide](#match-your-own-microscope) found from it, and the gap measured |
 | **[Settings](#change-anything)** | 445, all open, each with its meaning |
@@ -596,6 +596,14 @@ raylith.save_solid("grain.glb", section, grain=12)    # one whole grain, for Ble
 section.true_stats()                                  # real sizes, beside those seen in the slide
 ```
 
+**Saw it:** the page has a saw. Choose a face, then move the blade with the mouse: the crystals appear one after the other.
+
+![The page in three dimensions: a schist sawn from the front, then further, then with the saw leaning](docs/images/plates/saw.webp)
+
+```bash
+raylith render mica_schist --solid html            # open the file in a browser, then "Saw the rock"
+```
+
 **Cut it in any direction:** geologists often cut one rock three times, since a schist looks different from the front and from the side.
 
 ![One schist cut in three directions: the faces of a block, then each slide in both lights](docs/images/plates/directions.webp)
@@ -612,6 +620,17 @@ front, slanted = top.across(["front", (45, 90)])   # the same grains, under the 
 
 Every image, map and measurement works on these slides too, and `cut: { direction: front }` asks for them in a simulation file.
 
+**Dive through it:** a film goes down, slide after slide. Each picture is a true thin section, a little deeper than the one before.
+
+![Going down through a schist: under the microscope, its minerals in flat colours, and in a scanner](docs/images/plates/dive.webp)
+
+```bash
+raylith render mica_schist --width 250 --height 250 --pixel-um 6 --dive webp --dive-length-um 200       # or mp4, gif
+raylith render mica_schist --width 250 --height 250 --pixel-um 6 --dive webp --dive-view mineral        # or scan
+```
+
+The first computes one slide for each picture, so start small: about a minute here, on four cores. The second takes seconds.
+
 **Like a scanner:** the whole volume in small cubes, to test a program that works in 3D, to follow the holes, or to teach. Each cube knows its
 mineral and its grain; the thin section lies in the middle.
 
@@ -626,7 +645,24 @@ volume = raylith.save_volume("sandstone.npz", section)         # or section.volu
 (volume["mineral"] == volume["minerals"].index("pore")).mean()  # share of the holes in the volume
 ```
 
-These are the minerals before alteration, without the cracks. A `.tif` needs `pip install "raylith[tiff]"`.
+**In the grey of a real scanner:** a scanner (micro-CT) does not see minerals, only greys: the heavier the mineral, the brighter. Raylith computes
+that grey for 33 minerals, from their formula and the public tables of the [NIST](https://doi.org/10.18434/T4D01F), and adds blur, noise and rings.
+You get images like those of a scanner, with the answer for each point: to train or to test a program before you trust it on a real rock.
+
+![A sandstone and a schist, each under the microscope, in the scanner, then with its answer](docs/images/plates/scan.webp)
+
+```bash
+raylith render sandstone --scan tif --volume tif              # the grey images, and their answers
+```
+
+```python
+scanned = raylith.scan(section, energy_kev=60, noise=0.1)     # scanned["grey"], scanned["mineral"], scanned["grain"]
+raylith.attenuation("garnet", 60)                             # what garnet stops, per centimetre
+```
+
+The greys come from physics. The blur, the noise and the rings are estimates, not yet compared with a real scan: set them to match yours.
+
+These volumes hold the minerals before alteration, without the cracks. A `.tif` needs `pip install "raylith[tiff]"`.
 
 One slide shows a grain once. Cut several slides in the same block, and follow each grain from one to the next: they keep their numbers.
 Pieces of older rocks, as in a sandstone, open too, with the grains that they are made of.
@@ -843,7 +879,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **591** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **604** automatic tests
 
 #### Speed
 

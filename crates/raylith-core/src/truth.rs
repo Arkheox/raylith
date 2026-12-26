@@ -102,6 +102,10 @@ pub struct Solid {
     pub grains: Vec<u32>,
     pub minerals: Vec<String>,
     pub known: u32,
+    /// Label of small cubes that fill the block, if they were asked for: x first, then y, then from the bottom to the top.
+    pub cubes: Vec<u32>,
+    /// Number of cubes along each axis.
+    pub cubes_size: [usize; 3],
 }
 
 /// Counts from the image alone.
@@ -397,12 +401,14 @@ impl ThinSection {
     }
 
     /// A block of the rock as deep as asked, with the slide in its middle. `points` are counted along
-    /// its longest side. With `particles`, a fragment of rock is one grain.
+    /// its longest side. With `particles`, a fragment of rock is one grain. `cubes`: how many small cubes to give
+    /// along the longest side, 0 for none.
     pub fn solid_block(
         &self,
         depth_um: f64,
         points: usize,
         particles: bool,
+        cubes: usize,
     ) -> Result<Solid, RockError> {
         let depth = depth_um.max(self.options.thickness_um);
         let bottom = self.block.base_um + 0.5 * (self.options.thickness_um - depth);
@@ -424,13 +430,31 @@ impl ThinSection {
             (!self.block.materials[key.2].is_void()).then_some(key)
         };
         let (owners, size, step) = self.sampled(low, [width, height, depth], points, ask);
-        let mut keys: Vec<Key> = owners.iter().flatten().copied().collect();
+        let sides = [width, height, depth];
+        let longest = sides.into_iter().fold(0.0, f64::max);
+        let cubes_size = sides.map(|v| match cubes {
+            0 => 0,
+            _ => ((v / longest * cubes as f64).round() as usize).max(1),
+        });
+        let folding = self.folding();
+        let area = cubes_size[0] * cubes_size[1];
+        let held: Vec<Option<Key>> = (0..area * cubes_size[2])
+            .into_par_iter()
+            .with_min_len(256)
+            .map(|n| {
+                let cell = [n % cubes_size[0], n % area / cubes_size[0], n / area];
+                let p: Vec3 = std::array::from_fn(|k| {
+                    low[k] + (cell[k] as f64 + 0.5) * sides[k] / cubes_size[k] as f64
+                });
+                ask([p[0], folding.undo(p[0], p[1]).0, p[2]])
+            })
+            .collect();
+        let mut keys: Vec<Key> = owners.iter().chain(&held).flatten().copied().collect();
         keys.par_sort_unstable();
         keys.dedup();
-        let labels: Vec<u32> = owners
-            .par_iter()
-            .map(|o| o.map_or(0, |o| keys.partition_point(|k| *k < o) as u32 + 1))
-            .collect();
+        let label = |o: &Option<Key>| o.map_or(0, |o| keys.partition_point(|k| *k < o) as u32 + 1);
+        let labels: Vec<u32> = owners.par_iter().map(label).collect();
+        let cubes = held.par_iter().map(label).collect();
         // Grains of parent rocks that no slide met have no number yet.
         let mut spare = keys.iter().map(|k| k.0 + 1).max().unwrap_or(0).max(around.count());
         let grains = keys
@@ -457,6 +481,8 @@ impl ThinSection {
             grains,
             minerals: keys.iter().map(|k| self.solid_name(k.2)).collect(),
             known: self.block.grains.len() as u32,
+            cubes,
+            cubes_size,
         })
     }
 
@@ -612,6 +638,8 @@ impl ThinSection {
             grains: vec![number],
             minerals: vec![self.solid_name(grain.material)],
             known: self.block.grains.len() as u32,
+            cubes: Vec::new(),
+            cubes_size: [0; 3],
         })
     }
 

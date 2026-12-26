@@ -76,9 +76,9 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `pole_figure(mineral, axis="c", size_px=201, by="grain", halfwidth_deg=None, lower=True)` | density of an axis in every direction, in multiples of a random fabric |
 | `pore_map()`, `pores()` | number of the pore of each pixel, one row per pore |
 | `true_grains(particles=False)`, `true_stats(particles=False)` | real sizes and shares in three dimensions, see below |
-| `across(directions="front", through_um=None, depth_um=None, width=None, height=None)` | the same rock cut in another direction, or in each of a list; the grains keep their numbers. `"front"` is `(90, 90)`, `"side"` is `(90, 0)`: how far the slide leans, and where to, from x towards y. `through_um`: a point it passes through, the middle by default |
+| `across(directions="front", through_um=None, depth_um=None, width=None, height=None)` | the same rock cut in another direction, or in each of a list; the grains keep their numbers. `"front"` is `(90, 90)`, `"side"` is `(90, 0)`: how far the slide leans, and where to, from x towards y. `through_um`: a point it passes through, the middle by default, or a list of points, one for each slide |
 | `volume(depth_um=None, step_um=None, particles=False, most_cubes=500_000_000)` | the rock around the slide in small cubes, as a scanner gives it: `mineral` and `grain`, (layers, rows, columns), from the top |
-| `solid(grain=None, depth_um=None, points=128, particles=False)` | surfaces of the rock around the slide, or of one whole grain; with `particles`, a fragment of rock is one grain |
+| `solid(grain=None, depth_um=None, points=128, particles=False, cubes=0)` | surfaces of the rock around the slide, or of one whole grain; with `cubes`, its inside too, in small cubes; with `particles`, a fragment of rock is one grain |
 | `interference_figure(column, row, stage_deg=0, plate_nm=None, aperture=0.85, size_px=400, exposure=None, camera=None, bits=8)` | conoscopy of the crystal at a pixel; ideal, or as a `Camera` takes it: noise, tint, blur and dust (settings `figure`) |
 | `crystal(column, row)` | the transparent crystal at a pixel: composition, thickness, indices, optic class, sign, 2V, optic axes |
 | `raylith.conoscopy.figures(section, per_mineral=1, minerals=(), pick="random", least_um=50, least_purity=0.9, stage_deg=0, ..., seed=0)` | figures of grains chosen by the engine, each with its truth |
@@ -126,13 +126,27 @@ fragment stops where the fragment was broken. NaN for the matrix and the veins.
 | `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
 | `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
 
-`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, particles=False, camera=None, colors=None, picture_px=1400,
+`raylith.save_solid(path, section, grain=None, depth_um=None, points=128, particles=False, saw_points=200, camera=None, colors=None,
+picture_px=1400,
 picture_quality=90)` writes the rock in three
-dimensions: `.html`, a page that opens without a network; `.glb` for Blender; `.vtp` for ParaView.
+dimensions: `.html`, a page that opens without a network, with a saw to look inside (`saw_points`: how fine, 0 without;
+`rock.html#front,0.6,20` opens it sawn: face, place from 0 to 1, tilt in degrees); `.glb` for Blender; `.vtp` for ParaView.
 
 `raylith.save_volume(path, section, kind="mineral", depth_um=None, step_um=None, particles=False, most_cubes=500_000_000)` writes
 the rock in small cubes: `.npz` for Python; `.vti` for ParaView; `.tif` for Fiji, one page for each layer, which holds the minerals or
 the grains (`kind`). It needs `pip install "raylith[tiff]"`.
+
+`raylith.save_scan(path, section, black=None, white=None, **options)` writes it in grey, as an X-ray scanner (micro-CT) sees it: `.tif` in
+16 bits for Fiji, `.npz` with the attenuations and the truth. `raylith.scan(section, depth_um=None, step_um=None, energy_kev=50, blur=0.7,
+noise=0.05, rings=0.01, cupping=0.03, seed=0, attenuation_per_cm=None, catalog=None, most_cubes=200_000_000)` gives the same without a file:
+`grey`, per centimetre, beside all that `volume()` holds. `blur` is in cubes; `noise`, `rings` and `cupping` are shares of the
+mean of the rock; they are estimates, and 0 takes one away.
+`raylith.attenuation(mineral, energy_kev=50, composition=None)` and `raylith.density(mineral, composition=None)` give the numbers
+behind, from the `chemistry` of the catalogue and the tables of the [NIST](https://doi.org/10.18434/T4D01F).
+
+`raylith.save_dive(path, section, mode="xpl", direction="top", length_um=None, step_um=10, depth_um=None, frame_ms=70, back=True,
+stage_deg=0, camera=Camera(), colors=None, quality=85, **view)` films a way through the rock, slide after slide, as `.mp4`, `.gif`,
+`.webp` or `.png`. `mode`: `ppl`, `xpl`, `rl`, or, much faster, `mineral` and `scan`. `direction`: `top`, `front` or `side`.
 
 `raylith.save_turn(path, section, mode="xpl", step_deg=5, turn_deg=360, frame_ms=80, turn_image=True, camera=Camera(), quality=85,
 **view)` films the turning stage as `.mp4`, `.gif`, `.webp` or `.png`.
@@ -216,6 +230,9 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith render granite --mode ppl xpl --stage-deg 0 45 --seed 1 --out images` | a few images |
 | `raylith render granite --blur-um 2 --noise 0.02 --vignetting 0.3 --analyzer-offset-deg 3` | the flaws of the camera and of the polarizers, stronger than usual; `--ideal` leaves out those of the camera |
 | `raylith render granite --turn --conoscopy 300 200 --ebsd` | the turning stage as a film, an interference figure, the crystals for MTEX |
+| `raylith render mica_schist --three` | three slides of one block, at right angles: top, front, side; `--direction front`, `side` or `60,30` for one other face |
+| `raylith render mica_schist --dive mp4 --dive-length-um 600` | a film through the rock; `--dive-view mineral` or `scan`, `--dive-direction front`, `--dive-step-um` |
+| `raylith render sandstone --scan tif --energy-kev 60` | the grey images of an X-ray scanner; `--volume-step-um` and `--volume-depth-um` set its cubes |
 | `raylith render granite --figures optic_axis` | an interference figure for each mineral, with sign, 2V and optic axes in a .json |
 | `raylith ebsd measured.ctf Quartz` | orientations of a real rock, as the `lattice` of a recipe |
 | `raylith list fabrics`, `raylith show olivine_a` | published orientations of crystals |

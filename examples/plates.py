@@ -26,12 +26,12 @@ MINERAL_COLORS = ["#3d6fb6", "#e9b44c", "#a3195b", "#4aa37a", "#8c6bb1", "#e07b3
                   "#5ec4d8", "#d98cb3", "#8d6e47"]
 
 
-def shoot(page, target, width, height, scale=1.5, wait_ms=2000):
+def shoot(page, target, width, height, scale=1.5, wait_ms=2000, place=""):
     picture = WORK / "shot.png"
     subprocess.run([CHROME, "--headless", "--no-sandbox", "--hide-scrollbars", "--allow-file-access-from-files",
                     "--enable-unsafe-swiftshader", f"--force-device-scale-factor={scale}",
                     f"--window-size={width},{height}", f"--virtual-time-budget={wait_ms}", f"--screenshot={picture}",
-                    page.as_uri()], check=True, capture_output=True, timeout=100)
+                    page.as_uri() + place], check=True, capture_output=True, timeout=100)
     Image.open(picture).convert("RGB").save(target, quality=82, method=6)
 
 
@@ -926,6 +926,52 @@ def directions():
           f"<div class=ways>{block_of(lit, 'cube', 415)}<div class=each>{rows}</div></div>", 1040)
 
 
+def saw():
+    """The page in three dimensions, with its saw at three places."""
+    schist = raylith.Rock("mica_schist").cut(500, 400, pixel_um=6, seed=7)
+    page, shots = WORK / "saw.html", []
+    raylith.save_solid(page, schist, depth_um=2000)
+    for k, place in enumerate(("#front,0.72", "#front,0.4", "#front,0.6,38")):
+        target = WORK / f"saw{k}.png"
+        shoot(page, target, 1000, 720, 1, 9000, place)
+        crops = ((0, 0, 860, 560), (285, 165, 765, 525), (269, 172, 765, 544))
+        Image.open(target).crop(crops[k]).save(target)
+        shots.append(target.as_uri())
+    texts = ("Choose a face, then move the saw with the mouse.", "Further in: other crystals.", "The saw can lean too.")
+    big, *rest = (f"<figure><div class=card style='padding:8px'><img src='{shot}'></div><figcaption>{text}</figcaption></figure>"
+                  for shot, text in zip(shots, texts))
+    plate("saw", "Saw the rock, and look inside",
+          "The page opens in any browser. The saw goes through the block, and each new face shows the crystals that it cuts.",
+          f"<div style='display:grid;grid-template-columns:880px 1fr;gap:26px;align-items:center'>{big}<div style='display:grid;gap:20px'>"
+          f"{''.join(rest)}</div></div>", 900)
+
+
+def scan():
+    """Two rocks as a scanner gives them, between the slide at the same place and the answer."""
+    from raylith.scanner import window
+    rows = []
+    for rock, name, seed, text in (("sandstone", "Sandstone", 5, "Black: holes. Grey: grains of quartz and feldspar. White: the calcite that glues them."),
+                                   ("mica_schist", "Mica schist", 7, "White: garnet and ilmenite, heavy with iron. Grey: biotite. Dark: quartz, which stops few X-rays.")):
+        s = raylith.Rock(rock).cut(300, 300, pixel_um=8, seed=seed)
+        scanned = raylith.scan(s, step_um=8, depth_um=200)
+        low, high = window(scanned)
+        at = len(scanned["grey"]) // 2
+        grey = (np.clip((scanned["grey"][at] - low) / (high - low), 0, 1) * 255).astype(np.uint8)
+        held = scanned["mineral"][at]
+        paint = np.array([rgb(raylith.colors.MINERALS.get(m, "#0a84d6")) for m in scanned["minerals"]], np.uint8)
+        present = sorted(np.unique(held).tolist(), key=lambda k: -(held == k).sum())
+        legend = key(*((raylith.colors.MINERALS.get(scanned["minerals"][k], "#0a84d6"), "hole" if scanned["minerals"][k] == "pore" else scanned["minerals"][k])
+                       for k in present[:5]))
+        rows.append(f"<div class=name><h2>{name}</h2><p>{text}</p>{legend}</div>" + "".join(
+            f"<img src='{pic(image, f'{rock}{k}')}'>" for k, image in enumerate((s.image("ppl"), grey, paint[held]))))
+    plate("scan", "The grey images of a scanner",
+          "A scanner (micro-CT) sends X-rays through the rock: heavy minerals come out bright. Raylith computes that grey, and knows the answer. Each image has its own contrast.",
+          "<style>.scan{display:grid;grid-template-columns:270px repeat(3,1fr);gap:16px 20px;align-items:center}.scan img{width:100%;display:block;border-radius:6px}"
+          ".scan b{font-size:22px;text-align:center}.name p{font-size:19px;line-height:1.35}.key{margin-top:8px}.key span{display:flex;align-items:center;gap:8px;font-size:17px}"
+          ".key i{width:15px;height:15px;border-radius:3px;border:1px solid #cdbfc6}</style>"
+          f"<div class=scan><span></span><b>Under the microscope</b><b>In the scanner</b><b>The answer</b>{''.join(rows)}</div>", 960)
+
+
 def series():
     slides = raylith.Rock("mica_schist").cut_series(420, 420, slides=5, gap_um=150, pixel_um=10, seed=7)
     cells = []
@@ -1420,7 +1466,26 @@ def stage():
     frames[0].save(OUT / "stage.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=72, method=6)
 
 
-PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, directions, scanner, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
+def dive():
+    """Going down through a schist: under the microscope, its minerals, and in a scanner."""
+    s = cut("mica_schist", 280, 6, 7)
+    films = []
+    for mode, more in (("xpl", {"stage_deg": 20, "camera": raylith.Camera(noise=0)}), ("mineral", {}), ("scan", {"noise": 0.02})):
+        path = WORK / f"dive_{mode}.png"
+        raylith.save_dive(path, s, mode, length_um=280, step_um=10, back=False, **more)
+        with Image.open(path) as film:
+            frames = []
+            for k in range(film.n_frames):
+                film.seek(k)
+                frames.append(np.asarray(film.convert("RGB")))
+        films.append(frames)
+    gap = np.full((280, 8, 3), 255, np.uint8)
+    frames = [Image.fromarray(np.concatenate([a, gap, b, gap, c], 1)) for a, b, c in zip(*films)]
+    frames += frames[-2:0:-1]
+    frames[0].save(OUT / "dive.webp", save_all=True, append_images=frames[1:], duration=110, loop=0, quality=40, method=4)
+
+
+PLATES = {f.__name__: f for f in (hero, need, story, first_steps, architecture, light, modes, recipe, effects, instrument, maps_what, maps_edges, maps_light, maps_inside, details_crystal, details_rock, crosses, aperture, solid, saw, directions, dive, scanner, scan, series, nature, dataset, measures_what, measures_how, lined_up, fingerprint, blue_resin, turning, minerals, ores, stage)}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
