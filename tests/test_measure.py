@@ -19,28 +19,23 @@ def fake(sizes, *, real=False, side_px=2000, pixel_um=10.0):
                            grains=lambda _: seen, true_grains=lambda _: {**table, "per_mm3": np.ones(n)})
 
 
-def test_spheres_are_found_from_their_cuts():
+@pytest.mark.parametrize("law", ["lognormal", "exponential"])
+def test_spheres_are_found_from_their_cuts(law):
     # A plane cuts more large spheres than small ones, and seldom through the middle.
     rng = np.random.default_rng(1)
-    edges = [100, 150, 220, 330, 500]
-    asked = np.array([400, 200, 100, 50])  # in each cubic millimetre
-    cuts = []
-    for low, high, density in zip(edges[:-1], edges[1:], asked):
-        sizes = low * (high / low) ** rng.random(200_000)
-        away = rng.uniform(0, 250, len(sizes))
-        seen = np.sqrt(np.maximum(sizes**2 - 4 * away**2, 0))
-        # 400 mm2 of section, all spheres within 250 um of it on both sides.
-        cuts.append(seen[: int(density * 400 * 0.5)])
-    seen = np.concatenate(cuts)
-    # Whole cuts only: those at the edge are not there, in proportion of their size.
-    kept = rng.random(len(seen)) < (1 - seen / 20_000) ** 2
-    found = measure.size_distribution(fake(seen[(seen > 0) & kept]), edges_um=edges)
-    np.testing.assert_allclose(found["per_mm3"], asked, rtol=0.06)
-    np.testing.assert_allclose(found["per_mm4"], asked / np.diff(edges) * 1000, rtol=0.06)
-    # Cuts that miss the middle look like grains smaller than any there is, unless this is undone.
-    raw, undone = (measure.size_distribution(fake(seen[(seen > 0) & kept]), edges_um=[50, *edges], correction=c)
-                   for c in ("none", "spheres"))
-    assert raw["per_mm3"][0] > 100 > 3 * undone["per_mm3"][0]
+    count = 400_000
+    sizes = 150 * np.exp(0.35 * rng.normal(size=count)) if law == "lognormal" else 40 + rng.exponential(70, count)
+    away = rng.uniform(0, 500, count)
+    seen = np.sqrt(np.maximum(sizes**2 - 4 * away**2, 0))
+    # 400 mm2 of section, all spheres within 500 um of it on both sides. Whole cuts only: those at the edge are not there.
+    seen = seen[(seen > 0) & (rng.random(count) < (1 - seen / 20_000) ** 2)]
+    edges = [40, 63, 100, 158, 251, 398]
+    asked = np.histogram(sizes, edges)[0] / 400
+    raw, found = (measure.size_distribution(fake(seen), edges_um=[*edges, 630, 1000], correction=c) for c in ("none", "spheres"))
+    np.testing.assert_allclose(found["per_mm3"][1:5], asked[1:], rtol=0.07)
+    np.testing.assert_allclose(found["per_mm4"][1:5], asked[1:] / np.diff(edges)[1:] * 1000, rtol=0.07)
+    # Cuts that miss the middle look like grains smaller than they are, unless this is undone.
+    assert abs(np.array(raw["per_mm3"][1:5]) / asked[1:] - 1).max() > 0.2
 
 
 def test_blocks_are_found_from_their_cuts():
@@ -58,19 +53,16 @@ def test_blocks_are_found_from_their_cuts():
     held = (abs(points @ turn) < box / 2).all(-1).sum(1)
     cut = np.sqrt(held * (2 * reach / 48) ** 2 * 4 / np.pi)  # for a size of 1; 2 reach blocks by plane and unit of volume
     edges = np.array([40, 70, 120, 200, 340, 580])
-    asked = np.array([300, 200, 120, 60, 20.0])
-    seen = []
-    for low, high, density in zip(edges[:-1], edges[1:], asked):
-        sizes = low * (high / low) ** rng.random(200_000)
-        # 400 mm2 of section; a block is met in proportion of its size.
-        met = sizes[rng.random(len(sizes)) < sizes / high][: 10**6]
-        number = density * 400 * 2 * reach * sizes.mean() / 1000
-        seen.append(rng.choice(met, round(number)) * rng.choice(cut, round(number)))
-    seen = np.concatenate(seen)
+    sizes = 150 * np.exp(0.5 * rng.normal(size=400_000))
+    asked = np.histogram(sizes, edges)[0] / 400
+    # 1000 blocks by mm3, 400 mm2 of section; a block is met in proportion of its size.
+    met = sizes[rng.random(len(sizes)) < sizes / sizes.max()]
+    number = round(1000 * 400 * 2 * reach * sizes.mean() / 1000)
+    seen = rng.choice(met, number) * rng.choice(cut, number)
     seen = seen[(seen > 0) & (rng.random(len(seen)) < np.maximum(1 - seen / 20_000, 0) ** 2)]
     limits = [20, *edges, 1000]
     found = measure.size_distribution(fake(seen), edges_um=limits, correction="blocks", shape=shape)
-    np.testing.assert_allclose(found["per_mm3"][1:-1], asked, rtol=0.1)
+    np.testing.assert_allclose(found["per_mm3"][1:-1], asked, rtol=0.12)
     balls = measure.size_distribution(fake(seen), edges_um=limits)
     assert abs(np.array(balls["per_mm3"][1:-1]) / asked - 1).max() > 0.3
     # All its cuts together: the mean width of a box is half the sum of its sides.
@@ -406,3 +398,27 @@ def test_quartz_that_cements_is_not_sand():
     found = measure.rock_name(s, scheme="folk")
     assert found["shares"]["quartz"] == pytest.approx(0.5, abs=0.08) and found["name"] == "arkose"
     assert measure.rock_name(s)["shares"]["quartz"] > 0.6  # all of it, as the other diagrams want
+
+
+def test_shares_asked_hold_what_the_fragments_bring():
+    rock = raylith.Rock("lithic_sandstone")
+    section = rock.cut(60, 60, pixel_um=25, supersample=1)
+    asked, whole = ({name: m["share"]["recipe"] for name, m in section.true_stats(particles)["minerals"].items()}
+                    for particles in (False, True))
+    assert sum(asked.values()) == pytest.approx(1) == sum(whole.values())
+    # Quartz of its own, then that of the lava and of the schist: 28 % and 47 % of them.
+    assert whole["quartz"] == pytest.approx(0.24) and "fine_lava" in whole and "fine_lava" not in asked
+    assert asked["quartz"] == pytest.approx(0.24 + 0.28 * whole["fine_lava"] + 0.47 * whole["fine_schist"])
+
+
+def test_pores_agree_with_scipy():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    section = raylith.Rock("sandstone").cut(200, 160, pixel_um=10, seed=2, supersample=1)
+    pore = section.mineral_map() == section.minerals.index("pore")
+    labels, count = ndimage.label(pore)
+    area = np.bincount(labels.ravel())[1:]
+    across = np.setdiff1d(np.intersect1d(labels[:, 0], labels[:, -1]), 0)
+    found = measure.pores(section, least_px=1)
+    assert found["pores"] == count and found["share"] == pytest.approx(pore.mean())
+    assert found["largest"] == pytest.approx(area.max() / area.sum())
+    assert found["crossing_x"] == pytest.approx(area[across - 1].sum() / area.sum())

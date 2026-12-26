@@ -138,6 +138,20 @@ def test_an_agent_makes_a_section_and_measures_it(tmp_path):
     assert (tmp_path / "work" / "grains.csv").exists() and Path(json.loads(text(solid))["file"]).exists()
 
 
+def test_an_agent_never_writes_over_a_recipe(tmp_path):
+    from raylith.mcp import Tools
+
+    tools, mine = Tools(tmp_path), tmp_path / "mine.yml"
+    mine.write_text("# My notes.\n" + raylith.Rock("marble").replace(name="mine").to_yaml())
+    before, cut = mine.read_text(), {"width": 20, "height": 20, "modes": []}
+    changed = {"damage": {"cracks": 0.5}}
+    names = [json.loads(tools.render("mine.yml", **cut, changes=c)[0])["recipe"] for c in (None, changed, changed, None)]
+    assert mine.read_text() == before and names == ["mine_2.yml", "mine_3.yml", "mine_3.yml", "mine_2.yml"]
+    assert raylith.Rock.open(tmp_path / "mine_3.yml").to_yaml() == raylith.Rock.open(mine).replace(**changed).to_yaml()
+    # Asked for no light: numbers only.
+    assert not list(tmp_path.glob("*.png")) and len(tools.render("marble", **cut)) == 1
+
+
 def test_a_long_simulation_is_made_in_several_calls(tmp_path):
     agent = Agent(tmp_path, "--seconds", "0")
     asked = {"simulation": "rocks: [marble]\ncut: { width: 20, height: 20 }\nviews: [{ mode: ppl }]", "out": "set", "count": 3}

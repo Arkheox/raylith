@@ -434,7 +434,7 @@ class ThinSection:
         three dimensions.
 
         minerals: one entry each, the most abundant first. `share` holds what the area shows (`seen`),
-        the volume in the `slide`, and what the `recipe` asks before alteration. `diameter_um` holds
+        the volume in the `slide`, and what the `recipe` asks before alteration, that of the fragments of rock included. `diameter_um` holds
         mean diameters: of the cuts (`seen`) and of the same grains in reality (`met`), without those that
         the edge of the image cuts; then that of all the grains of the `rock`, which holds more small ones
         than a slide meets. It is None without grains outside the matrix. all_diameter_um: the same for all

@@ -18,12 +18,29 @@ def test_the_camera_is_recovered(section, mode):
     assert photo.compare(section.image(mode), target)["tones"] > 15
 
 
+@pytest.mark.parametrize("mode", ["ppl", "xpl"])
+def test_nothing_is_left_when_the_photograph_is_its_own_section(section, mode):
+    """Dark corners, noise and blur of the photograph are not taken for its tones, nor for one another."""
+    for blur_px, noise, vignetting in [(0.5, 0.006, 0.12), (2, 0.01, 0.12), (0.8, 0.0, 0.4)]:
+        camera = raylith.Camera(blur_um=blur_px * section.pixel_um, noise=noise, vignetting=vignetting, tint=(1, 0.8, 0.6),
+                                contrast=1.4, seed=5)
+        target = section.image(mode, exposure=0.7, camera=camera)
+        fitted = photo.fit_camera(section, target, mode, most_blur_px=4, vignetting=vignetting)
+        found, image = fitted["camera"], section.image(mode, **fitted)
+        assert found.blur_um / section.pixel_um == pytest.approx(blur_px, abs=0.2)
+        assert found.noise == pytest.approx(noise, abs=0.002) and found.contrast == pytest.approx(1.4, abs=0.11)
+        assert image.mean() == pytest.approx(target.mean(), abs=0.5) and photo.compare(image, target)["tones"] < 0.5
+
+
 def test_blur_is_recovered(section):
-    target = section.image("xpl", camera=raylith.Camera(blur_um=0.8 * section.pixel_um))
-    sharp = section.image("xpl", camera=raylith.Camera(blur_um=0.3 * section.pixel_um))
-    fitted = section.image("xpl", **photo.fit_camera(section, target, "xpl"))
-    wanted = photo.softness(target)
-    assert abs(photo.softness(fitted) - wanted) < 0.4 * abs(photo.softness(sharp) - wanted)
+    # Other grains than those of the photograph, and noise that hides the softness of its edges.
+    other = raylith.Rock("quartzite").cut(160, 160, pixel_um=6, seed=9)
+    for blur_px, noise in [(0.5, 0.0), (0.8, 0.03), (2, 0.03)]:
+        target = section.image("xpl", camera=raylith.Camera(blur_um=blur_px * section.pixel_um, noise=noise, seed=5))
+        found = photo.fit_camera(other, target, "xpl", most_blur_px=4)["camera"]
+        assert found.blur_um / section.pixel_um == pytest.approx(blur_px, abs=0.25)
+        # A camera of more contrast makes noise stronger: neither is known better than the other.
+        assert found.noise == pytest.approx(noise, abs=0.012)
 
 
 def test_an_image_matches_itself(section):

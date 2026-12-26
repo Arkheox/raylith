@@ -48,7 +48,7 @@ def main():
         section = raylith.Rock(name).cut(n, n, pixel_um=pixel_um, seed=3, thickness_um=thickness_um)
         sheet = Image.new("RGB", (2 * n + GAP, TOP + 2 * n + GAP), "white")
         for k, (mode, real) in enumerate(zip(("ppl", "xpl"), photos)):
-            image = section.image(mode, **photo.fit_camera(section, middle(real), mode))
+            image = section.image(mode, **photo.fit_camera(section, middle(real), mode, vignetting=0))
             gap = photo.compare(middle(image), middle(real))
             print(f"{name + ' ' + mode:24}{gap['tones']:12.1f}{gap['colors']:8.1f}"
                   f"{gap['edges']:8.2f}{gap['grains']:8.2f}{gap['spectrum']:10.1f}")

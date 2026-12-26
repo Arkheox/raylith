@@ -799,7 +799,7 @@ raylith render sandstone --set 'settings.mount.absorption_per_mm=[2, 12, 60]'
 
 #### Match your own microscope
 
-Give one of your photographs: Raylith finds the exposure, tint, contrast and blur that bring its image closest, then measures
+Give one of your photographs: Raylith finds the exposure, tint, contrast, blur and noise that bring its image closest, then measures
 what still differs.
 
 ```python
@@ -822,7 +822,7 @@ found = fit_thickness(raylith.Rock("muscovite_schist"), crossed, plain, pixel_um
 found["thickness_um"], found["error_um"], found["range_um"]     # the best, its error, and all that do almost as well
 ```
 
-On simulated slides of known thickness, it falls within about 2 um. On the real photographs above, it falls within 6 um of the thickness set
+On simulated slides of rocks with small grains, it falls within 1 to 2 um most of the time, 4 um at worst. On the real photographs above, it falls within 6 um of the thickness set
 by hand for six rocks out of nine. It needs a hundred grains or more: with a few large ones, as in the dunite, do not trust it.
 
 ## The minerals
@@ -879,7 +879,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **604** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **610** automatic tests
 
 #### Speed
 
@@ -903,7 +903,7 @@ Time your own computer with `python examples/speed.py`.
 #### Accuracy
 
 - **Angles of the crystals:** at most 0.0011° away from those of [another program](#checked-by-another-program).
-- **Likeness to photographs:** on ten rocks, the tones are 2 to 11 levels away from the photograph in plain light, and 5 to 25 between
+- **Likeness to photographs:** on ten rocks, the tones are 2 to 10 levels away from the photograph in plain light, and 5 to 25 between
   crossed polars, on a scale of 255. This is a hint, not a proof: one pair of images for each rock and each light, with the camera set to match the photograph.
   All the figures are in [TODO.md](TODO.md), under "Where we stand"; `python examples/compare.py` measures them again.
 

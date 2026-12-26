@@ -60,8 +60,8 @@ pub struct Shares {
     pub seen: f64,
     /// Part of the volume of the slide.
     pub slide: f64,
-    /// Asked by the recipe, before alteration. None for the minerals that only alteration or the
-    /// fragments bring.
+    /// Asked by the recipe, before alteration, what the fragments of rock hold included. None for the minerals that only
+    /// alteration brings.
     pub recipe: Option<f64>,
 }
 
@@ -345,14 +345,24 @@ impl ThinSection {
         let total: f64 = slide.iter().sum();
         // Phases of the recipe come first; those of the parent rocks of fragments follow.
         let own = self.recipe_phases();
+        let mut asked: Vec<f64> = materials.iter().map(|m| m.phase.fraction).collect();
+        asked[own..].fill(0.0);
+        if !particles {
+            // A fragment brings the minerals of its parent rock.
+            for (fragment, first, inside) in self.block.parents() {
+                let part = materials[fragment].phase.fraction;
+                for (k, material) in inside.materials.iter().enumerate() {
+                    asked[first + k] = part * material.phase.fraction;
+                }
+            }
+        }
         let mut minerals: Vec<(String, TrueGroup)> = Vec::new();
         for (m, material) in materials.iter().enumerate() {
             if material.phase.mineral == FRAGMENT && !particles {
                 continue;
             }
             let name = material.name();
-            let asked = material.phase.fraction;
-            let recipe = (m < own && asked > 0.0).then_some(asked);
+            let recipe = (asked[m] > 0.0).then_some(asked[m]);
             let at = minerals.iter().position(|o| o.0 == name).unwrap_or_else(|| {
                 let (grains, diameter_um) = if material.is_void() {
                     (0, None)

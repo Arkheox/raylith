@@ -40,7 +40,7 @@ def main(out, count):
             n, n, pixel_um=pixel_um, seed=100 + k, thickness_um=thickness_um
         )
         for mode, picture in real.items():
-            made = section.image(mode, **photo.fit_camera(section, middle(picture), mode))
+            made = section.image(mode, **photo.fit_camera(section, middle(picture), mode, vignetting=0))
             for source, image in (("real", picture), ("simulated", made)):
                 kept += [(v, name, mode, source) for v in views(image, count, rng)]
     rng.shuffle(kept)

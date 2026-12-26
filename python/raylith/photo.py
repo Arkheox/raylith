@@ -45,19 +45,61 @@ def softness(image, *, near_px=1, far_px=4, quantile=0.995):
     return float(strongest(far_px) / max(strongest(near_px), 1e-6))
 
 
+def _speckle(image):
+    """Noise of an image, out of 255: how much each pixel leaves its neighbours in the quietest tenth of the image.
+    A plain slope gives none (Immerkaer, 1996)."""
+    grey = _grey(image)
+    rough = np.abs(sum(weight * grey[y:y + grey.shape[0] - 2, x:x + grey.shape[1] - 2]
+                       for y, row in enumerate(((1, -2, 1), (-2, 4, -2), (1, -2, 1))) for x, weight in enumerate(row)))
+    side = 8
+    height, width = (n // side for n in rough.shape)
+    blocks = rough[:height * side, :width * side].reshape(height, side, width, side).mean((1, 3))
+    # Mean distance of a Gaussian to its middle, times the length of the weights.
+    return float(np.quantile(blocks, 0.1) * (np.pi / 2) ** 0.5 / 6)
+
+
+def _fit_noise(section, photo, mode, stage_deg, fitted):
+    """Noise of the sensor that gives the picture the speckle of the photograph."""
+    target = _speckle(photo) ** 2
+
+    def seen(noise):
+        camera = fitted["camera"].replace(noise=noise)
+        return _speckle(section.image(mode, stage_deg, exposure=fitted["exposure"], camera=camera)) ** 2
+
+    # Squares of independent speckles add up: a straight line gives the noise, once more to be closer.
+    still, noise = seen(0), 0.02
+    if target <= still:
+        return 0.0
+    for _ in range(3):
+        noise = min(noise * ((target - still) / max(seen(noise) - still, 1e-9)) ** 0.5, 0.5)
+    return noise
+
+
+def _spread(image, near_px=1, far_px=4):
+    """How spread out the edges are, whatever the noise: contrast `far_px` apart over contrast `near_px` apart, each from the
+    product of two neighbouring lines, where the noise of one ignores that of the other."""
+    grey = _grey(image)
+
+    def shared(n):
+        across, down = grey[:, n:] - grey[:, :-n], grey[n:] - grey[:-n]
+        return (across[1:] * across[:-1]).mean() + (down[:, 1:] * down[:, :-1]).mean()
+
+    return float((max(shared(far_px), 0) / max(shared(near_px), 1e-9)) ** 0.5)
+
+
 def _fit_blur(section, photo, mode, stage_deg, fitted, most_px):
-    """Blur of the objective that gives the picture the softness of the photograph."""
-    target = softness(photo)
+    """Blur of the objective that spreads the edges of the picture as those of the photograph."""
+    target = _spread(photo)
     low, high = 0.0, most_px * section.pixel_um
-    for _ in range(5):
+    for _ in range(7):
         middle = 0.5 * (low + high)
         image = section.image(mode, stage_deg, exposure=fitted["exposure"],
-                              camera=fitted["camera"].replace(blur_um=middle))
-        low, high = (middle, high) if softness(image) < target else (low, middle)
+                              camera=fitted["camera"].replace(blur_um=middle, noise=0))
+        low, high = (middle, high) if _spread(image) < target else (low, middle)
     return 0.5 * (low + high)
 
 
-def _fit_tones(section, photo, mode, stage_deg, blur_um, contrasts, trim):
+def _fit_tones(section, photo, mode, stage_deg, usual, contrasts, trim):
     """Exposure, tint and contrast that give the picture the tones of the photograph."""
     target = _quantiles(photo, trim)
     knee = section.rock.settings["sensor"]["knee"]
@@ -67,7 +109,7 @@ def _fit_tones(section, photo, mode, stage_deg, blur_um, contrasts, trim):
         mode,
         stage_deg,
         exposure=dim,
-        camera=Camera(blur_um=blur_um, noise=0, vignetting=0, tint=(1, 1, 1)),
+        camera=usual.replace(noise=0, tint=(1, 1, 1)),
     )
     tones = _quantiles(_linear(plain) / dim, trim)
     best = None
@@ -85,30 +127,33 @@ def _fit_tones(section, photo, mode, stage_deg, blur_um, contrasts, trim):
     exposure = float(gain.max())
     return {
         "exposure": exposure,
-        "camera": Camera(
-            blur_um=blur_um,
-            tint=[float(g / exposure) for g in gain],
-            contrast=float(contrast),
-        ),
+        "camera": usual.replace(tint=[float(g / exposure) for g in gain], contrast=float(contrast)),
     }
 
 
 def fit_camera(section, photo, mode="ppl", stage_deg=0.0, *, contrasts=CONTRASTS, first_blur_um=0.7,
-               most_blur_px=0.9, trim=0.005):
-    """Exposure and camera (tint, contrast, blur) that bring `section.image(mode)` closest to the photograph.
+               most_blur_px=0.9, trim=0.005, vignetting=None):
+    """Exposure and camera (tint, contrast, blur, noise) that bring `section.image(mode)` closest to the photograph.
 
     Compares the distributions of tones, not pixels: the two sections hold different grains.
     Returns the keyword arguments `exposure` and `camera` of `section.image`.
 
-    `contrasts` are the ones tried. The search for the blur starts from `first_blur_um` and stops at `most_blur_px`.
-    `trim`: share of the darkest and of the brightest pixels left out.
+    `contrasts` are the ones tried. The search for the blur starts from `first_blur_um` and stops at `most_blur_px`: a
+    photograph blurrier than that gets this value. `trim`: share of the darkest and of the brightest pixels left out.
+    `vignetting`: how dark the corners of the photograph are, that of `Camera` by default; 0 when it was cropped to its middle.
     """
     if not len(contrasts):
         raise RaylithError("contrasts must hold at least one value")
-    fitted = _fit_tones(section, photo, mode, stage_deg, first_blur_um, contrasts, trim)
-    # Blur mixes light and dark: the tones are fitted again after it.
-    blur_um = _fit_blur(section, photo, mode, stage_deg, fitted, most_blur_px)
-    return _fit_tones(section, photo, mode, stage_deg, blur_um, contrasts, trim)
+    photo = np.asarray(photo)
+    usual = Camera(blur_um=first_blur_um) if vignetting is None else Camera(blur_um=first_blur_um, vignetting=vignetting)
+    fitted = _fit_tones(section, photo, mode, stage_deg, usual, contrasts, trim)
+    # Noise passes for sharp edges, and blur mixes light and dark: each is fitted with what is known of the others.
+    for _ in range(2):
+        noise = _fit_noise(section, photo, mode, stage_deg, fitted)
+        fitted["camera"] = fitted["camera"].replace(noise=noise)
+        blur_um = _fit_blur(section, photo, mode, stage_deg, fitted, most_blur_px)
+        fitted = _fit_tones(section, photo, mode, stage_deg, usual.replace(blur_um=blur_um, noise=noise), contrasts, trim)
+    return fitted
 
 
 def _coarse(image, step):
@@ -163,7 +208,7 @@ def _lowest(places, gaps):
 
 
 def fit_thickness(rock, crossed, plain=None, *, pixel_um, thicknesses_um=(18, 23, 28, 33, 38, 43, 48), draws=4, side_px=200,
-                  stage_deg=0.0, contrasts=CONTRASTS[::2], close=0.1, seed=0):
+                  stage_deg=0.0, contrasts=CONTRASTS[::2], close=0.1, seed=0, vignetting=0.0):
     """Thickness of a real slide, from its photograph between crossed polars: the one whose colours are the closest.
 
     `rock` is the recipe that looks like it; `pixel_um`, the size of a pixel of the photograph. `plain`: photograph of the same
@@ -171,7 +216,8 @@ def fit_thickness(rock, crossed, plain=None, *, pixel_um, thicknesses_um=(18, 23
     camera, which otherwise can be mistaken for a thickness: pass it whenever you have it.
 
     Each of the `thicknesses_um` is simulated `draws` times, then others around the best, on a field as large as the photograph,
-    `side_px` pixels wide.
+    `side_px` pixels wide. `vignetting`: how dark the corners of the photographs are, as in `Camera`; most
+    microscopes correct them, hence 0. Crop masked corners away.
     Returns:
     `thickness_um`; `error_um`, how far the same search falls when a section simulated at that thickness takes the place of
     the photograph, that is with a perfect recipe; `range_um`, the thinnest and the thickest that do almost as well, within a
@@ -199,7 +245,7 @@ def fit_thickness(rock, crossed, plain=None, *, pixel_um, thicknesses_um=(18, 23
     real = [v.reshape(-1, 3) for v in real]
     knee = rock.settings["sensor"]["knee"]
     # A dim image stays on the straight part of the tone curve.
-    dim, camera = 0.3, Camera(noise=0, vignetting=0, tint=(1, 1, 1))
+    dim, camera = 0.3, Camera(noise=0, vignetting=vignetting, tint=(1, 1, 1))
     modes = ("xpl", "ppl")[: len(views)]
 
     def simulate(thickness, draw):
@@ -226,14 +272,14 @@ def fit_thickness(rock, crossed, plain=None, *, pixel_um, thicknesses_um=(18, 23
     places = np.array(list(found))
     made = {float(place): made[float(place)] for place in places}
     thickness = _lowest(places, np.array(list(found.values())))
-    # The same search, on slides whose thickness is known: the closest one that was simulated.
-    known = float(places[np.argmin(np.abs(places - thickness))])
+    # The same search, on slides whose thickness is known: the closest ones that were simulated.
     again, expected = [], []
-    for draw, cut in enumerate(made[known]):
-        exposed = [_encode(_tone(v / np.quantile(v, 0.99), knee)) for v in cut]
-        curve = gaps(exposed, draw)
-        again.append(_lowest(places, curve) - known)
-        expected.append(curve.min())
+    for known in places[np.argsort(np.abs(places - thickness))[:3]].tolist():
+        for draw, cut in enumerate(made[known]):
+            exposed = [_encode(_tone(v / np.quantile(v, 0.99), knee)) for v in cut]
+            curve = gaps(exposed, draw)
+            again.append(_lowest(places, curve) - known)
+            expected.append(curve.min())
     good = [place for place, gap in found.items() if gap <= (1 + close) * min(found.values())]
     error = float(np.sqrt(np.mean(np.square(again))))
     return {

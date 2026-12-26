@@ -123,7 +123,7 @@ fragment stops where the fragment was broken. NaN for the matrix and the veins.
 
 | Name | Holds |
 |---|---|
-| `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration |
+| `share` | `seen` on the image, in the volume of the `slide`, asked by the `recipe` before alteration, what fragments of rock hold included; `seen` is by the thickest grain under each pixel, so grains thinner than the slide count for a little less there |
 | `diameter_um` | means: `seen` in the cuts, of the same grains in reality (`met`), of all the grains of the `rock` |
 
 `raylith.save_solid(path, section, grain=None, depth_um=None, points=128, particles=False, saw_points=200, camera=None, colors=None,
@@ -182,7 +182,8 @@ instrument. `aperture` is the numerical aperture engraved on the objective, 0.01
 as soon as `defocus_um` leaves 0. Without it, the blur is `blur_um` alone. `condenser` is the aperture of the light under the
 slide, set by its diaphragm (as wide as the objective by default): closed, it deepens the focus and loses detail. The image keeps
 its brightness from one lens to another, as automatic cameras do; `exposed_for=0.25` keeps the exposure made for an aperture of 0.25,
-and light then grows as the square of the aperture, at the same magnification. `raylith.photo.fit_camera` finds the one that matches a photograph.
+and light then grows as the square of the aperture, at the same magnification. `raylith.photo.fit_camera(section, photo, mode)` finds the one that
+matches a photograph: exposure, tint, contrast, blur (up to `most_blur_px=0.9`) and noise. Give `vignetting=0` for a photograph cropped to its middle.
 
 `raylith.photo.fit_thickness(rock, crossed, plain=None, pixel_um=...)` finds the thickness of a real slide, from its photographs between
 crossed polars and in plain light: it simulates the recipe at many thicknesses and keeps the closest colours. It gives `thickness_um`, its
@@ -247,7 +248,7 @@ for a wrong input and 1 for a failure.
 ### AI agents
 
 `raylith mcp` speaks the Model Context Protocol on standard input and output (`pip install "raylith[mcp]"`). Seven tools:
-`guide`, `library`, `check`, `render` (which shows the images), `measure`, `simulate`, `export_3d`. Options: `--folder`, the only place
+`guide`, `library`, `check`, `render` (which shows the images, and never writes over a recipe that says something else), `measure`, `simulate`, `export_3d`. Options: `--folder`, the only place
 read and written; `--most-pixels`, `--seconds`, `--preview-px`. A long simulation is made in several calls. The skill and the tools say the
 same as this page, in fewer words; a test checks that no field and no measure is forgotten. Nothing in Raylith needs them.
 

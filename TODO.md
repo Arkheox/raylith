@@ -49,22 +49,18 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 What only a simulator can know comes first. To do once the rest is stable.
 
-Not checked yet, in the search for errors:
-
-- [ ] **B** Shares of the minerals against the recipe, over many draws: `sand`, `lithic_sandstone`, `quartz_mylonite`, `muscovite_schist`
-      and `tholeiitic_basalt`. The eleven other rocks were checked.
-- [ ] **B** The fit to your own photographs (`raylith.photo`), the server for AI agents (`raylith.mcp`) and part of `raylith.measure`: they
-      have their tests, but were not gone through again with an independent calculation.
-
 Shares of the minerals:
 
 - [ ] **C** A small image of a coarse rock holds a few large crystals, or none: its shares are those of the recipe on average only, as in
       nature. Branches of a vein (`placement.branches`) come on top of the share asked.
+- [ ] **C** `mineral_map` gives each pixel to the grain that fills most of the thickness: grains thinner than the slide count for a little
+      less than their volume. In `tholeiitic_basalt`, magnetite of 20 um: 2.7 % seen, 3.0 % in the slide, as asked. Under a real microscope, an
+      opaque grain hides what is above and below, and looks larger than it is.
 
 Limits of `raylith.measure`:
 
 - [ ] **B** `size_distribution`: "blocks" takes grains turned at random and all of one shape; a foliated rock, or laths of several shapes,
-      moves the result, and the errors do not say it. The shape must be known: the rock has it (`true_grains`), a real section does not.
+      moves the result, and the errors do not say it. The smallest class of all is the least sure: 5 to 25 % away on known balls. The shape must be known: the rock has it (`true_grains`), a real section does not.
 - [ ] **C** `pores` in the volume: voxels lose the necks thinner than them. No permeability is computed.
 - [ ] **C** `rock_name` knows no feldspathoid.
 - [ ] **C** Numbers of `per_mm3` take each grain for the box around it: right within a few per cent for grains smaller than the image.
@@ -159,9 +155,13 @@ Maps, each aligned with the images:
 ## 6. Realism: light and camera
 
 - [ ] **B** `photo.fit_thickness` needs about a hundred grains, a recipe close to the rock, and a minute. No slide of measured thickness was
-      tried. Against the thickness set by hand for the compared photographs, it gives 24 um for 24 (`muscovite_schist`), 28, 32 and 33 for 30
-      (`lithic_sandstone`, `basalt`, `foliated_gabbro`), 34 for 28 (`tholeiitic_basalt`), 25, 23 and 36 for 30 (`gabbro`, `charnockite`,
+      tried. On 12 simulated ones, three rocks of small grains fell 0 to 4 um away, a `gabbro` of
+      large grains 1 to 13; the truth was within `error_um` for 8 of 12. Against the thickness set by hand for the compared photographs, it
+      gives 24 um for 24 (`muscovite_schist`), 25, 32 and 33 for 30 (`lithic_sandstone`, `basalt`, `foliated_gabbro`), 34 for 28 (`tholeiitic_basalt`), 25, 23 and 36 for 30 (`gabbro`, `charnockite`,
       `granite`: few grains), and fails on `dunite` (eight olivines in view). `examples/compare.py` keeps those set by hand.
+- [ ] **C** `photo.fit_camera`: with few grains in view, the contrast follows those that the photograph happens to hold. In a rock with
+      almost no colour, and a noisy photograph, contrast and noise are taken for each other. `most_blur_px` stops the blur at 0.9 pixel unless you ask for
+      more. The darkening of the corners is not looked for: give `vignetting`.
 - [ ] **C** Scratches show in reflected light only.
 
 ## Where we stand
@@ -174,16 +174,16 @@ at 30 um for the comparison, against 26 before.
 
 | Rock | Tones PPL | Tones XPL | Edges PPL | Edges XPL | Grains PPL | Grains XPL | Spectrum PPL | Spectrum XPL |
 |---|---|---|---|---|---|---|---|---|
-| `basalt` | 2.7 | 5.1 | 1.21 | 1.46 | 0.56 | 0.70 | 0.5 | 1.4 |
-| `charnockite` | 11.1 | 13.7 | 0.85 | 0.69 | 1.43 | 0.60 | 1.4 | 1.9 |
-| `dunite` | 6.1 | 24.8 | 0.91 | 0.88 | 0.92 | 1.07 | 1.4 | 1.0 |
-| `foliated_gabbro` | 3.5 | 4.8 | 0.93 | 1.20 | 0.79 | 0.54 | 0.9 | 0.9 |
-| `gabbro` | 5.3 | 9.0 | 1.25 | 0.99 | 0.64 | 1.56 | 0.8 | 1.4 |
-| `granite` | 2.4 | 12.2 | 1.73 | 1.60 | 1.11 | 0.51 | 1.2 | 1.7 |
-| `lithic_sandstone` | 6.9 | 7.8 | 1.31 | 1.52 | 0.43 | 1.00 | 1.3 | 1.4 |
-| `muscovite_schist` | 2.8 | 13.7 | 1.12 | 0.86 | 0.64 | 1.00 | 1.7 | 1.2 |
-| `sand` | 5.1 | 7.3 | 1.19 | 1.15 | 0.92 | 0.60 | 1.1 | 1.7 |
-| `tholeiitic_basalt` | 7.9 | 7.3 | 1.01 | 1.43 | 1.00 | 0.86 | 2.2 | 2.4 |
+| `basalt` | 3.4 | 4.8 | 1.28 | 1.32 | 0.56 | 0.80 | 0.5 | 0.8 |
+| `charnockite` | 10.3 | 13.2 | 0.86 | 0.68 | 1.43 | 0.62 | 1.4 | 2.0 |
+| `dunite` | 6.6 | 25.2 | 1.02 | 0.86 | 0.75 | 1.06 | 1.0 | 1.1 |
+| `foliated_gabbro` | 2.0 | 5.7 | 0.92 | 1.15 | 0.93 | 0.57 | 0.7 | 0.9 |
+| `gabbro` | 6.0 | 9.4 | 1.13 | 0.95 | 0.68 | 1.56 | 0.8 | 1.4 |
+| `granite` | 2.5 | 11.4 | 1.70 | 1.61 | 1.11 | 0.51 | 1.1 | 1.6 |
+| `lithic_sandstone` | 6.2 | 7.8 | 0.84 | 1.25 | 0.46 | 1.06 | 0.9 | 0.8 |
+| `muscovite_schist` | 1.9 | 13.8 | 1.15 | 0.86 | 0.64 | 1.00 | 2.0 | 0.8 |
+| `sand` | 4.9 | 8.8 | 1.13 | 1.15 | 0.92 | 0.53 | 0.9 | 1.1 |
+| `tholeiitic_basalt` | 8.0 | 7.7 | 1.02 | 1.44 | 1.07 | 0.86 | 2.3 | 2.5 |
 
 ## Order of work
 

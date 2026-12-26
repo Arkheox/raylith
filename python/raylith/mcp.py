@@ -75,6 +75,15 @@ class Tools:
             found = Rock(rock)
         return found.replace(**changes) if changes else found
 
+    def _write_recipe(self, base: str, text: str) -> Path:
+        """Writes the recipe beside the images, under another name rather than over a file that says something else."""
+        path, k = self._inside(f"{base}.yml"), 1
+        while path.exists() and path.read_text(encoding="utf-8", errors="replace") != text:
+            k += 1
+            path = self._inside(f"{base}_{k}.yml")
+        path.write_text(text, encoding="utf-8")
+        return path
+
     def _cut(self, rock: Rock, width: int, height: int, pixel_um: float, seed: int, thickness_um: float,
              supersample: int, direction: str | list[float] | None) -> ThinSection:
         if width * height > self.most_pixels:
@@ -173,7 +182,7 @@ class Tools:
 
         `rock`: an included name, a recipe in YAML, or a recipe file of the folder. `changes`: what differs, such as
         {"damage": {"weathering": 1}} or {"settings": {"light": {"lamp": "halogen"}}}; `phases` are replaced as a whole.
-        `modes`: "ppl" plane-polarized light, "xpl" crossed polars, "rl" reflected light for ores; ppl and xpl by default.
+        `modes`: "ppl" plane-polarized light, "xpl" crossed polars, "rl" reflected light for ores; ppl and xpl by default, [] for none.
         `stage_deg`: turns of the stage, one image each. `maps`: exact maps to write too, such as "mineral" and "grain" (see
         `library`); mineral and grain are also shown in colours. The field is `width` x `pixel_um`; `seed` gives another sample; `supersample` 2 is
         softer and slower, for the final images. `direction`: "front" or "side" cuts another face of the rock, or [tilt, toward] in
@@ -188,7 +197,8 @@ class Tools:
         self.folder.mkdir(parents=True, exist_ok=True)
         shown: list[Any] = []
         files = []
-        for mode in modes or ["ppl", "xpl"]:
+        lights: list[Literal["ppl", "xpl", "rl"]] = ["ppl", "xpl"] if modes is None else modes
+        for mode in lights:
             for angle in stage_deg or [0.0]:
                 image = section.image(mode, angle, plate_nm=plate_nm, camera=Camera(seed=seed))
                 path = self._inside(f"{base}_{mode}_{angle:g}.png")
@@ -213,8 +223,7 @@ class Tools:
             path = self._inside(f"{base}_{asked}.{map_kind(asked)}")
             save_map(path, asked, values)
             files.append(self._name(path))
-        path = self._inside(f"{base}.yml")
-        path.write_text(recipe.to_yaml(), encoding="utf-8")
+        path = self._write_recipe(base, recipe.to_yaml())
         stats = section.stats()
         told = {
             "folder": str(self.folder), "files": files, "recipe": self._name(path),

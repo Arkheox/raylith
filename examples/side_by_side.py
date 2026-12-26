@@ -45,7 +45,7 @@ def compare(name):
     section = raylith.Rock(name).cut(n, n, pixel_um=pixel_um, seed=DRAWS.get(name, 3), thickness_um=thickness_um)
     views = ""
     for mode, view, light in zip(("ppl", "xpl"), real, ("Plain light (PPL, LPNA)", "Crossed polars (XPL, LPA)")):
-        made = section.image(mode, **photo.fit_camera(section, middle(view), mode))
+        made = section.image(mode, **photo.fit_camera(section, middle(view), mode, vignetting=0))
         for side, image in (("real", view), ("made", made)):
             views += f"<div class=view><img src='{plates.pic(middle(image), f'{name}_{mode}_{side}')}'><span>{light}</span></div>"
     alike, differs = LOOK[name]
