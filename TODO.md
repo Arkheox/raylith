@@ -5,6 +5,31 @@ Defects are seen by comparing with the photographs in `references/` (`python exa
 
 Priority: **A** blocks the goal, **B** visible to a petrographer or needed by users, **C** detail.
 
+## Urgent: ease of use
+
+- [ ] **A** Say what is happening during a command. Today `raylith render` shows nothing until the first image is written, some seconds
+      later, and nothing but file names after; `raylith run` only counts the sections, without the time left. To do, and to do well:
+      - each step as it starts, in words of the trade: recipe read, crystals placed, slide cut, light computed, files written;
+      - a bar that advances for real where the engine knows how far it is, the time spent, the time left once it can be told;
+      - at the end, what was made, where, and what to try next;
+      - progress on the error output and file names on the standard one, so that scripts go on working; plain lines without a bar when the
+        output is not a terminal; `--quiet` and `--verbose`; Ctrl+C that stops cleanly and says what is kept;
+      - the same steps told to Python by a function, so that the studio and the server for agents show them too;
+      - images identical, and no measurable time lost.
+- [ ] **A** `raylith studio`: a window with buttons, for those who do not type commands. This is a large piece of work: **write its design
+      and have it approved before any code**. The design must settle:
+      - its form: pages in HTML shipped inside the package, opened in the browser, and a small server on the same computer that calls the
+        engine. Nothing leaves the computer and no network is needed;
+      - its safety: reachable from this computer only, refuses requests of other sites, writes in the chosen folder only;
+      - who it is for, screen by screen: student, teacher, researcher, maker of datasets;
+      - the first version and what waits: choose a rock, set it, look at it, save; then grains to click, measures, 3D, datasets;
+      - fast small previews, a calculation that can be cancelled, and the steps of the point above on screen;
+      - one source of truth: the studio reads and writes the same recipes, and shows the equivalent command. No setting of its own;
+      - what it depends on (nothing more than now, if possible), its languages, and its tests in a real browser.
+- [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
+      needed. To check on a clean Windows, macOS and Linux before publishing.
+- [ ] **B** `raylith` typed alone should welcome and guide; a file that is not found should be told in plain words.
+
 ## 1. Proof
 
 - [ ] **A** Run the blind test with petrographers. The kit is ready: `examples/blind_test.py`.
@@ -15,7 +40,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## 2. Installation and use
 
-- [ ] **A** Publish the packages on PyPI. They are built and tested for Linux, Windows and macOS.
+- [ ] **A** Publish the packages on PyPI, once the urgent points above are done. They are built and tested for Linux, Windows and macOS.
 - [ ] **B** Speed: on 4 cores, a 300 x 300 cut at 2.5 um takes 0.3 to 1.5 s for most rocks, 1.3 to 2.2 s for
       `lithic_sandstone` and `sand`. A third of a `sand` goes to placing its crystals, on one core; sharing that work between cores was
       tried and is slower. The irregular outlines cost the most in the rest: going much faster needs another method.
