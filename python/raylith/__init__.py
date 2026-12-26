@@ -17,6 +17,7 @@ from ._raylith import (
 from .angles import euler_to_quaternion, flip_y, quaternion_to_euler
 from .colors import color_map
 from .ebsd import read_ebsd, save_ebsd
+from .progress import show_progress
 from .scanner import attenuation, density, save_scan, scan
 from .schema import schema
 from .simulation import Sample, Simulation
@@ -56,4 +57,5 @@ __all__ = [
     "schema",
     "set_threads",
     "settings",
+    "show_progress",
 ]

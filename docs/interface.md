@@ -34,6 +34,22 @@ section = rock.cut(1000, 1000, pixel_um=2.5, seed=1)
 image = section.image("xpl", stage_deg=30)           # numpy array: height, width, 3
 ```
 
+### See the progress
+
+```python
+with raylith.show_progress():                        # each step and a bar, as the command line
+    section = raylith.Rock("granite").cut(1000, 1000)
+
+with raylith.show_progress(lambda event: print(event["text"], event["done"], event["total"])):   # or told to a function
+    section.image("xpl")
+```
+
+Without `with`, it lasts until `.stop()`. Messages go through [loguru](https://github.com/Delgan/loguru): `verbose=True`, `quiet=True` and `log="work.log"` are
+those of the command line, and the outputs that your own program gave to loguru stay as they are. The function receives a dict about ten times
+a second: `step`, `text`, `state` (`"running"`, `"done"` or `"message"`), `done`, `total`, `count`, `seconds`, `seconds_left` (`None` when nobody can
+tell) and `inside`. It is called from another thread. Only the calculations of the thread that asked are followed; images are the same, and
+the time too.
+
 ### Rock
 
 | Call | Use |
@@ -241,6 +257,11 @@ for sample in simulation:              # or feeds a model without writing anythi
 | `raylith schema rock`, `raylith schema simulation` | JSON Schema of the files, made from the engine, for editors and programs |
 | `raylith skill`, `raylith skill --to FOLDER` | guide for AI agents: printed, or installed |
 | `raylith mcp --folder DIR` | server for AI applications, see below |
+
+`render` and `run` tell each step, with a bar and the time left. This goes to the error output, and the names of the files to the standard
+one, so a script reads the files only. Outside a terminal there is no bar nor colour, only plain lines, one every ten seconds at most for a long
+step. `NO_COLOR=1` takes the colours away. `--quiet` keeps the files and the errors, `--verbose` adds the steps inside a film or a simulation,
+`--log FILE` writes everything in a file with dates. Ctrl+C stops at once and says what is kept; a second one does not wait for anything.
 
 Options have the names of the Python arguments: `pixel_um` becomes `--pixel-um`. Errors go to stderr with exit code 2
 for a wrong input and 1 for a failure.

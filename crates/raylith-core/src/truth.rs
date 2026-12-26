@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::math::Vec3;
 use crate::mesh::{surface, Surface};
+use crate::progress::Step;
 use crate::recipe::RockError;
 use crate::rock::{Around, Block, Grain, Owner, FRAGMENT};
 use crate::section::{ThinSection, NOT_A_GRAIN};
@@ -448,10 +449,12 @@ impl ThinSection {
         });
         let folding = self.folding();
         let area = cubes_size[0] * cubes_size[1];
+        let inside = Step::new("inside", (area * cubes_size[2]) as u64);
         let held: Vec<Option<Key>> = (0..area * cubes_size[2])
             .into_par_iter()
             .with_min_len(256)
             .map(|n| {
+                inside.tick_at(n);
                 let cell = [n % cubes_size[0], n % area / cubes_size[0], n / area];
                 let p: Vec3 = std::array::from_fn(|k| {
                     low[k] + (cell[k] as f64 + 0.5) * sides[k] / cubes_size[k] as f64
@@ -459,6 +462,7 @@ impl ThinSection {
                 ask([p[0], folding.undo(p[0], p[1]).0, p[2]])
             })
             .collect();
+        drop(inside);
         let mut keys: Vec<Key> = owners.iter().chain(&held).flatten().copied().collect();
         keys.par_sort_unstable();
         keys.dedup();
@@ -536,7 +540,9 @@ impl ThinSection {
         // Grains of parent rocks that no slide met have no number yet.
         let mut spare: HashMap<(u32, u32), u32> = HashMap::new();
         let first_spare = around.count() + 1;
+        let step = Step::new("cubes", count[2] as u64);
         for layer in 0..count[2] {
+            step.tick(1);
             let z = top - (layer as f64 + 0.5) * step_um;
             // Material, number if it is known, and otherwise the fragment and the grain in its parent rock.
             type Found = (u8, Result<u32, (u32, u32)>);
@@ -674,10 +680,12 @@ impl ThinSection {
         let count = size.map(|v| (v / side).round().max(1.0) as usize);
         let step: Vec3 = std::array::from_fn(|k| size[k] / count[k] as f64);
         let folding = self.folding();
+        let told = Step::new("cubes", count.iter().product::<usize>() as u64);
         let values = (0..count.iter().product())
             .into_par_iter()
             .with_min_len(256)
             .map(|n: usize| {
+                told.tick_at(n);
                 let c = [n % count[0], n / count[0] % count[1], n / count[0] / count[1]];
                 let p: Vec3 = std::array::from_fn(|k| low[k] + (c[k] as f64 + 0.5) * step[k]);
                 ask([p[0], folding.undo(p[0], p[1]).0, p[2]])

@@ -7,15 +7,6 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## Urgent: ease of use
 
-- [ ] **A** Say what is happening during a command. Today `raylith render` shows nothing until the first image is written, some seconds
-      later, and nothing but file names after; `raylith run` only counts the sections, without the time left. To do, and to do well:
-      - each step as it starts, in words of the trade: recipe read, crystals placed, slide cut, light computed, files written;
-      - a bar that advances for real where the engine knows how far it is, the time spent, the time left once it can be told;
-      - at the end, what was made, where, and what to try next;
-      - progress on the error output and file names on the standard one, so that scripts go on working; plain lines without a bar when the
-        output is not a terminal; `--quiet` and `--verbose`; Ctrl+C that stops cleanly and says what is kept;
-      - the same steps told to Python by a function, so that the studio and the server for agents show them too;
-      - images identical, and no measurable time lost.
 - [ ] **A** `raylith studio`: a window with buttons, for those who do not type commands. This is a large piece of work: **write its design
       and have it approved before any code**. The design must settle:
       - its form: pages in HTML shipped inside the package, opened in the browser, and a small server on the same computer that calls the
@@ -28,7 +19,9 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       - what it depends on (nothing more than now, if possible), its languages, and its tests in a real browser.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.
-- [ ] **B** `raylith` typed alone should welcome and guide; a file that is not found should be told in plain words.
+- [ ] **C** Show the progress in AI applications too: the server for agents (`raylith mcp`) still answers only when a tool has finished.
+- [ ] **C** `raylith.show_progress` cannot cancel a calculation from Python yet; Ctrl+C in a terminal does. The studio will need it.
+- [ ] **C** Progress on Windows is written for its terminals but was seen on Linux only.
 
 ## 1. Proof
 

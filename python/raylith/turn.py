@@ -12,6 +12,7 @@ from PIL import Image
 
 from ._raylith import Camera, RaylithError, ThinSection
 from .colors import check_colors, paint
+from .progress import step
 from .scanner import scan, window
 
 #: Slides of a dive computed together.
@@ -59,6 +60,11 @@ def _program(path: Path) -> str:
 
 
 def _save_frames(path: Path, frames: list[Image.Image], program: str, frame_ms: int, quality: int) -> None:
+    with step("film"):
+        _write_frames(path, frames, program, frame_ms, quality)
+
+
+def _write_frames(path: Path, frames: list[Image.Image], program: str, frame_ms: int, quality: int) -> None:
     if program:
         _save_mp4(path, frames, program, frame_ms, quality)
         return
@@ -100,18 +106,21 @@ def save_turn(
     if turn_image and isinstance(view.get("plate_nm"), (list, tuple)):
         raise RaylithError("a wedge stays still while the rock turns: take turn_image=False, or a plate")
     frames = []
-    for angle in np.arange(0, abs(turn_deg) - 1e-6, step_deg) * np.sign(turn_deg):
-        frame = Image.fromarray(section.image(mode, float(angle), camera=camera, **view))
-        if turn_image:
-            side = min(frame.size)
-            # Angles go from x to y, down in the image: clockwise for the eye.
-            frame = frame.rotate(-angle, Image.Resampling.BICUBIC)
-            left, top = (frame.width - side) // 2, (frame.height - side) // 2
-            field = np.array(frame.crop((left, top, left + side, top + side)))
-            y, x = np.mgrid[:side, :side] - (side - 1) / 2
-            field[np.hypot(x, y) > side / 2] = 0
-            frame = Image.fromarray(field)
-        frames.append(frame)
+    angles = np.arange(0, abs(turn_deg) - 1e-6, step_deg) * np.sign(turn_deg)
+    with step("turn", len(angles)) as told:
+        for angle in angles:
+            frame = Image.fromarray(section.image(mode, float(angle), camera=camera, **view))
+            if turn_image:
+                side = min(frame.size)
+                # Angles go from x to y, down in the image: clockwise for the eye.
+                frame = frame.rotate(-angle, Image.Resampling.BICUBIC)
+                left, top = (frame.width - side) // 2, (frame.height - side) // 2
+                field = np.array(frame.crop((left, top, left + side, top + side)))
+                y, x = np.mgrid[:side, :side] - (side - 1) / 2
+                field[np.hypot(x, y) > side / 2] = 0
+                frame = Image.fromarray(field)
+            frames.append(frame)
+            told.tick()
     _save_frames(path, frames, program, frame_ms, quality)
 
 
@@ -201,14 +210,17 @@ def save_dive(
     points = np.tile(middle, (count, 1))
     points[:, axis] += (np.arange(count) - (count - 1) / 2) * step_um * (-1 if axis == 2 else 1)
     if mode in ("mineral", "scan"):
-        frames = _through_cubes(section, mode, axis, points[:, axis], depth, colors, view)
+        with step("dive"):
+            frames = _through_cubes(section, mode, axis, points[:, axis], depth, colors, view)
         _save_frames(path, frames + frames[-2:0:-1] if back else frames, program, frame_ms, quality)
         return
     way: Any = (0, 90) if direction == "top" else direction
     frames = []
-    for start in range(0, count, BATCH):  # a few at a time, to spare the memory
-        for slide in section.across(way, through_um=points[start : start + BATCH].tolist(), depth_um=depth):
-            frames.append(Image.fromarray(slide.image(mode, stage_deg, camera=camera, **view)))
+    with step("dive", count) as told:
+        for start in range(0, count, BATCH):  # a few at a time, to spare the memory
+            for slide in section.across(way, through_um=points[start : start + BATCH].tolist(), depth_um=depth):
+                frames.append(Image.fromarray(slide.image(mode, stage_deg, camera=camera, **view)))
+                told.tick()
     if back:
         frames += frames[-2:0:-1]
     _save_frames(path, frames, program, frame_ms, quality)

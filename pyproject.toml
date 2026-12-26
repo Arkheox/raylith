@@ -9,7 +9,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 dynamic = ["version"]
-dependencies = ["numpy>=1.26", "pillow>=10.1"]
+dependencies = ["loguru>=0.7", "numpy>=1.26", "pillow>=10.1"]
 
 [project.scripts]
 raylith = "raylith.cli:main"

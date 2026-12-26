@@ -16,6 +16,7 @@ pub mod mesh;
 pub mod microscope;
 pub mod optics;
 pub mod problem;
+pub mod progress;
 pub mod recipe;
 pub mod render;
 pub mod rock;

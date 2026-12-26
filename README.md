@@ -283,7 +283,13 @@ Open the terminal in that folder:
 raylith render my_rock.yml --out images
 ```
 
-Raylith creates the folder `images` beside your file, with two images. If a word is wrong, it says which one, and on which line:
+Raylith says what it is doing, how far it is and how long remains, then where the images are:
+
+![The terminal while Raylith makes a granite: each step with its time, a bar that advances, then the two files](docs/images/terminal.webp)
+
+`Ctrl+C` stops it at once and says what is kept. `--quiet` says nothing but the files, `--verbose` says more.
+
+It creates the folder `images` beside your file, with two images. If a word is wrong, it says which one, and on which line:
 
 ```text
 raylith: my_rock.yml: phases[0].mineral: unknown mineral 'biotitte', did you mean 'biotite'? (line 4)
@@ -879,7 +885,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **610** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **624** automatic tests
 
 #### Speed
 

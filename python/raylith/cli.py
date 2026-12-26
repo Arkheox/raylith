@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,7 @@ from .colors import check_colors, color_map
 from .ebsd import read_ebsd, save_ebsd
 from .files import NUMBERED, map_kind, ranks, save_image, save_map, save_table
 from .problems import located, problem
+from .progress import show_progress, step
 from .schema import schema
 from .simulation import MAPS, Simulation
 from .skill import SKILL, skill_text
@@ -59,6 +62,20 @@ def _change(text: str) -> dict:
     for name in reversed(path.split(".")):
         change = {name: change}
     return change
+
+
+WELCOME = """Raylith makes thin sections of rocks, computed from the physics of light.
+
+  raylith render granite --out images    two images, in the folder images
+  raylith list rocks                     the rocks that come with Raylith
+  raylith show granite > my_rock.yml     its recipe, to change and to render
+  raylith run my_dataset.yml --out set   thousands of images, with the answers
+  raylith render --help                  all that an image can come with
+"""
+
+
+def _welcome(a: argparse.Namespace) -> None:
+    print(WELCOME, end="")
 
 
 def _list(a: argparse.Namespace) -> None:
@@ -104,6 +121,17 @@ def _check(a: argparse.Namespace) -> int:
     return 2 if wrong else 0
 
 
+def _say(a: argparse.Namespace, text: str) -> None:
+    """What the command gives goes to the standard output, what it is doing to the error output."""
+    with a.shown.above():
+        print(f"    {text}" if a.shown.live and sys.stdout.isatty() else text)
+
+
+def _show_progress(a: argparse.Namespace) -> None:
+    a.made = 0
+    a.shown = show_progress(verbose=a.verbose, quiet=a.quiet, log=a.log, keys=True)
+
+
 def _camera(a: argparse.Namespace) -> Camera | None:
     chosen = {name: getattr(a, name) for name in ("blur_um", "noise", "vignetting") if getattr(a, name) is not None}
     if a.ideal and chosen:
@@ -133,12 +161,23 @@ def _render(a: argparse.Namespace) -> None:
     plate_nm = a.plate_nm[0] if a.plate_nm and len(a.plate_nm) == 1 else a.plate_nm
     if a.three and any(v is not None for v in (a.solid, a.volume, a.scan, a.dive)):
         raise RaylithError("--solid, --volume, --scan and --dive show the whole block already: ask for them without --three")
+    _show_progress(a)
+    a.shown.title(f"{rock.name}, {a.width} x {a.height} pixels, {a.width * a.pixel_um / 1000:.3g} x {a.height * a.pixel_um / 1000:.3g} mm, "
+                  f"seed {a.seed}")
     if a.three:
         del cut["direction"]
         for face, section in zip(("top", "front", "side"), rock.cut_three(**cut)):
             _write(a, rock, section, f"{rock.name}_{face}", {**cut, "face": face}, measures, colors, plate_nm)
-        return
-    _write(a, rock, rock.cut(**cut), rock.name, cut, measures, colors, plate_nm)
+    else:
+        _write(a, rock, rock.cut(**cut), rock.name, cut, measures, colors, plate_nm)
+    a.shown.end(_files(a.made), Path(a.out).resolve())
+    if not a.maps:
+        a.shown.hint("\nThe same command can give more:\n  --maps mineral --color   what each crystal is\n"
+                     "  --stats                  the share and the size of each mineral\n  --turn webp              the stage that turns")
+
+
+def _files(count: int) -> str:
+    return f"{count} file{'s' * (count != 1)}"
 
 
 def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, cut: dict[str, Any],
@@ -146,6 +185,11 @@ def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     recipe = rock.to_dict()
+
+    def made(path: Path) -> None:
+        a.made += 1
+        _say(a, str(path))
+
     for mode in a.mode:
         for angle in a.stage_deg:
             view = {"mode": mode, "stage_deg": angle, "plate_nm": plate_nm,
@@ -158,44 +202,45 @@ def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, 
             })
             path = out / f"{title}_{mode}_{angle:g}.png"
             save_image(path, section.image(**view, camera=camera, bits=a.bits), note)
-            print(path)
+            made(path)
     for kind in () if a.turn is None else a.turn or ("gif",):
         for mode in a.mode:
             path = out / f"{title}_{mode}_turn.{kind}"
             save_turn(path, section, mode, step_deg=a.turn_step_deg, turn_image=not isinstance(plate_nm, list),
                       plate_nm=plate_nm, exposure=a.exposure, defocus_um=a.defocus_um,
                       analyzer_offset_deg=a.analyzer_offset_deg, camera=_camera(a))
-            print(path)
+            made(path)
     for kind in () if a.dive is None else a.dive or ("webp",):
         path = out / f"{title}_{a.dive_view}_dive.{kind}"
         light = {"plate_nm": plate_nm, "exposure": a.exposure, "defocus_um": a.defocus_um, "analyzer_offset_deg": a.analyzer_offset_deg}
         more: dict[str, Any] = {"scan": {"energy_kev": a.energy_kev, "seed": a.seed}, "mineral": {}}.get(a.dive_view, light)
         save_dive(path, section, a.dive_view, direction=a.dive_direction, length_um=a.dive_length_um, step_um=a.dive_step_um,
                   stage_deg=a.stage_deg[0], camera=_camera(a), colors=colors, **more)
-        print(path)
+        made(path)
     for column, row in a.conoscopy:
         for angle in a.stage_deg:
             path = out / f"{title}_figure_{column}_{row}_{angle:g}.png"
             save_image(path, section.interference_figure(column, row, angle, exposure=a.exposure, bits=a.bits,
                                                          camera=_camera(a) if a.figure_camera else None), "")
-            print(path)
+            made(path)
     if a.figures:
         plate = None if isinstance(plate_nm, list) else plate_nm
         truths = []
-        made = conoscopy.figures(section, pick=a.figures, stage_deg=a.stage_deg, plate_nm=plate, exposure=a.exposure,
-                                 seed=a.seed, bits=a.bits, camera=_camera(a) if a.figure_camera else None)
-        for k, figure in enumerate(conoscopy.renumbered(made, section.grain_map()), start=1):
+        with step("figures"):
+            found = conoscopy.figures(section, pick=a.figures, stage_deg=a.stage_deg, plate_nm=plate, exposure=a.exposure,
+                                     seed=a.seed, bits=a.bits, camera=_camera(a) if a.figure_camera else None)
+        for k, figure in enumerate(conoscopy.renumbered(found, section.grain_map()), start=1):
             path = out / f"{title}_figure_{k}.png"
             save_image(path, figure.image)
             truths.append({"file": path.name, **figure.truth})
-            print(path)
+            made(path)
         path = out / f"{title}_figures.json"
         path.write_text(json.dumps(truths, indent=1) + "\n", encoding="utf-8")
-        print(path)
+        made(path)
     if a.ebsd:
         path = out / f"{title}.ctf"
         save_ebsd(path, section)
-        print(path)
+        made(path)
     for name in a.maps:
         values = getattr(section, f"{name}_map")()
         path = out / f"{title}_{name}.{map_kind(name)}"
@@ -205,44 +250,51 @@ def _write(a: argparse.Namespace, rock: Rock, section: ThinSection, title: str, 
             codes_path = out / f"{title}_labels.json"
             codes = {m: k for k, m in enumerate(section.minerals)}
             codes_path.write_text(json.dumps(codes, indent=1) + "\n", encoding="utf-8")
-            print("mineral:", ", ".join(f"{k} {m}" for m, k in codes.items()))
-            print(codes_path)
+            _say(a, "mineral: " + ", ".join(f"{k} {m}" for m, k in codes.items()))
+            made(codes_path)
         save_map(path, name, values)
-        print(path)
+        made(path)
         if a.color is not None:
             path = out / f"{title}_{name}_color.png"
             save_image(path, color_map(section, name, colors=colors))
-            print(path)
+            made(path)
     if a.stats:
-        table = section.grains()
+        with step("statistics"):
+            table = section.grains()
         table["grain"] = ranks(table["grain"])
         path = out / f"{title}_grains.csv"
         save_table(path, table)
-        print(path)
-        _print_stats(section.stats())
+        made(path)
+        stats = section.stats()
+        with a.shown.above():
+            _print_stats(stats)
     for name, options in measures:
         path = out / f"{title}_{name}.json"
-        path.write_text(json.dumps(measure.run(section, name, options), indent=1) + "\n",
-                        encoding="utf-8")
-        print(path)
+        with step("measures"):
+            told = measure.run(section, name, options)
+        path.write_text(json.dumps(told, indent=1) + "\n", encoding="utf-8")
+        made(path)
     for kind in () if a.solid is None else a.solid or ("html",):
         path = out / f"{title}_solid.{kind}"
-        save_solid(path, section, camera=_camera(a))
-        print(path)
+        with step("solid"):
+            save_solid(path, section, camera=_camera(a))
+        made(path)
     for form in () if a.scan is None else a.scan or ("tif",):
         path = out / f"{title}_scan.{form}"
-        scanned = save_scan(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um, energy_kev=a.energy_kev, seed=a.seed)
-        print(path)
-        print("per cm:", ", ".join(f"{name} {value:.3g}" for name, value in scanned["attenuation_per_cm"].items()))
+        with step("scan"):
+            scanned = save_scan(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um, energy_kev=a.energy_kev, seed=a.seed)
+        made(path)
+        _say(a, "per cm: " + ", ".join(f"{name} {value:.3g}" for name, value in scanned["attenuation_per_cm"].items()))
     for form in () if a.volume is None else a.volume or ("npz",):
         path = out / f"{title}_volume{'_mineral' if form == 'tif' else ''}.{form}"
-        volume = save_volume(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um)
-        print(path)
+        with step("volume"):
+            volume = save_volume(path, section, depth_um=a.volume_depth_um, step_um=a.volume_step_um)
+        made(path)
         if form == "tif":  # it holds one thing only
             path = out / f"{title}_volume_grain.tif"
             save_volume(path, section, kind="grain", depth_um=a.volume_depth_um, step_um=a.volume_step_um)
-            print(path)
-        print("mineral:", ", ".join(f"{k} {name}" for k, name in enumerate(volume["minerals"]) if (volume["mineral"] == k).any()))
+            made(path)
+        _say(a, "mineral: " + ", ".join(f"{k} {name}" for k, name in enumerate(volume["minerals"]) if (volume["mineral"] == k).any()))
 
 
 def _print_stats(stats: dict) -> None:
@@ -292,11 +344,44 @@ def _run(a: argparse.Namespace) -> None:
         folder = Path(a.file).parent
         simulation = Simulation({**simulation.data, "count": a.count}, folder)
 
-    def progress(done: int, count: int) -> None:
-        if sys.stderr.isatty() or done == count:
-            print(f"\r{done} / {count}", end="\n" if done == count else "", file=sys.stderr)
+    _show_progress(a)
+    count = len(simulation)
+    a.shown.title(f"{Path(a.file).name}, {count} section{'s' * (count != 1)}")
+    before = _kept(a.out)
+    if before:
+        a.shown.title(f"Going on: {before} already in {Path(a.out).resolve()}")
+    simulation.run(a.out)
+    a.shown.end(f"{count} section{'s' * (count != 1)}", Path(a.out).resolve())
+    a.shown.hint("\nLook at some images before you use them; manifest.jsonl tells how each one was made")
 
-    simulation.run(a.out, progress)
+
+def _kept(out: str) -> int:
+    """Sections that a simulation has already written in this folder."""
+    book = Path(out) / "manifest.jsonl"
+    return book.read_text(encoding="utf-8").count("\n") if book.is_file() else 0
+
+
+def _stopped(a: argparse.Namespace) -> int:
+    if a.function is _run:
+        a.shown.warning(f"Stopped: {_kept(a.out)} sections kept in {Path(a.out).resolve()}")
+        a.shown.title("The same command goes on from there")
+    else:
+        a.shown.warning(f"Stopped: {_files(a.made)} kept in {Path(a.out).resolve()}")
+    return 130
+
+
+def _missing(e: FileNotFoundError) -> str:
+    """A file that is not there, in plain words, with the names that look like it."""
+    if e.filename is None:
+        return str(e)
+    path = Path(e.filename)
+    try:
+        near = sorted(p.name for p in path.absolute().parent.iterdir() if p.suffix in (".yml", ".yaml", ".json", path.suffix))
+    except OSError:
+        return f"there is no folder '{path.absolute().parent}'"
+    like = difflib.get_close_matches(path.name, near, 1)
+    more = f": did you mean '{like[0]}'?" if like else f". It holds {', '.join(near[:8])}" if near else ""
+    return f"there is no file '{path.name}' in {path.absolute().parent}{more}"
 
 
 def _ebsd(a: argparse.Namespace) -> None:
@@ -311,12 +396,19 @@ def _parser() -> argparse.ArgumentParser:
         prog="raylith", description="Artificial thin sections of rocks, computed from the physics of light."
     )
     parser.add_argument("--version", action="version", version=f"raylith {__version__}")
-    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+    parser.set_defaults(function=_welcome)
+    commands = parser.add_subparsers(metavar="COMMAND")
 
     def command(name: str, function, about: str) -> argparse.ArgumentParser:
         new = commands.add_parser(name, help=about, description=about)
         new.set_defaults(function=function)
         return new
+
+    def speech(c: argparse.ArgumentParser) -> None:
+        how = c.add_mutually_exclusive_group()
+        how.add_argument("--quiet", "-q", action="store_true", help="only the files made and the errors")
+        how.add_argument("--verbose", "-v", action="store_true", help="each step, also those inside a film or a simulation")
+        c.add_argument("--log", metavar="FILE", help="writes each step in this file too, with its date")
 
     c = command("list", _list, "Names of the rocks, minerals or published orientations of crystals available.")
     c.add_argument("what", choices=("rocks", "minerals", "fabrics"))
@@ -396,10 +488,13 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                    help="changes the recipe, as in settings.light.lamp=halogen; can be repeated")
 
+    speech(c)
+
     c = command("run", _run, "Makes a whole simulation; run again to go on after a stop.")
     c.add_argument("file")
     c.add_argument("--out", required=True, help="folder of the results")
     c.add_argument("--count", type=int, help="number of samples, instead of the one in the file")
+    speech(c)
 
     c = command("ebsd", _ebsd, "Turns orientations measured on a real rock (.ctf) into the `lattice` of a recipe.")
     c.add_argument("file")
@@ -423,17 +518,43 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(arguments: list[str] | None = None) -> int:
     a = _parser().parse_args(arguments)
+    a.shown = None
+    try:
+        try:
+            return _done(a)
+        except BaseException:
+            # Ctrl+C reaches the engine at once, which gives up, and Python a little later: here at the latest.
+            time.sleep(0)
+            raise
+    except KeyboardInterrupt:
+        return _stopped(a) if a.shown else 130
+    finally:
+        if a.shown:
+            a.shown.stop()
+
+
+def _done(a: argparse.Namespace) -> int:
+    def wrong(text: str) -> None:
+        if a.shown:
+            a.shown.error(text)
+        else:
+            print(f"raylith: {text}", file=sys.stderr)
+
     try:
         return a.function(a) or 0
-    except (RaylithError, FileNotFoundError, IsADirectoryError) as e:
-        print(f"raylith: {e}", file=sys.stderr)
+    except FileNotFoundError as e:
+        wrong(_missing(e))
+        return 2
+    except IsADirectoryError as e:
+        wrong(f"'{e.filename}' is a folder, not a file" if e.filename else str(e))
+        return 2
+    except RaylithError as e:
+        wrong(str(e))
         return 2
     except BrokenPipeError:
         # The reader closed early, as `raylith show settings | head` does.
         sys.stderr.close()
     except (OSError, RuntimeError) as e:
-        print(f"raylith: {e}", file=sys.stderr)
+        wrong(str(e))
         return 1
-    except KeyboardInterrupt:
-        return 130
     return 0

@@ -8,6 +8,7 @@ use raylith_core::catalog::overlay;
 use raylith_core::color::Illuminant;
 use raylith_core::lattice::FABRICS;
 use raylith_core::problem::{line_of, number_hint};
+use raylith_core::progress::{watch, Meter};
 use raylith_core::recipe::Source;
 use raylith_core::recipe::RECIPES;
 use raylith_core::rock::FRAGMENT;
@@ -1701,12 +1702,47 @@ fn columns(py: Python<'_>, g: raylith_core::measure::Grains) -> PyResult<Bound<'
     Ok(out)
 }
 
+/// Follows the calculations that a thread starts. For `raylith.progress`.
+#[pyclass(name = "_Meter", frozen)]
+struct PyMeter(Arc<Meter>);
+
+type ReadStep = (&'static str, f64, u64);
+type ReadRunning = (&'static str, f64, u64, u64);
+
+#[pymethods]
+impl PyMeter {
+    #[new]
+    fn new() -> Self {
+        Self(Arc::default())
+    }
+
+    /// Follows the thread that calls, or no longer.
+    fn watch(&self, on: bool) {
+        watch(on.then(|| self.0.clone()));
+    }
+
+    /// Stops the calculation under way, which raises a `PanicException`.
+    fn cancel(&self) {
+        self.0.cancel();
+    }
+
+    /// Steps finished since the last time (name, seconds, count), and the one under way (name, seconds, done, total).
+    fn read(&self) -> (Vec<ReadStep>, Option<ReadRunning>) {
+        let (finished, running) = self.0.read();
+        (
+            finished.into_iter().map(|f| (f.name, f.seconds, f.count)).collect(),
+            running.map(|r| (r.name, r.seconds, r.done, r.total)),
+        )
+    }
+}
+
 #[pymodule]
 fn _raylith(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_class::<PyCatalog>()?;
     m.add_class::<PyRock>()?;
     m.add_class::<PyCamera>()?;
+    m.add_class::<PyMeter>()?;
     m.add("RaylithError", m.py().get_type::<RaylithError>())?;
     m.add_function(wrap_pyfunction!(minerals, m)?)?;
     m.add_function(wrap_pyfunction!(settings, m)?)?;

@@ -15,6 +15,7 @@ use crate::crystal::{Crystal, Exsolution, Twinning};
 use crate::lattice;
 use crate::math::*;
 use crate::optics::{Dispersion, Orientation, Section, Transparent};
+use crate::progress::{tick, Step};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
 use oblique::Lump;
@@ -1479,6 +1480,11 @@ impl Block {
         }
         let extent = [width_um, height_um];
         let target = |block: &Self, m: usize| block.materials[m].phase.fraction * probes as f64;
+        let wanted: usize = (0..block.materials.len())
+            .filter(|&m| block.materials[m].phase.habit != Habit::Mosaic)
+            .map(|m| target(&block, m).round() as usize)
+            .sum();
+        let step = Step::new("crystals", wanted as u64);
         let rounded: Vec<usize> = (0..block.materials.len())
             .filter(|&m| block.materials[m].phase.habit == Habit::Rounded)
             .filter(|&m| {
@@ -1535,6 +1541,8 @@ impl Block {
             block.gap = Some((block.grains.len() as u32, gap_um));
             Arc::make_mut(&mut block.grains).push(grain);
         }
+        step.made(block.grains.len());
+        drop(step);
         block.take_fragments(catalog, extent, &mut rng)?;
         Ok(block)
     }
@@ -1590,6 +1598,11 @@ impl Block {
             }
             plans.push((m, rock, side, seed, pieces));
         }
+        if plans.is_empty() {
+            return Ok(());
+        }
+        let step = Step::new("fragments", plans.len() as u64);
+        step.made(plans.iter().map(|p| p.4.len()).sum());
         let parents: Vec<Result<Self, RockError>> = plans
             .par_iter()
             .map(|(_, rock, side, seed, _)| {
@@ -1597,7 +1610,10 @@ impl Block {
                     .then(|| catalog.with(&rock.minerals))
                     .transpose()?;
                 let catalog = changed.as_ref().unwrap_or(catalog);
-                Self::new(rock, catalog, *side, *side, self.thickness_um, *seed)
+                step.tick(0);
+                let inside = Self::new(rock, catalog, *side, *side, self.thickness_um, *seed);
+                step.tick(1);
+                inside
             })
             .collect();
         for ((m, ..), inside) in plans.iter().zip(parents) {
@@ -1886,6 +1902,7 @@ impl Block {
             }
             misses = if claimed == 0 { misses + 1 } else { 0 };
             taken += claimed;
+            tick(claimed as u64);
             if phase.placement.clustering > 0.0 && claimed > 0 {
                 hosts.push(id);
             }

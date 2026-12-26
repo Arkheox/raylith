@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::breaks::{dashes, Breaks};
 use crate::catalog::Catalog;
 use crate::math::*;
+use crate::progress::Step;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
 use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, AIR, PORE};
 use crate::settings::Settings;
@@ -250,12 +251,14 @@ impl ThinSection {
         let deep = (0.5 * depth_um).max(least);
         let heights = [middle - deep, middle + deep];
         let size = [sides[0], sides[1] + 2.0 * self.folding().reach()];
+        let step = Step::new("block", 0);
         let around = Around::new(&self.block, size, Some(heights))?;
         let planes: Vec<Plane> = planes
             .iter()
             .map(|p| Plane { middle: [p.middle[0], p.middle[1], p.middle[2] + middle], ..*p })
             .collect();
         let whole = around.whole(&planes, rock.foliation.fold, heights)?;
+        drop(step);
         let mut out: Vec<Self> = Vec::with_capacity(planes.len());
         for plane in &planes {
             let [width_px, height_px] =
@@ -327,6 +330,7 @@ impl ThinSection {
         });
         let zones = zones.as_ref();
         // Rays go by small tiles, which share the list of the crystals they may meet.
+        let step = Step::new("slide", rows.div_ceil(TILE) as u64);
         let traced: Vec<Vec<Column>> = (0..rows.div_ceil(TILE))
             .into_par_iter()
             .flat_map_iter(|tile_row| {
@@ -334,6 +338,7 @@ impl ThinSection {
                 let mut lines: Vec<Vec<Column>> =
                     (first..rows.min(first + TILE)).map(|_| Vec::with_capacity(columns)).collect();
                 for left in (0..columns).step_by(TILE) {
+                    step.tick(0); // stops here if it was cancelled
                     let half = 0.5 * TILE as f64;
                     let middle = [left, first].map(|v| (v as f64 + half) * step_um);
                     let (y, _) = folding.undo(middle[0], middle[1]);
@@ -354,6 +359,7 @@ impl ThinSection {
                         }));
                     }
                 }
+                step.tick(1);
                 lines
             })
             .collect();

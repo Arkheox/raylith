@@ -15,6 +15,7 @@ import numpy as np
 from ._raylith import Camera, RaylithError, Rock, __version__, _dump, _parse, _read_text, rocks
 from . import conoscopy, measure
 from .colors import check_colors
+from .progress import step
 from .problems import Problems, located, meant, told
 from .files import NUMBERED, STORES, VOIDS, ranks, write_coco
 
@@ -201,7 +202,7 @@ class Simulation:
     def run(self, out: str | os.PathLike[str], progress=None, *, seconds: float | None = None) -> int:
         """Writes every sample in the folder `out`; run again, it goes on where it stopped.
 
-        `progress(done, count)` is called after each sample. With `seconds`, it stops after that time, once at
+        `progress(done, count)` is called after each sample; `raylith.show_progress` tells more. With `seconds`, it stops after that time, once at
         least one sample is made. Gives the number of samples done: all of them when it is that of the simulation.
         """
         start = time.monotonic()
@@ -220,7 +221,7 @@ class Simulation:
         manifest.write_text("".join(line + "\n" for line in kept), encoding="utf-8")
         output = self.data["output"]
         with STORES[output["format"]](out, output, self.labels) as store, \
-                open(manifest, "a", encoding="utf-8") as book:
+                open(manifest, "a", encoding="utf-8") as book, step("sections", len(self)) as told:
             made = 0
             for i in range(len(self)):
                 if self._settings(i)["name"] not in done:
@@ -235,6 +236,9 @@ class Simulation:
                         entry["measures"] = sample.measures
                     book.write(json.dumps(entry) + "\n")
                     book.flush()
+                    told.tick(name=f"{entry['name']} written")
+                else:
+                    told.skip()
                 if progress:
                     progress(i + 1, len(self))
             if output["coco"]:

@@ -5,6 +5,7 @@ use rayon::prelude::*;
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
 use crate::math::{apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
 use crate::optics::{band_mix, Transparent};
+use crate::progress::Step;
 use crate::rock::{AIR, PORE};
 use crate::section::{Layer, ThinSection};
 use crate::settings::Settings;
@@ -339,10 +340,16 @@ impl ThinSection {
 
     /// Linear RGB per pixel, before exposure. An empty field in plane light is 1.
     pub fn linear_image(&self, view: &View) -> Vec<[f32; 3]> {
+        let name = match view.mode {
+            Mode::Ppl => "plain_light",
+            Mode::Xpl => "crossed_polars",
+            Mode::Rl => "reflected_light",
+        };
+        let step = Step::new(name, self.top.len() as u64);
         let mut samples = match (view.mode, self.block.set.precision.bands) {
-            (Mode::Rl, _) => self.reflected(view),
-            (_, 81) => self.transmitted::<81>(view),
-            _ => self.transmitted::<27>(view),
+            (Mode::Rl, _) => self.reflected(view, &step),
+            (_, 81) => self.transmitted::<81>(view, &step),
+            _ => self.transmitted::<27>(view, &step),
         };
         let light_nm = self.block.set.focus.wavelength_nm;
         // The surface of a polished section is in focus.
@@ -369,7 +376,7 @@ impl ThinSection {
             .collect()
     }
 
-    fn transmitted<const N: usize>(&self, view: &View) -> Vec<[f32; 3]> {
+    fn transmitted<const N: usize>(&self, view: &View, step: &Step) -> Vec<[f32; 3]> {
         let set = &*self.block.set;
         let spectrum = Spectrum::<N>::new(set.light.lamp.illuminant());
         let mut ratios: Vec<[f32; N]> =
@@ -420,6 +427,7 @@ impl ThinSection {
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
+                step.tick_at(at);
                 let across = ((at % self.columns) as f32 + 0.5) / self.columns as f32;
                 let plate_um = plate_um[0] + (plate_um[1] - plate_um[0]) * across;
                 let optics = Analysis { plate_um, ..optics };
@@ -578,7 +586,7 @@ impl ThinSection {
             .collect()
     }
 
-    fn reflected(&self, view: &View) -> Vec<[f32; 3]> {
+    fn reflected(&self, view: &View, step: &Step) -> Vec<[f32; 3]> {
         let colors: Vec<[[f32; 3]; 2]> = self
             .block
             .materials
@@ -604,6 +612,7 @@ impl ThinSection {
             .into_par_iter()
             .with_min_len(1024)
             .map(|at| {
+                step.tick_at(at);
                 let material = usize::from(self.top_material[at]);
                 let phase = &self.block.materials[material].phase;
                 let x = (at % self.columns) as f64 * self.step_um;
