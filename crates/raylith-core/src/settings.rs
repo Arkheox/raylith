@@ -438,6 +438,30 @@ settings! {
         coarse_size: f64,
         contact: f64,
     }
+    skeleton: Skeleton {
+        most_layers: usize,
+        lean_deg: f64,
+        color: [f64; 3],
+        wall: f64,
+        growth: f64,
+        growth_share: f64,
+        growth_spread: f64,
+        core: f64,
+        core_spread: f64,
+        mud: f64,
+        mud_um: f64,
+        contact: f64,
+        contact_um: f64,
+        septum: f64,
+        septum_bend: f64,
+    }
+    layers: Layers {
+        wave: f64,
+        wave_size: f64,
+        uneven: f64,
+        pinch: f64,
+        pinch_size: f64,
+    }
     sericite: Sericite {
         patch_um: f64,
         turn_um: f64,

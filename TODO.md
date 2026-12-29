@@ -39,7 +39,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       tried and is slower. The irregular outlines cost the most in the rest: going much faster needs another method.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 445 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 465 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -139,9 +139,15 @@ Maps, each aligned with the images:
 - [ ] **B** `quartz_mylonite`: no photograph to compare.
 - [ ] **B** `examples/twenty_rocks`: the shares are usual values chosen inside the limits of each name, and the textures were judged by eye:
       no photograph of these rocks was followed, and no petrographer has read them.
-- [ ] **B** `gneiss`: no light and dark layers. `placement.clustering` gathers micas in heaps, and a `vein` cannot follow the foliation: layers need a
-      setting of their own.
-- [ ] **B** `limestone`: no fossils, ooids nor pellets: grains with these shapes and their inner structure are missing, and so is dolomite.
+- [ ] **B** Layers of a gneiss (`foliation.layers`): they sort the minerals, and all share one mosaic: grains are not finer in the dark
+      layers, and minerals of the mosaic follow only while enough of each is left. A real gneiss has layers over 5 mm thick; those of
+      `examples/twenty_rocks/gneiss.yml` are thinner, so that a slide shows several. Around the slide, crystals keep to their layers too.
+- [ ] **B** Coated grains and shells (`inside.fibres`, `growth_um`, `core`, `chambers`): one ellipsoid each, whole, with regular layers. Two
+      thin shells sometimes cross. No broken shells, no two valves together, no layers that change of thickness on one side, no ooid around
+      a grain of quartz or a piece of shell. The spiral has a constant step. What fills the chambers counts as the fossil in the maps, and
+      these grains have no orientation there, as every `aggregate_um`. Drawn from descriptions, by eye: no photograph was followed.
+- [ ] **B** Limestones: no corals, echinoderms, bryozoans nor algae, and no dolomite in the catalogue. The mud is paler than in most
+      real sections.
 - [ ] **B** The catalogue has no sanidine and no clay. `rhyolite` and `trachyte` change the faces of `orthoclase`, `siltstone` and `arkose` copy the
       `brown_clay` of `lithic_sandstone`.
 - [ ] **C** Foliation around hard grains (`placement.wrapped`): each grain counts as an ellipsoid that pushed the rock aside, without

@@ -18,10 +18,12 @@ use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::progress::{tick, Step};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
+use grown::Layers;
 use oblique::Lump;
 use wrap::Wrap;
 
 mod around;
+mod grown;
 mod oblique;
 mod wrap;
 
@@ -159,6 +161,8 @@ pub struct Grain {
     outline: Option<Box<Mat3>>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
+    /// For a curved grain: the axis of the outline along which it bends, and how much, per micrometre.
+    bow: Option<(usize, f64)>,
     /// The other crystals of a cross: none, one or two.
     others: Box<[Second]>,
     /// Mean composition, for a solid solution.
@@ -307,6 +311,7 @@ pub struct Block {
     gap: Option<(u32, f64)>,
     /// Where every phase but the hard grains is drawn, when the rock flowed around them.
     wrap: Option<Wrap>,
+    layers: Option<Layers>,
     /// For a slide cut across another one: the rock as that one knows it.
     pub(crate) oblique: Option<Arc<Oblique>>,
     pub set: Arc<Settings>,
@@ -610,9 +615,13 @@ impl Material {
             mul(&back, &rotation)
         });
         let chip = (self.phase.habit == Habit::Angular).then(|| Box::new(self.chip(seed)));
+        let bow = (self.phase.shape.bow > 0.0).then(|| {
+            (self.phase.shape.shortest_axis(), self.phase.shape.bow / (size_um * self.longest()))
+        });
         Grain {
             outline: outline.map(Box::new),
             chip,
+            bow,
             rims,
             curl: curl.map(Box::new),
             material,
@@ -760,12 +769,16 @@ impl Material {
         self.phase.shape.lobes.unwrap_or(self.set.shape.lobes)
     }
 
+    fn longest(&self) -> f64 {
+        self.phase.shape.stretch.iter().copied().fold(0.0, f64::max)
+    }
+
     /// Of a ball around the centre that holds the whole crystal.
     fn radius(&self, size: f64) -> f64 {
         let phase = &self.phase;
-        let longest = phase.shape.stretch.iter().copied().fold(0.0, f64::max);
+        let longest = self.longest();
         let reach = match phase.habit {
-            Habit::Rounded => 0.5 * size * longest * 1.3,
+            Habit::Rounded => 0.5 * size * longest * 1.3 * 1f64.hypot(0.5 * phase.shape.bow),
             _ => 0.5 * size,
         };
         let anhedral = phase.habit == Habit::Anhedral;
@@ -1024,8 +1037,18 @@ impl Material {
 }
 
 impl Grain {
-    /// From the frame of the crystal to that of the outline.
+    /// From the frame of the crystal to that of the outline, where a curved grain is straight.
     fn to_outline(&self, p: Vec3) -> Vec3 {
+        let mut q = self.flat_outline(p);
+        if let Some((thin, bow)) = self.bow {
+            let aside = dot(q, q) - q[thin] * q[thin];
+            q[thin] += bow * aside;
+        }
+        q
+    }
+
+    /// The same, where a curved grain is curved.
+    fn flat_outline(&self, p: Vec3) -> Vec3 {
         self.outline.as_ref().map_or(p, |m| apply(m, p))
     }
 
@@ -1466,6 +1489,8 @@ impl Block {
             breaks: Breaks::new(rock.damage.breaks, seed, set.clone()),
             gap: None,
             wrap: None,
+            layers: (rock.foliation.layers.as_ref())
+                .map(|l| Layers::new(l, rock.foliation.tilt_deg.to_radians(), &set, seed)),
             oblique: None,
             set: set.clone(),
         };
@@ -1879,7 +1904,7 @@ impl Block {
                 ];
             }
             // Growing inside an earlier crystal is not possible.
-            if self.is_taken(center) {
+            if self.is_taken(center) || self.is_unwelcome(m, center, rng) {
                 misses += 1;
                 continue;
             }
@@ -1907,6 +1932,21 @@ impl Block {
                 hosts.push(id);
             }
         }
+    }
+
+    /// Whether a crystal is refused at a place, because its phase prefers the other layers.
+    fn is_unwelcome(&self, material: usize, p: Vec3, rng: &mut Rng) -> bool {
+        let layering = self.materials[material].phase.placement.layering;
+        self.layers
+            .as_ref()
+            .filter(|_| layering != 0.0)
+            .is_some_and(|l| rng.uniform() >= l.welcome(p, layering))
+    }
+
+    /// How much each phase of the matrix is at home at a place, from 0 to 1.
+    fn at_home(&self, material: usize, p: Vec3) -> f64 {
+        let layering = self.materials[material].phase.placement.layering;
+        self.layers.as_ref().map_or(1.0, |l| l.welcome(p, layering))
     }
 
     /// Adds a crystal to the block, and takes the points of `free` that it holds. Gives how many, and its rank.
@@ -2076,13 +2116,18 @@ impl Block {
         let mut order: Vec<usize> = (0..self.cells.len()).filter(|&c| volume[c] > 0).collect();
         order.sort_by_key(|&c| std::cmp::Reverse(volume[c]));
         for c in order {
-            let total: f64 = missing.iter().map(|v| v.max(0.0)).sum();
+            let mut place = self.cells[c].seed;
+            place[1] /= flat;
+            let lacks: Vec<f64> = (phases.iter().zip(&missing))
+                .map(|(&m, v)| v.max(0.0) * self.at_home(m, place))
+                .collect();
+            let total: f64 = lacks.iter().sum();
             let mut pick = rng.uniform() * total;
             let mut chosen = (0..phases.len())
                 .max_by(|&a, &b| missing[a].total_cmp(&missing[b]))
                 .expect("a matrix phase");
-            for (i, v) in missing.iter().enumerate() {
-                pick -= v.max(0.0);
+            for (i, v) in lacks.iter().enumerate() {
+                pick -= v;
                 if pick < 0.0 {
                     chosen = i;
                     break;
@@ -2325,7 +2370,7 @@ impl Block {
         }
         let grain = &self.grains[shape.grain as usize];
         let material = &self.materials[grain.material];
-        if material.crystal.mottling_deg > 0.0 {
+        if material.crystal.mottling_deg > 0.0 || grain.bow.is_some() {
             return Meets::Maybe;
         }
         let habit = material.phase.habit;
@@ -2437,6 +2482,10 @@ impl Block {
             path: None,
             round: None,
         };
+        if grain.bow.is_some() {
+            // No shortcut for a curved grain: each height is asked, see [`Self::holds`].
+            return near;
+        }
         let set = &*self.set;
         let mut size = material.phase.shape.stretch.map(|s| s * grain.size_um);
         let shortest = size[0].min(size[1]).min(size[2]);

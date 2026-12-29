@@ -10,7 +10,7 @@ use crate::catalog::Catalog;
 use crate::math::*;
 use crate::progress::Step;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
-use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, AIR, PORE};
+use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, State, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -890,8 +890,8 @@ fn trace(
             if material.is_aggregate() && spot.hit.twin < crate::rock::LAMELLA {
                 let place = [middle[0], middle[1]];
                 let turn = turned.to_radians() as f32;
-                for (state, thickness) in material.crumbs(place, [base + z0, base + z1], grain.seed)
-                {
+                let heights = [base + z0, base + z1];
+                let mut lay = |state: State, thickness: f64| {
                     let thickness = (thickness * (1.0 - taken)) as f32;
                     let density = |mu: [f32; 3]| mu.map(|m| m * thickness * 1e-3);
                     let [n_slow, n_fast] = dimmed([state.n_slow, state.n_fast]);
@@ -904,6 +904,14 @@ fn trace(
                         density_fast: density(state.absorption_fast),
                         ..layer
                     });
+                };
+                if material.is_grown() {
+                    let built = material.built(grain, place, heights);
+                    built.into_iter().for_each(|(state, thickness)| lay(state, thickness));
+                } else {
+                    material
+                        .crumbs(place, heights, grain.seed)
+                        .for_each(|(state, thickness)| lay(state, thickness));
                 }
                 continue;
             }

@@ -28,7 +28,7 @@ The specification is `Arkheox_Lorex_Cahier_des_Charges-v2.pdf`, in the founder's
 - No Pydantic: the engine is the only judge of the inputs. No VTK: grains are formulas, meshes serve for display and export.
 - The tool that scores a model against the truth waits until the very end.
 - The sheets of the Handbook of Mineralogy are under copyright: cite them, never commit them.
-- Every new value is exposed in `catalog/settings.yml` (445 today; the number is written in `README.md`, `docs/interface.md`,
+- Every new value is exposed in `catalog/settings.yml` (465 today; the number is written in `README.md`, `docs/interface.md`,
   `examples/guide.yml` and `TODO.md`).
 - Every finished step writes its limits in `TODO.md`.
 

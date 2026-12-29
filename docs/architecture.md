@@ -23,6 +23,7 @@ been run yet.
 | Maps | `maps.rs` | What is known exactly at each pixel |
 | Measure | `measure.rs` | Grains, sizes, preferred orientation, contacts |
 | Rock around | `rock/around.rs` | The crystals above, below and beside the slide |
+| Layers and shells | `rock/grown.rs` | Light and dark layers of a rock; coated grains, shells and their chambers |
 | Truth | `truth.rs` | Real sizes and shares, blocks in three dimensions |
 | Surfaces | `mesh.rs` | Surfaces between grains, to look at and to export |
 | Orientation | `lattice.rs` | How crystals are turned, pole figures, J index, symmetry |
@@ -44,7 +45,8 @@ For each point the engine asks one question: which grain is here? A formula answ
 
 - **Interlocking grains**: Laguerre (weighted Voronoi) cells with wavy boundaries.
 - **Crystals**: a set of planes, cut out by the crystals that grew before them.
-- **Worn grains**: bumpy ellipsoids.
+- **Worn grains**: bumpy ellipsoids. A shell is one that is bent; an ooid or a foraminifer is one whose inside depends on
+  the depth under its surface and, for the chambers, on the angle around its axis.
 
 There are no gaps or overlaps between grains by construction, nothing to repair, and installing
 Raylith needs no geometry library.

@@ -1,0 +1,15 @@
+# Ooids in clear calcite cement: raylith render examples/oolitic_limestone.yml --width 1200 --height 800 --pixel-um 4
+# Layers around a core, with fibres across them (carbonateworld.com, ooids). Sizes and shares are usual values, not measured.
+version: 1
+name: oolitic_limestone
+mosaic: { size_um: 140, size_spread: 0.6 }
+settings: { shape: { bump: 0.03 } }        # smooth outlines
+phases:
+  - mineral: calcite
+    fraction: 0.6
+    habit: rounded
+    size_um: 650
+    shape: { size_spread: 0.25, stretch: [1, 0.9, 0.95], roughness_um: 2 }
+    placement: { loose: true }
+    inside: { aggregate_um: 7, fibres: across, growth_um: 22, core: 0.3 }
+  - { mineral: calcite, fraction: rest }

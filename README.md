@@ -362,7 +362,7 @@ More in [the architecture](docs/architecture.md): the choices, what is measured 
 | **[Views](#look-through-the-microscope)** | Plain light (PPL, LPNA), crossed polars (XPL, LPA) or not quite crossed, reflected light, conoscopy, 530 nm and quarter-wave plates, quartz wedge, stage at any angle or [turning](#turn-the-stage) |
 | **[Effects of light](#watch-what-the-light-does)** | Birefringence and Michel-Levy colours, extinction, wavy extinction, pleochroism, relief and Becke line, dispersion, anomalous colours |
 | **[Minerals](#the-minerals)** | 33, with solid solutions: plagioclase An 0 to 100, olivine Fo 0 to 100, orthopyroxene En 70 to 100. Add yours |
-| **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, veins that branch, crushed bands, [foliation bent around hard grains](#write-your-own-rock) |
+| **[Rocks](#gallery)** | 16 ready, or your own recipe. Igneous, metamorphic and sedimentary textures, pieces of other rocks, folds, light and dark layers, ooids, shells and foraminifera, veins that branch, crushed bands, [foliation bent around hard grains](#write-your-own-rock) |
 | **[Inside the crystals](#write-your-own-rock)** | Twins (albite, Carlsbad, tartan, calcite, [crosses of staurolite](#write-your-own-rock)), cleavages, fractures, zoning, inclusions, halos, colour that drifts, perthite, myrmekite, chiastolite cross |
 | **[Alteration](#write-your-own-rock)** | Sericite, clouding, brown and green zones, anywhere or along the cracks, a mineral that replaces another |
 | **[Flaws of the slide and camera](#add-the-flaws-of-a-real-slide)** | Uneven thickness, blur, focus, [aperture of the lens](#add-the-flaws-of-a-real-slide), noise, dark corners, scratches, pits, bubbles, halogen or daylight lamp |
@@ -373,7 +373,7 @@ More in [the architecture](docs/architecture.md): the choices, what is measured 
 | **[3D](#see-the-rock-in-3d)** | The rock around the slide, a cut in any direction, several slides in one block, a saw, a film through the rock, the volume in small cubes, the grey images of a scanner, true sizes of the grains, export to Blender, ParaView and Fiji |
 | **[Orientation of crystals](#line-up-the-crystals)** | Deformed rocks, pole figures, EBSD files read and written |
 | **[Your own photographs](#match-your-own-microscope)** | Camera fitted to a photograph, [thickness of the slide](#match-your-own-microscope) found from it, and the gap measured |
-| **[Settings](#change-anything)** | 445, all open, each with its meaning |
+| **[Settings](#change-anything)** | 465, all open, each with its meaning |
 
 What it does not do yet is in [Limits](#limits).
 
@@ -885,7 +885,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **445** settings, all open · **624** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **465** settings, all open · **657** automatic tests
 
 #### Speed
 
@@ -946,7 +946,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 445 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 465 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:

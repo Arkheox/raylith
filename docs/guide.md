@@ -20,7 +20,7 @@ Name of the rock. It names the files that a simulation writes.
 
 ### `settings`
 
-Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 445 of them, with what they mean.
+Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 465 of them, with what they mean.
 
 ![settings: 1.4, 1.54, 1.7](images/guide/settings.jpg)
 
@@ -87,6 +87,18 @@ Distance from one fold to the next, in micrometres.
 Height of the folds, in micrometres.
 
 ![foliation.fold.amplitude_um: 0, 60, 150](images/guide/foliation_fold_amplitude_um.jpg)
+
+### `foliation.layers.spacing_um`
+
+Light and dark layers along the foliation, as in a gneiss: usual distance from one dark layer to the next, in micrometres. They act on the minerals whose `placement.layering` is not 0.
+
+![foliation.layers.spacing_um: 300, 600, 1200](images/guide/foliation_layers_spacing_um.jpg)
+
+### `foliation.layers.share`
+
+Share of the rock that the dark layers take, 0 to 1. The amount of each mineral does not change: in thin layers, micas crowd.
+
+![foliation.layers.share: 0.15, 0.35, 0.7](images/guide/foliation_layers_share.jpg)
 
 ## Damage
 
@@ -228,6 +240,12 @@ Lays the outline of grains without faces flat in the foliation, 0 to 1. The crys
 
 ![phases.shape.alignment: 0, 0.6, 1](images/guide/phase_shape_alignment.jpg)
 
+### `phases.shape.bow`
+
+Bends a `rounded` grain along its shortest axis, as the valve of a shell: 0 is flat, 1 an arch a quarter as high as it is wide. With a flat `shape.stretch`, here `[1, 0.08, 0.8]`.
+
+![phases.shape.bow: 0, 0.5, 1](images/guide/phase_shape_bow.jpg)
+
 ## A phase: where its grains are
 
 ### `phases.placement.alignment`
@@ -271,6 +289,12 @@ Thinner veins that leave each `vein`, or each other.
 `true` for hard grains in a rock that flowed: the foliation, and every other mineral, bend around them. Here garnets in a mica schist.
 
 ![phases.placement.wrapped: false, true](images/guide/phase_placement_wrapped.jpg)
+
+### `phases.placement.layering`
+
+Which layers of `foliation.layers` the grains prefer: 1 the dark ones only, -1 the light ones only, 0 no matter which.
+
+![phases.placement.layering: 0, 1, -1](images/guide/phase_placement_layering.jpg)
 
 ## A phase: composition and twins
 
@@ -403,6 +427,52 @@ How much the colour changes little by little inside a crystal, 0 to 1. For miner
 Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage.
 
 ![phases.inside.aggregate_um: none, 20, 2](images/guide/phase_inside_aggregate_um.jpg)
+
+## A phase: coated grains and shells
+
+For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives their size. A whole rock of each kind: [`limestone.yml`](../examples/twenty_rocks/limestone.yml) and [`oolitic_limestone.yml`](../examples/oolitic_limestone.yml).
+
+### `phases.inside.fibres`
+
+Sets the tiny crystals in order: `across` the layers of the grain, as in many ooids and in the walls of foraminifera, or `along` them, as in many shells. In a round grain, `across` draws a dark cross whose arms stay along the polarizers as the stage turns; with `along`, it depends on how the slide cuts the grain.
+
+![phases.inside.fibres: none, across, along](images/guide/phase_inside_fibres.jpg)
+
+### `phases.inside.growth_um`
+
+Thickness of the growth layers, in micrometres. Some are darker than others.
+
+![phases.inside.growth_um: none, 15, 40](images/guide/phase_inside_growth_um.jpg)
+
+### `phases.inside.core`
+
+Width of a core without order, dark as mud, over that of the grain, 0 to 1. The slide misses the core of many grains.
+
+![phases.inside.core: 0, 0.3, 0.6](images/guide/phase_inside_core.jpg)
+
+### `phases.inside.chambers.wall_um`
+
+Chambers that the animal left in its shell: thickness of the walls, in micrometres.
+
+![phases.inside.chambers.wall_um: 10, 24, 45](images/guide/phase_inside_chambers_wall_um.jpg)
+
+### `phases.inside.chambers.turns`
+
+Turns of the spiral that the chambers follow. 0 leaves one hollow inside a single wall, as in an ostracod.
+
+![phases.inside.chambers.turns: 0, 2, 5](images/guide/phase_inside_chambers_turns.jpg)
+
+### `phases.inside.chambers.per_turn`
+
+Chambers in the last turn; there are fewer in the inner ones. 0 leaves a spiral without partitions.
+
+![phases.inside.chambers.per_turn: 0, 12, 30](images/guide/phase_inside_chambers_per_turn.jpg)
+
+### `phases.inside.chambers.cement_um`
+
+Size of the crystals that fill the chambers, in micrometres. Without it, they hold mud.
+
+![phases.inside.chambers.cement_um: none, 30, 120](images/guide/phase_inside_chambers_cement_um.jpg)
 
 ## Crystals that line up
 

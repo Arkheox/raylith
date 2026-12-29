@@ -425,6 +425,32 @@ aggregate:
   coarse_size: { value: 3.0, min: 0.001, about: "Size of these crystals, over that of the others." }
   contact: { value: 0.0, min: 0, max: 1, about: "What is left of the dark line where two such grains meet." }
 
+skeleton:
+  about: "Coated grains, shells and their chambers (`inside.fibres`, `growth_um`, `core`, `chambers`)."
+  most_layers: { value: 5, min: 1, max: 1000, about: "Places looked at through the thickness of the slide: more is slower and finer." }
+  lean_deg: { value: 9.0, min: 0, about: "Scatter of the fibres around their direction." }
+  color: { value: [15.0, 12.0, 9.5], min: 0, about: "Absorption per millimetre in blue, green and red light where a darkness below is 1." }
+  wall: { value: 1.1, min: 0, about: "Darkness of a wall, or of a pale growth layer." }
+  growth: { value: 1.2, min: 0, about: "Darkness added in the dark growth layers." }
+  growth_share: { value: 0.4, min: 0, max: 1, about: "Part of each growth layer that is dark." }
+  growth_spread: { value: 0.6, min: 0, max: 1, about: "How much that part changes from one layer to the next." }
+  core: { value: 1.8, min: 0, about: "Darkness of a core." }
+  core_spread: { value: 0.4, min: 0, max: 1, about: "How much the width of the cores changes from one grain to the next." }
+  mud: { value: 1.0, min: 0, about: "Darkness of the mud in the chambers." }
+  mud_um: { value: 3.0, min: 0.001, about: "Largest crystals of a core or of this mud." }
+  contact: { value: 0.5, min: 0, about: "Darkness between two crystals of the cement of a chamber." }
+  contact_um: { value: 2.0, min: 0.001, about: "Width of that line, on each side." }
+  septum: { value: 0.7, min: 0, about: "Thickness of the partitions between chambers, over that of the walls." }
+  septum_bend: { value: 0.6, about: "How far partitions lean back near the outer wall, in chambers." }
+
+layers:
+  about: "Light and dark layers of a rock (`foliation.layers`)."
+  wave: { value: 0.35, min: 0, about: "How far layers bend, in distances from one to the next." }
+  wave_size: { value: 3.0, min: 0.001, about: "Length of these bends, in the same distances." }
+  uneven: { value: 0.5, min: 0, max: 1, about: "How much the thickness changes from one layer to another." }
+  pinch: { value: 0.7, min: 0, about: "How much a layer thins and swells along its way: high values cut it into lenses." }
+  pinch_size: { value: 2.5, min: 0.001, about: "Length of these lenses, in distances from one layer to the next." }
+
 sericite:
   about: "White mica flakes in plagioclase."
   patch_um: { value: 60.0, min: 0.001, about: "Size of the altered places." }

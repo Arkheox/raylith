@@ -1,8 +1,35 @@
-# Fine calcite with larger crystals, and no fossils: Raylith cannot draw them yet.
+# Fossils in calcite mud. Nummulites have 4 to 6 turns and about 90 to 150 chambers in all (doi.org/10.7717/peerj.1072); those here
+# are small ones. The other sizes and the shares are usual values, not measured on a sample.
 version: 1
 name: limestone
-mosaic: { size_um: 20, matrix: true }
+mosaic: { size_um: 45, matrix: true }          # lumps of mud: `aggregate_um` below gives the size of its crystals
+settings: { shape: { bump: 0.04 } }        # smooth outlines
 phases:
-  - { mineral: quartz, fraction: 0.03, habit: rounded, size_um: 120 }
-  - { mineral: calcite, fraction: 0.25, habit: anhedral, size_um: 350 }
-  - { mineral: calcite, fraction: rest, alteration: { clouding: 0.7 } }
+  # nummulites: chambers wound in a spiral, filled with clear calcite
+  - mineral: calcite
+    fraction: 0.26
+    habit: rounded
+    size_um: 2000
+    shape: { size_spread: 0.35, stretch: [1, 0.42, 1] }
+    placement: { loose: true }
+    inside: { aggregate_um: 8, fibres: across, chambers: { wall_um: 34, turns: 5, per_turn: 28, cement_um: 120 } }
+  # shells: thin bent plates
+  - mineral: calcite
+    fraction: 0.09
+    habit: rounded
+    size_um: 1500
+    shape: { size_spread: 0.5, stretch: [1, 0.06, 0.8], bow: 0.7 }
+    placement: { loose: true }
+    inside: { aggregate_um: 12, fibres: along, growth_um: 14 }
+  # small shells with one hollow, as ostracods
+  - mineral: calcite
+    fraction: 0.05
+    habit: rounded
+    size_um: 420
+    shape: { size_spread: 0.4, stretch: [1, 0.6, 0.7] }
+    placement: { loose: true }
+    inside: { aggregate_um: 6, fibres: across, chambers: { wall_um: 14, cement_um: 90 } }
+  # pellets of mud
+  - { mineral: calcite, fraction: 0.05, habit: rounded, size_um: 180, placement: { loose: true }, inside: { aggregate_um: 2 }, alteration: { clouding: 1 } }
+  - { mineral: quartz, fraction: 0.01, habit: rounded, size_um: 90, placement: { loose: true } }
+  - { mineral: calcite, fraction: rest, inside: { aggregate_um: 2 }, alteration: { clouding: 0.8 } }
