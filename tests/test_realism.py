@@ -3,9 +3,9 @@ import copy
 
 import numpy as np
 import pytest
-from scipy import ndimage
-
 from raylith import RaylithError, Rock
+
+ndimage = pytest.importorskip("scipy.ndimage")
 
 
 def mylonite(wrapped, tilt=0):

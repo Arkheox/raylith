@@ -15,7 +15,7 @@ dependencies = ["loguru>=0.7", "numpy>=1.26", "pillow>=10.1"]
 raylith = "raylith.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "jsonschema", "mcp>=2", "pyyaml", "imageio-ffmpeg", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
+dev = ["pytest", "jsonschema", "mcp>=2", "pyyaml", "scipy", "imageio-ffmpeg", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
 hdf5 = ["h5py>=3.10"]
 mcp = ["mcp>=2"]
 mp4 = ["imageio-ffmpeg>=0.5"]
