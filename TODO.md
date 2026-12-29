@@ -5,6 +5,23 @@ Defects are seen by comparing with the photographs in `references/` (`python exa
 
 Priority: **A** blocks the goal, **B** visible to a petrographer or needed by users, **C** detail.
 
+## Urgent: before the repository is made public
+
+- [ ] **A** Condition of the public release: compare every rock with one or more real thin sections, in plain and in crossed polarized
+      light. The 16 rocks that come with Raylith, those of `examples/twenty_rocks` and `examples/oolitic_limestone.yml`. For each one, write down
+      the photographs used, what differs, and what was corrected. Most were judged by eye or from descriptions only.
+      - How: the same scale side by side (`examples/side_by_side.py`), then what can be measured on both: shares of the minerals, sizes of the
+        grains, colours (`examples/compare.py`). Several photographs for a rock, since one sample is not a type. Then have a petrographer read them.
+      - Already here, in `references/`: granite, dunite, gabbro, foliated gabbro, two basalts, charnockite, muscovite schist, lithic sandstone, sand.
+      - Where to look for the others: the rest of RAMS (Zenodo 21704195, CC BY 4.0, the scale is not given); the thin section images of the IODP
+        expeditions on Zenodo (licence on each page); the Nanjing University Rock Thin Section Dataset (ScienceDB, doi 10.11922/sciencedb.j00001.00097: about a hundred
+        rocks named by their authors, licence to check); the mafic rocks of the USGS (ScienceBase, doi 10.5066/P1SUMMMI, public domain);
+        Wikimedia Commons, where each image has its own licence.
+      - Only photographs whose licence allows it go in `references/`, with their author. The others serve to compare on one's own computer:
+        never in the repository, nor on a plate that is published.
+      - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
+        siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
+
 ## Urgent: ease of use
 
 - [ ] **A** `raylith studio`: a window with buttons, for those who do not type commands. This is a large piece of work: **write its design
