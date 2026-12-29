@@ -137,6 +137,13 @@ Maps, each aligned with the images:
 ## 5. Realism: minerals and grains
 
 - [ ] **B** `quartz_mylonite`: no photograph to compare.
+- [ ] **B** `examples/twenty_rocks`: the shares are usual values chosen inside the limits of each name, and the textures were judged by eye:
+      no photograph of these rocks was followed, and no petrographer has read them.
+- [ ] **B** `gneiss`: no light and dark layers. `placement.clustering` gathers micas in heaps, and a `vein` cannot follow the foliation: layers need a
+      setting of their own.
+- [ ] **B** `limestone`: no fossils, ooids nor pellets: grains with these shapes and their inner structure are missing, and so is dolomite.
+- [ ] **B** The catalogue has no sanidine and no clay. `rhyolite` and `trachyte` change the faces of `orthoclase`, `siltstone` and `arkose` copy the
+      `brown_clay` of `lithic_sandstone`.
 - [ ] **C** Foliation around hard grains (`placement.wrapped`): each grain counts as an ellipsoid that pushed the rock aside, without
       turning. No tails of small grains on its sides, no spiral, and little or no thinning of the layers between two grains that nearly touch.
       The rock moves in the plane of the image only.

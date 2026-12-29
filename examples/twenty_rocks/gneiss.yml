@@ -1,0 +1,10 @@
+# Its micas lie flat, but the light and dark layers of a real gneiss are missing: Raylith cannot draw them yet.
+version: 1
+name: gneiss
+mosaic: { size_um: 450, flattening: 1.8, suture_um: 20 }
+phases:
+  - { mineral: biotite, fraction: 0.15, habit: crystal, size_um: 420, placement: { alignment: 0.9 } }
+  - { mineral: muscovite, fraction: 0.03, habit: crystal, size_um: 400, placement: { alignment: 0.9 } }
+  - { mineral: quartz, fraction: 0.32, inside: { undulose_deg: 5 } }
+  - { mineral: plagioclase, fraction: 0.22, composition: An25, alteration: { clouding: 0.4 } }
+  - { mineral: microcline, fraction: rest, alteration: { clouding: 0.4 } }

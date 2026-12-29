@@ -1,0 +1,37 @@
+# Twenty usual rocks, one section of each: raylith run examples/twenty_rocks/twenty.yml --out twenty
+# Seven come with Raylith; the others are in this folder. Their shares are usual values, chosen inside the limits that name each
+# rock (QAPF, Folk), and were not measured on samples.
+version: 1
+count: 20
+seed: 7
+vary: 0                    # keeps the shares of the recipes
+rocks:
+  # plutonic
+  - sound_granite.yml
+  - granodiorite.yml
+  - diorite.yml
+  - syenite.yml
+  - gabbro
+  - dunite
+  # volcanic
+  - basalt
+  - andesite.yml
+  - trachyte.yml
+  - rhyolite.yml
+  # metamorphic
+  - quartzite
+  - marble
+  - mica_schist
+  - amphibolite.yml
+  - gneiss.yml
+  # sedimentary
+  - quartz_sandstone.yml
+  - arkose.yml
+  - lithic_sandstone
+  - siltstone.yml
+  - limestone.yml
+cut: { width: 1200, height: 800, pixel_um: 4 }     # 4.8 x 3.2 mm, the same scale for all
+views:
+  - { mode: ppl }
+  - { mode: xpl, stage_deg: 30 }
+output: { image: png, maps: [mineral, grain], color: true, stats: true, measures: { rock_name: {} } }
