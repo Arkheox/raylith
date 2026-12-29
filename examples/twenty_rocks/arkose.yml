@@ -1,0 +1,9 @@
+name: arkose
+mosaic: { size_um: 150, matrix: true }
+phases:
+- { mineral: muscovite, fraction: 0.01, habit: crystal, size_um: 300 }
+- { mineral: quartz, fraction: 0.42, habit: angular, size_um: 450 }
+- { mineral: microcline, fraction: 0.22, habit: angular, size_um: 480, alteration: { clouding: 0.6 } }
+- { mineral: plagioclase, fraction: 0.10, habit: angular, size_um: 400, composition: An20, alteration: { clouding: 0.5 } }
+- { mineral: pore, fraction: 0.08 }
+- { mineral: calcite, fraction: rest }

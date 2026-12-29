@@ -1,0 +1,9 @@
+name: granodiorite
+mosaic: { size_um: 700 }
+phases:
+- { mineral: magnetite, fraction: 0.005, habit: crystal, size_um: 120 }
+- { mineral: hornblende, fraction: 0.05, habit: crystal, size_um: 600 }
+- { mineral: biotite, fraction: 0.08, habit: crystal, size_um: 600 }
+- { mineral: plagioclase, fraction: 0.47, habit: crystal, size_um: 1200, composition: An30, alteration: { clouding: 0.4 } }
+- { mineral: quartz, fraction: 0.23 }
+- { mineral: microcline, fraction: rest, alteration: { clouding: 0.4 } }

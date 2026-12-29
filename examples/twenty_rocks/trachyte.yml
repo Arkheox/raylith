@@ -1,0 +1,12 @@
+name: trachyte
+mosaic: { size_um: 35, matrix: true }
+foliation: { tilt_deg: 10 }
+phases:
+- { mineral: magnetite, fraction: 0.02, habit: crystal, size_um: 60 }
+- { mineral: augite, fraction: 0.04, habit: crystal, size_um: 350 }
+- { mineral: biotite, fraction: 0.02, habit: crystal, size_um: 400 }
+- { mineral: plagioclase, fraction: 0.12, habit: crystal, size_um: 600, composition: An20, alteration: { clouding: 0.4 } }
+- { mineral: orthoclase, fraction: 0.12, habit: crystal, size_um: 1200, alteration: { clouding: 0.4 } }
+- { mineral: orthoclase, fraction: 0.45, habit: crystal, size_um: 220, shape: { stretch: [2, 0.3, 0.6] }, placement: { alignment: 0.85 }, alteration: { clouding: 0.4 } }
+- { mineral: quartz, fraction: 0.02 }
+- { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.4 } }

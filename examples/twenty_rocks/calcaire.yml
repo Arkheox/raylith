@@ -1,0 +1,6 @@
+name: calcaire
+mosaic: { size_um: 20, matrix: true }
+phases:
+- { mineral: quartz, fraction: 0.03, habit: rounded, size_um: 120 }
+- { mineral: calcite, fraction: 0.25, habit: anhedral, size_um: 350 }
+- { mineral: calcite, fraction: rest, alteration: { clouding: 0.7 } }

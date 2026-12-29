@@ -1,0 +1,36 @@
+# 20 lames minces : raylith run twenty.yml --out lames
+# Toutes à la même échelle : 1200 x 800 pixels de 4 micromètres, soit 4,8 x 3,2 mm.
+version: 1
+count: 20
+seed: 7
+vary: 0        # garde exactement les proportions des recettes
+rocks:
+  # plutoniques
+  - granite            # fournie avec Raylith
+  - granodiorite.yml
+  - diorite.yml
+  - syenite.yml
+  - gabbro             # fournie
+  - dunite             # fournie
+  # volcaniques
+  - basalt             # fournie
+  - andesite.yml
+  - trachyte.yml
+  - rhyolite.yml
+  # métamorphiques
+  - quartzite          # fournie
+  - marble             # fournie
+  - mica_schist        # fournie
+  - amphibolite.yml
+  - gneiss.yml
+  # sédimentaires
+  - sandstone          # fournie
+  - arkose.yml
+  - lithic_sandstone   # fournie
+  - siltite.yml
+  - calcaire.yml
+cut: { width: 1200, height: 800, pixel_um: 4 }
+views:
+  - { mode: ppl }
+  - { mode: xpl, stage_deg: 30 }
+output: { image: png, maps: [mineral, grain], color: true, stats: true, measures: { rock_name: {} } }

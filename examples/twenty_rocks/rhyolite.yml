@@ -1,0 +1,9 @@
+name: rhyolite
+mosaic: { size_um: 30, matrix: true }
+phases:
+- { mineral: biotite, fraction: 0.02, habit: crystal, size_um: 400 }
+- { mineral: quartz, fraction: 0.10, habit: crystal, size_um: 900 }
+- { mineral: orthoclase, fraction: 0.13, habit: crystal, size_um: 1100, alteration: { clouding: 0.4 } }
+- { mineral: plagioclase, fraction: 0.09, habit: crystal, size_um: 800, composition: An20, alteration: { clouding: 0.4 } }
+- { mineral: quartz, fraction: 0.24 }
+- { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.4 } }

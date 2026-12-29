@@ -1,0 +1,9 @@
+name: diorite
+mosaic: { size_um: 700 }
+phases:
+- { mineral: magnetite, fraction: 0.01, habit: crystal, size_um: 130 }
+- { mineral: hornblende, fraction: 0.27, habit: crystal, size_um: 900 }
+- { mineral: biotite, fraction: 0.08, habit: crystal, size_um: 500 }
+- { mineral: plagioclase, fraction: 0.40, habit: crystal, size_um: 1100, composition: An40, alteration: { clouding: 0.4 } }
+- { mineral: quartz, fraction: 0.03 }
+- { mineral: plagioclase, fraction: rest, composition: An35, alteration: { clouding: 0.4 } }

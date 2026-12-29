@@ -1,0 +1,11 @@
+name: andesite
+mosaic: { size_um: 40, matrix: true }
+phases:
+- { mineral: hornblende, fraction: 0.06, habit: crystal, size_um: 700 }
+- { mineral: augite, fraction: 0.05, habit: crystal, size_um: 500 }
+- { mineral: plagioclase, fraction: 0.25, habit: crystal, size_um: 900, composition: { mean: An45, zoning: 0.15 } }
+- { mineral: magnetite, fraction: 0.02, habit: crystal, size_um: 60 }
+- { mineral: plagioclase, fraction: 0.30, habit: crystal, size_um: 180, composition: An40, shape: { stretch: [2, 0.3, 0.5] } }
+- { mineral: augite, fraction: 0.06 }
+- { mineral: glass, fraction: 0.10 }
+- { mineral: plagioclase, fraction: rest, composition: An35 }
