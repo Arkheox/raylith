@@ -17,6 +17,11 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
         expeditions on Zenodo (licence on each page); the Nanjing University Rock Thin Section Dataset (ScienceDB, doi 10.11922/sciencedb.j00001.00097: about a hundred
         rocks named by their authors, licence to check); the mafic rocks of the USGS (ScienceBase, doi 10.5066/P1SUMMMI, public domain);
         Wikimedia Commons, where each image has its own licence.
+      - Catalogues to look at on line, never to copy from (their terms were read on 29 December 2026):
+        [Alex Strekeisen](https://www.alexstrekeisen.it/english/index.php), plutonic, volcanic, metamorphic and sedimentary rocks, written
+        permission needed for any use; [MINTS](https://mints.uwc.ac.za/), minerals in both lights, personal use or teaching, with the source;
+        [Virtual Microscope](https://virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals), minerals and samples, CC BY-NC-SA 2.0
+        but for what belongs to others.
       - Only photographs whose licence allows it go in `references/`, with their author. The others serve to compare on one's own computer:
         never in the repository, nor on a plate that is published.
       - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
