@@ -1,8 +1,11 @@
-# Pictures of the studio in a real browser, kept as an artifact. By hand only (Actions, studio-pictures, Run workflow).
+# Pictures of the studio in a real browser, kept as an artifact. Never on `dev`: push it to the branch `studio-pictures`
+# (git push origin dev:studio-pictures), then delete that branch; or Actions, studio-pictures, Run workflow.
 name: studio-pictures
 
 on:
   workflow_dispatch:
+  push:
+    branches: [studio-pictures]
 
 permissions:
   contents: read
