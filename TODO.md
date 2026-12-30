@@ -29,16 +29,19 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 ## Urgent: ease of use
 
-- [ ] **A** `raylith studio`: a window with buttons, for those who do not type commands. This is a large piece of work: **write its design
-      and have it approved before any code**. The design must settle:
-      - its form: pages in HTML shipped inside the package, opened in the browser, and a small server on the same computer that calls the
-        engine. Nothing leaves the computer and no network is needed;
-      - its safety: reachable from this computer only, refuses requests of other sites, writes in the chosen folder only;
-      - who it is for, screen by screen: student, teacher, researcher, maker of datasets;
-      - the first version and what waits: choose a rock, set it, look at it, save; then grains to click, measures, 3D, datasets;
-      - fast small previews, a calculation that can be cancelled, and the steps of the point above on screen;
-      - one source of truth: the studio reads and writes the same recipes, and shows the equivalent command. No setting of its own;
-      - what it depends on (nothing more than now, if possible), its languages, and its tests in a real browser.
+- [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), waiting for the founder to try it before anything else. The design
+      was approved on 29 December; the screen was not yet. Done: one sheet for each key of the Rock screen (`python/raylith/studio/keys.json`,
+      French and English, checked against the engine), the server on this computer only, the welcome window and the Rock screen. Missing or
+      known limits:
+      - the screen Series (many sections at once), the contact sheet, clear names of images in the terminal;
+      - a calculation cannot be stopped from the page: a newer request only wins over an older one, once the engine is free;
+      - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
+        the others, with the place;
+      - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, layers) have no
+        sheet and no control yet: they stay in the recipe as they are, and show in the YAML;
+      - the logo of Raylith and the full logo of ArkheOx are not drawn yet: a plain tile and the word ArkheOx stand in;
+      - light theme, grain under the mouse (the mineral only), measures, 3D: later;
+      - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.
 - [ ] **C** Show the progress in AI applications too: the server for agents (`raylith mcp`) still answers only when a tool has finished.
