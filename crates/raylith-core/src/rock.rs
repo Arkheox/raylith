@@ -356,6 +356,19 @@ impl Material {
         !self.crumbs.is_empty()
     }
 
+    /// What is left of the dots that one draw of tiny crystals gives between crossed polars, 1 for all, at a place that light
+    /// reaches as a cone: it goes through many crystals side by side, and their light adds up. Crystals that delay the light too little
+    /// to give colours keep their dots.
+    pub(crate) fn dots(&self, step_um: f64, thickness_um: f64) -> f64 {
+        let set = &self.set.aggregate;
+        let size = self.phase.inside.aggregate_um.unwrap_or(1.0);
+        let delay = self.crumbs.iter().map(|s| s.n_slow - s.n_fast).fold(0.0, f32::max);
+        if !self.is_aggregate() || self.is_grown() || f64::from(delay) * size * 1e3 < set.mixed_nm {
+            return 1.0;
+        }
+        size / (size * size + step_um.powi(2) + (set.cone * thickness_um).powi(2)).sqrt()
+    }
+
     /// Sections and thicknesses, in micrometres, of the tiny crystals that light meets in an aggregate, from `z0` to
     /// `z1` at a place of the slide.
     pub(crate) fn crumbs(
@@ -412,6 +425,9 @@ impl Material {
         } else {
             catalog.crystal(name)?
         };
+        if phase.habit != Habit::Crystal {
+            crystal.hemmed_in();
+        }
         if matches!(phase.habit, Habit::Crystal | Habit::Anhedral) {
             let radius = corner_radius(&crystal.faces, phase.shape.stretch);
             for face in &mut crystal.faces {

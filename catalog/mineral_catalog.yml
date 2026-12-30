@@ -45,6 +45,13 @@ minerals:
       epsilon: [0.28851804, 1.09509924, 0.0102101864, 1.15662475, 100.0]
     todo: []
     crystal:
+      # The six-sided double pyramid of quartz in lavas: {101} and {011}, 51.8 degrees from c by the cell, and a short prism.
+      # Only for `habit: crystal`: between other minerals, quartz takes the shape that is left.
+      free_faces: true
+      faces:
+        - { on: { rhombohedron_deg: 51.8 }, distance: 0.42 }
+        - { on: { rhombohedron_deg: -51.8 }, distance: 0.42 }
+        - { on: { hexagon: c }, distance: 0.44 }
       fractures: 0.10
       undulose_deg: 5.0
       fluid_inclusions: 0.6
@@ -66,6 +73,7 @@ minerals:
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
     todo: [cleavage, twinning]
     crystal:
+      faces: [{ on: { rhombohedron_deg: 44.6 }, distance: 0.42 }]  # {104}, the rhomb of its cleavage
       cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
       twins: strain
       twin_pole: [0.22154, 0.38371, 0.89649]  # {018}, 26.3 degrees from c, opposite a cleavage

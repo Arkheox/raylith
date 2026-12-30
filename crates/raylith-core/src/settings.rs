@@ -436,6 +436,8 @@ settings! {
         bend: f64,
         coarse: f64,
         coarse_size: f64,
+        mixed_nm: f64,
+        cone: f64,
         contact: f64,
     }
     skeleton: Skeleton {

@@ -83,6 +83,15 @@ def test_kyanite_is_a_blade_that_goes_dark_at_30_degrees():
     assert min(abs(darkest) % 90, 90 - abs(darkest) % 90) == 30
 
 
+def test_quartz_and_calcite_are_no_cubes():
+    s, own = slide("quartz", "c", "side", "b", "lineation")
+    assert 0.65 < whole(s, own)[:, 2].mean() < 0.85                             # a hexagon seen from its end
+    s, own = slide("quartz", "c", "lineation", "b", "side")
+    assert whole(s, own)[:, 2].mean() < 0.8                                     # its points on both sides
+    s, own = slide("calcite", "c", "lineation", "b", "side")
+    assert whole(s, own)[:, 2].mean() < 0.8
+
+
 def poles(planes, beta):
     """The poles of an entry of `faces` or `cleavages`, x along a*, z along c."""
     if isinstance(planes, dict) and "prism_deg" in planes:
@@ -107,3 +116,25 @@ def test_published_cleavages_are_drawn(name):
             continue
         pole = np.linalg.solve(cell, published["plane"])
         assert max(abs(np.dot(pole, p)) / np.linalg.norm(pole) / np.linalg.norm(p) for p in drawn) > cos(radians(1)), published
+
+
+def mud(mineral, size_um, supersample=1, **aggregate):
+    rock = raylith.Rock.from_dict({
+        "name": "mud", "mosaic": {"size_um": 60, "matrix": True}, "settings": {"aggregate": aggregate},
+        "phases": [{"mineral": mineral, "fraction": 1, "inside": {"aggregate_um": size_um}}]})
+    return rock.cut(120, 120, pixel_um=6, supersample=supersample, seed=3).image("xpl", camera=None).astype(float)
+
+
+def test_mud_of_calcite_is_even_and_keeps_its_mean_light():
+    even, dotted = mud("calcite", 2), mud("calcite", 2, mixed_nm=1e9)
+    colour = lambda image: np.ptp(image, axis=2).mean()
+    assert colour(even) < 0.35 * colour(dotted)
+    assert even.std() < 0.35 * dotted.std()
+    # The mean is that of countless draws, computed here by drawing them: compared in linear light.
+    linear = lambda image: ((image / 255 + 0.055) / 1.055) ** 2.4
+    assert linear(even).mean((0, 1)) == pytest.approx(linear(dotted).mean((0, 1)), rel=0.05)
+
+
+def test_mud_of_weak_minerals_keeps_its_dots():
+    assert np.array_equal(mud("muscovite", 2), mud("muscovite", 2, mixed_nm=1e9))
+    assert np.array_equal(mud("quartz", 3), mud("quartz", 3, mixed_nm=1e9))

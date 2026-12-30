@@ -423,6 +423,8 @@ aggregate:
   bend: { value: 0.8, min: 0, about: "Irregularity of the crystals, over their size." }
   coarse: { value: 0.02, min: 0, max: 1, about: "Share of the surface where a single crystal takes the whole thickness: bright dots between crossed polars." }
   coarse_size: { value: 3.0, min: 0.001, about: "Size of these crystals, over that of the others." }
+  mixed_nm: { value: 100.0, min: 0, about: "Crystals that each delay one ray by more than this (carbonates) mix their light: a mud of calcite is a nearly even brownish grey, without coloured dots. The others keep the dots of the crystals drawn.", source: "estimate" }
+  cone: { value: 0.25, min: 0, max: 2, about: "Width of the cone of light through the slide, over its thickness: how many crystals side by side mix their light at one place.", source: "estimate: condenser of a low power" }
   contact: { value: 0.0, min: 0, max: 1, about: "What is left of the dark line where two such grains meet." }
 
 skeleton:

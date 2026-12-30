@@ -199,37 +199,52 @@ struct Analysis {
     plate_um: f32,
 }
 
+/// `mingled` tells, for each material, whether its light is the mean of countless crystals turned at random rather than that of the
+/// ones drawn. The mean of a retarder over its angles keeps (1 + cos(phase)) / 2 of the linear polarization; the rest of the light
+/// loses its polarization, and an analyzer passes half of it.
 fn transmitted<const N: usize>(
     layers: &[Layer],
     ratios: &[[f32; N]],
     spectrum: &Spectrum<N>,
     optics: &Analysis,
+    mingled: impl Fn(&Layer) -> bool,
 ) -> [f32; 3] {
     let mut rgb = [0.0f32; 3];
     // Field at each wavelength: x and y, real and imaginary.
     let mut field = [[1.0f32, 0.0, 0.0, 0.0]; N];
+    // Intensity without polarization.
+    let mut plain = [0.0f32; N];
     for l in layers {
         if l.density_slow[0] > 30.0 {
             return rgb;
         }
+        let mingled = mingled(l);
         let (s, c) = (l.angle + optics.stage).sin_cos();
         let path = (l.n_slow - l.n_fast) * l.thickness_um;
         let absorbing = l.density_slow != [0.0; 3] || l.density_fast != [0.0; 3];
         let ratio = &ratios[usize::from(l.material).min(ratios.len() - 1)];
         for b in 0..N {
             let (ps, pc) = (path * ratio[b] * spectrum.wave[b]).sin_cos();
+            let mix = |d: [f32; 3]| {
+                let d = band_mix(d.map(f64::from), spectrum.lambda[b]);
+                (-0.5 * d as f32).exp()
+            };
+            let (ts, tf) =
+                if absorbing { (mix(l.density_slow), mix(l.density_fast)) } else { (1.0, 1.0) };
+            let passed = 0.5 * (ts * ts + tf * tf);
+            plain[b] *= passed;
+            if mingled {
+                let kept = 0.5 * (1.0 + pc);
+                let intensity: f32 = field[b].iter().map(|v| v * v).sum();
+                plain[b] += (1.0 - kept) * passed * intensity;
+                field[b] = field[b].map(|v| v * (kept * passed).sqrt());
+                continue;
+            }
             let [xr, xi, yr, yi] = field[b];
             let (mut sr, mut si) = (xr * c + yr * s, xi * c + yi * s);
             let (mut fr, mut fi) = (yr * c - xr * s, yi * c - xi * s);
             (sr, si) = (sr * pc - si * ps, sr * ps + si * pc);
-            if absorbing {
-                let mix = |d: [f32; 3]| {
-                    let d = band_mix(d.map(f64::from), spectrum.lambda[b]);
-                    (-0.5 * d as f32).exp()
-                };
-                let (ts, tf) = (mix(l.density_slow), mix(l.density_fast));
-                (sr, si, fr, fi) = (sr * ts, si * ts, fr * tf, fi * tf);
-            }
+            (sr, si, fr, fi) = (sr * ts, si * ts, fr * tf, fi * tf);
             field[b] = [sr * c - fr * s, si * c - fi * s, sr * s + fr * c, si * s + fi * c];
         }
     }
@@ -244,9 +259,9 @@ fn transmitted<const N: usize>(
         }
         let intensity = if optics.crossed {
             let (ax, ay) = optics.analyzer;
-            (xr * ax + yr * ay).powi(2) + (xi * ax + yi * ay).powi(2)
+            (xr * ax + yr * ay).powi(2) + (xi * ax + yi * ay).powi(2) + 0.5 * plain[b]
         } else {
-            xr * xr + xi * xi + yr * yr + yi * yi
+            xr * xr + xi * xi + yr * yr + yi * yi + plain[b]
         };
         for (sum, weight) in rgb.iter_mut().zip(spectrum.weights[b]) {
             *sum += weight * intensity;
@@ -413,6 +428,12 @@ impl ThinSection {
             self.block.materials.iter().map(|m| m.is_aggregate()).collect();
         massive.push(false);
         let soft = set.aggregate.contact as f32;
+        let mud: Vec<f32> = self
+            .block
+            .materials
+            .iter()
+            .map(|m| m.dots(self.step_um, self.options.thickness_um) as f32)
+            .collect();
         // Boundary lines are about 2 um wide.
         let reach = (set.contact.line_um / self.step_um).round().max(1.0) as usize;
         // A closed contact thinner than a sample darkens it in proportion.
@@ -431,7 +452,15 @@ impl ThinSection {
                 let across = ((at % self.columns) as f32 + 0.5) / self.columns as f32;
                 let plate_um = plate_um[0] + (plate_um[1] - plate_um[0]) * across;
                 let optics = Analysis { plate_um, ..optics };
-                let rgb = transmitted(self.layers_at(at), &ratios, &spectrum, &optics);
+                let layers = self.layers_at(at);
+                let mut rgb = transmitted(layers, &ratios, &spectrum, &optics, |_| false);
+                // What is left of the dots of one draw: the mean of so many has theirs over the square root of their number.
+                let left = |l: &Layer| mud.get(usize::from(l.material)).copied().unwrap_or(1.0);
+                let dots = layers.iter().map(left).fold(1.0, f32::min);
+                if dots < 1.0 {
+                    let mean = transmitted(layers, &ratios, &spectrum, &optics, |l| left(l) < 1.0);
+                    rgb = std::array::from_fn(|c| mean[c] + dots * (rgb[c] - mean[c]));
+                }
                 // Grain boundaries are never perfectly closed.
                 // The larger the index step, the darker the line.
                 let mut step = None;
@@ -835,7 +864,7 @@ mod tests {
                     };
                     // Two halves of a crystal behave as the whole.
                     let layers = [layer(12.0), layer(18.0)];
-                    let fast = transmitted(&layers, &ratios, &spectrum, &optics);
+                    let fast = transmitted(&layers, &ratios, &spectrum, &optics, |_| false);
                     let colorimeter = Colorimeter::new(Illuminant::D65);
                     let exact = colorimeter.linear_rgb(wavelengths().map(|l| {
                         let s = Section::new(&mineral, &orientation, l);

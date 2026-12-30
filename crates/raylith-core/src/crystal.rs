@@ -253,6 +253,7 @@ pub(crate) struct CrystalEntry {
     beta_deg: Option<f64>,
     optics: Axes,
     faces: Vec<Faces>,
+    free_faces: bool,
     cleavages: Vec<Cleavages>,
     twins: Twinning,
     twin_pole: Option<Vec3>,
@@ -292,6 +293,8 @@ struct ExsolutionEntry {
 pub struct Crystal {
     /// Faces of the ideal crystal: outward normal and distance for a unit-size grain.
     pub faces: Vec<(Vec3, f64)>,
+    /// These faces show only on crystals that grew free (`crystal`), never on `anhedral` grains.
+    pub free_faces: bool,
     pub cleavages: Vec<Cleavage>,
     pub twinning: Twinning,
     pub twin_pole: Vec3,
@@ -452,9 +455,7 @@ impl CrystalEntry {
             f.on.poles(beta_deg).into_iter().for_each(|pole| add(pole, f.distance));
         }
         if self.faces.is_empty() {
-            for pole in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
-                add(pole, 0.45);
-            }
+            faces = block();
         }
         let cleavages = self.cleavages.iter().flat_map(|c| {
             c.on.poles(beta_deg).into_iter().map(|normal| Cleavage {
@@ -466,6 +467,7 @@ impl CrystalEntry {
         });
         Crystal {
             faces,
+            free_faces: self.free_faces,
             cleavages: cleavages.collect(),
             twinning: self.twins,
             twin_pole: self.twin_pole.unwrap_or([0.0, 0.0, 1.0]),
@@ -505,7 +507,20 @@ impl CrystalEntry {
     }
 }
 
+/// The faces of a grain that shows none of its own.
+fn block() -> Vec<(Vec3, f64)> {
+    let poles = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    poles.into_iter().flat_map(|p: Vec3| [(p, 0.45), (p.map(|v| -v), 0.45)]).collect()
+}
+
 impl Crystal {
+    /// A grain that had to fit between the others has no faces of its own, for the minerals that say so.
+    pub(crate) fn hemmed_in(&mut self) {
+        if self.free_faces {
+            self.faces = block();
+        }
+    }
+
     /// A mass of tiny crystals shows none of what follows the lattice of a single one.
     pub(crate) fn lose_unity(&mut self) {
         self.cleavages.clear();
