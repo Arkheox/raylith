@@ -1,0 +1,221 @@
+# Registre des minéraux : ce qui est vérifié, ce qui ne l'est pas
+
+Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour ne jamais repartir de zéro. Commencé le 30 décembre 2026.
+
+## Comment reprendre le travail
+
+1. Lire ce fichier en entier, surtout « Ordre des corrections » et « Pistes sans résultat ».
+2. Refaire la planche : `python scripts/mineral_plate.py sortie.jpg andalusite sillimanite` (sans nom de minéral : tous, environ une minute et demie). Même échelle, même
+   lampe, même épaisseur (30 µm) pour tous. À gauche le cristal est couché, à droite il est vu de bout.
+3. Corriger **un seul minéral à la fois** dans `catalog/mineral_catalog.yml` (ou dans le moteur), avec un test par valeur, une image avant et après, puis
+   `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
+4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
+
+**Prochain minéral à traiter : `chlorite`** (avec `penninite`, même défaut), puis suivre « Ordre des corrections ».
+
+Règles du fondateur : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
+copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` ne sont ni retirées ni complétées sans sa décision.
+Aucune clé du YAML ne change de nom.
+
+## Les trois états
+
+- **Validé** : la valeur de Raylith a été contrôlée à une source ouverte ce jour-là, avec son lien.
+- **À l'œil** : l'image a été comparée à de vraies lames, sans mesure.
+- **Pas vérifié** : personne n'a encore contrôlé.
+
+Un verdict « juste » veut dire : aucun écart trouvé avec les sources ouvertes. Aucun pétrographe n'a encore relu.
+
+## Verdicts
+
+| Minéral | Nom français | Verdict | En un mot |
+|---|---|---|---|
+| `quartz` | quartz | à retoucher | valeurs justes ; ses cristaux à faces sont des cubes |
+| `plagioclase` | plagioclase | à retoucher | valeurs justes ; angles d'extinction estimés, macles trop rares à l'image |
+| `orthoclase` | orthose | à retoucher | valeurs justes ; altération en taches trop régulières |
+| `microcline` | microcline | à retoucher | valeurs justes ; quadrillage trop régulier, comme un tissu |
+| `muscovite` | muscovite | juste | |
+| `biotite` | biotite | juste | |
+| `chlorite` | chlorite | faux | couleurs inversées entre les deux directions |
+| `penninite` | pennine | faux | même inversion que la chlorite |
+| `olivine` | olivine | juste | |
+| `orthopyroxene` | orthopyroxène | à retoucher | valeurs justes ; traits de clivage trop gras et trop noirs |
+| `augite` | augite | à retoucher | valeurs justes ; traits de clivage trop gras |
+| `hornblende` | hornblende | juste | |
+| `epidote` | épidote | faux | allongée dans la mauvaise direction, clivage principal absent |
+| `garnet` | grenat | à retoucher | indice juste ; rose trop fort |
+| `staurolite` | staurotide | juste | il manque ses inclusions de quartz |
+| `kyanite` | disthène | faux | un clivage sur deux, cristaux non aplatis |
+| `sillimanite` | sillimanite | faux | section carrée au lieu d'un losange fendu sur sa diagonale |
+| `andalusite` | andalousite | faux | faces et clivages tournés de 45° |
+| `tourmaline` | tourmaline | à retoucher | valeurs justes ; ni section triangulaire bombée, ni zones de couleur |
+| `zircon` | zircon | juste | |
+| `apatite` | apatite | juste | |
+| `calcite` | calcite | à retoucher | valeurs justes ; boue en points multicolores, cristaux en cubes |
+| `lizardite` | lizardite | faux | change de couleur là où c'est impossible |
+| `antigorite` | antigorite | juste | |
+| `iddingsite` | iddingsite | faux | même impossibilité que la lizardite |
+| `sphalerite` | blende | à retoucher | indice juste ; cristaux en cubes, sans clivage |
+
+Les huit minerais opaques ou vus en lumière réfléchie (`pyrite`, `chalcopyrite`, `bornite`, `galena`, `tennantite`, `magnetite`, `ilmenite`, et la réflexion de `sphalerite`) :
+**pas vérifiés** dans ce registre. Le catalogue dit que leurs courbes viennent du *Handbook of Mineralogy*.
+
+Absents du catalogue, à décider plus tard : titanite, sanidine, cordiérite, glaucophane, actinote, clinozoïsite, dolomite, argiles, néphéline, leucite.
+
+## Ordre des corrections
+
+D'abord ce qui est faux et courant dans les roches, ensuite ce qui se voit.
+
+1. `chlorite`, `penninite` : remettre le vert dans le plan des feuillets.
+2. `lizardite`, `iddingsite` : une seule couleur dans le plan des feuillets.
+3. `epidote` : allongement selon b, clivage {001} parfait, {100} imparfait, couleur plus pâle.
+4. `andalusite` : prisme {110} et ses deux clivages, rose plus discret.
+5. `sillimanite` : section en losange, clivage {010} sur la grande diagonale, prismes plus longs.
+6. `kyanite` : lames aplaties sur {100}, deuxième clivage {010}, cassure {001}, macle {100}.
+7. `calcite` : moyenne sur les cristaux minuscules de la boue ; rhomboèdre pour les cristaux à faces.
+8. `quartz` : bipyramide hexagonale pour les cristaux à faces (rhyolite).
+9. Feldspaths : taches d'altération, macles du plagioclase, quadrillage du microcline, orientation optique publiée du plagioclase.
+10. `augite`, `orthopyroxene` : clivages plus fins. `garnet` : rose plus pâle. `tourmaline`, `sphalerite` : formes.
+
+## Constats, minéral par minéral
+
+Date de tous les constats, sauf mention : 30 décembre 2026. « Fiche » = page de valeurs du site Smith College ou MINTS. Aucune correction n'est encore faite.
+Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfringence la plus forte.
+
+### quartz
+- **Validé.** Indices 1,5442 et 1,5533, uniaxe positif, delta 0,009 ; publié 1,544 et 1,553, delta 0,009 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/quartz/quartz.html), [MINTS](https://mints.uwc.ac.za/mints/view.php?id=1475482917)). Pas de clivage : conforme. Teinte la plus haute à 30 µm : blanc du premier ordre, à peine jaune.
+- **Faux.** Avec `habit: crystal`, le catalogue n'a aucune face : le grain est un cube. Publié : bipyramides hexagonales dans les rhyolites et dacites (MINTS), vues à l'œil dans plusieurs [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1475482917), souvent rongées par des golfes. Les grains sans faces propres (granite, grès) ne sont pas touchés.
+- **Reste.** Golfes de corrosion : pas dans le moteur.
+
+### plagioclase
+- **Validé.** An30 : 1,5447 / 1,5482 / 1,5522, delta 0,0075 ; publié 1,527-1,577 / 1,531-1,585 / 1,534-1,590, delta 0,007-0,013 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/plagioclase/plagioclase.html), [MINTS](https://mints.uwc.ac.za/mints/view.php?id=1580932631)). Clivages {001} parfait et {010} à environ 94° : conformes.
+- **À retoucher.** L'orientation optique est une estimation. L'angle d'extinction perpendiculaire à l'axe a va de -13° (albite) à +44° (anorthite), soit 57° ; MINTS donne environ 70°. Extinction maximale calculée des macles de l'albite : An0 15°, An10 7°, An20 0°, An30 9°, An40 18°, An50 25°, An60 29°, An70 34°, An100 44°. La courbe monte dans le bon sens, mais paraît trop basse.
+- **À l'œil.** Dans `sound_granite`, beaucoup de plagioclases sont gris uni ; dans la photo de `references/granite`, les fines rayures de macles sont le trait le plus visible.
+- **Reste.** Trouver une table chiffrée (Burri, Parker et Wenk 1967, ou les figures 2 et 3 de l'article d'*American Mineralogist* de 1926) et remplacer l'estimation.
+
+### orthoclase
+- **Validé.** 1,518 / 1,5235 / 1,525, delta 0,007, 2V 55° ; publié 1,520 / 1,525 / 1,527, delta 0,005-0,007, 2V surtout 60-65° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/orthoclase/orthoclase.html)) ; le catalogue cite 35-75° pour le Handbook. Z selon b, X à 10° de a (publié 5° à 14°) : conforme.
+- **À l'œil.** Altération en petits points réguliers, comme un pelage. Dans la photo de `references/granite`, ce sont des nuages bruns irréguliers, avec des bords flous et des parties intactes.
+
+### microcline
+- **Validé.** 1,518 / 1,5218 / 1,525, delta 0,007, 2V 84° ; publié 1,514-1,526 / 1,518-1,530 / 1,521-1,533, delta 0,005-0,008, 2V 65-88° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/microcline/microcline.html)). Extinction à 15° sur {001} : 18° dans la fiche, conforme à trois degrés près.
+- **À l'œil.** Le quadrillage couvre tout le grain avec la même force. Dans les vraies lames, il est inégal, par plages, avec des fuseaux de largeurs diverses.
+
+### muscovite
+- **Validé.** 1,558 / 1,5935 / 1,598, delta 0,040, 2V 38° ; publié 1,552-1,576 / 1,582-1,615 / 1,587-1,618, delta 0,036-0,049, 2V 28-47° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/muscovite/muscovite.html)). Z selon b, allongement positif, extinction droite et mouchetée : conformes.
+- **Reste.** Aspect jugé seulement avec la photo de schiste de `references/`.
+
+### biotite
+- **Validé.** 1,580 / 1,634 / 1,635, delta 0,055, 2V 12° ; publié 1,522-1,625 / 1,548-1,672 / 1,549-1,696, delta 0,03-0,07, 2V 0-25° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/biotite/biotite.html)). La plus sombre quand le clivage est parallèle au polariseur : conforme, vu sur la planche. Vue à plat : presque éteinte, conforme.
+- **Reste.** Couleurs tirées des mots des fiches, pas mesurées.
+
+### chlorite
+- **Validé.** Indices 1,580 / 1,5804 / 1,588, delta 0,008, positive ; publié 1,571-1,588 / 1,571-1,588 / 1,576-1,597 ([Handbook, clinochlore](https://www.handbookofmineralogy.org/pdfs/clinochlore.pdf)).
+- **Faux.** Raylith : X pâle, Y et Z verts, alors que Z est perpendiculaire aux feuillets. La chlorite devient donc verte quand le clivage est perpendiculaire au polariseur, et change de couleur vue à plat. Publié : pour une chlorite positive, X et Y absorbent pareil, et plus que Z ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1581095375)). Le vert doit être dans le plan des feuillets, comme pour la biotite. L'ordre « X pâle, Y et Z verts » est celui des chlorites négatives.
+- **Attention.** La fiche du Handbook donne un seul ordre pour les deux signes : c'est l'origine probable de l'erreur.
+
+### penninite
+- **Faux.** Même inversion des couleurs que la chlorite.
+- **À retoucher.** Raylith la dit positive et bleue. Les chlorites à teinte bleue anormale sont d'ordinaire d'allongement lent, donc négatives ; les positives donnent du brun (Saggerson et Turner, *Mineralogical Magazine* 46, 1982, [article](https://rruff.info/doclib/MinMag/Volume_46/46-341-469.pdf) ; même avis chez [Smith](https://www.science.smith.edu/geosciences/petrology/petrography/chlorite/chlorite.html)). Le même article classe pourtant la pennine parmi les positives, d'après Deer et al. : les sources ne sont pas d'accord, à trancher avec une troisième.
+
+### olivine
+- **Validé.** Fo85 : 1,664 / 1,682 / 1,701, delta 0,0375 ; publié 1,635-1,827 / 1,651-1,869 / 1,670-1,879, delta 0,035-0,052 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/olivine/olivine.html)). X selon b, Y selon c, Z selon a : conforme. Teintes du deuxième ordre, violet au plus haut à 30 µm.
+- **À l'œil.** Cassures courbes et relief fort : bons.
+
+### orthopyroxene
+- **Validé.** En70 : 1,685 / 1,693 / 1,696, delta 0,0116 ; publié 1,649-1,768 / 1,653-1,770 / 1,657-1,788, delta 0,007-0,020 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/orthopyroxene/opx.html)). X selon b, Y selon a, Z selon c, extinction droite, clivages {210} presque à angle droit, rose pâle à vert pâle : conformes.
+- **À l'œil.** Seul dans la résine, ses clivages sont des tirets noirs très épais. Réglés sur une photo de charnockite très fissurée : trop forts pour un cristal ordinaire.
+
+### augite
+- **Validé.** 1,688 / 1,6914 / 1,714, delta 0,026, 2V 43°, Z à 42,5° de c ; publié : alpha 1,688-1,712, gamma 1,713-1,737, delta 0,021-0,030, Z à 39-48° de c ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/augite/Augite.html)). Clivages à 87°, section à huit côtés : conformes.
+- **À noter.** Beta et 2V sortent de la fiche Smith (1,701-1,717 et 55-65°), mais sont dans les bornes du Handbook citées au catalogue (1,672-1,741 et 25-61°).
+- **À l'œil.** Traits de clivage trop gras, comme l'orthopyroxène.
+
+### hornblende
+- **Validé.** 1,640 / 1,6547 / 1,666, delta 0,026, 2V 82°, Z à 18° de c ; publié 1,614-1,675 / 1,618-1,691 / 1,633-1,701, delta 0,019-0,026, 2V 52-85° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/hornblende/hornblende.html)), Z à 12-34° de c ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1581866915)). Clivages à 56° et 124°, section à six côtés {110} et {010}, X jaune pâle, Y vert, Z vert foncé : conformes.
+- **Reste.** Macle simple {100}, assez courante : absente.
+
+### epidote
+- **Validé.** 1,725 / 1,7462 / 1,760, delta 0,035, 2V 77° ; publié 1,715-1,751 / 1,725-1,784 / 1,734-1,797, 2V 64-90° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/epidote/epidote.html)). Y selon b, X près de c, Z près de a : conforme.
+- **Faux, forme.** Raylith l'allonge selon c. Publié : allongée selon b, section à six côtés, extinction droite sur la longueur (Smith, [MINTS](https://mints.uwc.ac.za/mints/view.php?id=1527714607)).
+- **Faux, clivage.** Raylith ne dessine que {100}, l'imparfait. Le clivage parfait est {001}.
+- **À l'œil.** Couleur trop forte et trop unie. Dans les vignettes des [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1527714607), elle est presque incolore à jaune pâle, par taches, avec des bords très sombres. Absorption publiée : Y > Z > X.
+
+### garnet
+- **Validé.** Indice 1,830, celui de l'almandin ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1499843819)). Isotrope, sans clivage, fractures, dodécaèdre {110} : conformes.
+- **À l'œil.** Rose trop soutenu. Dans les [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1499843819) d'almandin, il est rose très pâle à presque gris. Souvent plein d'inclusions au cœur : absent chez nous. Les cassures en mailles fermées sont trop régulières.
+
+### staurolite
+- **Validé.** 1,739 / 1,7449 / 1,752, delta 0,013, 2V 85° ; publié 1,739-1,747 / 1,745-1,753 / 1,752-1,761, delta 0,009-0,015, 2V 81-90° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/staurolite/staurolite.html)). X selon b, Y selon a, Z selon c ; incolore, jaune pâle, jaune d'or ; six côtés ; croix à 60° et 90° ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1528142336)) : conformes.
+- **Reste.** Grains criblés de quartz : très courants dans les vraies lames, absents chez nous.
+
+### kyanite
+- **Validé.** 1,713 / 1,7217 / 1,728, delta 0,015, 2V 80° ; publié 1,710-1,718 / 1,719-1,725 / 1,724-1,734, delta 0,012-0,016, 2V 78-84° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/kyanite/kyanite1.html)). Extinction à 30° sur {100} : conforme ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1509199710)).
+- **Faux.** Il manque le clivage {010} (à 79° du premier), la cassure {001} et la macle {100}. La section est carrée au lieu d'être une lame aplatie sur {100}.
+- **À l'œil.** Dans les [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1509199710), le réseau serré de deux clivages est ce qu'on voit en premier.
+
+### sillimanite
+- **Validé.** 1,658 / 1,659 / 1,679, delta 0,021, 2V 25° ; publié 1,653-1,661 / 1,657-1,662 / 1,672-1,683, delta 0,018-0,022, 2V 20-30° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/sillimanite/sillimanite.html)). X, Y, Z selon a, b, c : conforme.
+- **Faux.** De bout, Raylith donne un carré fendu parallèlement à un côté. Publié : losange, clivage {010} parallèle à la grande diagonale ([Strekeisen](https://www.alexstrekeisen.it/english/meta/sillimanite.php), Smith). Vu aussi dans les [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1509194028).
+- **À retoucher.** Trop trapue : prismes longs et fins, ou fibres.
+
+### andalusite
+- **Validé.** 1,632 / 1,6386 / 1,643, delta 0,011, 2V 78° ; publié 1,629-1,640 / 1,634-1,645 / 1,638-1,650, delta 0,009-0,013, 2V 71-88° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/andalusite/andalusite.htm)). X selon c, Y selon b, Z selon a, allongement négatif : conforme.
+- **Faux.** Raylith met les faces sur {100} et {010}, avec un clivage {100}. Publié : prisme {110} et deux clivages {110} presque à angle droit, extinction **symétrique** de bout ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1509189108), Smith). Chez nous elle s'éteint parallèlement aux côtés : tout est tourné de 45°.
+- **À l'œil.** Rose trop présent : le plus souvent incolore ([lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1509189108)).
+
+### tourmaline
+- **Validé.** 1,6655 et 1,6425, delta 0,023 ; publié 1,631-1,698 et 1,610-1,675, delta 0,015-0,035 ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1475485020)). La plus sombre quand sa longueur est perpendiculaire au polariseur : conforme.
+- **Attention.** La page Smith donne les deux indices inversés, ce qui contredit son propre signe négatif. Ne pas la suivre.
+- **À l'œil.** Brun-olive de bout, presque incolore couchée : bon ([lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1475485020)). Il manque les sections en triangle bombé et les zones de couleur bleues et brunes.
+
+### zircon
+- **Validé.** 1,925 et 1,984, delta 0,059 ; publié 1,920-1,960 et 1,967-2,015, delta 0,036-0,065 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/zircon/zircon.html)). Prisme et pyramides, allongement lent : conformes.
+- **À noter.** Pour un zircon frais, la même fiche donne delta 0,036-0,053 : le nôtre est un peu au-dessus.
+
+### apatite
+- **Validé.** 1,635 et 1,631, delta 0,004 ; publié 1,633-1,667 et 1,629-1,665, delta 0,001-0,007 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/apatite/apatite.html)). Prisme hexagonal, allongement négatif, gris du premier ordre : conformes.
+
+### calcite
+- **Validé.** 1,658 et 1,486, delta 0,172 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/calcite/calcite.html)). Clivage en rhomboèdre et macles {018} : conformes ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1473600915)).
+- **Validé par calcul, teintes vives.** Les verts et roses vifs du ciment des fossiles ne sont pas une erreur : pour des cristaux tournés au hasard, à 30 µm, 22 % ont un retard sous 2200 nm et 17 % une teinte vive ; les autres sont blanc cassé. Reste à voir si un cône de lumière réel les pâlit.
+- **Faux, boue du calcaire.** Points multicolores entre polariseurs croisés. Force moyenne de la couleur dans `limestone` (écart entre rouge, vert et bleu, sur 255) : 73 dans l'image de travail du studio, 40 dans l'image enregistrée, 28 avec quatre fois plus de rayons. Donc un défaut de calcul, **présent aussi en pleine qualité**, plus faible. Cause : un pixel de 6 µm couvre une dizaine de colonnes de cristaux de 2 µm, et le moteur n'en regarde qu'une par rayon. Piste : moyenner la lumière de plusieurs tirages par rayon, selon la taille du pixel et celle des cristaux. Une vraie micrite est brun-gris et presque unie.
+- **Faux.** Avec `habit: crystal`, cube au lieu d'un rhomboèdre.
+- **À retoucher.** Sur la planche, certaines macles se dessinent en pointillés (lignes de petits points). Cause pas encore cherchée.
+
+### lizardite
+- **Validé.** 1,553 et 1,546, delta 0,007 ; groupe des serpentines : 1,529-1,595 à 1,537-1,604, delta 0,004-0,014 ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1582832922)).
+- **Faux.** Cristal à un seul axe optique : dans le plan des feuillets, une seule couleur est possible. Raylith en donne deux (X différent de Y), si bien que le cristal vu à plat change de teinte quand la platine tourne. Il faut X = Y (vert) et Z pâle.
+
+### antigorite
+- **Validé.** 1,5625 / 1,5671 / 1,568, delta 0,0055, X perpendiculaire aux feuillets ; publié alpha 1,538-1,567, beta 1,566 environ, gamma 1,545-1,574, delta 0,001-0,010 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/serpentine/serpentine.html)).
+
+### iddingsite
+- **Faux.** Même impossibilité que la lizardite : X et Y doivent avoir la même couleur.
+- **Pas vérifié.** Indices et couleurs estimés ; ce n'est pas un minéral, et MINTS n'a pas de fiche.
+
+### sphalerite
+- **Validé.** Indice 2,369 ; publié 2,37 à 2,50 selon le fer ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1584293629)). Isotrope : conforme. Couleur publiée : incolore à jaune ou brun pâle ; la nôtre est un brun plus soutenu.
+- **À retoucher.** Cube sans clivage. Publié : tétraèdre ou dodécaèdre, six clivages {110}.
+
+## Constats sur les textures de roche
+
+- **Contacts noirs larges du granite.** Voulus : la roche `granite` copie une vraie lame dont les grains se sont écartés, et la photo de `references/granite` montre les mêmes vides noirs. Ce n'est pas un granite ordinaire : `sound_granite` l'est.
+- **Grains trop anguleux.** Confirmé à l'œil : dans la même photo, les grains sont arrondis et à bords irréguliers ; les nôtres ont des angles vifs et de longs côtés droits. Reste à corriger.
+- **Taches des feldspaths.** Confirmé à l'œil : voir `orthoclase`.
+
+## Ce que le studio devra suivre
+
+Rien n'a été changé dans l'interface. Quand les corrections seront faites :
+
+- refaire les vignettes de la galerie et `banner.jpg` si le granite, le calcaire ou une roche à chlorite, épidote ou disthène change ;
+- image de travail : le bruit de la boue du calcaire devrait disparaître avec la correction de `calcite` ; relire alors la phrase de `TODO.md` à ce sujet ;
+- si une clé nouvelle apparaît (golfes du quartz, inclusions), lui écrire sa fiche dans `keys.json`, en français et en anglais.
+
+## Pistes sans résultat, à ne pas refaire
+
+- **MINTS**, images : aucune pour la chlorite, la biotite et la hornblende. Les valeurs y sont.
+- **Alex Strekeisen** : le texte se lit, mais le navigateur n'a pas pu ouvrir les pages d'images (délai dépassé). À réessayer un autre jour.
+- **Wikimedia Commons** : recherche d'images saturée ce jour-là.
+- **Hugging Face, Zenodo** : pas joignables depuis le terminal de cette machine.
+- **Angles d'extinction du plagioclase** : ni la fiche de Buffalo, ni celle de Carleton (page de contrôle), ni le texte de l'article de 1926 (valeurs seulement en figures) ne donnent de table.
+- **Smith College**, photos : petites et peu nombreuses ; bonnes pour les valeurs.

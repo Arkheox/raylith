@@ -27,6 +27,10 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
         siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
 
+- [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French, for the founder) holds each finding with its source, the verdict, the order
+      of the corrections and the leads that gave nothing. 8 minerals are wrong, 10 to touch up, 8 right (30 December 2026). Nothing is corrected yet; the next one
+      is written at its top. `scripts/mineral_plate.py` draws them all. No petrographer has read it.
+
 ## Urgent: ease of use
 
 - [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), waiting for the founder to try it before anything else. The design
