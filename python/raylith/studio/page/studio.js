@@ -28,7 +28,7 @@ const PIXELS = [2, 3, 4, 6, 10];
 
 const S = {
   key: "", lang: "fr", T: {}, info: null, sheets: null, recipe: null, selection: { kind: "phase", index: 0 },
-  level: localStorage.getItem("raylith.level") || "simple", past: [], future: [], stage: 0, pixel: 4, seed: 1,
+  level: localStorage.getItem("raylith.level") || "simple", past: [], future: [], stage: 0, pixel: 6, seed: 1,
   job: 0, shown: 0, map: null, mapSize: [0, 0], minerals: [], problems: [], yaml: "", tab: "yaml", busyTurn: false,
   pendingTurn: null, timer: 0, lost: false, shut: { },
 };
@@ -736,6 +736,7 @@ function showStudio(which) {
   $$(".rockonly").forEach((e) => e.classList.toggle("hidden", which !== "rock")); $$(".seriesonly").forEach((e) => e.classList.toggle("hidden", which !== "series"));
   $("#hint").classList.toggle("hidden", which !== "rock");
   if (which === "series") {
+    message("");
     if (!S.run.name) S.run.name = S.lang === "fr" ? "serie_1" : "series_1";
     drawSeriesLeft(); drawSeriesProps(); if (!S.seriesShown) seriesEmpty(); drawDrawer(); seriesChanged(); seriesWatch();
   } else { drawDrawer(); fillField(); schedule(); }

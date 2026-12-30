@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 import webbrowser
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -343,9 +344,19 @@ def series_sheet(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     view = data.get("view", 0)
     if not made or not isinstance(view, int):
         raise Refused(409, "nothing made")
-    from PIL import ImageDraw
+    from PIL import ImageDraw, ImageFont
 
-    cell, text_h, columns = (300, 200), 22, min(6, len(made))
+    font: Any = None
+    for name in ("DejaVuSans.ttf", "segoeui.ttf", "arial.ttf", "Arial.ttf", "Helvetica.ttc", "NotoSans-Regular.ttf"):
+        try:                                       # a font of the computer, with the accents of the names
+            font = ImageFont.truetype(name, 17)
+            break
+        except OSError:
+            continue
+    plain = font is None
+    if plain:                                      # the font of Pillow has no accents: write the names without them
+        font = ImageFont.load_default(size=17)
+    cell, text_h, columns = (300, 200), 28, min(6, len(made))
     rows = -(-len(made) // columns)
     sheet = Image.new("RGB", (columns * (cell[0] + 8) + 8, rows * (cell[1] + text_h + 8) + 8), (32, 34, 39))
     draw = ImageDraw.Draw(sheet)
@@ -357,7 +368,9 @@ def series_sheet(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
         x, y = 8 + (i % columns) * (cell[0] + 8), 8 + (i // columns) * (cell[1] + text_h + 8)
         sheet.paste(image, (x, y))
         label = str(names.get(item["rock"], item["rock"]))[:40]
-        draw.text((x, y + cell[1] + 4), label, fill=(230, 232, 236))
+        if plain:
+            label = "".join(c for c in unicodedata.normalize("NFKD", label) if not unicodedata.combining(c))
+        draw.text((x, y + cell[1] + 5), label, fill=(230, 232, 236), font=font)
     target = folder / "planche.jpg" if data.get("language") == "fr" else folder / "contact_sheet.jpg"
     sheet.save(target, quality=90)
     return {"written": str(target)}
