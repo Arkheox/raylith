@@ -1,0 +1,11 @@
+# Clean and well sorted, almost only quartz. The sandstone that comes with Raylith holds feldspar too.
+version: 1
+name: quartz_sandstone
+mosaic: { size_um: 110, size_spread: 0.5, suture_um: 5, matrix: true }
+phases:
+  - { mineral: zircon, fraction: 0.001, habit: rounded, size_um: 70 }
+  - { mineral: quartz, fraction: 0.80, habit: rounded, size_um: 330,
+      shape: { size_spread: 0.15, stretch: [1.0, 0.85, 1.1], roughness_um: 5 }, inside: { undulose_deg: 4 } }
+  - { mineral: microcline, fraction: 0.015, habit: rounded, size_um: 300, shape: { size_spread: 0.2, roughness_um: 5 } }
+  - { mineral: pore, fraction: 0.09 }
+  - { mineral: quartz, fraction: rest }

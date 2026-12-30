@@ -1,0 +1,13 @@
+version: 1
+name: andesite
+mosaic: { size_um: 40, size_spread: 0.8, suture_um: 6, matrix: true }
+damage: { weathering: 0.2 }
+phases:
+  - { mineral: hornblende, fraction: 0.06, habit: crystal, size_um: 750, shape: { size_spread: 0.5, roughness_um: 10 }, alteration: { replaced: { by: magnetite, edge_um: 14, share: 0.6 } } }
+  - { mineral: augite, fraction: 0.05, habit: anhedral, size_um: 500, shape: { size_spread: 0.5, roughness_um: 10, lobes: 0.05 }, placement: { clustering: 0.5 } }
+  - { mineral: plagioclase, fraction: 0.25, habit: crystal, size_um: 900, shape: { size_spread: 0.6, stretch: [1.6, 0.6, 0.9], roughness_um: 16 }, composition: { mean: An45, spread: 0.04, zoning: 0.2 }, twins: { width_um: 30 }, placement: { clustering: 0.5 } }
+  - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 45, shape: { size_spread: 0.6, roughness_um: 3 } }
+  - { mineral: plagioclase, fraction: 0.30, habit: crystal, size_um: 190, shape: { size_spread: 0.6, stretch: [2.4, 0.25, 0.4], roughness_um: 5 }, composition: An40 }
+  - { mineral: augite, fraction: 0.06, alteration: { clouding: 0.6 } }
+  - { mineral: glass, fraction: 0.10, alteration: { clouding: 0.4 } }
+  - { mineral: plagioclase, fraction: rest, composition: An35, alteration: { clouding: 0.4 } }

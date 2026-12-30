@@ -68,9 +68,152 @@ def test_the_choices_of_the_habit_are_those_of_the_engine():
 
 
 def test_both_languages_have_the_same_texts():
-    pytest.importorskip("raylith.studio.page")
     folder = resources.files("raylith.studio").joinpath("page")
+    if not folder.joinpath("fr.json").is_file():
+        pytest.skip("no page yet")
     french = json.loads(folder.joinpath("fr.json").read_text(encoding="utf-8"))
     english = json.loads(folder.joinpath("en.json").read_text(encoding="utf-8"))
     assert set(french) == set(english)
     assert all(str(v).strip() for v in [*french.values(), *english.values()])
+
+
+# --- Recipes kept by the studio
+
+GALLERY = resources.files("raylith.studio").joinpath("rocks")
+
+
+def _every_rock():
+    yield from raylith.rocks()
+    yield from sorted(p.name for p in GALLERY.iterdir() if p.name.endswith(".yml"))
+
+
+def _round(value):
+    return json.loads(json.dumps(value), parse_float=lambda x: round(float(x), 5))
+
+
+@pytest.mark.parametrize("name", list(_every_rock()))
+def test_the_short_form_gives_the_same_rock(name):
+    from raylith.studio.recipe import short, to_yaml
+
+    rock = raylith.Rock.from_yaml(GALLERY.joinpath(name).read_text(encoding="utf-8")) if name.endswith(".yml") else raylith.Rock(name)
+    full = rock.to_dict()
+    again = raylith.Rock.from_yaml(to_yaml(short(full))).to_dict()
+    assert _round(again) == _round(full)
+
+
+def test_the_gallery_holds_the_example_recipes_unchanged():
+    from pathlib import Path
+
+    examples = Path(__file__).parent.parent / "examples"
+    for item in GALLERY.iterdir():
+        if item.name.endswith(".yml"):
+            source = examples / "twenty_rocks" / item.name
+            source = source if source.exists() else examples / item.name
+            assert item.read_text(encoding="utf-8") == source.read_text(encoding="utf-8"), item.name
+
+
+# --- The server
+
+@pytest.fixture(scope="module")
+def studio(tmp_path_factory):
+    from raylith.studio.server import start
+
+    server, state = start(tmp_path_factory.mktemp("studio"))
+    yield server, state
+    server.shutdown()
+
+
+def _ask(studio, method, path, body=None, headers=None, key=True):
+    import http.client
+
+    server, state = studio
+    port = server.server_address[1]
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
+    sent = {"Host": f"127.0.0.1:{port}"}
+    if key:
+        sent["X-Raylith-Key"] = state.key
+    if body is not None:
+        sent["Content-Type"] = "application/json"
+        body = json.dumps(body).encode()
+    sent.update(headers or {})
+    connection.request(method, path, body=body, headers=sent)
+    answer = connection.getresponse()
+    data = answer.read()
+    kind = answer.getheader("Content-Type", "")
+    return answer.status, (json.loads(data) if kind.startswith("application/json") else data)
+
+
+def test_the_page_is_served_without_the_key(studio):
+    status, body = _ask(studio, "GET", "/", key=False)
+    assert status == 200 and b"<!DOCTYPE html>" in body
+
+
+def test_the_engine_answers_only_with_the_key(studio):
+    assert _ask(studio, "GET", "/api/info", key=False)[0] == 403
+    assert _ask(studio, "GET", "/api/info", headers={"X-Raylith-Key": "guess"})[0] == 403
+    status, body = _ask(studio, "GET", "/api/info")
+    assert status == 200 and {"minerals", "gallery", "sheets"} <= set(body)
+    assert len(body["gallery"]) >= 29
+
+
+def test_another_site_is_refused(studio):
+    assert _ask(studio, "GET", "/api/info", headers={"Host": "evil.example:80"})[0] == 421       # a name pointed at this computer
+    assert _ask(studio, "GET", "/", headers={"Host": "evil.example"}, key=False)[0] == 421
+    assert _ask(studio, "POST", "/api/yaml", {"recipe": {}}, headers={"Origin": "https://evil.example"})[0] == 403
+    assert _ask(studio, "GET", "/api/info", headers={"Sec-Fetch-Site": "cross-site"})[0] == 403
+    assert _ask(studio, "OPTIONS", "/api/render")[0] == 403
+
+
+def test_only_json_and_known_files(studio):
+    import http.client
+
+    server, state = studio
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+    connection.request("POST", "/api/render", body=b"job=1", headers={
+        "Host": f"127.0.0.1:{server.server_address[1]}", "X-Raylith-Key": state.key, "Content-Type": "text/plain"})
+    assert connection.getresponse().status == 415
+    for path in ("/../keys.json", "/%2e%2e/recipe.py", "/recipe.py", "/missing.js"):
+        assert _ask(studio, "GET", path, key=False)[0] == 404
+
+
+def test_a_rock_is_cut_shown_and_turned(studio):
+    status, body = _ask(studio, "GET", "/api/rock?name=granite")
+    assert status == 200 and body["recipe"]["name"] == "granite"
+    status, cut = _ask(studio, "POST", "/api/render", {"job": 1, "recipe": body["recipe"], "width": 120, "height": 80, "pixel_um": 10})
+    assert status == 200 and cut["ppl"].startswith("data:image/png;base64,") and cut["xpl"]
+    import base64
+    assert len(base64.b64decode(cut["map"])) == 120 * 80 and "quartz" in cut["minerals"]
+    assert "phases:" in cut["yaml"]
+    status, turned = _ask(studio, "POST", "/api/turn", {"stage_deg": 45})
+    assert status == 200 and turned["xpl"] != cut["xpl"]
+
+
+def test_a_wrong_recipe_tells_its_problems_and_an_old_request_gives_way(studio):
+    wrong = {"version": 1, "name": "x", "mosaic": {"size_um": 300}, "phases": [{"mineral": "quartzz", "fraction": "rest"}]}
+    status, body = _ask(studio, "POST", "/api/render", {"job": 5, "recipe": wrong})
+    assert status == 200 and body["problems"][0]["place"] == "phases[0].mineral"
+    status, body = _ask(studio, "POST", "/api/render", {"job": 2, "recipe": _base(), "width": 50, "height": 50})
+    assert body.get("stale") is True
+    status, body = _ask(studio, "POST", "/api/render", {"job": 1, "recipe": _base(), "width": 99999, "height": 50})
+    assert status == 400
+
+
+def test_saving_writes_in_the_folder_only(studio):
+    server, state = studio
+    for name in ("../out", "a/b", "", "granite", "x" * 80):
+        assert _ask(studio, "POST", "/api/save", {"name": name, "recipe": _base()})[0] in (400, 409), name
+    _ask(studio, "POST", "/api/render", {"job": 10, "recipe": _base(), "width": 60, "height": 40})
+    status, body = _ask(studio, "POST", "/api/save", {"name": "my_rock", "recipe": _base(), "language": "fr"})
+    assert status == 200 and body["written"] == ["my_rock.yml", "my_rock_lpna.png", "my_rock_lpa.png"]
+    assert sorted(p.name for p in state.folder.iterdir()) == sorted(body["written"])
+    assert raylith.Rock.open(state.folder / "my_rock.yml").to_dict() == raylith.Rock.from_dict(_base()).to_dict()
+    status, body = _ask(studio, "GET", "/api/info")
+    assert body["recents"][0]["name"] == "my_rock" and body["recents"][0]["thumb"]
+    assert _ask(studio, "GET", "/api/thumb?name=my_rock&own=1")[0] == 200
+
+
+def test_text_from_a_file_is_read_or_refused(studio):
+    status, body = _ask(studio, "POST", "/api/parse", {"text": "version: 1\nname: t\nmosaic: { size_um: 400 }\nphases:\n  - { mineral: quartz, fraction: rest }\n"})
+    assert status == 200 and body["recipe"]["phases"][0]["mineral"] == "quartz"
+    status, body = _ask(studio, "POST", "/api/parse", {"text": "version: 1\nname: [\n"})
+    assert status == 200 and body["problems"]

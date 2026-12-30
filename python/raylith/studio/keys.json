@@ -477,7 +477,7 @@
     "en": "Clouded grains"
    },
    "about": {
-    "fr": "Aspect trouble et petites micas secondaires dans le grain. 0 : grain limpide.",
+    "fr": "Aspect trouble et petits micas secondaires dans le grain. 0 : grain limpide.",
     "en": "Cloudiness and tiny secondary micas in the grain. 0: clear grain."
    },
    "example": "alteration: { clouding: 0.6 }",

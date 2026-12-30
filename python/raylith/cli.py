@@ -332,6 +332,12 @@ def _skill(a: argparse.Namespace) -> None:
     print(place)
 
 
+def _studio(a: argparse.Namespace) -> None:
+    from .studio.server import run
+
+    run(Path(a.folder), port=a.port, browser=not a.no_browser)
+
+
 def _mcp(a: argparse.Namespace) -> None:
     from .mcp import serve
 
@@ -507,6 +513,11 @@ def _parser() -> argparse.ArgumentParser:
 
     c = command("skill", _skill, "Prints the guide for AI agents, or installs it.")
     c.add_argument("--to", metavar="FOLDER", help="folder of the skills of the agent, such as ~/.claude/skills")
+
+    c = command("studio", _studio, "Opens the studio in the browser: choose a rock, set it, look at it, save it. Nothing leaves this computer.")
+    c.add_argument("--folder", default="raylith", help="the only place where the studio writes recipes and images")
+    c.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; a free one by default")
+    c.add_argument("--no-browser", action="store_true", help="prints the address without opening the browser")
 
     c = command("mcp", _mcp, "Lets an AI application use Raylith, by the Model Context Protocol (standard input and output).")
     c.add_argument("--folder", default="raylith", help="the only place where files are read and written")

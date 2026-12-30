@@ -1,0 +1,390 @@
+"""The small server of the studio: it serves the pages and calls the engine, on this computer only.
+
+Safety: it listens on 127.0.0.1 alone; it answers only requests addressed to that address and its port (another site cannot
+reach it through a name of its own); the engine answers only the page that holds the key given when the studio opened,
+sent in a header that other sites cannot set without the browser asking first; and it writes in the chosen folder only.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import re
+import secrets
+import threading
+import time
+import webbrowser
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+import numpy as np
+from PIL import Image
+
+from .. import __version__
+from .._raylith import Catalog, RaylithError, Rock, minerals, rocks
+from ..progress import show_progress
+from .recipe import short, to_yaml
+
+PAGE = resources.files("raylith.studio").joinpath("page")
+GALLERY = resources.files("raylith.studio").joinpath("rocks")
+#: Families of the rocks in the gallery, in the order of the page.
+FAMILIES = {
+    "plutonic": ["granite", "sound_granite", "granodiorite", "diorite", "syenite", "gabbro", "charnockite", "dunite"],
+    "volcanic": ["basalt", "tholeiitic_basalt", "andesite", "trachyte", "rhyolite"],
+    "metamorphic": ["quartzite", "marble", "mica_schist", "muscovite_schist", "gneiss", "amphibolite", "quartz_mylonite",
+                    "foliated_gabbro"],
+    "sedimentary": ["sandstone", "quartz_sandstone", "arkose", "lithic_sandstone", "siltstone", "limestone",
+                    "oolitic_limestone", "sand"],
+    "ore": ["sulfide_ore"],
+}
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+         ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png",
+         ".woff2": "font/woff2"}
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,63}$")
+MOST_BODY = 2_000_000
+MOST_PIXELS = 1600 * 1000
+IMAGE_NAMES = {"fr": {"ppl": "lpna", "xpl": "lpa"}, "en": {"ppl": "ppl", "xpl": "xpl"}}
+
+
+class Refused(Exception):
+    """A request that the studio does not serve, with its HTTP status."""
+
+    def __init__(self, status: int, reason: str):
+        super().__init__(reason)
+        self.status = status
+
+
+@dataclass
+class Studio:
+    """What the server keeps between two requests."""
+
+    folder: Path
+    key: str = field(default_factory=lambda: secrets.token_urlsafe(24))
+    engine: threading.Lock = field(default_factory=threading.Lock)
+    latest: int = 0
+    section: Any = None
+    cut_of: str = ""
+    progress: dict[str, Any] = field(default_factory=dict)
+    thumbs: dict[str, bytes] = field(default_factory=dict)
+
+    # The rocks offered: those of the engine, the gallery of the studio, then the recipes of the folder.
+    def recipe_of(self, name: str) -> Rock:
+        if not NAME.match(name):
+            raise Refused(400, "bad name")
+        if name in rocks():
+            return Rock(name)
+        shipped = GALLERY.joinpath(f"{name}.yml")
+        if shipped.is_file():
+            return Rock.from_yaml(shipped.read_text(encoding="utf-8"))
+        own = self.folder / f"{name}.yml"
+        if own.is_file():
+            return Rock.open(own)
+        raise Refused(404, "unknown rock")
+
+    def gallery(self) -> list[dict[str, str]]:
+        known = set(rocks()) | {p.name[:-4] for p in GALLERY.iterdir() if p.name.endswith(".yml")}
+        out = [{"name": n, "family": family} for family, names in FAMILIES.items() for n in names if n in known]
+        placed = {r["name"] for r in out}
+        out += [{"name": n, "family": "other"} for n in sorted(known - placed)]
+        return out
+
+    def recents(self) -> list[dict[str, Any]]:
+        files = sorted(self.folder.glob("*.yml"), key=lambda p: p.stat().st_mtime, reverse=True)[:8]
+        return [{"name": p.stem, "saved": p.stat().st_mtime,
+                 "thumb": any((self.folder / f"{p.stem}_{n}.png").is_file() for n in ("lpa", "xpl"))} for p in files]
+
+
+def _png(array: np.ndarray) -> str:
+    buffer = io.BytesIO()
+    Image.fromarray(array).save(buffer, format="PNG", compress_level=1)
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+def _problems(error: RaylithError) -> list[dict[str, Any]]:
+    found = getattr(error, "problems", None) or []
+    out = [{k: (v if isinstance(v, (str, int, float, bool, type(None))) else str(v)) for k, v in p.items()} for p in found]
+    return out or [{"place": None, "reason": str(error), "given": None, "hint": None}]
+
+
+def _number(data: dict[str, Any], key: str, low: float, high: float, usual: float) -> float:
+    value = data.get(key, usual)
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high:
+        raise Refused(400, f"{key} must be between {low} and {high}")
+    return float(value)
+
+
+def _views(studio: Studio, stage: float) -> dict[str, str]:
+    section = studio.section
+    return {"ppl": _png(section.image("ppl", stage_deg=stage)), "xpl": _png(section.image("xpl", stage_deg=stage))}
+
+
+def render(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """Cuts the rock and returns its two views, the minerals under each pixel and the YAML. A newer request wins."""
+    job = data.get("job")
+    if not isinstance(job, int):
+        raise Refused(400, "job must be a number")
+    studio.latest = max(studio.latest, job)
+    recipe = data.get("recipe")
+    if not isinstance(recipe, dict):
+        raise Refused(400, "recipe must be an object")
+    width = int(_number(data, "width", 16, 1600, 640))
+    height = int(_number(data, "height", 16, 1000, 400))
+    if width * height > MOST_PIXELS:
+        raise Refused(400, "image too large")
+    pixel = _number(data, "pixel_um", 0.5, 50, 4)
+    seed = int(_number(data, "seed", 0, 2**31, 1))
+    stage = _number(data, "stage_deg", -720, 720, 0)
+    fine = bool(data.get("fine", False))
+    try:
+        rock = Rock.from_dict(recipe)
+    except RaylithError as error:
+        return {"job": job, "problems": _problems(error)}
+    text = to_yaml(recipe)
+    with studio.engine:
+        if job < studio.latest:
+            return {"job": job, "stale": True}
+        key = hashlib.sha256(json.dumps([recipe, width, height, pixel, seed, fine], sort_keys=True).encode()).hexdigest()
+        started = time.perf_counter()
+        if key != studio.cut_of:
+            studio.progress = {}
+            with show_progress(lambda event: studio.progress.update(event)):
+                try:
+                    studio.section = rock.cut(width, height, pixel_um=pixel, seed=seed, supersample=2 if fine else 1)
+                except RaylithError as error:
+                    studio.cut_of = ""
+                    return {"job": job, "problems": _problems(error)}
+            studio.cut_of = key
+        out: dict[str, Any] = {"job": job, "fine": fine, "width": width, "height": height, "yaml": text, **_views(studio, stage)}
+        section = studio.section
+        out["minerals"] = list(section.minerals)
+        out["map"] = base64.b64encode(np.ascontiguousarray(section.mineral_map(), dtype=np.uint8).tobytes()).decode()
+        out["seconds"] = round(time.perf_counter() - started, 2)
+    return out
+
+
+def turn(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """The same section, the stage turned: no new cut."""
+    stage = _number(data, "stage_deg", -720, 720, 0)
+    with studio.engine:
+        if studio.section is None:
+            raise Refused(409, "nothing cut yet")
+        return {"stage_deg": stage, **_views(studio, stage)}
+
+
+def save(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """Writes the recipe and the two views of the last section in the folder of the studio, nowhere else."""
+    name = data.get("name")
+    recipe = data.get("recipe")
+    if not isinstance(name, str) or not NAME.match(name) or not isinstance(recipe, dict):
+        raise Refused(400, "bad name")
+    if name in rocks() or GALLERY.joinpath(f"{name}.yml").is_file():
+        raise Refused(409, "taken by a shipped rock")
+    try:
+        Rock.from_dict(recipe)
+    except RaylithError as error:
+        return {"problems": _problems(error)}
+    folder = studio.folder.resolve()
+    target = (folder / f"{name}.yml").resolve()
+    if target.parent != folder:
+        raise Refused(400, "outside the folder")
+    language = str(data.get("language")) if data.get("language") in IMAGE_NAMES else "en"
+    stage = _number(data, "stage_deg", -720, 720, 0)
+    target.write_text(to_yaml(recipe), encoding="utf-8")
+    written = [target.name]
+    with studio.engine:
+        if studio.section is not None:
+            for mode, word in IMAGE_NAMES[language].items():
+                image = folder / f"{name}_{word}.png"
+                Image.fromarray(studio.section.image(mode, stage_deg=stage)).save(image)
+                written.append(image.name)
+    return {"written": written, "folder": str(folder)}
+
+
+def thumb(studio: Studio, name: str, own: bool) -> bytes:
+    """A small view in crossed polars, for the gallery and the recent recipes."""
+    if own:
+        for word in ("lpa", "xpl"):
+            path = studio.folder / f"{name}_{word}.png"
+            if NAME.match(name) and path.is_file():
+                image = Image.open(path).convert("RGB")
+                image.thumbnail((224, 140))
+                buffer = io.BytesIO()
+                image.save(buffer, format="JPEG", quality=82)
+                return buffer.getvalue()
+        raise Refused(404, "no image")
+    if name not in studio.thumbs:
+        rock = studio.recipe_of(name)
+        with studio.engine:
+            section = rock.cut(224, 140, pixel_um=12, seed=1, supersample=1)
+            buffer = io.BytesIO()
+            Image.fromarray(section.image("xpl", stage_deg=20)).save(buffer, format="JPEG", quality=82)
+        studio.thumbs[name] = buffer.getvalue()
+    return studio.thumbs[name]
+
+
+def info(studio: Studio) -> dict[str, Any]:
+    catalog = Catalog()
+    known = []
+    for mineral in minerals():
+        entry = catalog.entry(mineral)
+        solid = entry.get("solid_solution") or {}
+        known.append({"name": mineral, "category": entry.get("category"), "solid_solution": bool(solid),
+                      "parameter": solid.get("parameter"), "usual": solid.get("default")})
+    sheets = json.loads(resources.files("raylith.studio").joinpath("keys.json").read_text(encoding="utf-8"))
+    return {"version": __version__, "folder": str(studio.folder), "minerals": known, "gallery": studio.gallery(),
+            "recents": studio.recents(), "sheets": sheets}
+
+
+class Handler(BaseHTTPRequestHandler):
+    studio: Studio
+    server_version = "raylith-studio"
+    sys_version = ""
+
+    def log_message(self, format: str, *args: Any) -> None:     # quiet: the terminal says only where the studio is
+        pass
+
+    # -- checks shared by every request
+    def _hosts(self) -> set[str]:
+        port = self.server.server_address[1]       # type: ignore[index]
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _check(self, api: bool) -> None:
+        if self.headers.get("Host", "") not in self._hosts():
+            raise Refused(421, "wrong host")
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.removeprefix("http://") not in self._hosts():
+            raise Refused(403, "another site")
+        if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            raise Refused(403, "another site")
+        if api and not secrets.compare_digest(self.headers.get("X-Raylith-Key", ""), self.studio.key):
+            raise Refused(403, "no key")
+
+    def _send(self, status: int, body: bytes, kind: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
+                         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, value: Any, status: int = 200) -> None:
+        self._send(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def _fail(self, error: Refused) -> None:
+        self._json({"refused": str(error)}, error.status)
+
+    def do_GET(self) -> None:
+        try:
+            address = urlparse(self.path)
+            if address.path.startswith("/api/"):
+                self._check(api=True)
+                query = {k: v[0] for k, v in parse_qs(address.query).items()}
+                if address.path == "/api/info":
+                    return self._json(info(self.studio))
+                if address.path == "/api/rock":
+                    rock = self.studio.recipe_of(query.get("name", ""))
+                    recipe = short(rock.to_dict())
+                    return self._json({"recipe": recipe, "yaml": to_yaml(recipe)})
+                if address.path == "/api/thumb":
+                    body = thumb(self.studio, query.get("name", ""), query.get("own") == "1")
+                    return self._send(200, body, "image/jpeg")
+                if address.path == "/api/progress":
+                    return self._json(self.studio.progress)
+                raise Refused(404, "unknown")
+            self._check(api=False)
+            name = "index.html" if address.path in ("/", "/index.html") else address.path.lstrip("/")
+            if not re.fullmatch(r"[a-z0-9_\-]+(/[a-z0-9_\-]+)*\.[a-z0-9]+", name):
+                raise Refused(404, "unknown")
+            item = PAGE.joinpath(*name.split("/"))
+            if not item.is_file() or Path(name).suffix not in TYPES:
+                raise Refused(404, "unknown")
+            self._send(200, item.read_bytes(), TYPES[Path(name).suffix])
+        except Refused as error:
+            self._fail(error)
+
+    def do_POST(self) -> None:
+        try:
+            self._check(api=True)
+            if not self.headers.get("Content-Type", "").startswith("application/json"):
+                raise Refused(415, "json only")
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= MOST_BODY:
+                raise Refused(413, "too large")
+            try:
+                data = json.loads(self.rfile.read(length))
+            except ValueError:
+                raise Refused(400, "not json") from None
+            if not isinstance(data, dict):
+                raise Refused(400, "not an object")
+            path = urlparse(self.path).path
+            if path == "/api/render":
+                return self._json(render(self.studio, data))
+            if path == "/api/turn":
+                return self._json(turn(self.studio, data))
+            if path == "/api/save":
+                return self._json(save(self.studio, data))
+            if path == "/api/yaml":
+                recipe = data.get("recipe")
+                if not isinstance(recipe, dict):
+                    raise Refused(400, "recipe must be an object")
+                return self._json({"yaml": to_yaml(recipe)})
+            if path == "/api/parse":
+                text = data.get("text")
+                if not isinstance(text, str):
+                    raise Refused(400, "text must be a string")
+                try:
+                    recipe = short(Rock.from_yaml(text).to_dict())
+                except RaylithError as error:
+                    return self._json({"problems": _problems(error)})
+                return self._json({"recipe": recipe, "yaml": to_yaml(recipe)})
+            raise Refused(404, "unknown")
+        except Refused as error:
+            self._fail(error)
+
+    def do_OPTIONS(self) -> None:         # never allows another site
+        self._fail(Refused(403, "another site"))
+
+
+def start(folder: Path, port: int = 0) -> tuple[ThreadingHTTPServer, Studio]:
+    """Starts the server in a thread; returns it and its state. Port 0 takes a free one."""
+    folder = Path(folder).expanduser().resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    studio = Studio(folder)
+    handler = type("StudioHandler", (Handler,), {"studio": studio})
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, studio
+
+
+def address(server: ThreadingHTTPServer, studio: Studio) -> str:
+    """Address to open: the key travels after #, which the browser never sends to any server."""
+    return f"http://127.0.0.1:{server.server_address[1]}/#{studio.key}"
+
+
+def run(folder: Path, port: int = 0, browser: bool = True) -> None:
+    """`raylith studio`: serves until Ctrl+C."""
+    server, studio = start(folder, port)
+    link = address(server, studio)
+    print(f"Raylith studio: {link}")
+    print(f"Folder: {studio.folder}")
+    print("Ctrl+C to stop.")
+    if browser:
+        webbrowser.open(link)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
