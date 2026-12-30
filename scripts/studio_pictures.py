@@ -33,7 +33,9 @@ LAYOUT = """() => {
     if (!text) continue;
     if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') out.push('text cut ' + name(e) + ': ' + text.slice(0, 60));
     const box = e.getBoundingClientRect();
-    if (box.right > innerWidth + 1 || box.bottom > innerHeight + 1) out.push('outside the window ' + name(e) + ': ' + text.slice(0, 60));
+    let scrolled = false;
+    for (let up = e.parentElement; up; up = up.parentElement) { if (/auto|scroll/.test(getComputedStyle(up).overflowY)) { scrolled = true; break; } }
+    if (!scrolled && (box.right > innerWidth + 1 || box.bottom > innerHeight + 1)) out.push('outside the window ' + name(e) + ': ' + text.slice(0, 60));
   }
   return [...new Set(out)];
 }"""

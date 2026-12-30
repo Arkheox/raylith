@@ -56,9 +56,9 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 /* Window */
 #app { display: flex; flex-direction: column; height: 100vh; }
 #bar { height: 34px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--chrome); border-bottom: 1px solid var(--border); }
-.brand { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px 0 3px; border-radius: 6px; font-weight: 600; font-size: var(--title); }
+.brand { display: inline-flex; align-items: center; gap: 7px; height: var(--control); padding: 0 8px 0 3px; border-radius: 6px; font-weight: 600; font-size: var(--title); }
 .brand:hover { background: var(--hover); }
-.tile { width: 22px; height: 22px; border-radius: 5px; flex: none;
+.tile { width: 20px; height: 20px; border-radius: 5px; flex: none;
   background: conic-gradient(from 30deg, #d9a441, #c4493c, #5a4fb0, #2f8fc4, #64b35a, #d9a441); position: relative; }
 .tile::after { content: ""; position: absolute; inset: 5px; border-radius: 2px; background: #111317; transform: rotate(45deg) scale(.72); }
 .tile.big { width: 54px; height: 54px; border-radius: 12px; }
@@ -66,7 +66,7 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 #body { flex: 1; min-height: 0; display: flex; }
 .panel { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 #left { width: 260px; flex: none; border-right: 1px solid var(--border); }
-#right { width: 300px; flex: none; border-left: 1px solid var(--border); }
+#right { width: 340px; flex: none; border-left: 1px solid var(--border); }
 .head { height: 26px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--chrome);
   font-weight: 600; font-size: var(--title); border-bottom: 1px solid var(--border); }
 .head .caption { font-weight: 400; }
@@ -116,7 +116,7 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 .section.shut > .rows { display: none; }
 .rows { padding: 4px 0; }
 .prop { display: flex; align-items: center; gap: 6px; min-height: calc(var(--row) + 4px); padding: 0 8px; }
-.prop > label { width: 40%; flex: none; text-align: right; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.prop > label { width: 45%; flex: none; text-align: right; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 .prop.modified > label { color: var(--modified); font-weight: 600; }
 .prop .ctl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
 .prop .ctl select, .prop .ctl input[type="text"] { flex: 1; min-width: 0; height: var(--row); }
@@ -124,7 +124,7 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 .prop .reset:hover { background: var(--hover); color: var(--text); }
 .prop .reset.off { visibility: hidden; }
 .prop .reset .i { width: 13px; height: 13px; }
-.note { padding: 3px 8px 3px calc(40% + 14px); color: var(--text-3); font-size: var(--caption); }
+.note { padding: 3px 8px 3px calc(45% + 14px); color: var(--text-3); font-size: var(--caption); }
 .actions { display: flex; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .empty { padding: 20px 14px; color: var(--text-2); }
 
@@ -210,7 +210,7 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 /* Series */
 #seriesbody { flex: 1; min-height: 0; display: flex; }
 #seriesbody .left { width: 260px; flex: none; border-right: 1px solid var(--border); }
-#seriesbody .right { width: 300px; flex: none; border-left: 1px solid var(--border); }
+#seriesbody .right { width: 340px; flex: none; border-left: 1px solid var(--border); }
 #seriescenter { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--viewport); }
 .sheetgrid { flex: 1; min-height: 0; padding: 8px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .sheetgrid .card { cursor: default; }
@@ -221,3 +221,5 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 .item .check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yamlonly { margin: 6px 8px; padding: 6px 8px; border-radius: var(--radius); background: var(--section); color: var(--text-2); font-size: var(--caption); }
 .yamlonly code { color: var(--link); font-family: "Cascadia Mono", Consolas, monospace; }
+.prop > label.blank { width: 0; padding: 0; }
+.prop .ctl .check { color: var(--text); white-space: nowrap; }

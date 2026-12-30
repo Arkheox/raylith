@@ -256,7 +256,7 @@ function button(name, tip, action) {
 function property(path, phase) {
   const s = sheet(path);
   const row = make("div", "prop");
-  const label = make("label", null, s.label[S.lang]);
+  const label = make("label", null, (s.short || s.label)[S.lang]);
   label.addEventListener("mouseenter", (e) => tipSheet(e, path));
   label.addEventListener("mouseleave", hideTip);
   const control = make("div", "ctl");
@@ -671,13 +671,14 @@ function drawSeriesProps() {
     title.addEventListener("click", () => section.classList.toggle("shut"));
     const rows = make("div", "rows");
     for (const path of paths) {
-      const s = S.sheets.series[path]; const row = make("div", "prop"); const name = make("label", null, s.label[S.lang]);
+      const s = S.sheets.series[path]; const row = make("div", "prop"); const name = make("label", null, (s.short || s.label)[S.lang]);
       name.addEventListener("mouseenter", (e) => tipText(e, [make("b", null, s.label[S.lang]), make("div", null, s.about[S.lang]), make("div", "ex", s.example)]));
       name.addEventListener("mouseleave", hideTip);
       const control = make("div", "ctl");
       if (s.control === "slider") control.append(numeric(path, S.run[path], false, false, { sheet: s, set: (v) => { S.run[path] = v; seriesChanged(); }, done: drawSeriesProps }));
       else if (s.control === "check") { const box = make("label", "check"); const input2 = make("input"); input2.type = "checkbox"; input2.checked = !!S.run[path];
-        input2.addEventListener("change", () => { S.run[path] = input2.checked; seriesChanged(); }); box.append(input2); control.append(box); }
+        input2.addEventListener("change", () => { S.run[path] = input2.checked; seriesChanged(); }); box.append(input2, s.label[S.lang]);
+        name.textContent = ""; name.classList.add("blank"); control.append(box); }
       else { const select = make("select"); for (const [word, names] of Object.entries(s.choices)) select.append(new Option(names[S.lang], word));
         select.value = String(S.run[path]); select.addEventListener("change", () => { S.run[path] = select.value; seriesChanged(); }); control.append(select); }
       row.append(name, control, make("span", "reset off")); rows.append(row);

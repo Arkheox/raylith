@@ -94,7 +94,11 @@
    "max": 4000,
    "step": 10,
    "scale": "log",
-   "required": true
+   "required": true,
+   "short": {
+    "fr": "Taille du remplissage",
+    "en": "Filling grain size"
+   }
   },
   "mosaic.size_spread": {
    "level": "simple",
@@ -250,7 +254,11 @@
    "min": -90,
    "max": 90,
    "step": 1,
-   "default": 0.0
+   "default": 0.0,
+   "short": {
+    "fr": "Pente de la foliation",
+    "en": "Foliation slope"
+   }
   },
   "phases.mineral": {
    "level": "simple",
@@ -445,7 +453,11 @@
    "max": 0.2,
    "step": 0.005,
    "default": 0.0,
-   "only": "solid_solution"
+   "only": "solid_solution",
+   "short": {
+    "fr": "Écart entre grains",
+    "en": "Spread of grains"
+   }
   },
   "phases.twins.width_um": {
    "level": "complete",
@@ -555,7 +567,11 @@
    "max": 0.1,
    "step": 0.001,
    "default": null,
-   "auto": true
+   "auto": true,
+   "short": {
+    "fr": "Exsolution",
+    "en": "Exsolution"
+   }
   },
   "phases.inside.myrmekite": {
    "level": "complete",
@@ -590,7 +606,11 @@
    "max": 1,
    "step": 0.01,
    "default": null,
-   "auto": true
+   "auto": true,
+   "short": {
+    "fr": "Fractures du grain",
+    "en": "Grain fractures"
+   }
   },
   "phases.placement.clustering": {
    "level": "simple",
@@ -660,7 +680,11 @@
    "min": 0,
    "max": 0.6,
    "step": 0.01,
-   "default": 0.2
+   "default": 0.2,
+   "short": {
+    "fr": "Écart entre lames",
+    "en": "Sample spread"
+   }
   },
   "seed": {
    "level": "complete",
@@ -785,6 +809,10 @@
      "fr": "Sept angles, de 0° à 90°",
      "en": "Seven turns, 0° to 90°"
     }
+   },
+   "short": {
+    "fr": "Lumière polarisée",
+    "en": "Crossed polars"
    }
   },
   "output.image": {
@@ -809,6 +837,10 @@
      "fr": "png",
      "en": "png"
     }
+   },
+   "short": {
+    "fr": "Format des images",
+    "en": "Image format"
    }
   },
   "output.mineral_map": {

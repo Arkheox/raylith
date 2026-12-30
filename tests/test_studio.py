@@ -303,3 +303,24 @@ def test_a_series_stops_when_asked(studio):
             break
         time.sleep(0.1)
     assert now["stopped"] and now["done"] < 40
+
+
+def test_every_name_shown_fits_its_place_on_the_panel():
+    """The panel is 340 pixels wide and gives 45 % to the name: measured with DejaVu Sans, wider than the fonts of Windows and macOS,
+    and with room for the bold of a changed value. A box to tick takes the whole line."""
+    from pathlib import Path
+
+    font_file = next((p for p in Path("/usr/share/fonts").rglob("DejaVuSans.ttf")), None) if Path("/usr/share/fonts").exists() else None
+    if font_file is None:
+        pytest.skip("DejaVu Sans is not on this computer")
+    from PIL import ImageFont
+
+    font = ImageFont.truetype(str(font_file), 12)
+    room = 0.45 * (340 - 16) / 1.1
+    for part in ("keys", "series"):
+        for path, sheet in SHEETS[part].items():
+            if sheet["control"] == "check":
+                continue
+            for language in ("fr", "en"):
+                name = (sheet.get("short") or sheet["label"])[language]
+                assert font.getlength(name) <= room, f"{path} ({language}): '{name}' is too long, give it a short name"
