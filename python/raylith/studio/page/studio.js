@@ -1,0 +1,650 @@
+// Raylith Studio: one page that sets a rock recipe and shows its thin section, computed by the engine on this computer.
+// Every text shown comes from fr.json or en.json; every setting comes from the sheets of the keys (keys.json, sent by the server).
+"use strict";
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+const ICONS = {
+  new: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
+  open: '<path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+  save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+};
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+const SWATCHES = ["#3B7DD8", "#E8833A", "#2E9E6E", "#B04FC2", "#D4A72C", "#D0455B", "#20A3B4", "#8A6D3B", "#7A4FD6", "#59636E"];
+const PIXELS = [2, 3, 4, 6, 10];
+
+const S = {
+  key: "", lang: "fr", T: {}, info: null, sheets: null, recipe: null, selection: { kind: "phase", index: 0 },
+  level: localStorage.getItem("raylith.level") || "simple", past: [], future: [], stage: 0, pixel: 4, seed: 1,
+  job: 0, shown: 0, map: null, mapSize: [0, 0], minerals: [], problems: [], yaml: "", tab: "yaml", busyTurn: false,
+  pendingTurn: null, timer: 0, lost: false, shut: { },
+};
+
+// ---------- texts
+const t = (key, values) => {
+  let text = S.T[key] ?? key;
+  for (const [k, v] of Object.entries(values || {})) text = text.replace(`{${k}}`, v);
+  return text;
+};
+const mineralName = (name) => S.T[`mineral.${name}`] ?? name.replace(/_/g, " ");
+const rockName = (name) => S.T[`rock.${name}`] ?? name;
+const number = (value, digits = 2) => new Intl.NumberFormat(S.lang, { maximumFractionDigits: digits }).format(value);
+
+async function language(lang) {
+  S.lang = lang === "en" ? "en" : "fr";
+  S.T = await (await fetch(`${S.lang}.json`)).json();
+  localStorage.setItem("raylith.lang", S.lang);
+  document.documentElement.lang = S.lang;
+  $("#language").value = S.lang;
+  $$("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+  if (S.info) { fillMinerals(); fillField(); drawAll(); fillRecents(); }
+}
+
+// ---------- server
+async function api(path, body) {
+  const options = { headers: { "X-Raylith-Key": S.key } };
+  if (body !== undefined) { options.method = "POST"; options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(body); }
+  let answer;
+  try { answer = await fetch(path, options); } catch (error) { lost(); throw error; }
+  if (answer.status === 403 || answer.status === 421) { lost(); throw new Error("refused"); }
+  return answer;
+}
+const json = async (path, body) => (await api(path, body)).json();
+function lost() { S.lost = true; message(t("status.lost"), true); }
+
+// ---------- recipe helpers
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const sheet = (path) => S.sheets.keys[path];
+function target(path) {
+  if (path.startsWith("phases.")) return [S.recipe.phases[S.selection.index], path.slice(7).split(".")];
+  return [S.recipe, path.split(".")];
+}
+function read(path) {
+  let [where, parts] = target(path);
+  for (const p of parts) { if (where == null || typeof where !== "object") return undefined; where = where[p]; }
+  return where;
+}
+function write(path, value) {
+  const [root, parts] = target(path);
+  const chain = [root];
+  let where = root;
+  for (const p of parts.slice(0, -1)) { if (typeof where[p] !== "object" || where[p] === null) where[p] = {}; where = where[p]; chain.push(where); }
+  const last = parts[parts.length - 1];
+  if (value === undefined) delete where[last]; else where[last] = value;
+  for (let i = chain.length - 1; i > 0; i--) {           // empty groups go away, as a person would write the file
+    if (Object.keys(chain[i]).length === 0) delete chain[i - 1][parts[i - 1]]; else break;
+  }
+}
+function composition(value) {
+  if (typeof value === "string") { const m = value.match(/^[A-Za-z]+(\d+(?:\.\d+)?)$/); return m ? Number(m[1]) / 100 : undefined; }
+  if (value && typeof value === "object") return composition(value.mean);
+  return value;
+}
+function valueOf(path) {
+  if (path === "phases.composition.mean") {
+    const raw = read("phases.composition");
+    return typeof raw === "object" && raw !== null ? composition(raw.mean) : composition(raw);
+  }
+  return read(path);
+}
+function setValue(path, value) {
+  const s = sheet(path);
+  if (path === "phases.composition.mean") {
+    const raw = read("phases.composition");
+    if (typeof raw !== "object" || raw === null) write("phases.composition", value === undefined ? undefined : { mean: value });
+    else write("phases.composition.mean", value);
+    return;
+  }
+  if (value !== undefined && "default" in s && value === s.default && !s.required) value = undefined;
+  write(path, value);
+}
+function mineralInfo(name) { return S.info.minerals.find((m) => m.name === name); }
+function shareOf(index) {
+  const phases = S.recipe.phases;
+  if (phases[index].fraction !== "rest") return Number(phases[index].fraction) || 0;
+  return Math.max(0, 1 - phases.reduce((sum, p) => sum + (p.fraction === "rest" ? 0 : Number(p.fraction) || 0), 0));
+}
+
+// ---------- history
+function remember() { S.past.push(JSON.stringify(S.recipe)); if (S.past.length > 200) S.past.shift(); S.future = []; tools(); }
+function undo() { if (!S.past.length) return; S.future.push(JSON.stringify(S.recipe)); S.recipe = JSON.parse(S.past.pop()); changed(true); }
+function redo() { if (!S.future.length) return; S.past.push(JSON.stringify(S.recipe)); S.recipe = JSON.parse(S.future.pop()); changed(true); }
+function tools() { $("#undo").disabled = !S.past.length; $("#redo").disabled = !S.future.length; }
+
+function load(recipe) {
+  if (S.recipe) remember();
+  S.recipe = clone(recipe);
+  S.selection = { kind: "phase", index: Math.max(0, S.recipe.phases.findIndex((p) => p.mineral)) };
+  changed(true);
+}
+function changed(redraw) {
+  if (S.selection.kind === "phase" && S.selection.index >= S.recipe.phases.length) S.selection.index = S.recipe.phases.length - 1;
+  localStorage.setItem("raylith.last", JSON.stringify(S.recipe));
+  tools();
+  if (redraw) drawAll(); else { drawLeft(); }
+  schedule();
+}
+
+// ---------- drawing the panels
+function drawAll() { drawLeft(); drawProps(); drawDrawer(); drawProblems(); }
+
+function drawLeft() {
+  const parts = $("#rockparts");
+  parts.replaceChildren();
+  for (const name of ["rock", "mosaic", "damage", "foliation"]) {
+    const row = make("div", "item");
+    row.append(make("span", "nm", name === "rock" ? `${t("group.rock")} : ${S.recipe.name}` : t(`group.${name}`)));
+    if (S.lang === "en" && name === "rock") row.firstChild.textContent = `${t("group.rock")}: ${S.recipe.name}`;
+    if (S.selection.kind === "group" && S.selection.name === name) row.classList.add("on");
+    if (S.problems.some((p) => (p.place || "").startsWith(name === "rock" ? "name" : name))) row.classList.add("bad");
+    row.addEventListener("click", () => { S.selection = { kind: "group", name }; drawLeft(); drawProps(); });
+    parts.append(row);
+  }
+  const list = $("#phases");
+  list.replaceChildren();
+  S.recipe.phases.forEach((phase, index) => {
+    const row = make("div", "item");
+    const swatch = make("span", "swatch"); swatch.style.background = SWATCHES[index % SWATCHES.length];
+    const name = phase.mineral ? mineralName(phase.mineral) : rockName(typeof phase.rock === "string" ? phase.rock : (phase.rock && phase.rock.name) || "?");
+    const share = shareOf(index);
+    const bar = make("span", "bar"); const fill = make("span"); fill.style.width = `${Math.min(100, share * 100)}%`; bar.append(fill);
+    const pct = make("span", "share" + (phase.fraction === "rest" ? " rest" : ""), `${number(share * 100, share < 0.01 ? 2 : 1)} %`);
+    row.append(swatch, make("span", "nm", name), bar, pct);
+    if (S.selection.kind === "phase" && S.selection.index === index) row.classList.add("on");
+    if (S.problems.some((p) => (p.place || "").startsWith(`phases[${index}]`))) row.classList.add("bad");
+    row.addEventListener("click", () => { S.selection = { kind: "phase", index }; drawLeft(); drawProps(); });
+    list.append(row);
+  });
+  const sum = S.recipe.phases.reduce((s, p) => s + (p.fraction === "rest" ? 0 : Number(p.fraction) || 0), 0);
+  const hasRest = S.recipe.phases.some((p) => p.fraction === "rest");
+  const box = $("#sum");
+  box.textContent = `${t("left.sum")} : ${number(hasRest ? 100 : sum * 100, 1)} %`;
+  if (S.lang === "en") box.textContent = `${t("left.sum")}: ${number(hasRest ? 100 : sum * 100, 1)} %`;
+  box.classList.toggle("bad", hasRest ? sum > 1.000001 : Math.abs(sum - 1) > 1e-6);
+}
+
+function fillMinerals() {
+  const select = $("#addmineral");
+  select.replaceChildren(new Option(`+ ${t("left.add")}`, ""));
+  [...S.info.minerals].sort((a, b) => mineralName(a.name).localeCompare(mineralName(b.name), S.lang))
+    .forEach((m) => select.append(new Option(mineralName(m.name), m.name)));
+}
+
+function keysFor(selection) {
+  const all = Object.keys(S.sheets.keys);
+  if (selection.kind === "group") return all.filter((k) => (selection.name === "rock" ? k === "name" : k.startsWith(selection.name + ".")));
+  return all.filter((k) => k.startsWith("phases."));
+}
+
+function drawProps() {
+  const props = $("#props");
+  props.replaceChildren();
+  const sel = S.selection;
+  if (sel.kind === "phase" && !S.recipe.phases[sel.index]) { props.append(make("div", "empty", t("right.none"))); return; }
+  const phase = sel.kind === "phase" ? S.recipe.phases[sel.index] : null;
+  $("#righttitle").textContent = phase ? (phase.mineral ? mineralName(phase.mineral) : rockName(String(phase.rock && (phase.rock.name || phase.rock)))) : t(`group.${sel.name}`);
+  if (phase) {
+    const actions = make("div", "actions");
+    const move = (step) => { const i = sel.index, j = i + step; const list = S.recipe.phases; if (j < 0 || j >= list.length) return;
+      remember(); [list[i], list[j]] = [list[j], list[i]]; S.selection.index = j; changed(true); };
+    actions.append(button("up", "right.up", () => move(-1)), button("down", "right.down", () => move(1)), make("span", "grow"),
+      button("trash", "right.remove", () => { if (S.recipe.phases.length < 2) return; remember(); S.recipe.phases.splice(sel.index, 1); changed(true); }));
+    props.append(actions);
+  }
+  if (phase && !phase.mineral) { props.append(make("div", "empty", t("right.none"))); return; }
+  const groups = new Map();
+  let hidden = 0;
+  for (const path of keysFor(sel)) {
+    const s = sheet(path);
+    if (s.level === "complete" && S.level === "simple") { hidden++; continue; }
+    if (s.only === "solid_solution" && !(mineralInfo(phase.mineral) || {}).solid_solution) continue;
+    const parts = path.split(".");
+    const group = phase ? (parts.length === 2 ? "phases" : parts[1]) : parts[0] === "name" ? "rock" : parts[0];
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(path);
+  }
+  for (const [group, paths] of groups) {
+    const section = make("div", "section" + (S.shut[group] ? " shut" : ""));
+    const title = make("div", "stitle"); title.innerHTML = icon("chevron"); title.append(S.sheets.groups[group][S.lang]);
+    title.addEventListener("click", () => { S.shut[group] = !S.shut[group]; section.classList.toggle("shut"); });
+    const rows = make("div", "rows");
+    for (const path of paths) rows.append(...property(path, phase));
+    section.append(title, rows);
+    props.append(section);
+  }
+  if (hidden) props.append(make("div", "note", t("right.hidden")));
+}
+
+function button(name, tip, action) {
+  const b = make("button", "tool icon"); b.innerHTML = icon(name); b.dataset.tip = tip; b.addEventListener("click", action); return b;
+}
+
+function property(path, phase) {
+  const s = sheet(path);
+  const row = make("div", "prop");
+  const label = make("label", null, s.label[S.lang]);
+  label.addEventListener("mouseenter", (e) => tipSheet(e, path));
+  label.addEventListener("mouseleave", hideTip);
+  const control = make("div", "ctl");
+  const value = valueOf(path);
+  const modified = value !== undefined && !("default" in s && value === s.default) && !s.required && path !== "phases.mineral" && path !== "name";
+  row.classList.toggle("modified", modified);
+  const bad = S.problems.some((p) => placeKey(p.place) === path && (!phase || placeIndex(p.place) === S.selection.index));
+  const out = [row];
+  const habit = phase ? phase.habit ?? "mosaic" : null;
+  if (path === "phases.size_um" && habit === "mosaic") {
+    control.append(make("span", "caption", t("right.notused")));
+  } else if (s.control === "slider") {
+    control.append(numeric(path, value, bad));
+  } else if (s.control === "fraction") {
+    const rest = phase.fraction === "rest";
+    const field = numeric(path, rest ? shareOf(S.selection.index) : value, bad, rest);
+    const box = make("label", "check"); const tick = make("input"); tick.type = "checkbox"; tick.checked = rest;
+    tick.addEventListener("change", () => {
+      remember();
+      if (tick.checked) { S.recipe.phases.forEach((p) => { if (p.fraction === "rest") p.fraction = Number(shareOf(S.recipe.phases.indexOf(p)).toFixed(4)); }); phase.fraction = "rest"; }
+      else phase.fraction = Number(shareOf(S.selection.index).toFixed(4));
+      changed(true);
+    });
+    box.append(tick, t("left.rest"));
+    control.append(field, box);
+  } else if (s.control === "list") {
+    const select = make("select");
+    for (const [word, names] of Object.entries(s.choices)) select.append(new Option(names[S.lang], word));
+    select.value = value ?? s.default;
+    select.addEventListener("change", () => { remember(); setValue(path, select.value); changed(true); });
+    control.append(select);
+  } else if (s.control === "mineral") {
+    const select = make("select");
+    [...S.info.minerals].sort((a, b) => mineralName(a.name).localeCompare(mineralName(b.name), S.lang))
+      .forEach((m) => select.append(new Option(mineralName(m.name), m.name)));
+    if (value && !mineralInfo(value)) select.append(new Option(mineralName(value), value));
+    select.value = value;
+    select.addEventListener("change", () => { remember(); write(path, select.value); delete phase.composition; changed(true); });
+    control.append(select);
+  } else if (s.control === "text") {
+    const input = make("input"); input.type = "text"; input.value = value ?? ""; input.spellcheck = false;
+    input.addEventListener("change", () => { remember(); write(path, input.value.trim() || "rock"); changed(true); });
+    control.append(input);
+  }
+  const reset = make("button", "reset" + (modified ? "" : " off")); reset.innerHTML = icon("reset"); reset.dataset.tip = "right.reset";
+  reset.addEventListener("click", () => { remember(); setValue(path, undefined); changed(true); });
+  row.append(label, control, reset);
+  return out;
+}
+
+function placeKey(place) {
+  if (!place) return "";
+  const m = place.match(/^phases\[\d+\]\.?(.*)$/);
+  if (m) return m[1] ? `phases.${m[1].replace(/\[\d+\]/g, "")}` : "phases.fraction";
+  return place;
+}
+function placeIndex(place) { const m = (place || "").match(/^phases\[(\d+)\]/); return m ? Number(m[1]) : -1; }
+
+// A number set by dragging sideways (Shift: finer) or typed after a click; the fill shows where it sits between the ends.
+function numeric(path, value, bad, locked) {
+  const s = sheet(path);
+  const percent = s.unit === "%";
+  const box = make("div", "num" + (bad ? " bad" : ""));
+  box.tabIndex = 0;
+  const fill = make("span", "fill"), val = make("span", "val"), unit = make("span", "unit", s.unit && !percent ? s.unit : percent ? "%" : "");
+  box.append(fill, val, unit);
+  const usual = value === undefined || value === null;
+  const start = usual ? (path === "phases.composition.mean" ? (mineralInfo(S.recipe.phases[S.selection.index].mineral) || {}).usual : undefined) ?? s.default ?? s.absent ?? (s.scale === "log" ? Math.sqrt(s.min * s.max) : (s.min + s.max) / 2) : Number(value);
+  const show = (v, isUsual) => {
+    const shown = percent ? v * 100 : v;
+    const digits = Math.max(0, -Math.floor(Math.log10((percent ? s.step * 100 : s.step) || 1)));
+    val.textContent = isUsual && s.auto ? t("right.usual") : number(shown, Math.min(4, digits));
+    if (isUsual && s.auto) unit.textContent = "";
+    const where = s.scale === "log" ? Math.log(Math.max(v, s.min) / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min);
+    fill.style.width = `${Math.max(0, Math.min(1, where)) * 100}%`;
+  };
+  box.classList.toggle("usual", usual && !!s.auto);
+  show(start, usual);
+  if (usual && s.auto) box.dataset.tip = "right.usual.tip";
+  if (locked) { box.style.cursor = "default"; box.style.opacity = "0.75"; return box; }
+  const snap = (v) => { v = Math.min(s.max, Math.max(s.min, v)); return Number((Math.round(v / s.step) * s.step).toFixed(6)); };
+  let from = null, moved = false, current = start;
+  box.addEventListener("pointerdown", (e) => { from = { x: e.clientX, v: current }; moved = false; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x;
+    if (!moved && Math.abs(dx) < 3) return;
+    if (!moved) remember();
+    moved = true;
+    const fine = e.shiftKey ? 0.1 : 1, width = 220;
+    current = s.scale === "log" ? snap(from.v * Math.exp((dx / width) * fine * Math.log(s.max / s.min)))
+      : snap(from.v + (dx / width) * fine * (s.max - s.min));
+    box.classList.remove("usual"); unit.textContent = percent ? "%" : s.unit || "";
+    show(current, false);
+    setValue(path, current); changed(false);
+  });
+  box.addEventListener("pointerup", () => {
+    if (from && !moved) edit(); else if (moved) drawProps();
+    from = null;
+  });
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter") edit(); });
+  function edit() {
+    const input = make("input"); input.type = "text";
+    input.value = number(percent ? current * 100 : current, 6).replace(/\s/g, "");
+    box.append(input); input.focus(); input.select();
+    let done = false;
+    const finish = (keep) => {
+      if (done) return; done = true;
+      const typed = Number(input.value.replace(",", ".").replace(/[^\d.eE+-]/g, ""));
+      input.remove();
+      if (keep && input.value.trim() !== "" && Number.isFinite(typed)) { remember(); setValue(path, snap(percent ? typed / 100 : typed)); changed(true); }
+    };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); e.stopPropagation(); });
+    input.addEventListener("blur", () => finish(true));
+  }
+  return box;
+}
+
+// ---------- tooltips
+let tipTimer = 0;
+function tipText(e, html) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    const tip = $("#tooltip"); tip.replaceChildren(...html); tip.classList.remove("hidden");
+    const r = e.target.getBoundingClientRect();
+    const x = Math.min(window.innerWidth - tip.offsetWidth - 8, r.left), y = r.bottom + 6 + tip.offsetHeight > window.innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6;
+    tip.style.left = `${Math.max(8, x)}px`; tip.style.top = `${y}px`;
+  }, 350);
+}
+function tipSheet(e, path) {
+  const s = sheet(path);
+  const parts = [make("b", null, s.label[S.lang]), make("div", null, s.about[S.lang]), make("div", "ex", s.example),
+    make("div", "kw", `${t("right.key")} : ${path.replace(/^phases\./, "")}`)];
+  if (S.lang === "en") parts[3].textContent = `${t("right.key")}: ${path.replace(/^phases\./, "")}`;
+  tipText(e, parts);
+}
+function hideTip() { clearTimeout(tipTimer); $("#tooltip").classList.add("hidden"); }
+document.addEventListener("mouseover", (e) => { const el = e.target.closest("[data-tip]"); if (el) tipText({ target: el }, [make("div", null, t(el.dataset.tip))]); });
+document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-tip]")) hideTip(); });
+
+// ---------- drawer
+function drawDrawer() {
+  const name = S.recipe.name || "rock";
+  $("#yaml").textContent = S.tab === "yaml" ? S.yaml : `# ${t("drawer.command.about")}\nraylith check ${name}.yml\nraylith render ${name}.yml --out images`;
+  $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
+}
+
+// ---------- problems told in the language of the page
+function problemText(p) {
+  const r = p.reason || "";
+  let m;
+  if ((m = r.match(/add up to ([\d.]+)/))) return t("problem.sum", { g: `${number(Number(m[1]) * 100, 1)} %` });
+  if (/habit 'mosaic'|fill the space/.test(r)) return t("problem.mosaic");
+  if (/mosaic is missing/.test(r) || p.place === "mosaic") return t("problem.mosaic_size");
+  if (/unknown mineral/.test(r)) return t("problem.mineral");
+  if (/'rest'/.test(r)) return t("problem.rest");
+  if (/more than|at least|positive/.test(r)) return t("problem.more");
+  if (/less than|at most/.test(r)) return t("problem.less");
+  return t("problem.other");
+}
+function placeText(place) {
+  if (!place) return "";
+  const key = placeKey(place), i = placeIndex(place);
+  const s = S.sheets.keys[key];
+  const what = s ? s.label[S.lang] : key.replace(/^phases\./, "");
+  if (i >= 0) { const p = S.recipe.phases[i]; return `${p && p.mineral ? mineralName(p.mineral) : `#${i + 1}`} · ${what}`; }
+  return what;
+}
+function drawProblems() {
+  const box = $("#problems");
+  box.replaceChildren();
+  box.classList.toggle("hidden", !S.problems.length);
+  if (!S.problems.length) return;
+  box.append(make("b", null, t("problem.title")));
+  for (const p of S.problems) {
+    const row = make("div", null, problemText(p));
+    if (p.place) { const where = make("div", "where", t("problem.where", { p: placeText(p.place) })); row.append(where); }
+    box.append(row);
+  }
+}
+
+// ---------- the slides
+function frameSize() {
+  const frame = $(".frame");
+  const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+  let w = Math.floor(frame.clientWidth * ratio), h = Math.floor(frame.clientHeight * ratio);
+  w = Math.max(64, Math.min(w, 1200)); h = Math.max(48, Math.min(h, 900));
+  while (w * h > 900000) { w = Math.floor(w * 0.9); h = Math.floor(h * 0.9); }
+  return [w, h];
+}
+function fillField() {
+  const select = $("#field"); const [w] = frameSize(); select.replaceChildren();
+  for (const px of PIXELS) select.append(new Option(`${number((w * px) / 1000, 1)} mm`, String(px)));
+  select.value = String(S.pixel);
+}
+function schedule() { clearTimeout(S.timer); S.timer = setTimeout(() => cut(false), 140); }
+async function cut(fine) {
+  const job = ++S.job;
+  const [w, h] = frameSize();
+  const scale = fine ? 1 : 3;
+  const body = { job, recipe: S.recipe, width: Math.max(16, Math.round(w / scale)), height: Math.max(16, Math.round(h / scale)),
+    pixel_um: S.pixel * scale, seed: S.seed, stage_deg: S.stage, fine };
+  message(t(fine ? "status.fine" : "status.preview")); progress(true);
+  let result;
+  try { result = await json("/api/render", body); } catch { return; }
+  if (result.stale || job < S.shown) return;
+  if (result.refused) { message(result.refused, true); progress(false); return; }
+  S.problems = result.problems || [];
+  if (S.problems.length) {
+    progress(false); drawLeft(); drawProps(); drawProblems();
+    message(t("status.problems", { n: S.problems.length }), true);
+    try { S.yaml = (await json("/api/yaml", { recipe: S.recipe })).yaml; } catch { /* the server said why already */ }
+    drawDrawer();
+    return;
+  }
+  S.shown = job;
+  for (const mode of ["ppl", "xpl"]) { const img = $(`#${mode}`); img.src = result[mode]; img.classList.toggle("coarse", !fine); }
+  S.map = Uint8Array.from(atob(result.map), (c) => c.charCodeAt(0)); S.mapSize = [result.width, result.height]; S.minerals = result.minerals;
+  S.yaml = result.yaml; drawDrawer(); drawProblems(); drawLeft();
+  $("#previewtag").classList.toggle("hidden", fine);
+  if (!fine) { message(t("status.previewed")); if (job === S.job) cut(true); }
+  else { message(t("status.done", { s: number(result.seconds, 1) })); progress(false); }
+}
+async function turn() {
+  if (S.busyTurn) { S.pendingTurn = S.stage; return; }
+  S.busyTurn = true;
+  try {
+    const result = await json("/api/turn", { stage_deg: S.stage });
+    if (result.ppl) { $("#ppl").src = result.ppl; $("#xpl").src = result.xpl; }
+  } catch { /* told already */ }
+  S.busyTurn = false;
+  if (S.pendingTurn !== null && S.pendingTurn !== S.stage) { S.pendingTurn = null; turn(); } else S.pendingTurn = null;
+}
+function setStage(deg) {
+  S.stage = ((Math.round(deg) % 360) + 360) % 360;
+  $("#stage").value = String(S.stage % 181); $("#stagevalue").textContent = `${S.stage}°`;
+  turn();
+}
+function message(text, bad) { const m = $("#message"); m.textContent = text; m.classList.toggle("bad", !!bad); }
+let poll = 0;
+function progress(on) {
+  const bar = $("#progress"); bar.classList.toggle("hidden", !on); clearInterval(poll);
+  if (!on) return;
+  poll = setInterval(async () => {
+    try { const p = await json("/api/progress"); if (p.total) bar.firstChild.style.width = `${(100 * p.done) / p.total}%`; } catch { clearInterval(poll); }
+  }, 250);
+}
+function hover(e) {
+  const img = e.currentTarget.querySelector("img");
+  const label = e.currentTarget.querySelector(".hover");
+  if (!S.map || !img.naturalWidth) return;
+  const r = img.getBoundingClientRect();
+  const x = Math.floor(((e.clientX - r.left) / r.width) * S.mapSize[0]), y = Math.floor(((e.clientY - r.top) / r.height) * S.mapSize[1]);
+  if (x < 0 || y < 0 || x >= S.mapSize[0] || y >= S.mapSize[1]) { label.classList.add("hidden"); return; }
+  const name = mineralName(S.minerals[S.map[y * S.mapSize[0] + x]] || "");
+  label.textContent = name; label.classList.remove("hidden");
+  $("#hoverline").textContent = t("status.hover", { m: name });
+}
+
+// ---------- welcome, gallery, open and save
+const GENERAL = (lang) => ({ version: 1, name: lang === "fr" ? "ma_roche" : "my_rock", mosaic: { size_um: 600 },
+  phases: [{ mineral: "biotite", fraction: 0.06, habit: "crystal", size_um: 400 },
+    { mineral: "plagioclase", fraction: 0.3, habit: "anhedral", size_um: 800 }, { mineral: "orthoclase", fraction: 0.25 },
+    { mineral: "quartz", fraction: "rest" }] });
+
+function showWelcome() {
+  $("#welcome").classList.remove("hidden");
+  $("#w-resume").disabled = !localStorage.getItem("raylith.last");
+  fillRecents();
+  setTimeout(() => $("#m-general").focus(), 0);
+}
+const closeVeil = (id) => $(id).classList.add("hidden");
+async function thumbInto(img, name, own) {
+  try { const answer = await api(`/api/thumb?name=${encodeURIComponent(name)}${own ? "&own=1" : ""}`); if (answer.ok) img.src = URL.createObjectURL(await answer.blob()); } catch { /* no image */ }
+}
+function fillRecents() {
+  const box = $("#recents"); box.replaceChildren();
+  const recents = (S.info && S.info.recents) || [];
+  if (!recents.length) { box.append(make("p", "caption", t("welcome.none"))); return; }
+  for (const r of recents.slice(0, 5)) {
+    const row = make("button", "recentrow");
+    const img = make("img", "thumb"); img.alt = "";
+    if (r.thumb) thumbInto(img, r.name, true);
+    const text = make("span"); text.append(make("b", null, r.name), make("span", "caption", new Date(r.saved * 1000).toLocaleString(S.lang, { dateStyle: "medium", timeStyle: "short" })));
+    row.append(img, text);
+    row.addEventListener("click", () => openRock(r.name));
+    box.append(row);
+  }
+}
+async function openRock(name) {
+  const answer = await json(`/api/rock?name=${encodeURIComponent(name)}`);
+  if (answer.recipe) { load(answer.recipe); closeVeil("#welcome"); closeVeil("#gallery"); }
+}
+let family = "plutonic";
+function showGallery() {
+  closeVeil("#welcome");
+  $("#gallery").classList.remove("hidden");
+  const families = [...new Set(S.info.gallery.map((r) => r.family))];
+  const bar = $("#families"); bar.replaceChildren();
+  for (const f of families) {
+    const b = make("button", f === family ? "on" : "", t(`family.${f}`));
+    b.addEventListener("click", () => { family = f; showGallery(); });
+    bar.append(b);
+  }
+  const cards = $("#cards"); cards.replaceChildren();
+  for (const rock of S.info.gallery.filter((r) => r.family === family)) {
+    const card = make("button", "card"); const img = make("img"); img.alt = "";
+    card.append(img, make("b", null, rockName(rock.name)));
+    card.addEventListener("click", () => openRock(rock.name));
+    cards.append(card);
+    thumbInto(img, rock.name, false);
+  }
+}
+function showSave() {
+  $("#savebox").classList.remove("hidden");
+  $("#savefolder").textContent = S.info.folder;
+  $("#saveerror").classList.add("hidden");
+  const input = $("#savename"); input.value = (S.recipe.name || "rock").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64); input.focus(); input.select();
+}
+async function save() {
+  const name = $("#savename").value.trim(), error = $("#saveerror");
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name)) { error.textContent = t("save.bad"); error.classList.remove("hidden"); return; }
+  const answer = await api("/api/save", { name, recipe: S.recipe, language: S.lang, stage_deg: S.stage });
+  const result = await answer.json();
+  if (answer.status === 409) { error.textContent = t("save.taken"); error.classList.remove("hidden"); return; }
+  if (result.problems) { S.problems = result.problems; drawAll(); closeVeil("#savebox"); return; }
+  if (!answer.ok) { error.textContent = t("save.bad"); error.classList.remove("hidden"); return; }
+  closeVeil("#savebox");
+  message(t("status.saved", { f: result.folder }));
+  S.info.recents = (await json("/api/info")).recents;
+}
+async function openFile(file) {
+  const text = await file.text();
+  const result = await json("/api/parse", { text });
+  if (result.recipe) { load(result.recipe); closeVeil("#welcome"); }
+  else { S.problems = result.problems || []; drawProblems(); message(t("status.problems", { n: S.problems.length }), true); closeVeil("#welcome"); }
+}
+
+// ---------- start
+async function start() {
+  S.key = location.hash.slice(1) || sessionStorage.getItem("raylith.key") || "";
+  sessionStorage.setItem("raylith.key", S.key);
+  history.replaceState(null, "", location.pathname);           // the key does not stay in the address bar
+  $$("[data-icon]").forEach((e) => { e.outerHTML = icon(e.dataset.icon); });
+  const stored = localStorage.getItem("raylith.lang");
+  await language(stored || ((navigator.language || "fr").startsWith("fr") ? "fr" : "en"));
+  try { S.info = await json("/api/info"); } catch { return; }
+  S.sheets = S.info.sheets;
+  $("#engine").textContent = t("status.engine", { v: S.info.version });
+  $("#version").textContent = S.info.version;
+  fillMinerals(); fillField();
+  $$("#level button").forEach((b) => b.classList.toggle("on", b.dataset.level === S.level));
+  S.recipe = GENERAL(S.lang);
+  drawAll(); tools(); schedule();
+  showWelcome();
+
+  $("#home").addEventListener("click", showWelcome);
+  $("#new").addEventListener("click", () => load(GENERAL(S.lang)));
+  $("#open").addEventListener("click", () => $("#filepick").click());
+  $("#w-open").addEventListener("click", () => $("#filepick").click());
+  $("#filepick").addEventListener("change", (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; });
+  $("#m-general").addEventListener("click", () => { load(GENERAL(S.lang)); closeVeil("#welcome"); });
+  $("#m-choose").addEventListener("click", showGallery);
+  $("#w-resume").addEventListener("click", () => { const last = localStorage.getItem("raylith.last"); if (last) { load(JSON.parse(last)); closeVeil("#welcome"); } });
+  $("#gclose").addEventListener("click", () => closeVeil("#gallery"));
+  $("#language").addEventListener("change", (e) => language(e.target.value));
+  for (const id of ["#welcome", "#gallery", "#savebox"]) $(id).addEventListener("click", (e) => { if (e.target.id === id.slice(1)) closeVeil(id); });
+  $("#undo").addEventListener("click", undo); $("#redo").addEventListener("click", redo);
+  $("#save").addEventListener("click", showSave); $("#saveok").addEventListener("click", save); $("#savecancel").addEventListener("click", () => closeVeil("#savebox"));
+  $("#savename").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  $$("#level button").forEach((b) => b.addEventListener("click", () => {
+    S.level = b.dataset.level; localStorage.setItem("raylith.level", S.level);
+    $$("#level button").forEach((x) => x.classList.toggle("on", x === b)); drawProps();
+  }));
+  $("#addmineral").addEventListener("change", (e) => {
+    const name = e.target.value; if (!name) return;
+    remember();
+    const restAt = S.recipe.phases.findIndex((p) => p.fraction === "rest");
+    const phase = { mineral: name, fraction: 0.05, habit: "anhedral", size_um: 400 };
+    S.recipe.phases.splice(restAt >= 0 ? restAt : S.recipe.phases.length, 0, phase);
+    S.selection = { kind: "phase", index: S.recipe.phases.indexOf(phase) };
+    e.target.value = ""; changed(true);
+  });
+  $("#stage").addEventListener("input", (e) => setStage(Number(e.target.value)));
+  $("#field").addEventListener("change", (e) => { S.pixel = Number(e.target.value); schedule(); });
+  $("#sample").addEventListener("click", () => { S.seed = (S.seed % 100000) + 1; schedule(); });
+  $$(".tab").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; drawDrawer(); }));
+  $("#fold").addEventListener("click", () => { $("#drawer").classList.toggle("shut"); fillField(); schedule(); });
+  $("#copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("#yaml").textContent); } catch {
+      const range = document.createRange(); range.selectNodeContents($("#yaml")); getSelection().removeAllRanges(); getSelection().addRange(range); document.execCommand("copy");
+    }
+    message(t("drawer.copied"));
+  });
+  for (const frame of $$(".frame")) {
+    let drag = null;
+    frame.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, stage: S.stage }; frame.setPointerCapture(e.pointerId); frame.classList.add("dragging"); });
+    frame.addEventListener("pointermove", (e) => { if (drag) setStage(drag.stage + (e.clientX - drag.x) * 0.5); else hover(e); });
+    frame.addEventListener("pointerup", () => { drag = null; frame.classList.remove("dragging"); });
+    frame.addEventListener("pointerleave", () => { frame.querySelector(".hover").classList.add("hidden"); $("#hoverline").textContent = ""; });
+  }
+  let resized = 0;
+  window.addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { fillField(); schedule(); }, 300); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input[type=text]")) return;
+    if (e.key === "Escape") ["#welcome", "#gallery", "#savebox"].forEach(closeVeil);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); showSave(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") { e.preventDefault(); $("#filepick").click(); }
+  });
+}
+start();
