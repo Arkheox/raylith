@@ -21,6 +21,9 @@ const ICONS = {
   dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   play: '<path d="M7 4v16l13-8z"/>',
+  text: '<path d="M4 19 9 5l5 14M5.8 14h6.4M15 19l3-8 3 8M15.9 17h4.2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -143,13 +146,22 @@ function changed(redraw) {
 // ---------- drawing the panels
 function drawAll() { drawLeft(); drawProps(); drawDrawer(); drawProblems(); }
 
+// The same mineral twice: what its recipe says of its shape tells the two apart, then its habit, then its size.
+function kindOf(phase) {
+  const inside = phase.inside || {}, shape = phase.shape || {};
+  if (inside.chambers && inside.chambers.turns) return t("kind.spiral");
+  if (inside.chambers) return t("kind.chamber");
+  if (shape.bow) return t("kind.plate");
+  const habit = sheet("phases.habit").choices[phase.habit ?? "mosaic"];
+  return habit ? habit[S.lang].toLowerCase() : String(phase.habit);
+}
 function drawLeft() {
   const parts = $("#rockparts");
   parts.replaceChildren();
   for (const name of ["rock", "mosaic", "damage", "foliation"]) {
     const row = make("div", "item");
-    row.append(make("span", "nm", name === "rock" ? `${t("group.rock")} : ${S.recipe.name}` : t(`group.${name}`)));
-    if (S.lang === "en" && name === "rock") row.firstChild.textContent = `${t("group.rock")}: ${S.recipe.name}`;
+    row.append(make("span", "nm", name === "rock" ? `${t("group.rock")} : ${rockName(S.recipe.name)}` : t(`group.${name}`)));
+    if (S.lang === "en" && name === "rock") row.firstChild.textContent = `${t("group.rock")}: ${rockName(S.recipe.name)}`;
     if (S.selection.kind === "group" && S.selection.name === name) row.classList.add("on");
     if (S.problems.some((p) => (p.place || "").startsWith(name === "rock" ? "name" : name))) row.classList.add("bad");
     row.addEventListener("click", () => { S.selection = { kind: "group", name }; drawLeft(); drawProps(); });
@@ -167,8 +179,9 @@ function drawLeft() {
     const label = make("span", "nm", name);
     // the same mineral twice: its habit tells the two apart (first grains with their own shape, then the filling)
     if (phase.mineral && S.recipe.phases.filter((p) => p.mineral === phase.mineral).length > 1) {
-      const habit = sheet("phases.habit").choices[phase.habit ?? "mosaic"];
-      label.append(make("small", "habit", ` · ${habit ? habit[S.lang].toLowerCase() : phase.habit}`));
+      const same = S.recipe.phases.filter((p) => p.mineral === phase.mineral && kindOf(p) === kindOf(phase));
+      const size = same.length > 1 && phase.size_um ? ` · ${number(phase.size_um, 0)} µm` : "";
+      label.append(make("small", "habit", ` · ${kindOf(phase)}${size}`));
     }
     row.append(swatch, label, bar, pct);
     if (S.selection.kind === "phase" && S.selection.index === index) row.classList.add("on");
@@ -331,6 +344,7 @@ function numeric(path, value, bad, locked, bind) {
   box.tabIndex = 0;
   const fill = make("span", "fill"), val = make("span", "val"), unit = make("span", "unit", s.unit && !percent ? s.unit : percent ? "%" : "");
   box.append(fill, val, unit);
+  const plain = !s.unit && s.min === 0 && s.step < 1 && s.scale !== "log";
   const usual = value === undefined || value === null;
   const start = usual ? (!bind && path === "phases.composition.mean" ? (mineralInfo(S.recipe.phases[S.selection.index].mineral) || {}).usual : undefined) ?? s.default ?? s.absent ?? (s.scale === "log" ? Math.sqrt(s.min * s.max) : (s.min + s.max) / 2) : Number(value);
   const show = (v, isUsual) => {
@@ -340,6 +354,8 @@ function numeric(path, value, bad, locked, bind) {
     if (isUsual && s.auto) unit.textContent = "";
     const where = s.scale === "log" ? Math.log(Math.max(v, s.min) / s.min) / Math.log(s.max / s.min) : (v - s.min) / (s.max - s.min);
     fill.style.width = `${Math.max(0, Math.min(1, where)) * 100}%`;
+    // A number with no unit gets a plain word too, beside it: the number stays.
+    if (plain && !(isUsual && s.auto)) { unit.textContent = t(where <= 0 ? "word.none" : where <= 0.34 ? "word.little" : where <= 0.67 ? "word.medium" : "word.lot"); unit.classList.add("word"); }
   };
   box.classList.toggle("usual", usual && !!s.auto);
   show(start, usual);
@@ -541,7 +557,7 @@ function leftWords(left) {
 function showWork(p, kind) {
   const band = $("#working"); band.classList.remove("hidden");
   kind = p.quality || kind;
-  $("#workkind").textContent = kind ? t(kind === "work" ? "step.work" : "step.preview") : "";
+  $("#workkind").textContent = kind ? t(kind === "work" ? "step.work" : kind === "full" ? "step.full" : "step.preview") : "";
   $("#workstep").textContent = stepWords(p.step);
   const known = p.total > 0, bar = $("#workbar");
   bar.classList.toggle("unknown", !known);
@@ -557,7 +573,7 @@ function progress(on, kind) {
   bar.firstChild.style.width = "0%";
   // A new calculation starts from nothing: the band says so at once, before the engine is first asked.
   if (!$("#working").classList.contains("hidden")) {
-    $("#workkind").textContent = t(kind === "work" ? "step.work" : "step.preview");
+    $("#workkind").textContent = t(kind === "work" ? "step.work" : kind === "full" ? "step.full" : "step.preview");
     $("#workbar").firstChild.style.width = "0%"; $("#workleft").textContent = "";
   }
   const mine = setInterval(async () => {
@@ -592,7 +608,10 @@ function showWelcome() {
   fillRecents();
   setTimeout(() => $("#m-general").focus(), 0);
 }
-const closeVeil = (id) => $(id).classList.add("hidden");
+const closeVeil = (id) => {
+  $(id).classList.add("hidden");
+  if (id === "#welcome" && !localStorage.getItem("raylith.tour")) setTimeout(() => tour(0), 500);
+};
 async function thumbInto(img, name, own) {
   try { const answer = await api(`/api/thumb?name=${encodeURIComponent(name)}${own ? "&own=1" : ""}`); if (answer.ok) img.src = URL.createObjectURL(await answer.blob()); } catch { /* no image */ }
 }
@@ -643,16 +662,47 @@ function showSave() {
 async function save() {
   const name = $("#savename").value.trim(), error = $("#saveerror");
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name)) { error.textContent = t("save.bad"); error.classList.remove("hidden"); return; }
-  message(t("status.saving"));
+  message(t("status.saving")); progress(true, "full");
   const answer = await api("/api/save", { name, recipe: S.recipe, language: S.lang, stage_deg: S.stage, ...(S.lastCut || {}) });
   const result = await answer.json();
+  progress(false);
   if (answer.status === 409) { error.textContent = t("save.taken"); error.classList.remove("hidden"); return; }
   if (result.problems) { S.problems = result.problems; drawAll(); closeVeil("#savebox"); return; }
   if (!answer.ok) { error.textContent = t("save.bad"); error.classList.remove("hidden"); return; }
   closeVeil("#savebox");
-  message(t("status.saved", { f: result.folder }));
+  message(t("status.saved", { f: result.folder, n: result.written.join(", ") }));
   S.info.recents = (await json("/api/info")).recents;
 }
+async function saveImage() {
+  if (!S.lastCut) return;
+  message(t("status.imagesaving")); progress(true, "full");
+  let result;
+  try { result = await json("/api/image", { name: S.recipe.name, recipe: S.recipe, language: S.lang, stage_deg: S.stage, ...S.lastCut }); }
+  catch { progress(false); return; }
+  progress(false);
+  if (result.problems) { S.problems = result.problems; drawAll(); return; }
+  message(t("status.imagesaved", { f: result.folder, n: result.written.join(", ") }));
+}
+// ---------- guided tour, at the first opening, and again from the help button
+const TOUR = ["#left", "#views", "#right", "#saveimage"];
+function tour(step = 0) {
+  $$(".touring").forEach((e) => e.classList.remove("touring"));
+  const box = $("#tour");
+  if (step >= TOUR.length || S.studio !== "rock") { box.classList.add("hidden"); localStorage.setItem("raylith.tour", "seen"); return; }
+  const target = $(TOUR[step]); target.classList.add("touring");
+  $("#tourtitle").textContent = t(`tour.${step + 1}.title`); $("#tourtext").textContent = t(`tour.${step + 1}.text`);
+  $("#tourcount").textContent = t("tour.count", { i: step + 1, n: TOUR.length });
+  $("#tournext").textContent = t(step === TOUR.length - 1 ? "tour.end" : "tour.next");
+  $("#tournext").onclick = () => tour(step + 1);
+  box.classList.remove("hidden");
+  const r = target.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  let x = r.right + 12, y = r.top + 40;
+  if (x + w > innerWidth - 8) x = r.left - w - 12;
+  if (x < 8) { x = Math.min(innerWidth - w - 8, Math.max(8, r.left + (r.width - w) / 2)); y = r.bottom + 10; }
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  box.style.left = `${x}px`; box.style.top = `${y}px`;
+}
+function bigText(on) { document.documentElement.dataset.size = on ? "large" : ""; localStorage.setItem("raylith.size", on ? "large" : ""); $("#big").classList.toggle("on", on); }
 async function openFile(file) {
   const text = await file.text();
   const result = await json("/api/parse", { text });
@@ -703,7 +753,7 @@ function drawSeriesLeft() {
     input.addEventListener("change", () => { change(input.checked); seriesChanged(); });
     box.append(input, make("span", null, label)); row.append(box); return row;
   };
-  list.append(tick(`${t("series.current")} : ${S.recipe.name}`.replace(" :", S.lang === "fr" ? " :" : ":"), S.run.current, (v) => { S.run.current = v; }));
+  list.append(tick(`${t("series.current")} : ${rockName(S.recipe.name)}`.replace(" :", S.lang === "fr" ? " :" : ":"), S.run.current, (v) => { S.run.current = v; }));
   let family = "";
   for (const rock of S.info.gallery) {
     if (rock.family !== family) { family = rock.family; list.append(make("div", "family", t(`family.${family}`))); }
@@ -751,7 +801,7 @@ async function seriesRun() {
   if (answer.status === 409) { $("#seriesmessage").textContent = t("series.busy"); return; }
   const result = await answer.json();
   if (result.problems) { seriesProblems(result.problems); return; }
-  seriesProblems([]); seriesEmpty(); $("#seriesgrid").replaceChildren();
+  seriesProblems([]); seriesEmpty(); $("#seriesgrid").replaceChildren(); S.seriesCards = null; $("#run").disabled = true;
   seriesWatch();
 }
 function seriesWatch() {
@@ -762,12 +812,26 @@ function seriesWatch() {
     const bar = $("#seriesprogress"); bar.classList.toggle("hidden", !now.running);
     if (now.total) bar.firstChild.style.width = `${(100 * now.done) / now.total}%`;
     const made = now.made || [];
+    // One card for each section planned, from the start: waiting, under way, done with its image.
+    if (now.plan && !S.seriesCards) {
+      const grid = $("#seriesgrid"); grid.replaceChildren(); S.seriesCards = {};
+      for (const p of now.plan) {
+        const card = make("div", "card waiting"); const ph = make("div", "ph"); const img = make("img"); img.alt = ""; img.classList.add("hidden");
+        card.append(ph, img, make("b", null, rockName(p.rock)), make("span", "state", t("series.waiting")));
+        grid.append(card); S.seriesCards[p.name] = card;
+      }
+    }
+    const cards = S.seriesCards || {};
+    const doing = now.running && now.plan && now.plan[now.done] ? now.plan[now.done].name : null;
+    for (const [name, card] of Object.entries(cards)) if (card.classList.contains("doing") && name !== doing) { card.classList.remove("doing"); card.classList.add("waiting"); card.lastChild.textContent = t("series.waiting"); }
+    if (doing && cards[doing] && !cards[doing].classList.contains("made")) { const c = cards[doing]; c.classList.remove("waiting"); c.classList.add("doing"); c.lastChild.textContent = t("series.doing"); }
     for (let i = S.seriesShown; i < made.length; i++) {
-      const card = make("div", "card"); const img = make("img"); img.alt = "";
-      card.append(img, make("b", null, rockName(made[i].rock)));
-      $("#seriesgrid").append(card);
+      let card = cards[made[i].name];
+      if (!card) { card = make("div", "card"); const ph = make("div", "ph hidden"); const img0 = make("img"); img0.alt = ""; card.append(ph, img0, make("b", null, rockName(made[i].rock)), make("span", "state")); $("#seriesgrid").append(card); }
+      card.classList.remove("waiting", "doing"); card.classList.add("made"); card.lastChild.textContent = t("series.madeone");
+      const img = card.querySelector("img"), ph = card.querySelector(".ph");
       const view = Math.max(0, made[i].views.lastIndexOf("xpl") >= 0 ? made[i].views.indexOf("xpl") : 0);
-      api(`/api/series/image?i=${i}&view=${view}`).then(async (r) => { if (r.ok) img.src = URL.createObjectURL(await r.blob()); }).catch(() => {});
+      api(`/api/series/image?i=${i}&view=${view}`).then(async (r) => { if (r.ok) { img.src = URL.createObjectURL(await r.blob()); img.classList.remove("hidden"); ph.classList.add("hidden"); } }).catch(() => {});
     }
     S.seriesShown = made.length;
     const m = $("#seriesmessage");
@@ -838,6 +902,11 @@ async function start() {
   $$("#themes button").forEach((b) => b.addEventListener("click", () => theme(b.dataset.themePick)));
   $$("#studios button").forEach((b) => b.addEventListener("click", () => showStudio(b.dataset.studio)));
   $("#run").addEventListener("click", seriesRun);
+  $("#saveimage").addEventListener("click", saveImage);
+  $("#help").addEventListener("click", () => { showStudio("rock"); tour(0); });
+  $("#tourskip").addEventListener("click", () => tour(TOUR.length));
+  $("#big").addEventListener("click", () => bigText(document.documentElement.dataset.size !== "large"));
+  bigText(localStorage.getItem("raylith.size") === "large");
   $("#stop").addEventListener("click", () => json("/api/series/stop", {}));
   $("#sheet").addEventListener("click", seriesSheet);
   $("#new").addEventListener("click", () => load(GENERAL(S.lang)));

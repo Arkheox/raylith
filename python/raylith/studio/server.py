@@ -132,6 +132,7 @@ def _views(section: Any, stage: float) -> dict[str, str]:
 #: pixel. Full quality, as the terminal and the Series compute it, is kept for saving.
 QUALITIES = {"preview": 1, "work": 1}
 FULL = 2
+NEVER = 2**62    # the number of a calculation that no request stops: saving
 
 
 def _cut(studio: Studio, rock: Rock, job: int, **cut: Any) -> Any:
@@ -273,13 +274,47 @@ def save(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     target.write_text(to_yaml(recipe), encoding="utf-8")
     written = [target.name]
     with studio.engine:
-        section = rock.cut(width, height, pixel_um=pixel, seed=seed, supersample=FULL)
+        studio.quality = "full"     # followed on the page; never stopped by a newer setting
+        section = _cut(studio, rock, NEVER, width=width, height=height, pixel_um=pixel, seed=seed, supersample=FULL)
         words = IMAGE_NAMES[language]
         for image, view in ((folder / f"{name}_{words['ppl']}.png", section.image("ppl", stage_deg=stage)),
                             (folder / f"{name}_{words['xpl']}.png", section.image("xpl", stage_deg=stage))):
             Image.fromarray(view).save(image)
             written.append(image.name)
     return {"written": written, "folder": str(folder)}
+
+
+def save_image(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """Writes only the two views, at full quality, under a name that is free: no recipe."""
+    recipe = data.get("recipe")
+    if not isinstance(recipe, dict):
+        raise Refused(400, "recipe must be an object")
+    base = re.sub(r"[^A-Za-z0-9_-]", "_", str(data.get("name") or "rock"))[:48] or "rock"
+    try:
+        rock = Rock.from_dict(recipe)
+    except RaylithError as error:
+        return {"problems": _problems(error)}
+    folder = studio.folder.resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    words = IMAGE_NAMES[str(data.get("language")) if data.get("language") in IMAGE_NAMES else "en"]
+    stage = _number(data, "stage_deg", -720, 720, 0)
+    width = int(_number(data, "width", 16, 4000, 640))
+    height = int(_number(data, "height", 16, 4000, 400))
+    pixel = _number(data, "pixel_um", 0.5, 50, 4)
+    seed = int(_number(data, "seed", 0, 2**31, 1))
+    number = 1
+    while True:
+        stem = base if number == 1 else f"{base}_{number}"
+        names = [f"{stem}_{words['ppl']}.png", f"{stem}_{words['xpl']}.png"]
+        if not any((folder / n).exists() for n in names):
+            break
+        number += 1
+    with studio.engine:
+        studio.quality = "full"     # followed on the page; never stopped by a newer setting
+        section = _cut(studio, rock, NEVER, width=width, height=height, pixel_um=pixel, seed=seed, supersample=FULL)
+        for name, mode in zip(names, ("ppl", "xpl")):
+            Image.fromarray(section.image("ppl" if mode == "ppl" else "xpl", stage_deg=stage)).save(folder / name)
+    return {"written": names, "folder": str(folder)}
 
 
 def thumb(studio: Studio, name: str, own: bool) -> bytes:
@@ -385,6 +420,9 @@ def series_start(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
             state["running"] = False
             state.pop("current", None)
 
+    # The sections to make, in the order they are made, so that the page shows each of them at once.
+    state["plan"] = [{"name": s["name"], "rock": s["rock"]}
+                     for s in (simulation._settings(i) for i in range(min(len(simulation), 400)))]
     studio.series = state
     threading.Thread(target=work, daemon=True).start()
     return {"started": True, "total": state["total"], "folder": state["folder"]}
@@ -586,6 +624,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(render(self.studio, data))
             if path == "/api/turn":
                 return self._json(turn(self.studio, data))
+            if path == "/api/image":
+                return self._json(save_image(self.studio, data))
             if path == "/api/save":
                 return self._json(save(self.studio, data))
             if path == "/api/series/yaml":

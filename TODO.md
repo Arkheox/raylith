@@ -38,6 +38,10 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
         compute full quality, the same pixels as the terminal (checked by a test). The working image of fine-grained rocks, such as the
         mud of a limestone, is visibly grainier in crossed polars; a newer setting stops the calculation under way at once;
       - while a Series runs, it takes every core: the Rock screen waits much longer for its images;
+      - added on 30 December, not yet tried by a person: a guided tour at the first opening (four bubbles, help button to see it again),
+        "Save the image" apart from saving the rock, plain words beside numbers with no unit, large text, one card per section of a
+        Series with its state. Still to do: the tour does not show the Series screen; the words are the same four for every key, whatever
+        it means; in large text, long names of minerals may still be cut;
       - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
         the others, with the place;
       - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, the layers of the

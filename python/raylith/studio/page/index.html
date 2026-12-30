@@ -28,8 +28,11 @@
       <button data-level="simple" data-t="bar.simple"></button><button data-level="complete" data-t="bar.complete"></button>
     </div>
     <span class="sep"></span>
+    <button class="tool icon" id="big" data-tip="bar.big"><i data-icon="text"></i></button>
     <button class="tool icon" id="theme" data-tip="theme.switch"><i data-icon="sun"></i></button>
+    <button class="tool icon" id="help" data-tip="bar.help"><i data-icon="help"></i></button>
     <span class="sep"></span>
+    <button class="tool rockonly" id="saveimage" data-tip="bar.image.tip"><i data-icon="image"></i><span data-t="bar.image"></span></button>
     <button class="primary rockonly" id="save"><i data-icon="save"></i><span data-t="bar.save"></span></button>
     <button class="primary seriesonly hidden" id="run"><i data-icon="play"></i><span data-t="series.run"></span></button>
   </header>
@@ -154,6 +157,8 @@
   </div>
 </div>
 
+<div id="tour" class="tour hidden" role="dialog"><b id="tourtitle"></b><p id="tourtext"></p>
+  <div class="buttons"><span id="tourcount" class="caption"></span><span class="grow"></span><button class="tool" id="tourskip" data-t="tour.skip"></button><button class="primary" id="tournext"></button></div></div>
 <div id="savebox" class="veil hidden">
   <div class="dialog">
     <div class="dhead"><b data-t="save.title"></b></div>

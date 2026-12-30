@@ -396,3 +396,25 @@ def test_the_waiting_shows_the_real_step_and_a_measured_time_left(studio):
     steps = {a["step"] for a in seen}
     assert "slide" in steps and all(a["quality"] == "work" for a in seen)
     assert all(0 <= a["done"] <= a["total"] for a in seen if a["total"])
+
+
+def test_saving_the_image_alone_writes_two_images_under_a_free_name(studio):
+    server, state = studio
+    cut = {"width": 50, "height": 40, "pixel_um": 10, "seed": 3}
+    status, first = _ask(studio, "POST", "/api/image", {"name": "granite", "recipe": _base(), "language": "fr", **cut})
+    assert status == 200 and first["written"] == ["granite_lpna.png", "granite_lpa.png"]
+    status, second = _ask(studio, "POST", "/api/image", {"name": "../granite", "recipe": _base(), "language": "fr", **cut})
+    assert second["written"] == ["___granite_lpna.png", "___granite_lpa.png"]
+    status, third = _ask(studio, "POST", "/api/image", {"name": "granite", "recipe": _base(), "language": "en", **cut})
+    assert third["written"] == ["granite_ppl.png", "granite_xpl.png"]
+    assert not list(state.folder.glob("granite*.yml")) and not list(state.folder.glob("___granite*.yml"))
+    assert (state.folder / "granite_lpa.png").is_file() and (state.folder / "___granite_lpa.png").is_file()
+
+
+def test_a_series_tells_its_plan_at_once(studio):
+    wanted = {"version": 1, "rocks": ["granite", "diorite"], "count": 4, "cut": {"width": 48, "height": 32, "pixel_um": 12}, "views": [{"mode": "xpl"}]}
+    status, body = _ask(studio, "POST", "/api/series/start", {"name": "plan", "simulation": wanted})
+    assert status == 200
+    plan = _ask(studio, "GET", "/api/series/state")[1]["plan"]
+    assert len(plan) == 4 and {p["rock"] for p in plan} == {"granite", "diorite"}
+    _ask(studio, "POST", "/api/series/stop", {})
