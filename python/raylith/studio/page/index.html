@@ -28,6 +28,8 @@
       <button data-level="simple" data-t="bar.simple"></button><button data-level="complete" data-t="bar.complete"></button>
     </div>
     <span class="sep"></span>
+    <button class="tool icon" id="theme" data-tip="theme.switch"><i data-icon="sun"></i></button>
+    <span class="sep"></span>
     <button class="primary rockonly" id="save"><i data-icon="save"></i><span data-t="bar.save"></span></button>
     <button class="primary seriesonly hidden" id="run"><i data-icon="play"></i><span data-t="series.run"></span></button>
   </header>
@@ -136,7 +138,9 @@
       </div>
     </div>
     <div class="foot"><span class="caption" data-t="welcome.language"></span>
-      <select id="language"><option value="fr">Français</option><option value="en">English</option></select></div>
+      <select id="language"><option value="fr">Français</option><option value="en">English</option></select>
+      <span class="sep"></span><span class="caption" data-t="theme.title"></span>
+      <div class="segmented" id="themes"><button data-theme-pick="dark" data-t="theme.dark"></button><button data-theme-pick="light" data-t="theme.light"></button></div></div>
     <div class="arkheox"><span class="wordmark">ArkheOx</span><span data-t="welcome.range"></span></div>
   </div>
 </div>

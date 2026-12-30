@@ -41,7 +41,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
         gneiss, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
         panel names them as set in the YAML for now;
       - the logo of Raylith and the full logo of ArkheOx are not drawn yet: a plain tile and the word ArkheOx stand in;
-      - light theme, grain under the mouse (the mineral only), measures, 3D: later;
+      - grain under the mouse (the mineral only), measures, 3D: later. Light and dark themes are there, after the computer the first time;
       - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.

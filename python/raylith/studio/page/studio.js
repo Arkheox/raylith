@@ -19,6 +19,7 @@ const ICONS = {
   up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   play: '<path d="M7 4v16l13-8z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 };
@@ -755,8 +756,17 @@ function showStudio(which) {
   } else { drawDrawer(); fillField(); schedule(); }
 }
 
+// ---------- theme: dark or light, kept from one opening to the next; the first time, that of the computer
+function theme(name) {
+  const pick = name === "light" || name === "dark" ? name : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = pick;
+  if (name) localStorage.setItem("raylith.theme", pick);
+  $$("#themes button").forEach((b) => b.classList.toggle("on", b.dataset.themePick === pick));
+}
+
 // ---------- start
 async function start() {
+  theme(localStorage.getItem("raylith.theme"));
   S.key = location.hash.slice(1) || sessionStorage.getItem("raylith.key") || "";
   sessionStorage.setItem("raylith.key", S.key);
   history.replaceState(null, "", location.pathname);           // the key does not stay in the address bar
@@ -774,6 +784,8 @@ async function start() {
   showWelcome();
 
   $("#home").addEventListener("click", showWelcome);
+  $("#theme").addEventListener("click", () => theme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+  $$("#themes button").forEach((b) => b.addEventListener("click", () => theme(b.dataset.themePick)));
   $$("#studios button").forEach((b) => b.addEventListener("click", () => showStudio(b.dataset.studio)));
   $("#run").addEventListener("click", seriesRun);
   $("#stop").addEventListener("click", () => json("/api/series/stop", {}));
