@@ -8,6 +8,7 @@ person does, and also saves a rock from the page and checks the files written.
 Needs Playwright (`pip install playwright`) and Chrome or Chromium. Writes PNG files and `console.txt`, the errors of the page;
 exits with 1 if there is any.
 """
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -117,7 +118,10 @@ def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
                         S.run.name = 'serie_windows'; drawSeriesLeft(); drawSeriesProps(); seriesChanged(); }""")
                     page.wait_for_timeout(800)
                     page.click("#run")
-                    page.wait_for_function("/finie|done/.test(document.querySelector('#seriesmessage').textContent)", timeout=600000)
+                    for _ in range(600):                            # the page forbids code built from text: ask it in turn
+                        if re.search("finie|done", page.text_content("#seriesmessage") or ""):
+                            break
+                        page.wait_for_timeout(1000)
                     page.click("#sheet")
                     page.wait_for_timeout(3000)
                     page.screenshot(path=out / f"{lang}_{size}_8_serie_finie.png")
