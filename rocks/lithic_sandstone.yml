@@ -20,7 +20,7 @@ minerals:
     crystal:
       optics: { X: c*, Z: b }
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
-  chlorite: { thin_section_color: { X: [0.90, 0.90, 0.82], Y: [0.81, 0.80, 0.71], Z: [0.81, 0.80, 0.71], quality: estimate } }
+  chlorite: { thin_section_color: { X: [0.81, 0.80, 0.71], Y: [0.81, 0.80, 0.71], Z: [0.90, 0.90, 0.82], quality: estimate } }
 phases:
   - { mineral: magnetite, fraction: 0.006, habit: angular, size_um: 170,
       shape: { size_spread: 0.5, roughness_um: 10 } }

@@ -10,7 +10,7 @@ settings:
   tint: { clouds: [1.05, 1.0, 1.0], patches: [[1.15, 1.02, 0.95], [1.1, 0.95, 1.05]] }
   aggregate: { coarse: 0.01 }
 minerals:
-  chlorite: { thin_section_color: { X: [0.48, 0.48, 0.43], Y: [0.43, 0.44, 0.38], Z: [0.43, 0.44, 0.38], quality: estimate } }
+  chlorite: { thin_section_color: { X: [0.43, 0.44, 0.38], Y: [0.43, 0.44, 0.38], Z: [0.48, 0.48, 0.43], quality: estimate } }
   augite: { thin_section_color: { X: [0.47, 0.46, 0.41], Y: [0.45, 0.44, 0.39], Z: [0.46, 0.45, 0.40], quality: estimate } }
 phases:
   - { mineral: pore, fraction: 0.02, habit: rounded, size_um: 480,

@@ -234,13 +234,13 @@ strain:
 twin:
   about: "Twins."
   albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
-  lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites with twins." }
+  lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites and kyanites with twins." }
   strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
   cross_chance: { value: 0.3, min: 0, max: 1, about: "Share of the staurolites that are two crystals grown through each other. It changes with the place: 0.8 in Patrick County, Virginia (C. H. Moore, American Mineralogist 22, 990, 1937), few in most rocks.", source: "estimate" }
   cross_size: { value: [0.5, 1.0], min: 0.05, max: 1, about: "Smallest and largest size of the second crystal of a cross, over that of the first.", source: "estimate" }
   third_chance: { value: 0.05, min: 0, max: 1, about: "Share of the slanted crosses that hold a third crystal, 60 degrees from the two others.", source: "estimate: rare in nature" }
   tartan_um: { value: [5.0, 9.0], min: 0.001, about: "Smallest and largest lamellae of microcline." }
-  lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite, in grain sizes." }
+  lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite and kyanite, in grain sizes." }
   width: { value: 0.013, min: 0, about: "Lamellae of plagioclase when the recipe does not say, in grain sizes." }
   width_limits_um: { value: [2.5, 20.0], min: 0.001, about: "Smallest and largest of these." }
   width_spread: { value: 0.45, min: 0, about: "Spread of the logarithm of the width, from grain to grain." }

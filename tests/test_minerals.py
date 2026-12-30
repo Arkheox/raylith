@@ -1,0 +1,109 @@
+"""Each mineral against published values: where its colours, faces and cleavages lie. Sources in `docs/registre-mineraux.md`."""
+from math import cos, radians, sin, sqrt
+
+import numpy as np
+import pytest
+import raylith
+
+CATALOG = raylith.Catalog()
+SHEETS = ["chlorite", "penninite", "lizardite", "iddingsite", "biotite"]
+
+
+def slide(name, axis, along, second, then, size=140):
+    """Loose crystals in resin, `axis` and `second` turned as asked: the slide and where the mineral is, its cut edges left out."""
+    lattice = [{"axis": axis, "along": along, "then": {"axis": second, "along": then}, "spread_deg": 0}]
+    phase = {"mineral": name, "fraction": 0.2, "habit": "crystal", "size_um": 460, "lattice": lattice, "shape": {"size_spread": 0},
+             "placement": {"loose": True}}
+    rock = raylith.Rock.from_dict({"name": name, "mosaic": {"size_um": 300}, "phases": [phase, {"mineral": "pore", "fraction": "rest"}]})
+    s = rock.cut(size, size, pixel_um=12, seed=2)
+    return s, s.mineral_map() == s.minerals.index(name)
+
+
+def whole(s, own):
+    """Heights, widths and share of their frame filled, for the crystals that the edge does not cut and that show in full."""
+    grains, found = s.grain_map(), []
+    for g in np.unique(grains[own]):
+        i, j = np.nonzero((grains == g) & own)
+        if min(i.min(), j.min()) > 0 and max(i.max(), j.max()) < own.shape[0] - 1:
+            height, width = int(np.ptp(i)) + 1, int(np.ptp(j)) + 1
+            found.append((height, width, len(i) / (height * width)))
+    area = max(h * w for h, w, _ in found)
+    return np.array([f for f in found if f[0] * f[1] > 0.8 * area])
+
+
+@pytest.mark.parametrize("name", SHEETS)
+def test_sheets_absorb_along_their_plane(name):
+    s, own = slide(name, "c*", "pole", "b", "side")             # on edge, the cleavage along the polarizer, then across
+    along, across = (s.image("ppl", stage, camera=None)[own].mean() for stage in (0, 90))
+    assert along < across - 2
+    if name == "biotite":                                       # its two colours in the sheets are published as close, not equal
+        return
+    s, own = slide(name, "c*", "side", "b", "lineation")        # flat: the colour does not turn with the stage
+    along, across = (s.image("ppl", stage, camera=None)[own].mean(0) for stage in (0, 90))
+    assert np.abs(along - across).max() < 1.5
+
+
+@pytest.mark.parametrize("name", ["lizardite", "iddingsite"])
+def test_one_optic_axis_gives_one_colour_across_it(name):
+    colour = CATALOG.entry(name)["thin_section_color"]
+    assert colour["X"] == colour["Y"] != colour["Z"]
+
+
+def test_blue_chlorite_is_negative_and_slow_along_its_sheets():
+    low, mid, high = CATALOG.indices("penninite")
+    assert high - mid < mid - low and CATALOG.entry("penninite")["crystal"]["optics"]["X"] == "c*"
+    low, mid, high = CATALOG.indices("chlorite")
+    assert high - mid > mid - low and CATALOG.entry("chlorite")["crystal"]["optics"]["Z"] == "c*"
+
+
+@pytest.mark.parametrize("name", ["andalusite", "sillimanite"])
+def test_prisms_seen_from_their_end_are_diamonds(name):
+    s, own = slide(name, "c", "side", "b", "lineation")
+    height, width, filled = whole(s, own).mean(0)
+    assert height == pytest.approx(width, rel=0.12) and filled < 0.62           # 0.5 for a diamond, 1 for a square on its side
+    dark, bright = (s.image("xpl", stage, camera=None)[own].mean() for stage in (0, 45))
+    assert dark < 0.2 * bright                                                  # extinct along the diagonals
+
+
+def test_epidote_is_long_along_b_with_six_sides():
+    s, own = slide("epidote", "b", "lineation", "c", "side")
+    height, width, _ = whole(s, own).mean(0)
+    assert width > 2 * height
+    assert s.image("xpl", 0, camera=None)[own].mean() < 0.2 * s.image("xpl", 45, camera=None)[own].mean()
+    s, own = slide("epidote", "b", "side", "c", "lineation")
+    assert 0.65 < whole(s, own)[:, 2].mean() < 0.85                             # 0.75 for a hexagon
+
+
+def test_kyanite_is_a_blade_that_goes_dark_at_30_degrees():
+    faces = [f["distance"] for f in CATALOG.entry("kyanite")["crystal"]["faces"]]
+    assert faces[0] < 0.5 * faces[1] < 0.5 * faces[2]
+    s, own = slide("kyanite", "c", "lineation", "a*", "side")                   # lying on {100}
+    light = {t: s.image("xpl", t, camera=None)[own].mean() for t in range(-90, 90, 10)}
+    darkest = min(light, key=light.get)
+    assert min(abs(darkest) % 90, 90 - abs(darkest) % 90) == 30
+
+
+def poles(planes, beta):
+    """The poles of an entry of `faces` or `cleavages`, x along a*, z along c."""
+    if isinstance(planes, dict) and "prism_deg" in planes:
+        t = radians(planes["prism_deg"])
+        return [[cos(t), sin(t), 0], [cos(t), -sin(t), 0]]
+    if isinstance(planes, str):
+        return [{"a": [sin(beta), 0, cos(beta)], "a*": [1, 0, 0], "b": [0, 1, 0], "c": [0, 0, 1], "c*": [-cos(beta), 0, sin(beta)]}[planes]]
+    return [planes] if isinstance(planes, list) else []
+
+
+@pytest.mark.parametrize("name", ["epidote", "kyanite", "sillimanite", "andalusite", "chlorite", "biotite", "muscovite"])
+def test_published_cleavages_are_drawn(name):
+    m = CATALOG.entry(name)
+    a, b, c, *angles = m["cell"]
+    ca, cb, cg = (cos(radians(v)) for v in angles)
+    y = sqrt(1 - ca * ca)
+    ay = (cg - ca * cb) / y
+    cell = np.array([[a * sqrt(1 - cb * cb - ay * ay), a * ay, a * cb], [0, b * y, b * ca], [0, 0, c]])
+    drawn = [p for k in m["crystal"]["cleavages"] for p in poles(k["on"], radians(m["crystal"].get("beta_deg", 90)))]
+    for published in m["cleavage"]:
+        if published["quality"] == "poor":
+            continue
+        pole = np.linalg.solve(cell, published["plane"])
+        assert max(abs(np.dot(pole, p)) / np.linalg.norm(pole) / np.linalg.norm(p) for p in drawn) > cos(radians(1)), published

@@ -21,7 +21,10 @@ ALONG = [{"axis": "c", "along": "lineation", "then": {"axis": "b", "along": "sid
 FLAT = [{"axis": "c*", "along": "pole", "then": {"axis": "b", "along": "side"}, "spread_deg": 0}]        # sheets, seen on their edge
 END = [{"axis": "c", "along": "side", "then": {"axis": "b", "along": "lineation"}, "spread_deg": 0}]
 FACE = [{"axis": "c*", "along": "side", "then": {"axis": "b", "along": "lineation"}, "spread_deg": 0}]   # sheets seen flat, and (001) of a feldspar
-SPECIAL = {"plagioclase": (ALONG, [{"axis": "a", "along": "side", "then": {"axis": "b", "along": "pole"}, "spread_deg": 0}]),
+EPIDOTE = ([{"axis": "b", "along": "lineation", "then": {"axis": "c", "along": "side"}, "spread_deg": 0}],      # long along b
+           [{"axis": "b", "along": "side", "then": {"axis": "c", "along": "lineation"}, "spread_deg": 0}])
+SPECIAL = {"epidote": EPIDOTE,
+           "plagioclase": (ALONG, [{"axis": "a", "along": "side", "then": {"axis": "b", "along": "pole"}, "spread_deg": 0}]),
            "orthoclase": (ALONG, FACE), "microcline": (ALONG, FACE)}
 VIEWS = [(0, "ppl", 0), (0, "ppl", 90), (0, "xpl", 0), (0, "xpl", 15), (0, "xpl", 30), (0, "xpl", 45),
          (1, "ppl", 0), (1, "ppl", 90), (1, "xpl", 0), (1, "xpl", 45)]

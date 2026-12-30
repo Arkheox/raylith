@@ -308,16 +308,17 @@ minerals:
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
       - { plane: [1, 0, 0], quality: imperfect }
-    pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", source: hom }
+    pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", absorption: "Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.97, 0.97, 0.88], Y: [0.93, 0.95, 0.68], Z: [0.88, 0.94, 0.72], quality: estimate }
+    thin_section_color: { X: [0.98, 0.98, 0.94], Y: [0.93, 0.95, 0.77], Z: [0.93, 0.96, 0.82], quality: estimate }
     todo: [extinction_angle, spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 115.38
       optics: { Y: b, Z: { from_c_to_a_deg: 90 } }  # estimate: the sheet gives only Y = b; X is close to c
-      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
-      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
+      # Long along b, with six sides across: {001}, {100} and {-101}, whose pole comes from the cell.
+      faces: [{ on: c*, distance: 0.29 }, { on: a*, distance: 0.32 }, { on: [-0.6198, 0, 0.7848], distance: 0.32 }, { on: b, distance: 0.9 }]
+      cleavages: [{ on: c*, spacing_um: 25, quality: 0.75 }, { on: a*, spacing_um: 60, quality: 0.3 }]
       fractures: 0.35
   zircon:
     category: accessory
@@ -575,9 +576,14 @@ minerals:
     todo: [spectral_dispersion]
     crystal:
       optics: { X: a*, Z: { from_c_to_b_deg: 30 } }
-      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
-      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
-      fractures: 0.35
+      # Blades flat on {100}. The poles of {010} and {001} come from the cell.
+      faces: [{ on: a*, distance: 0.15 }, { on: [0.2814, 0.9596, 0], distance: 0.36 }, { on: [0.2004, 0, 0.9797], distance: 0.9 }]
+      cleavages:
+        - { on: a*, spacing_um: 20, quality: 0.85 }
+        - { on: [0.2814, 0.9596, 0], spacing_um: 40, quality: 0.6 }
+        - { on: [0.2004, 0, 0.9797], spacing_um: 130, quality: 0.4 }  # a parting, coarser than the cleavages
+      twins: lamellar  # on {100}
+      fractures: 0.15
   sillimanite:
     category: metamorphic
     crystal_system: orthorhombic
@@ -596,9 +602,11 @@ minerals:
       - { plane: [0, 1, 0], quality: perfect }
     todo: [spectral_dispersion]
     crystal:
-      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
-      cleavages: [{ on: b, spacing_um: 35, quality: 0.6 }]
-      fractures: 0.35
+      # {110}: a diamond close to a square, that {010} splits along a diagonal. Long thin prisms, broken across.
+      faces: [{ on: { prism_deg: 44.3 }, distance: 0.16 }, { on: c, distance: 1.1 }]
+      cleavages: [{ on: b, spacing_um: 28, quality: 0.85 }]
+      long_breaks: true
+      fractures: 0.15
   andalusite:
     category: metamorphic
     crystal_system: orthorhombic
@@ -621,12 +629,12 @@ minerals:
     pleochroism: { note: weak, X: "reddish pink", Y: "greenish yellow", Z: "greenish yellow", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.97, 0.88, 0.87], Y: [0.96, 0.97, 0.92], Z: [0.96, 0.97, 0.92], quality: estimate }
+    thin_section_color: { X: [0.98, 0.945, 0.94], Y: [0.975, 0.98, 0.96], Z: [0.975, 0.98, 0.96], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: c, Y: b }
-      faces: [{ on: a*, distance: 0.3 }, { on: b, distance: 0.3 }, { on: c, distance: 0.9 }]
-      cleavages: [{ on: a*, spacing_um: 35, quality: 0.6 }]
+      faces: [{ on: { prism_deg: 44.6 }, distance: 0.3 }, { on: c, distance: 0.8 }]  # {110}, nearly square
+      cleavages: [{ on: { prism_deg: 44.6 }, spacing_um: 35, quality: 0.65 }]
       fractures: 0.35
   staurolite:
     category: metamorphic
@@ -678,10 +686,12 @@ minerals:
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     variety: clinochlore
-    pleochroism: { X: "light yellow-green to light blue-green", Y: "light greenish yellow to light blue-green", Z: "same as Y", source: hom }
+    # The sheet gives one scheme for both signs ("X pale, Y and Z green"), which is that of the negative ones. In a positive chlorite, Z is
+    # across the sheets: X and Y absorb alike, and more than Z. The green lies in the sheets, as in biotite (docs/registre-mineraux.md).
+    pleochroism: { X: "light green", Y: "same as X", Z: "light greenish yellow", absorption: "X = Y > Z", source: textbook }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.95, 0.8], Y: [0.72, 0.86, 0.68], Z: [0.72, 0.86, 0.68], quality: estimate }
+    thin_section_color: { X: [0.72, 0.86, 0.68], Y: [0.72, 0.86, 0.68], Z: [0.9, 0.95, 0.8], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
     crystal:
       beta_deg: 96.35
@@ -702,7 +712,7 @@ minerals:
     indices_source: { omega: estimate, epsilon: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: good }
-    thin_section_color: { X: [0.80, 0.50, 0.20], Y: [0.62, 0.27, 0.08], Z: [0.62, 0.27, 0.08], quality: estimate }
+    thin_section_color: { X: [0.62, 0.27, 0.08], Y: [0.62, 0.27, 0.08], Z: [0.80, 0.50, 0.20], quality: estimate }
     todo: [measured_indices, spectral_absorption]
     crystal:
       faces: [{ on: c, distance: 0.13 }, { on: { hexagon: c }, distance: 0.55 }]
@@ -715,26 +725,27 @@ minerals:
     crystal_system: monoclinic
     cell: [5.35, 9.267, 14.27, 90, 96.35, 90]
     cell_source: hom
-    chemistry: { formula: Mg5Al2Si3O18H8, per_cell: 2, quality: estimate }
+    chemistry: { formula: Mg2.5Fe2.5Al2Si3O18H8, per_cell: 2, quality: estimate }
     optical_class: biaxial
-    optical_sign: "+"
+    optical_sign: "-"
     # The variety of chlorite whose birefringence nearly vanishes in yellow light, and not in blue: it shows the
-    # anomalous "Berlin blue" instead of a dark grey. Lowest birefringence of the sheet of clinochlore; the dispersion
-    # is an estimate, set so that the blue shows.
-    indices: { alpha: 1.5800, beta: 1.58003, gamma: 1.5806 }
-    two_v_z: 25
-    indices_source: { alpha: spec, gamma: estimate, two_v_z: hom_midpoint, beta: derived }
-    reported: { alpha: [1.571, 1.588], beta: [1.571, 1.588], gamma: [1.576, 1.597], two_v_z: [0, 50] }
+    # anomalous "Berlin blue" instead of a dark grey. A chlorite is blue on the negative side of the change of sign and brown on the
+    # positive side (Albee, American Mineralogist 47, 851, 1962); the change is near beta = 1.630. Some books still call penninite
+    # positive: here the name stands for the blue one. The birefringence and the dispersion are estimates, set so that the blue shows.
+    indices: { alpha: 1.6300, beta: 1.63058, gamma: 1.6306 }
+    two_v_z: 160
+    indices_source: { alpha: textbook, gamma: estimate, two_v_z: textbook, beta: derived }
+    reported: { alpha: [1.55, 1.67], beta: [1.55, 1.69], gamma: [1.55, 1.69], two_v_z: [140, 180] }  # all chlorites; 2V of the negative ones
     # n = n_589 + B (1/L^2 - 1/0.5893^2), L in micrometres
     dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0072, quality: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
-    variety: clinochlore
+    variety: "iron-bearing chlorite, near the change of sign"
     thin_section_color: { X: [0.9, 0.95, 0.8], Y: [0.72, 0.86, 0.68], Z: [0.72, 0.86, 0.68], quality: estimate }
     todo: [spectral_absorption, measured_dispersion]
     crystal:
       beta_deg: 96.35
-      optics: { Y: b, Z: c* }
+      optics: { X: c*, Y: b }
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
       cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
       fractures: 0.0
@@ -757,7 +768,8 @@ minerals:
       - { plane: [0, 0, 0, 1], quality: perfect }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # words of the sheet ("colorless to pale green in thin section"), not measured.
-    thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
+    # One optic axis, along Z: X and Y, in the sheets, are the same ray and have one colour.
+    thin_section_color: { X: [0.88, 0.95, 0.85], Y: [0.88, 0.95, 0.85], Z: [0.92, 0.96, 0.88], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
