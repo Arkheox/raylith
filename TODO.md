@@ -34,15 +34,19 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       French and English, checked against the engine), the server on this computer only, the welcome window, the Rock screen and the Series
       screen (rocks ticked, sections computed in the folder of the studio, stop and go on, contact sheet). Missing or known limits:
       - clear names of images (the series keeps those of the engine: `granite_0_000000_1.jpg`); a stop waits for the section under way;
-      - a calculation cannot be stopped from the page: a newer request only wins over an older one, once the engine is free;
+      - while one sets a rock, the page shows a working image (one ray per pixel, about three times faster); saving and the Series
+        compute full quality, the same pixels as the terminal (checked by a test). The working image of fine-grained rocks, such as the
+        mud of a limestone, is visibly grainier in crossed polars; a newer setting stops the calculation under way at once;
+      - while a Series runs, it takes every core: the Rock screen waits much longer for its images;
       - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
         the others, with the place;
       - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, the layers of the
         gneiss, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
         panel names them as set in the YAML for now;
-      - the logo of Raylith and the full logo of ArkheOx are not drawn yet: a plain tile and the word ArkheOx stand in;
       - grain under the mouse (the mineral only), measures, 3D: later. Light and dark themes are there, after the computer the first time;
       - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.
+- [ ] **A** An installer for Windows to double-click, with an icon and no Python to see, for people who know nothing of code (a teacher
+      who never programmed). Idea approved by the founder on 30 December 2026; not built yet. The researcher keeps `pip install`.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.
 - [ ] **C** Show the progress in AI applications too: the server for agents (`raylith mcp`) still answers only when a tool has finished.

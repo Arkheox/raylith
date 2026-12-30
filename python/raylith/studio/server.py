@@ -27,8 +27,7 @@ import numpy as np
 from PIL import Image
 
 from .. import __version__
-from .._raylith import Catalog, RaylithError, Rock, minerals, rocks
-from ..progress import show_progress
+from .._raylith import Catalog, RaylithError, Rock, _Meter, minerals, rocks
 from ..simulation import Simulation
 from .recipe import short, to_yaml
 
@@ -70,8 +69,12 @@ class Studio:
     engine: threading.Lock = field(default_factory=threading.Lock)
     latest: int = 0
     section: Any = None
-    cut_of: str = ""
-    progress: dict[str, Any] = field(default_factory=dict)
+    cuts: dict[str, tuple[str, Any]] = field(default_factory=dict)
+    meter: Any = None
+    meter_job: int = 0
+    drawing: str = ""
+    quality: str = ""
+    draw_seconds: dict[str, float] = field(default_factory=dict)
     thumbs: dict[str, bytes] = field(default_factory=dict)
     series: dict[str, Any] = field(default_factory=dict)
 
@@ -121,17 +124,37 @@ def _number(data: dict[str, Any], key: str, low: float, high: float, usual: floa
     return float(value)
 
 
-def _views(studio: Studio, stage: float) -> dict[str, str]:
-    section = studio.section
+def _views(section: Any, stage: float) -> dict[str, str]:
     return {"ppl": _png(section.image("ppl", stage_deg=stage)), "xpl": _png(section.image("xpl", stage_deg=stage))}
 
 
+#: The two images that the page shows while one sets a rock: a coarse preview first, then the working image, one ray per
+#: pixel. Full quality, as the terminal and the Series compute it, is kept for saving.
+QUALITIES = {"preview": 1, "work": 1}
+FULL = 2
+
+
+def _cut(studio: Studio, rock: Rock, job: int, **cut: Any) -> Any:
+    """A cut that a newer request stops at once: the engine is told to give up, and the lock is free again."""
+    meter = _Meter()
+    studio.meter, studio.meter_job = meter, job
+    meter.watch(True)
+    try:
+        return rock.cut(**cut)
+    finally:
+        meter.watch(False)
+        studio.meter = None
+
+
 def render(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
-    """Cuts the rock and returns its two views, the minerals under each pixel and the YAML. A newer request wins."""
+    """Cuts the rock and returns its two views, the minerals under each pixel and the YAML. A newer request wins: the
+    calculation that it makes useless stops at once."""
     job = data.get("job")
     if not isinstance(job, int):
         raise Refused(400, "job must be a number")
     studio.latest = max(studio.latest, job)
+    if studio.meter is not None and studio.meter_job < job:
+        studio.meter.cancel()
     recipe = data.get("recipe")
     if not isinstance(recipe, dict):
         raise Refused(400, "recipe must be an object")
@@ -142,7 +165,9 @@ def render(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     pixel = _number(data, "pixel_um", 0.5, 50, 4)
     seed = int(_number(data, "seed", 0, 2**31, 1))
     stage = _number(data, "stage_deg", -720, 720, 0)
-    fine = bool(data.get("fine", False))
+    quality = data.get("quality", "work")
+    if quality not in QUALITIES:
+        raise Refused(400, "quality must be preview or work")
     try:
         rock = Rock.from_dict(recipe)
     except RaylithError as error:
@@ -151,36 +176,80 @@ def render(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     with studio.engine:
         if job < studio.latest:
             return {"job": job, "stale": True}
-        key = hashlib.sha256(json.dumps([recipe, width, height, pixel, seed, fine], sort_keys=True).encode()).hexdigest()
+        # The stage and the choice of what is shown do not change the cut: only these do.
+        key = hashlib.sha256(json.dumps([recipe, width, height, pixel, seed], sort_keys=True).encode()).hexdigest()
         started = time.perf_counter()
-        if key != studio.cut_of:
-            studio.progress = {}
-            with show_progress(lambda event: studio.progress.update(event)):
-                try:
-                    studio.section = rock.cut(width, height, pixel_um=pixel, seed=seed, supersample=2 if fine else 1)
-                except RaylithError as error:
-                    studio.cut_of = ""
-                    return {"job": job, "problems": _problems(error)}
-            studio.cut_of = key
-        out: dict[str, Any] = {"job": job, "fine": fine, "width": width, "height": height, "yaml": text, **_views(studio, stage)}
-        section = studio.section
-        out["minerals"] = list(section.minerals)
-        out["map"] = base64.b64encode(np.ascontiguousarray(section.mineral_map(), dtype=np.uint8).tobytes()).decode()
+        kept = studio.cuts.get(quality)
+        if not kept or kept[0] != key:
+            studio.quality = quality
+            try:
+                section = _cut(studio, rock, job, width=width, height=height, pixel_um=pixel, seed=seed,
+                               supersample=QUALITIES[quality])
+            except RaylithError as error:
+                studio.cuts.pop(quality, None)
+                return {"job": job, "problems": _problems(error)}
+            except BaseException as error:      # stopped by a newer request: the engine unwinds
+                if type(error).__name__ != "PanicException" or studio.latest <= job:
+                    raise
+                return {"job": job, "stale": True}
+            studio.cuts[quality] = (key, section)
+        section = studio.cuts[quality][1]
+        studio.section = section
+        studio.drawing, drawn = "images", time.perf_counter()
+        studio.quality = quality
+        try:
+            out: dict[str, Any] = {"job": job, "quality": quality, "width": width, "height": height, "yaml": text,
+                                   **_views(section, stage)}
+            out["minerals"] = list(section.minerals)
+            out["map"] = base64.b64encode(np.ascontiguousarray(section.mineral_map(), dtype=np.uint8).tobytes()).decode()
+        finally:
+            studio.drawing = ""
+        studio.draw_seconds[quality] = time.perf_counter() - drawn
         out["seconds"] = round(time.perf_counter() - started, 2)
     return out
 
 
+def _left(seconds: float, done: int, total: int) -> float | None:
+    """Seconds left in a step, from how fast it has gone so far: nothing until that is measured well enough."""
+    if total <= 0 or done <= 0 or done >= total or seconds < 0.3 or done / total < 0.1:
+        return None
+    return seconds * (total - done) / done
+
+
+def progress(studio: Studio) -> dict[str, Any]:
+    """The step under way, as the engine counts it, and the seconds left when they can be measured."""
+    meter = studio.meter
+    running = meter.read()[1] if meter is not None else None
+    if running:
+        name, seconds, done, total = running
+        left = _left(seconds, done, total)
+        # The slide is the last step of the cut; then come the two images, as long as the last time.
+        if left is not None and name == "slide":
+            left += max(studio.draw_seconds.values(), default=0.0)
+        return {"step": name, "done": done, "total": total, "left": None if left is None else round(left, 1),
+                "quality": studio.quality}
+    if studio.drawing:
+        return {"step": studio.drawing, "done": 0, "total": 0, "left": None, "quality": studio.quality}
+    return {}
+
+
 def turn(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
-    """The same section, the stage turned: no new cut."""
+    """The same section, the stage turned: no new cut. While the stage is dragged, the preview turns."""
     stage = _number(data, "stage_deg", -720, 720, 0)
+    quality = data.get("quality", "work")
     with studio.engine:
-        if studio.section is None:
+        kept = studio.cuts.get(quality) or studio.cuts.get("work")
+        if not kept:
             raise Refused(409, "nothing cut yet")
-        return {"stage_deg": stage, **_views(studio, stage)}
+        studio.drawing, studio.quality = "turn", quality
+        try:
+            return {"stage_deg": stage, "quality": quality, **_views(kept[1], stage)}
+        finally:
+            studio.drawing = ""
 
 
 def save(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
-    """Writes the recipe and the two views of the last section in the folder of the studio, nowhere else."""
+    """Writes the recipe and its two views, cut again at full quality as the terminal does, in the folder of the studio."""
     name = data.get("name")
     recipe = data.get("recipe")
     if not isinstance(name, str) or not NAME.match(name) or not isinstance(recipe, dict):
@@ -188,7 +257,7 @@ def save(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     if name in rocks() or GALLERY.joinpath(f"{name}.yml").is_file():
         raise Refused(409, "taken by a shipped rock")
     try:
-        Rock.from_dict(recipe)
+        rock = Rock.from_dict(recipe)
     except RaylithError as error:
         return {"problems": _problems(error)}
     folder = studio.folder.resolve()
@@ -197,14 +266,19 @@ def save(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
         raise Refused(400, "outside the folder")
     language = str(data.get("language")) if data.get("language") in IMAGE_NAMES else "en"
     stage = _number(data, "stage_deg", -720, 720, 0)
+    width = int(_number(data, "width", 16, 4000, 640))
+    height = int(_number(data, "height", 16, 4000, 400))
+    pixel = _number(data, "pixel_um", 0.5, 50, 4)
+    seed = int(_number(data, "seed", 0, 2**31, 1))
     target.write_text(to_yaml(recipe), encoding="utf-8")
     written = [target.name]
     with studio.engine:
-        if studio.section is not None:
-            for mode, word in IMAGE_NAMES[language].items():
-                image = folder / f"{name}_{word}.png"
-                Image.fromarray(studio.section.image(mode, stage_deg=stage)).save(image)
-                written.append(image.name)
+        section = rock.cut(width, height, pixel_um=pixel, seed=seed, supersample=FULL)
+        words = IMAGE_NAMES[language]
+        for image, view in ((folder / f"{name}_{words['ppl']}.png", section.image("ppl", stage_deg=stage)),
+                            (folder / f"{name}_{words['xpl']}.png", section.image("xpl", stage_deg=stage))):
+            Image.fromarray(view).save(image)
+            written.append(image.name)
     return {"written": written, "folder": str(folder)}
 
 
@@ -279,20 +353,37 @@ def series_start(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
     state = {"running": True, "name": name, "done": 0, "total": len(simulation), "error": None, "stopped": False,
              "folder": str(out), "stop": stop}
 
+    started: list[float] = []
+
     def told(done: int, total: int) -> None:
         state["done"] = done
+        now = time.monotonic()
+        # The time left is measured on the slides made here, once one is done; slides kept from before cost nothing.
+        made = len(_made(studio))
+        if not started:
+            started.extend((now, made))
+        elif made > started[1]:
+            state["left"] = round((now - started[0]) / (made - started[1]) * (total - done), 1)
+        if done < total:
+            state["current"] = {"index": done + 1, "rock": simulation._settings(done)["rock"]}
         if stop.is_set():
             raise Stopped
 
     def work() -> None:
+        meter = _Meter()
+        state["meter"] = meter
+        meter.watch(True)
         try:
+            told(0, len(simulation))
             simulation.run(out, progress=told)
         except Stopped:
             state["stopped"] = True
         except (RaylithError, OSError) as error:
             state["error"] = _problems(error) if isinstance(error, RaylithError) else [{"place": None, "reason": str(error)}]
         finally:
+            meter.watch(False)
             state["running"] = False
+            state.pop("current", None)
 
     studio.series = state
     threading.Thread(target=work, daemon=True).start()
@@ -317,7 +408,11 @@ def _made(studio: Studio) -> list[dict[str, Any]]:
 
 
 def series_state(studio: Studio) -> dict[str, Any]:
-    state = {k: v for k, v in studio.series.items() if k != "stop"}
+    state = {k: v for k, v in studio.series.items() if k not in ("stop", "meter")}
+    meter = studio.series.get("meter")
+    running = meter.read()[1] if meter is not None and state.get("running") else None
+    if running:
+        state["step"] = {"name": running[0], "done": running[2], "total": running[3]}
     return {**state, "made": [{k: v for k, v in m.items() if k != "images"} for m in _made(studio)]}
 
 
@@ -451,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
                     body = thumb(self.studio, query.get("name", ""), query.get("own") == "1")
                     return self._send(200, body, "image/jpeg")
                 if address.path == "/api/progress":
-                    return self._json(self.studio.progress)
+                    return self._json(progress(self.studio))
                 if address.path == "/api/series/state":
                     return self._json(series_state(self.studio))
                 if address.path == "/api/series/image":

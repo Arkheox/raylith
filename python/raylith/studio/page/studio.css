@@ -99,13 +99,23 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 #center { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--viewport); }
 .viewhead { height: 28px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--chrome); border-bottom: 1px solid var(--border); }
 .viewhead .value { width: 34px; color: var(--text); }
-.tag { padding: 2px 8px; border-radius: 9px; background: var(--section); color: var(--warning); font-size: var(--caption); }
-#views { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 8px; }
+.tag { padding: 2px 8px; border-radius: 9px; background: var(--section); color: var(--warning); font-size: var(--caption); cursor: help; }
+.tag.work { color: var(--text-2); }
+#views { position: relative; flex: 1; min-height: 0; display: flex; gap: 8px; padding: 8px; }
+.working { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px;
+  padding: 6px 12px; border-radius: 4px; background: var(--chrome); border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  color: var(--text); white-space: nowrap; pointer-events: none; }
+.working b { font-weight: 600; color: var(--accent); }
+.working .progress { width: 160px; }
+.working .progress.unknown { visibility: hidden; }
+#workleft { color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 9ch; }
+.seriesnow { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
 .view { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .view figcaption { color: var(--text-2); font-size: var(--caption); }
 .frame { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--slide); border-radius: 3px; overflow: hidden; cursor: grab; }
 .frame.dragging { cursor: grabbing; }
-.frame img { max-width: 100%; max-height: 100%; image-rendering: auto; display: block; user-select: none; -webkit-user-drag: none; }
+.frame img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; display: block; user-select: none; -webkit-user-drag: none; }
+.frame img:not([src]) { visibility: hidden; }
 .frame img.coarse { image-rendering: pixelated; filter: saturate(.92); }
 .hover { position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: 3px; background: #000a; color: #fff; font-size: var(--caption); pointer-events: none; }
 .problems { margin: 0 8px 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--error-bg); color: var(--text); max-height: 30%; overflow-y: auto; }

@@ -30,7 +30,8 @@ const PIXELS = [2, 3, 4, 6, 10];
 const S = {
   key: "", lang: "fr", T: {}, info: null, sheets: null, recipe: null, selection: { kind: "phase", index: 0 },
   level: localStorage.getItem("raylith.level") || "simple", past: [], future: [], stage: 0, pixel: 6, seed: 1,
-  job: 0, shown: 0, map: null, mapSize: [0, 0], minerals: [], problems: [], yaml: "", tab: "yaml", busyTurn: false,
+  // Numbers of requests keep growing across reloads of the page: the server lets a newer one win, never an older one.
+  job: Date.now() * 1000, shown: 0, map: null, mapSize: [0, 0], minerals: [], problems: [], yaml: "", tab: "yaml", busyTurn: false,
   pendingTurn: null, timer: 0, lost: false, shut: { },
 };
 
@@ -469,17 +470,20 @@ function fillField() {
 }
 function schedule() {
   clearTimeout(S.timer);
-  S.timer = setTimeout(() => cut(false), 140);
+  S.timer = setTimeout(() => cut("preview"), 140);
   json("/api/yaml", { recipe: S.recipe }).then((r) => { if (r.yaml) { S.yaml = r.yaml; drawDrawer(); } }).catch(() => {});
 }
 function waiting(on) { $$(".frame .wait").forEach((w) => w.classList.toggle("hidden", !on)); }
-async function cut(fine) {
+// A coarse preview first, then the working image: one ray per pixel, to set the rock quickly. Full quality is for saving.
+async function cut(quality) {
   const job = ++S.job;
+  const work = quality === "work";
   const [w, h] = frameSize();
-  const scale = fine ? 1 : 3;
+  const scale = work ? 1 : 3;
   const body = { job, recipe: S.recipe, width: Math.max(16, Math.round(w / scale)), height: Math.max(16, Math.round(h / scale)),
-    pixel_um: S.pixel * scale, seed: S.seed, stage_deg: S.stage, fine };
-  message(t(fine ? "status.fine" : "status.preview")); progress(true);
+    pixel_um: S.pixel * scale, seed: S.seed, stage_deg: S.stage, quality };
+  if (work) S.lastCut = { width: body.width, height: body.height, pixel_um: body.pixel_um, seed: body.seed };
+  message(t(work ? "status.fine" : "status.preview")); progress(true, quality);
   if (!$("#ppl").getAttribute("src")) waiting(true);
   let result;
   try { result = await json("/api/render", body); } catch { return; }
@@ -493,44 +497,82 @@ async function cut(fine) {
     drawDrawer();
     return;
   }
-  S.shown = job;
+  S.shown = job; S.quality = quality;
   waiting(false);
-  for (const mode of ["ppl", "xpl"]) { const img = $(`#${mode}`); img.src = result[mode]; img.classList.toggle("coarse", !fine); }
+  for (const mode of ["ppl", "xpl"]) { const img = $(`#${mode}`); img.src = result[mode]; img.classList.toggle("coarse", !work); }
   S.map = Uint8Array.from(atob(result.map), (c) => c.charCodeAt(0)); S.mapSize = [result.width, result.height]; S.minerals = result.minerals;
   S.yaml = result.yaml; drawDrawer(); drawProblems(); drawLeft();
-  $("#previewtag").classList.toggle("hidden", fine);
-  if (!fine) { message(t("status.previewed")); if (job === S.job) cut(true); }
+  const tag = $("#previewtag"); tag.classList.remove("hidden"); tag.textContent = t(work ? "view.work" : "view.preview");
+  tag.dataset.tip = "view.work.tip"; tag.classList.toggle("work", work);
+  if (!work) { message(t("status.previewed")); if (job === S.job) cut("work"); }
   else { message(t("status.done", { s: number(result.seconds, 1) })); progress(false); }
 }
-async function turn() {
-  if (S.busyTurn) { S.pendingTurn = S.stage; return; }
+// While the stage is dragged, the preview turns, which is quick; once let go, the working image turns.
+async function turn(quality) {
+  if (S.busyTurn) { S.pendingTurn = [S.stage, quality]; return; }
   S.busyTurn = true;
+  if (quality === "work") progress(true, "work");
   try {
-    const result = await json("/api/turn", { stage_deg: S.stage });
-    if (result.ppl) { $("#ppl").src = result.ppl; $("#xpl").src = result.xpl; }
+    const result = await json("/api/turn", { stage_deg: S.stage, quality });
+    if (result.ppl) {
+      for (const mode of ["ppl", "xpl"]) { const img = $(`#${mode}`); img.src = result[mode]; img.classList.toggle("coarse", quality !== "work"); }
+      const tag = $("#previewtag"); tag.textContent = t(quality === "work" ? "view.work" : "view.preview");
+    }
   } catch { /* told already */ }
+  if (quality === "work") { progress(false); message(t("status.ready")); }
   S.busyTurn = false;
-  if (S.pendingTurn !== null && S.pendingTurn !== S.stage) { S.pendingTurn = null; turn(); } else S.pendingTurn = null;
+  const next = S.pendingTurn; S.pendingTurn = null;
+  if (next && (next[0] !== S.stage || next[1] !== quality)) turn(next[1]);
 }
-function setStage(deg) {
+function setStage(deg, quality = "work") {
   S.stage = ((Math.round(deg) % 360) + 360) % 360;
   $("#stage").value = String(S.stage % 181); $("#stagevalue").textContent = `${S.stage}°`;
-  turn();
+  turn(quality);
 }
 function message(text, bad) { const m = $("#message"); m.textContent = text; m.classList.toggle("bad", !!bad); }
 let poll = 0;
-function progress(on) {
+// What the engine is doing, as it counts it: never a made-up animation. The time left shows only once it is measured.
+function stepWords(step) { return S.T[`step.${step}`] ? t(`step.${step}`) : t("step.other"); }
+function leftWords(left) {
+  if (left == null) return "";
+  if (left < 1.5) return t("step.soon");
+  return left < 90 ? t("step.seconds", { s: Math.round(left) }) : t("step.minutes", { m: Math.round(left / 60) });
+}
+function showWork(p, kind) {
+  const band = $("#working"); band.classList.remove("hidden");
+  kind = p.quality || kind;
+  $("#workkind").textContent = kind ? t(kind === "work" ? "step.work" : "step.preview") : "";
+  $("#workstep").textContent = stepWords(p.step);
+  const known = p.total > 0, bar = $("#workbar");
+  bar.classList.toggle("unknown", !known);
+  const share = known ? Math.min(1, p.done / p.total) : 0;
+  bar.firstChild.style.width = `${100 * share}%`;
+  $("#progress").firstChild.style.width = `${100 * share}%`;
+  $("#workleft").textContent = known && p.left == null ? t("step.percent", { p: Math.round(100 * share) }) : leftWords(p.left);
+  message(`${stepWords(p.step)}${known ? ` · ${t("step.percent", { p: Math.round(100 * share) })}` : ""}`);
+}
+function progress(on, kind) {
   const bar = $("#progress"); bar.classList.toggle("hidden", !on); clearInterval(poll);
-  if (!on) return;
-  poll = setInterval(async () => {
-    try { const p = await json("/api/progress"); if (p.total) bar.firstChild.style.width = `${(100 * p.done) / p.total}%`; } catch { clearInterval(poll); }
-  }, 250);
+  if (!on) { $("#working").classList.add("hidden"); return; }
+  bar.firstChild.style.width = "0%";
+  // A new calculation starts from nothing: the band says so at once, before the engine is first asked.
+  if (!$("#working").classList.contains("hidden")) {
+    $("#workkind").textContent = t(kind === "work" ? "step.work" : "step.preview");
+    $("#workbar").firstChild.style.width = "0%"; $("#workleft").textContent = "";
+  }
+  const mine = setInterval(async () => {
+    try { const p = await json("/api/progress"); if (p.step && poll === mine) showWork(p, kind); } catch { clearInterval(mine); }
+  }, 200);
+  poll = mine;
 }
 function hover(e) {
   const img = e.currentTarget.querySelector("img");
   const label = e.currentTarget.querySelector(".hover");
   if (!S.map || !img.naturalWidth) return;
-  const r = img.getBoundingClientRect();
+  // The image fills its frame and keeps its shape: find where it is drawn inside.
+  const box = img.getBoundingClientRect(), fit = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const r = { width: img.naturalWidth * fit, height: img.naturalHeight * fit };
+  r.left = box.left + (box.width - r.width) / 2; r.top = box.top + (box.height - r.height) / 2;
   const x = Math.floor(((e.clientX - r.left) / r.width) * S.mapSize[0]), y = Math.floor(((e.clientY - r.top) / r.height) * S.mapSize[1]);
   if (x < 0 || y < 0 || x >= S.mapSize[0] || y >= S.mapSize[1]) { label.classList.add("hidden"); return; }
   const name = mineralName(S.minerals[S.map[y * S.mapSize[0] + x]] || "");
@@ -601,7 +643,8 @@ function showSave() {
 async function save() {
   const name = $("#savename").value.trim(), error = $("#saveerror");
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name)) { error.textContent = t("save.bad"); error.classList.remove("hidden"); return; }
-  const answer = await api("/api/save", { name, recipe: S.recipe, language: S.lang, stage_deg: S.stage });
+  message(t("status.saving"));
+  const answer = await api("/api/save", { name, recipe: S.recipe, language: S.lang, stage_deg: S.stage, ...(S.lastCut || {}) });
   const result = await answer.json();
   if (answer.status === 409) { error.textContent = t("save.taken"); error.classList.remove("hidden"); return; }
   if (result.problems) { S.problems = result.problems; drawAll(); closeVeil("#savebox"); return; }
@@ -728,7 +771,14 @@ function seriesWatch() {
     }
     S.seriesShown = made.length;
     const m = $("#seriesmessage");
-    if (now.running) m.textContent = `${t("series.running")} ${t("series.progress", { d: now.done, t: now.total })}`;
+    if (now.running) {
+      // The section under way, what the engine does in it, and the time left once a section has been timed.
+      const parts = [now.current ? t("series.slide", { i: now.current.index, t: now.total, r: rockName(now.current.rock) })
+        : t("series.progress", { d: now.done, t: now.total })];
+      if (now.step) parts.push(stepWords(now.step.name));
+      if (now.left != null) parts.push(leftWords(now.left));
+      m.textContent = parts.join(" · ");
+    }
     else {
       clearInterval(S.seriesPoll);
       if (now.error) { m.textContent = t("series.error"); seriesProblems(now.error); }
@@ -816,7 +866,8 @@ async function start() {
     S.selection = { kind: "phase", index: S.recipe.phases.indexOf(phase) };
     e.target.value = ""; changed(true);
   });
-  $("#stage").addEventListener("input", (e) => setStage(Number(e.target.value)));
+  $("#stage").addEventListener("input", (e) => setStage(Number(e.target.value), "preview"));
+  $("#stage").addEventListener("change", (e) => setStage(Number(e.target.value), "work"));
   $("#field").addEventListener("change", (e) => { S.pixel = Number(e.target.value); schedule(); });
   $("#sample").addEventListener("click", () => { S.seed = (S.seed % 100000) + 1; schedule(); });
   $$(".tab").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; drawDrawer(); }));
@@ -830,8 +881,8 @@ async function start() {
   for (const frame of $$(".frame")) {
     let drag = null;
     frame.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, stage: S.stage }; frame.setPointerCapture(e.pointerId); frame.classList.add("dragging"); });
-    frame.addEventListener("pointermove", (e) => { if (drag) setStage(drag.stage + (e.clientX - drag.x) * 0.5); else hover(e); });
-    frame.addEventListener("pointerup", () => { drag = null; frame.classList.remove("dragging"); });
+    frame.addEventListener("pointermove", (e) => { if (drag) { drag.moved = true; setStage(drag.stage + (e.clientX - drag.x) * 0.5, "preview"); } else hover(e); });
+    frame.addEventListener("pointerup", () => { if (drag && drag.moved) setStage(S.stage, "work"); drag = null; frame.classList.remove("dragging"); });
     frame.addEventListener("pointerleave", () => { frame.querySelector(".hover").classList.add("hidden"); $("#hoverline").textContent = ""; });
   }
   let resized = 0;

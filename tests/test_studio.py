@@ -4,6 +4,7 @@ from importlib import resources
 
 import pytest
 
+import numpy as np
 import raylith
 
 SHEETS = json.loads(resources.files("raylith.studio").joinpath("keys.json").read_text(encoding="utf-8"))
@@ -220,6 +221,46 @@ def test_saving_writes_in_the_folder_only(studio):
     assert _ask(studio, "GET", "/api/thumb?name=my_rock&own=1")[0] == 200
 
 
+def test_saved_images_are_the_full_quality_cut_of_the_terminal(studio):
+    """The working image is lighter, but a saved image is the same, pixel for pixel, as the cut of the terminal."""
+    from PIL import Image
+    server, state = studio
+    granite = _ask(studio, "GET", "/api/rock?name=granite")[1]["recipe"]
+    cut = {"width": 90, "height": 60, "pixel_um": 8, "seed": 7}
+    status, work = _ask(studio, "POST", "/api/render", {"job": 20, "recipe": granite, "quality": "work", **cut})
+    assert status == 200 and work["quality"] == "work"
+    status, body = _ask(studio, "POST", "/api/save", {"name": "same", "recipe": granite, "language": "en", "stage_deg": 30, **cut})
+    assert status == 200
+    section = raylith.Rock.from_dict(granite).cut(90, 60, pixel_um=8, seed=7, supersample=2)
+    for mode in ("ppl", "xpl"):
+        saved = np.asarray(Image.open(state.folder / f"same_{mode}.png"))
+        assert np.array_equal(saved, section.image(mode, stage_deg=30)), mode
+    assert _ask(studio, "POST", "/api/render", {"job": 21, "recipe": granite, "quality": "best"})[0] == 400
+
+
+def test_a_newer_request_stops_the_calculation_it_makes_useless(studio):
+    import threading
+    import time
+    granite = _ask(studio, "GET", "/api/rock?name=granite")[1]["recipe"]
+    answers = {}
+
+    def slow():
+        answers["old"] = _ask(studio, "POST", "/api/render", {"job": 30, "recipe": granite, "width": 1200, "height": 800,
+                                                             "pixel_um": 3, "quality": "work"})[1]
+    worker = threading.Thread(target=slow)
+    worker.start()
+    time.sleep(0.4)
+    started = time.perf_counter()
+    status, new = _ask(studio, "POST", "/api/render", {"job": 31, "recipe": granite, "width": 60, "height": 40,
+                                                       "quality": "preview"})
+    worker.join()
+    assert status == 200 and new["quality"] == "preview" and new["ppl"]
+    assert answers["old"].get("stale") is True
+    assert time.perf_counter() - started < 3
+    status, turned = _ask(studio, "POST", "/api/turn", {"stage_deg": 10, "quality": "preview"})
+    assert status == 200 and turned["quality"] == "preview"
+
+
 def test_text_from_a_file_is_read_or_refused(studio):
     status, body = _ask(studio, "POST", "/api/parse", {"text": "version: 1\nname: t\nmosaic: { size_um: 400 }\nphases:\n  - { mineral: quartz, fraction: rest }\n"})
     assert status == 200 and body["recipe"]["phases"][0]["mineral"] == "quartz"
@@ -332,3 +373,26 @@ def test_every_name_shown_fits_its_place_on_the_panel():
             for language in ("fr", "en"):
                 name = (sheet.get("short") or sheet["label"])[language]
                 assert font.getlength(name) <= room, f"{path} ({language}): '{name}' is too long, give it a short name"
+
+
+def test_the_waiting_shows_the_real_step_and_a_measured_time_left(studio):
+    import threading
+    import time
+
+    from raylith.studio.server import _left
+    assert _left(1.0, 0, 100) is None and _left(1.0, 5, 100) is None and _left(0.1, 50, 100) is None
+    assert _left(2.0, 50, 100) == 2.0
+    assert _ask(studio, "GET", "/api/progress")[1] == {}
+    granite = _ask(studio, "GET", "/api/rock?name=granite")[1]["recipe"]
+    seen = []
+    worker = threading.Thread(target=lambda: _ask(studio, "POST", "/api/render", {
+        "job": 40, "recipe": granite, "width": 700, "height": 500, "pixel_um": 4, "quality": "work"}))
+    worker.start()
+    while worker.is_alive():
+        answer = _ask(studio, "GET", "/api/progress")[1]
+        if answer:
+            seen.append(answer)
+        time.sleep(0.05)
+    steps = {a["step"] for a in seen}
+    assert "slide" in steps and all(a["quality"] == "work" for a in seen)
+    assert all(0 <= a["done"] <= a["total"] for a in seen if a["total"])
