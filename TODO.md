@@ -28,8 +28,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
         siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
 
 - [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French) holds each finding with its source, the verdict, the order
-      of the corrections and the leads that gave nothing. 8 minerals are wrong, 10 to touch up, 8 right (30 December 2026). Nothing is corrected yet; the next one
-      is written at its top. `scripts/mineral_plate.py` draws them all. No petrographer has read it.
+      of the corrections and the leads that gave nothing. 13 minerals are right, 13 to touch up (30 December 2026); the 8 that were wrong are corrected.
+      The next one is written at its top. `scripts/mineral_plate.py` draws them all. No petrographer has read it.
 
 ## Urgent: ease of use
 
@@ -39,8 +39,8 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       screen (rocks ticked, sections computed in the folder of the studio, stop and go on, contact sheet). Missing or known limits:
       - clear names of images (the series keeps those of the engine: `granite_0_000000_1.jpg`); a stop waits for the section under way;
       - while one sets a rock, the page shows a working image (one ray per pixel, about three times faster); saving and the Series
-        compute full quality, the same pixels as the terminal (checked by a test). The working image of fine-grained rocks, such as the
-        mud of a limestone, is visibly grainier in crossed polars; a newer setting stops the calculation under way at once;
+        compute full quality, the same pixels as the terminal (checked by a test). The working image of fine-grained rocks is
+        a little grainier in crossed polars; a newer setting stops the calculation under way at once;
       - while a Series runs, it takes every core: the Rock screen waits much longer for its images;
       - added on 30 December, not yet tried by a person: a guided tour at the first opening (four bubbles, help button to see it again),
         "Save the image" apart from saving the rock, plain words beside numbers with no unit, large text, one card per section of a
