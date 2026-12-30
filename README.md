@@ -8,7 +8,11 @@ which mineral, which grain, turned which way.
 
 Rust core, Python API, command line. It runs on an ordinary processor, with no graphics card, no screen, no account and no network.
 
-> **Early development.** The API can change. Raylith is not on PyPI yet: it is built from source.
+> **Work in progress.** The minerals and the rocks are still being compared with real thin sections, one by one, and some are known to be
+> wrong. No petrographer has validated anything yet: do not take an image of Raylith for a reference.
+> What is checked, what is wrong and what comes next is written, with the sources, in the [register of the minerals](docs/registre-mineraux.md) (in French) and in [`TODO.md`](TODO.md).
+>
+> The API can change. Raylith is not on PyPI yet: it is built from source.
 
 ## Contents
 
@@ -976,7 +980,7 @@ raylith run my_dataset.yml --out dataset
 
 Raylith needs no AI. If you work with an agent, it can use Raylith for you:
 
-- **A guide that it reads** (a skill): `raylith skill --to ~/.claude/skills`, or the skills folder of your agent. Without an
+- **A guide that it reads** (a skill): `raylith skill --to FOLDER`, with the skills folder of your agent. Without an
   agent, paste what `raylith skill` prints in any free chat, ask for the rock that you want, and run the file that it writes.
 - **Tools that it calls** (an MCP server), for applications that show images in the conversation: `pip install -e ".[mcp]"`,
   then declare it:
@@ -1006,4 +1010,5 @@ python examples/plates.py                # makes the plates of this page again
 Rules of the project, and the way from a change to a release: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Code under [Apache-2.0](LICENSE). The photographs in `references/`, and their crops in `docs/images/compare/` and in the first plate
-("Why"), keep their own licence, CC BY 4.0: cite their authors. An ArkheOx project.
+("Why"), keep their own licence, CC BY 4.0: cite their authors. The outline icons of the studio follow those of
+[Lucide](https://lucide.dev), under the ISC licence: [notice](python/raylith/studio/page/LICENSE-icons.txt). An ArkheOx project.

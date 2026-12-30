@@ -512,7 +512,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("kind", choices=("rock", "simulation"))
 
     c = command("skill", _skill, "Prints the guide for AI agents, or installs it.")
-    c.add_argument("--to", metavar="FOLDER", help="folder of the skills of the agent, such as ~/.claude/skills")
+    c.add_argument("--to", metavar="FOLDER", help="folder of the skills of the agent")
 
     c = command("studio", _studio, "Opens the studio in the browser: choose a rock, set it, look at it, save it. Nothing leaves this computer.")
     c.add_argument("--folder", default="raylith", help="the only place where the studio writes recipes and images")

@@ -21,6 +21,6 @@
 To work on Raylith itself, install it with `pip install -e ".[dev]"`: the Python files are then used where they are, and the tools of the tests come with it.
 
 1. Work goes to `dev`. The checks run on the developer's machine; GitHub runs nothing.
-2. Once the founder has approved `dev`, it is pushed to `second`, where GitHub runs all the tests and builds the packages.
+2. Once `dev` is approved, it is pushed to `second`, where GitHub runs all the tests and builds the packages.
 3. If everything passes, `second` is merged into `main`, and the release is made from there. If not, the mend goes to
    `dev` first.

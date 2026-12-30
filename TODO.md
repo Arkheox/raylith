@@ -27,14 +27,14 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
         siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
 
-- [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French, for the founder) holds each finding with its source, the verdict, the order
+- [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French) holds each finding with its source, the verdict, the order
       of the corrections and the leads that gave nothing. 8 minerals are wrong, 10 to touch up, 8 right (30 December 2026). Nothing is corrected yet; the next one
       is written at its top. `scripts/mineral_plate.py` draws them all. No petrographer has read it.
 
 ## Urgent: ease of use
 
-- [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), waiting for the founder to try it before anything else. The design
-      was approved on 29 December; the screen was not yet. Done: one sheet for each key of the Rock screen (`python/raylith/studio/keys.json`,
+- [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), not yet tried by its author on an ordinary computer; the screen may
+      still change. Done: one sheet for each key of the Rock screen (`python/raylith/studio/keys.json`,
       French and English, checked against the engine), the server on this computer only, the welcome window, the Rock screen and the Series
       screen (rocks ticked, sections computed in the folder of the studio, stop and go on, contact sheet). Missing or known limits:
       - clear names of images (the series keeps those of the engine: `granite_0_000000_1.jpg`); a stop waits for the section under way;
@@ -54,7 +54,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       - grain under the mouse (the mineral only), measures, 3D: later. Light and dark themes are there, after the computer the first time;
       - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.
 - [ ] **A** An installer for Windows to double-click, with an icon and no Python to see, for people who know nothing of code (a teacher
-      who never programmed). Idea approved by the founder on 30 December 2026; not built yet. The researcher keeps `pip install`.
+      who never programmed). Not built yet. The researcher keeps `pip install`.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.
 - [ ] **C** Show the progress in AI applications too: the server for agents (`raylith mcp`) still answers only when a tool has finished.

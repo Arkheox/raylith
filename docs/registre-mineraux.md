@@ -13,8 +13,8 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
 
 **Prochain minéral à traiter : `chlorite`** (avec `penninite`, même défaut), puis suivre « Ordre des corrections ».
 
-Règles du fondateur : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
-copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` ne sont ni retirées ni complétées sans sa décision.
+Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
+copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
 Aucune clé du YAML ne change de nom.
 
 ## Les trois états
@@ -216,6 +216,6 @@ Rien n'a été changé dans l'interface. Quand les corrections seront faites :
 - **MINTS**, images : aucune pour la chlorite, la biotite et la hornblende. Les valeurs y sont.
 - **Alex Strekeisen** : le texte se lit, mais le navigateur n'a pas pu ouvrir les pages d'images (délai dépassé). À réessayer un autre jour.
 - **Wikimedia Commons** : recherche d'images saturée ce jour-là.
-- **Hugging Face, Zenodo** : pas joignables depuis le terminal de cette machine.
+- **Hugging Face, Zenodo** : photos pas encore consultées.
 - **Angles d'extinction du plagioclase** : ni la fiche de Buffalo, ni celle de Carleton (page de contrôle), ni le texte de l'article de 1926 (valeurs seulement en figures) ne donnent de table.
 - **Smith College**, photos : petites et peu nombreuses ; bonnes pour les valeurs.
