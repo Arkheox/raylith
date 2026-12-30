@@ -411,7 +411,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
                          "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            pass                                   # the page went away before the answer: nothing to tell it
 
     def _json(self, value: Any, status: int = 200) -> None:
         self._send(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
@@ -515,7 +518,8 @@ def start(folder: Path, port: int = 0) -> tuple[ThreadingHTTPServer, Studio]:
     folder.mkdir(parents=True, exist_ok=True)
     studio = Studio(folder)
     handler = type("StudioHandler", (Handler,), {"studio": studio})
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    # The page asks for many small images at once: Windows refuses connections beyond a short queue.
+    server = type("StudioServer", (ThreadingHTTPServer,), {"request_queue_size": 128})(("127.0.0.1", port), handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, studio

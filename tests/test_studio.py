@@ -143,6 +143,14 @@ def _ask(studio, method, path, body=None, headers=None, key=True):
     return answer.status, (json.loads(data) if kind.startswith("application/json") else data)
 
 
+def test_many_requests_at_once_are_all_answered(studio):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(40) as pool:
+        answers = list(pool.map(lambda _: _ask(studio, "GET", "/api/progress")[0], range(120)))
+    assert answers == [200] * 120
+
+
 def test_the_page_is_served_without_the_key(studio):
     status, body = _ask(studio, "GET", "/", key=False)
     assert status == 200 and b"<!DOCTYPE html>" in body
