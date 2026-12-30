@@ -19,6 +19,7 @@ const ICONS = {
   up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
+  play: '<path d="M7 4v16l13-8z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -49,7 +50,7 @@ async function language(lang) {
   document.documentElement.lang = S.lang;
   $("#language").value = S.lang;
   $$("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
-  if (S.info) { fillMinerals(); fillField(); drawAll(); fillRecents(); }
+  if (S.info) { fillMinerals(); fillField(); drawAll(); fillRecents(); if (S.studio === "series") { drawSeriesLeft(); drawSeriesProps(); seriesChanged(); if (!S.seriesShown) seriesEmpty(); } }
 }
 
 // ---------- server
@@ -225,6 +226,27 @@ function drawProps() {
     props.append(section);
   }
   if (hidden) props.append(make("div", "note", t("right.hidden")));
+  const extra = phase ? extraPaths(phase, "phases.") : sel.name === "rock" ? ["settings", "minerals"].filter((k) => S.recipe[k] && Object.keys(S.recipe[k]).length)
+    : extraPaths(S.recipe[sel.name] || {}, `${sel.name}.`);
+  if (extra.length) {
+    const note = make("div", "yamlonly");
+    const [before, after] = t("right.yamlonly").split("{k}");
+    note.append(before, make("code", null, extra.map((k) => k.replace(/^phases\./, "")).join(", ")), after || "");
+    props.append(note);
+  }
+}
+
+// Keys of the recipe that no sheet covers yet: they stay as they are, and the page says so.
+function extraPaths(object, prefix) {
+  const out = [];
+  const known = Object.keys(S.sheets.keys);
+  for (const [key, value] of Object.entries(object)) {
+    const path = prefix + key;
+    if (known.includes(path) || value === null || value === undefined) continue;
+    if (value && typeof value === "object" && !Array.isArray(value) && known.some((k) => k.startsWith(path + "."))) out.push(...extraPaths(value, path + "."));
+    else if (!(path === "phases.composition" && typeof value !== "object")) out.push(path);
+  }
+  return out;
 }
 
 function button(name, tip, action) {
@@ -294,15 +316,15 @@ function placeKey(place) {
 function placeIndex(place) { const m = (place || "").match(/^phases\[(\d+)\]/); return m ? Number(m[1]) : -1; }
 
 // A number set by dragging sideways (Shift: finer) or typed after a click; the fill shows where it sits between the ends.
-function numeric(path, value, bad, locked) {
-  const s = sheet(path);
+function numeric(path, value, bad, locked, bind) {
+  const s = bind ? bind.sheet : sheet(path);
   const percent = s.unit === "%";
   const box = make("div", "num" + (bad ? " bad" : ""));
   box.tabIndex = 0;
   const fill = make("span", "fill"), val = make("span", "val"), unit = make("span", "unit", s.unit && !percent ? s.unit : percent ? "%" : "");
   box.append(fill, val, unit);
   const usual = value === undefined || value === null;
-  const start = usual ? (path === "phases.composition.mean" ? (mineralInfo(S.recipe.phases[S.selection.index].mineral) || {}).usual : undefined) ?? s.default ?? s.absent ?? (s.scale === "log" ? Math.sqrt(s.min * s.max) : (s.min + s.max) / 2) : Number(value);
+  const start = usual ? (!bind && path === "phases.composition.mean" ? (mineralInfo(S.recipe.phases[S.selection.index].mineral) || {}).usual : undefined) ?? s.default ?? s.absent ?? (s.scale === "log" ? Math.sqrt(s.min * s.max) : (s.min + s.max) / 2) : Number(value);
   const show = (v, isUsual) => {
     const shown = percent ? v * 100 : v;
     const digits = Math.max(0, -Math.floor(Math.log10((percent ? s.step * 100 : s.step) || 1)));
@@ -322,17 +344,17 @@ function numeric(path, value, bad, locked) {
     if (!from) return;
     const dx = e.clientX - from.x;
     if (!moved && Math.abs(dx) < 3) return;
-    if (!moved) remember();
+    if (!moved && !bind) remember();
     moved = true;
     const fine = e.shiftKey ? 0.1 : 1, width = 220;
     current = s.scale === "log" ? snap(from.v * Math.exp((dx / width) * fine * Math.log(s.max / s.min)))
       : snap(from.v + (dx / width) * fine * (s.max - s.min));
     box.classList.remove("usual"); unit.textContent = percent ? "%" : s.unit || "";
     show(current, false);
-    setValue(path, current); changed(false);
+    if (bind) bind.set(current); else { setValue(path, current); changed(false); }
   });
   box.addEventListener("pointerup", () => {
-    if (from && !moved) edit(); else if (moved) drawProps();
+    if (from && !moved) edit(); else if (moved) (bind ? bind.done() : drawProps());
     from = null;
   });
   box.addEventListener("keydown", (e) => { if (e.key === "Enter") edit(); });
@@ -345,7 +367,10 @@ function numeric(path, value, bad, locked) {
       if (done) return; done = true;
       const typed = Number(input.value.replace(",", ".").replace(/[^\d.eE+-]/g, ""));
       input.remove();
-      if (keep && input.value.trim() !== "" && Number.isFinite(typed)) { remember(); setValue(path, snap(percent ? typed / 100 : typed)); changed(true); }
+      if (keep && input.value.trim() !== "" && Number.isFinite(typed)) {
+        const v = snap(percent ? typed / 100 : typed);
+        if (bind) { bind.set(v); bind.done(); } else { remember(); setValue(path, v); changed(true); }
+      }
     };
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); e.stopPropagation(); });
     input.addEventListener("blur", () => finish(true));
@@ -377,6 +402,11 @@ document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-tip]"
 
 // ---------- drawer
 function drawDrawer() {
+  if (S.studio === "series") {
+    $("#yaml").textContent = S.tab === "yaml" ? S.seriesYaml : `# ${t("series.command.about")}\nraylith run ${S.run.name}/simulation.yml --out ${S.run.name}`;
+    $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
+    return;
+  }
   const name = S.recipe.name || "rock";
   $("#yaml").textContent = S.tab === "yaml" ? S.yaml : `# ${t("drawer.command.about")}\nraylith check ${name}.yml\nraylith render ${name}.yml --out images`;
   $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
@@ -573,6 +603,143 @@ async function openFile(file) {
   else { S.problems = result.problems || []; drawProblems(); message(t("status.problems", { n: S.problems.length }), true); closeVeil("#welcome"); }
 }
 
+
+// ---------- Series: many sections at once, written as a simulation file, computed in the folder of the studio
+S.studio = "rock";
+S.run = { name: "", rocks: new Set(["granite", "basalt", "quartzite", "sandstone"]), current: false, count: 1, vary: 0.2, seed: 0,
+  "cut.width": 1000, "cut.height": 1000, "cut.pixel_um": 2.0, "views.ppl": true, "views.xpl": "0,15,30,45,60,75,90",
+  "output.image": "jpg", "output.mineral_map": true, "output.stats": false };
+S.seriesYaml = ""; S.seriesShown = 0; S.seriesPoll = 0;
+
+function simulation() {
+  const r = S.run;
+  const rocks = [...(r.current ? [S.recipe] : []), ...S.info.gallery.map((g) => g.name).filter((n) => r.rocks.has(n))];
+  const views = [];
+  if (r["views.ppl"]) views.push({ mode: "ppl" });
+  if (r["views.xpl"] !== "none") views.push({ mode: "xpl", stage_deg: r["views.xpl"].split(",").map(Number) });
+  return { version: 1, rocks, count: Math.max(1, r.count * rocks.length), seed: r.seed, vary: r.vary,
+    cut: { width: r["cut.width"], height: r["cut.height"], pixel_um: r["cut.pixel_um"] }, views: views.length ? views : [{ mode: "ppl" }],
+    output: { image: r["output.image"], maps: r["output.mineral_map"] ? ["mineral"] : [], stats: r["output.stats"] } };
+}
+function seriesChanged() {
+  const n = (S.run.current ? 1 : 0) + S.run.rocks.size;
+  $("#seriescount").textContent = t("series.total", { n: S.run.count * n });
+  clearTimeout(S.seriesTimer);
+  S.seriesTimer = setTimeout(async () => {
+    if (!n) { S.seriesYaml = ""; drawDrawer(); return; }
+    try {
+      const answer = await json("/api/series/yaml", { name: S.run.name, simulation: simulation() });
+      S.seriesYaml = answer.yaml || ""; seriesProblems(answer.problems || []); drawDrawer();
+    } catch { /* told already */ }
+  }, 200);
+}
+function seriesProblems(list) {
+  const box = $("#seriesproblems"); box.replaceChildren(); box.classList.toggle("hidden", !list.length);
+  if (!list.length) return;
+  box.append(make("b", null, t("problem.title")));
+  for (const p of list) { const row = make("div", null, problemText(p)); if (p.place) row.append(make("div", "where", t("problem.where", { p: ((S.sheets.series[p.place] || {}).label || {})[S.lang] || p.place }))); box.append(row); }
+}
+function drawSeriesLeft() {
+  const list = $("#seriesrocks"); list.replaceChildren();
+  const tick = (label, on, change) => {
+    const row = make("div", "item"); const box = make("label", "check"); const input = make("input"); input.type = "checkbox"; input.checked = on;
+    input.addEventListener("change", () => { change(input.checked); seriesChanged(); });
+    box.append(input, make("span", null, label)); row.append(box); return row;
+  };
+  list.append(tick(`${t("series.current")} : ${S.recipe.name}`.replace(" :", S.lang === "fr" ? " :" : ":"), S.run.current, (v) => { S.run.current = v; }));
+  let family = "";
+  for (const rock of S.info.gallery) {
+    if (rock.family !== family) { family = rock.family; list.append(make("div", "family", t(`family.${family}`))); }
+    list.append(tick(rockName(rock.name), S.run.rocks.has(rock.name), (v) => { if (v) S.run.rocks.add(rock.name); else S.run.rocks.delete(rock.name); }));
+  }
+}
+function drawSeriesProps() {
+  const props = $("#seriesprops"); props.replaceChildren();
+  const naming = make("div", "prop"); const label = make("label", null, t("series.name")); const input = make("input"); input.type = "text";
+  input.value = S.run.name; input.maxLength = 64; input.spellcheck = false;
+  input.addEventListener("change", () => { const v = input.value.trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64); S.run.name = /^[A-Za-z0-9]/.test(v) ? v : S.run.name; input.value = S.run.name; seriesChanged(); });
+  const ctl = make("div", "ctl"); ctl.append(input); naming.append(label, ctl, make("span", "reset off")); props.append(naming);
+  const groups = new Map();
+  for (const [path, s] of Object.entries(S.sheets.series)) {
+    if (s.level === "complete" && S.level === "simple") continue;
+    const group = path.includes(".") ? path.split(".")[0] : "series";
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(path);
+  }
+  for (const [group, paths] of groups) {
+    const section = make("div", "section"); const title = make("div", "stitle"); title.innerHTML = icon("chevron"); title.append(S.sheets.groups[group][S.lang]);
+    title.addEventListener("click", () => section.classList.toggle("shut"));
+    const rows = make("div", "rows");
+    for (const path of paths) {
+      const s = S.sheets.series[path]; const row = make("div", "prop"); const name = make("label", null, s.label[S.lang]);
+      name.addEventListener("mouseenter", (e) => tipText(e, [make("b", null, s.label[S.lang]), make("div", null, s.about[S.lang]), make("div", "ex", s.example)]));
+      name.addEventListener("mouseleave", hideTip);
+      const control = make("div", "ctl");
+      if (s.control === "slider") control.append(numeric(path, S.run[path], false, false, { sheet: s, set: (v) => { S.run[path] = v; seriesChanged(); }, done: drawSeriesProps }));
+      else if (s.control === "check") { const box = make("label", "check"); const input2 = make("input"); input2.type = "checkbox"; input2.checked = !!S.run[path];
+        input2.addEventListener("change", () => { S.run[path] = input2.checked; seriesChanged(); }); box.append(input2); control.append(box); }
+      else { const select = make("select"); for (const [word, names] of Object.entries(s.choices)) select.append(new Option(names[S.lang], word));
+        select.value = String(S.run[path]); select.addEventListener("change", () => { S.run[path] = select.value; seriesChanged(); }); control.append(select); }
+      row.append(name, control, make("span", "reset off")); rows.append(row);
+    }
+    section.append(title, rows); props.append(section);
+  }
+}
+function seriesEmpty() { const grid = $("#seriesgrid"); grid.replaceChildren(make("div", "empty", t("series.empty"))); S.seriesShown = 0; }
+async function seriesRun() {
+  const wanted = simulation();
+  if (!wanted.rocks.length) { $("#seriesmessage").textContent = t("series.none"); return; }
+  const answer = await api("/api/series/start", { name: S.run.name, simulation: wanted });
+  if (answer.status === 409) { $("#seriesmessage").textContent = t("series.busy"); return; }
+  const result = await answer.json();
+  if (result.problems) { seriesProblems(result.problems); return; }
+  seriesProblems([]); seriesEmpty(); $("#seriesgrid").replaceChildren();
+  seriesWatch();
+}
+function seriesWatch() {
+  clearInterval(S.seriesPoll);
+  S.seriesPoll = setInterval(async () => {
+    let now;
+    try { now = await json("/api/series/state"); } catch { clearInterval(S.seriesPoll); return; }
+    const bar = $("#seriesprogress"); bar.classList.toggle("hidden", !now.running);
+    if (now.total) bar.firstChild.style.width = `${(100 * now.done) / now.total}%`;
+    const made = now.made || [];
+    for (let i = S.seriesShown; i < made.length; i++) {
+      const card = make("div", "card"); const img = make("img"); img.alt = "";
+      card.append(img, make("b", null, rockName(made[i].rock)));
+      $("#seriesgrid").append(card);
+      const view = Math.max(0, made[i].views.lastIndexOf("xpl") >= 0 ? made[i].views.indexOf("xpl") : 0);
+      api(`/api/series/image?i=${i}&view=${view}`).then(async (r) => { if (r.ok) img.src = URL.createObjectURL(await r.blob()); }).catch(() => {});
+    }
+    S.seriesShown = made.length;
+    const m = $("#seriesmessage");
+    if (now.running) m.textContent = `${t("series.running")} ${t("series.progress", { d: now.done, t: now.total })}`;
+    else {
+      clearInterval(S.seriesPoll);
+      if (now.error) { m.textContent = t("series.error"); seriesProblems(now.error); }
+      else if (now.stopped) m.textContent = t("series.stopped", { d: made.length });
+      else if (now.total) m.textContent = t("series.finished", { t: now.total, f: now.folder });
+    }
+    $("#stop").disabled = !now.running; $("#sheet").disabled = !made.length; $("#run").disabled = !!now.running;
+  }, 700);
+}
+async function seriesSheet() {
+  const names = Object.fromEntries(S.info.gallery.map((g) => [g.name, rockName(g.name)]));
+  const result = await json("/api/series/sheet", { names, language: S.lang, view: 1 });
+  if (result.written) $("#seriesmessage").textContent = t("series.sheetdone", { f: result.written });
+}
+function showStudio(which) {
+  S.studio = which;
+  $$("#studios button").forEach((b) => b.classList.toggle("on", b.dataset.studio === which));
+  $("#body").classList.toggle("hidden", which !== "rock"); $("#seriesbody").classList.toggle("hidden", which !== "series");
+  $$(".rockonly").forEach((e) => e.classList.toggle("hidden", which !== "rock")); $$(".seriesonly").forEach((e) => e.classList.toggle("hidden", which !== "series"));
+  $("#hint").classList.toggle("hidden", which !== "rock");
+  if (which === "series") {
+    if (!S.run.name) S.run.name = S.lang === "fr" ? "serie_1" : "series_1";
+    drawSeriesLeft(); drawSeriesProps(); if (!S.seriesShown) seriesEmpty(); drawDrawer(); seriesChanged(); seriesWatch();
+  } else { drawDrawer(); fillField(); schedule(); }
+}
+
 // ---------- start
 async function start() {
   S.key = location.hash.slice(1) || sessionStorage.getItem("raylith.key") || "";
@@ -592,6 +759,10 @@ async function start() {
   showWelcome();
 
   $("#home").addEventListener("click", showWelcome);
+  $$("#studios button").forEach((b) => b.addEventListener("click", () => showStudio(b.dataset.studio)));
+  $("#run").addEventListener("click", seriesRun);
+  $("#stop").addEventListener("click", () => json("/api/series/stop", {}));
+  $("#sheet").addEventListener("click", seriesSheet);
   $("#new").addEventListener("click", () => load(GENERAL(S.lang)));
   $("#open").addEventListener("click", () => $("#filepick").click());
   $("#w-open").addEventListener("click", () => $("#filepick").click());
@@ -607,7 +778,7 @@ async function start() {
   $("#savename").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
   $$("#level button").forEach((b) => b.addEventListener("click", () => {
     S.level = b.dataset.level; localStorage.setItem("raylith.level", S.level);
-    $$("#level button").forEach((x) => x.classList.toggle("on", x === b)); drawProps();
+    $$("#level button").forEach((x) => x.classList.toggle("on", x === b)); drawProps(); if (S.studio === "series") drawSeriesProps();
   }));
   $("#addmineral").addEventListener("change", (e) => {
     const name = e.target.value; if (!name) return;
@@ -641,6 +812,7 @@ async function start() {
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input[type=text]")) return;
     if (e.key === "Escape") ["#welcome", "#gallery", "#savebox"].forEach(closeVeil);
+    if (S.studio !== "rock") return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); showSave(); }

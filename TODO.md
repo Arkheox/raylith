@@ -31,14 +31,15 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
 
 - [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), waiting for the founder to try it before anything else. The design
       was approved on 29 December; the screen was not yet. Done: one sheet for each key of the Rock screen (`python/raylith/studio/keys.json`,
-      French and English, checked against the engine), the server on this computer only, the welcome window and the Rock screen. Missing or
-      known limits:
-      - the screen Series (many sections at once), the contact sheet, clear names of images in the terminal;
+      French and English, checked against the engine), the server on this computer only, the welcome window, the Rock screen and the Series
+      screen (rocks ticked, sections computed in the folder of the studio, stop and go on, contact sheet). Missing or known limits:
+      - clear names of images (the series keeps those of the engine: `granite_0_000000_1.jpg`); a stop waits for the section under way;
       - a calculation cannot be stopped from the page: a newer request only wins over an older one, once the engine is free;
       - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
         the others, with the place;
-      - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, layers) have no
-        sheet and no control yet: they stay in the recipe as they are, and show in the YAML;
+      - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, the layers of the
+        gneiss, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
+        panel names them as set in the YAML for now;
       - the logo of Raylith and the full logo of ArkheOx are not drawn yet: a plain tile and the word ArkheOx stand in;
       - light theme, grain under the mouse (the mineral only), measures, 3D: later;
       - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.

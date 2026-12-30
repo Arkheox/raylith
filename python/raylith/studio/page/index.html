@@ -13,18 +13,23 @@
   <header id="bar">
     <button id="home" class="brand" data-tip="bar.home"><span class="tile"></span><span data-t="app.title"></span></button>
     <span class="sep"></span>
-    <button class="tool" id="new" data-tip="bar.new"><i data-icon="new"></i><span data-t="bar.new"></span></button>
-    <button class="tool" id="open" data-tip="bar.open"><i data-icon="open"></i><span data-t="bar.open"></span></button>
+    <div class="segmented" id="studios">
+      <button data-studio="rock" class="on" data-t="studio.rock"></button><button data-studio="series" data-t="studio.series"></button>
+    </div>
     <span class="sep"></span>
-    <button class="tool icon" id="undo" data-tip="bar.undo"><i data-icon="undo"></i></button>
-    <button class="tool icon" id="redo" data-tip="bar.redo"><i data-icon="redo"></i></button>
+    <button class="tool rockonly" id="new" data-tip="bar.new"><i data-icon="new"></i><span data-t="bar.new"></span></button>
+    <button class="tool rockonly" id="open" data-tip="bar.open"><i data-icon="open"></i><span data-t="bar.open"></span></button>
+    <span class="sep rockonly"></span>
+    <button class="tool icon rockonly" id="undo" data-tip="bar.undo"><i data-icon="undo"></i></button>
+    <button class="tool icon rockonly" id="redo" data-tip="bar.redo"><i data-icon="redo"></i></button>
     <span class="grow"></span>
     <span class="caption" data-t="bar.level"></span>
     <div class="segmented" id="level">
       <button data-level="simple" data-t="bar.simple"></button><button data-level="complete" data-t="bar.complete"></button>
     </div>
     <span class="sep"></span>
-    <button class="primary" id="save"><i data-icon="save"></i><span data-t="bar.save"></span></button>
+    <button class="primary rockonly" id="save"><i data-icon="save"></i><span data-t="bar.save"></span></button>
+    <button class="primary seriesonly hidden" id="run"><i data-icon="play"></i><span data-t="series.run"></span></button>
   </header>
 
   <main id="body">
@@ -60,6 +65,28 @@
     <aside id="right" class="panel">
       <div class="head"><span data-t="right.title"></span><span id="righttitle" class="strong"></span></div>
       <div id="props"></div>
+    </aside>
+  </main>
+
+  <main id="seriesbody" class="hidden">
+    <aside class="panel left">
+      <div class="head"><span data-t="series.rocks"></span><span id="seriescount" class="caption pushright"></span></div>
+      <div id="seriesrocks" class="list grow"></div>
+    </aside>
+    <section id="seriescenter">
+      <div class="viewhead">
+        <span id="seriesmessage"></span>
+        <span id="seriesprogress" class="progress hidden"><span></span></span>
+        <span class="grow"></span>
+        <button class="tool" id="stop"><i data-icon="x"></i><span data-t="series.stop"></span></button>
+        <button class="tool" id="sheet"><i data-icon="grid"></i><span data-t="series.sheet"></span></button>
+      </div>
+      <div id="seriesgrid" class="cards sheetgrid"></div>
+      <div id="seriesproblems" class="problems hidden"></div>
+    </section>
+    <aside class="panel right">
+      <div class="head"><span data-t="right.title"></span></div>
+      <div id="seriesprops"></div>
     </aside>
   </main>
 

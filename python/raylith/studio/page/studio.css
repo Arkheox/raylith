@@ -206,3 +206,18 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 .tooltip .kw { margin-top: 3px; color: var(--text-3); font-size: var(--caption); }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #b8bec859; border-radius: 4px; } ::-webkit-scrollbar-track { background: transparent; }
+
+/* Series */
+#seriesbody { flex: 1; min-height: 0; display: flex; }
+#seriesbody .left { width: 260px; flex: none; border-right: 1px solid var(--border); }
+#seriesbody .right { width: 300px; flex: none; border-left: 1px solid var(--border); }
+#seriescenter { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--viewport); }
+.sheetgrid { flex: 1; min-height: 0; padding: 8px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.sheetgrid .card { cursor: default; }
+.sheetgrid .card b { font-weight: 400; color: var(--text-2); font-size: var(--caption); }
+.sheetgrid .empty { grid-column: 1 / -1; }
+.family { height: var(--row); display: flex; align-items: center; padding: 0 10px; color: var(--text-3); font-size: var(--caption); margin-top: 4px; }
+.item .check { color: var(--text); flex: 1; min-width: 0; }
+.item .check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yamlonly { margin: 6px 8px; padding: 6px 8px; border-radius: var(--radius); background: var(--section); color: var(--text-2); font-size: var(--caption); }
+.yamlonly code { color: var(--link); font-family: "Cascadia Mono", Consolas, monospace; }

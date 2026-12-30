@@ -45,6 +45,22 @@
   "placement": {
    "fr": "Place des grains",
    "en": "Placement"
+  },
+  "series": {
+   "fr": "Lames",
+   "en": "Sections"
+  },
+  "cut": {
+   "fr": "Images",
+   "en": "Images"
+  },
+  "views": {
+   "fr": "Lumières",
+   "en": "Lights"
+  },
+  "output": {
+   "fr": "Fichiers",
+   "en": "Files"
   }
  },
  "keys": {
@@ -609,6 +625,219 @@
    "max": 1,
    "step": 0.01,
    "default": 0.0
+  }
+ },
+ "series": {
+  "count": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Lames par roche",
+    "en": "Sections per rock"
+   },
+   "about": {
+    "fr": "Combien de lames calculer pour chaque roche cochée. Le fichier écrit le total : lames par roche fois nombre de roches.",
+    "en": "How many sections to compute for each rock ticked. The file holds the total: sections per rock times number of rocks."
+   },
+   "example": "count: 40",
+   "min": 1,
+   "max": 100,
+   "step": 1
+  },
+  "vary": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Écart entre échantillons",
+    "en": "Spread between samples"
+   },
+   "about": {
+    "fr": "De combien chaque lame s'écarte de sa recette : 0 donne des lames d'une même roche, 0,2 des échantillons un peu différents.",
+    "en": "How far each section drifts from its recipe: 0 gives sections of one same rock, 0.2 slightly different samples."
+   },
+   "example": "vary: 0.2",
+   "unit": "%",
+   "min": 0,
+   "max": 0.6,
+   "step": 0.01,
+   "default": 0.2
+  },
+  "seed": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Tirage",
+    "en": "Draw"
+   },
+   "about": {
+    "fr": "Le même tirage redonne exactement les mêmes lames.",
+    "en": "The same draw gives exactly the same sections again."
+   },
+   "example": "seed: 42",
+   "min": 0,
+   "max": 9999,
+   "step": 1,
+   "default": 0
+  },
+  "cut.width": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Largeur de l'image",
+    "en": "Width of the image"
+   },
+   "about": {
+    "fr": "Largeur de chaque image, en pixels.",
+    "en": "Width of each image, in pixels."
+   },
+   "example": "cut: { width: 1200 }",
+   "unit": "px",
+   "min": 64,
+   "max": 4000,
+   "step": 16,
+   "default": 1000
+  },
+  "cut.height": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Hauteur de l'image",
+    "en": "Height of the image"
+   },
+   "about": {
+    "fr": "Hauteur de chaque image, en pixels.",
+    "en": "Height of each image, in pixels."
+   },
+   "example": "cut: { height: 800 }",
+   "unit": "px",
+   "min": 64,
+   "max": 4000,
+   "step": 16,
+   "default": 1000
+  },
+  "cut.pixel_um": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Taille d'un pixel",
+    "en": "Size of a pixel"
+   },
+   "about": {
+    "fr": "Longueur de roche couverte par un pixel. 2 µm et 1000 pixels donnent un champ de 2 mm.",
+    "en": "Length of rock covered by one pixel. 2 µm and 1000 pixels give a field of 2 mm."
+   },
+   "example": "cut: { pixel_um: 2.5 }",
+   "unit": "µm",
+   "min": 0.5,
+   "max": 20,
+   "step": 0.1,
+   "default": 2.0
+  },
+  "views.ppl": {
+   "level": "simple",
+   "control": "check",
+   "label": {
+    "fr": "Lumière naturelle (LPNA)",
+    "en": "Plane-polarized light (PPL)"
+   },
+   "about": {
+    "fr": "Une image en lumière naturelle pour chaque lame.",
+    "en": "One image in plane-polarized light for each section."
+   },
+   "example": "views: [ { mode: ppl } ]",
+   "default": true
+  },
+  "views.xpl": {
+   "level": "simple",
+   "control": "angles",
+   "label": {
+    "fr": "Lumière polarisée (LPA)",
+    "en": "Crossed polars (XPL)"
+   },
+   "about": {
+    "fr": "Images en lumière polarisée, à un ou plusieurs angles de la platine.",
+    "en": "Images in crossed polars, at one or several turns of the stage."
+   },
+   "example": "views: [ { mode: xpl, stage_deg: [0, 45] } ]",
+   "default": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    75,
+    90
+   ],
+   "choices": {
+    "none": {
+     "fr": "Aucune",
+     "en": "None"
+    },
+    "0": {
+     "fr": "Un angle : 0°",
+     "en": "One turn: 0°"
+    },
+    "0,45": {
+     "fr": "Deux angles : 0° et 45°",
+     "en": "Two turns: 0° and 45°"
+    },
+    "0,15,30,45,60,75,90": {
+     "fr": "Sept angles, de 0° à 90°",
+     "en": "Seven turns, 0° to 90°"
+    }
+   }
+  },
+  "output.image": {
+   "level": "complete",
+   "control": "list",
+   "label": {
+    "fr": "Format des images",
+    "en": "Format of the images"
+   },
+   "about": {
+    "fr": "jpg : fichiers légers. png : sans perte.",
+    "en": "jpg: light files. png: without loss."
+   },
+   "example": "output: { image: png }",
+   "default": "jpg",
+   "choices": {
+    "jpg": {
+     "fr": "jpg",
+     "en": "jpg"
+    },
+    "png": {
+     "fr": "png",
+     "en": "png"
+    }
+   }
+  },
+  "output.mineral_map": {
+   "level": "simple",
+   "control": "check",
+   "label": {
+    "fr": "Carte des minéraux",
+    "en": "Map of the minerals"
+   },
+   "about": {
+    "fr": "Une image où chaque pixel dit son minéral, alignée avec les lames : la vérité pour entraîner un modèle.",
+    "en": "An image where each pixel tells its mineral, aligned with the sections: the truth to train a model."
+   },
+   "example": "output: { maps: [mineral] }",
+   "default": true
+  },
+  "output.stats": {
+   "level": "complete",
+   "control": "check",
+   "label": {
+    "fr": "Mesures et grains",
+    "en": "Measures and grains"
+   },
+   "about": {
+    "fr": "Un résumé de chaque lame et un tableau de ses grains.",
+    "en": "A summary of each section and a table of its grains."
+   },
+   "example": "output: { stats: true }",
+   "default": false
   }
  }
 }

@@ -14,6 +14,34 @@ from playwright.sync_api import sync_playwright
 from raylith.studio.server import address, start
 
 SIZES = {"1366": (1366, 768), "1920": (1920, 1080)}
+#: Looks at the page without a picture: what passes the window, text cut short, controls thicker than the chart allows.
+LAYOUT = """() => {
+  const out = [];
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const name = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''));
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page wider than the window: ' + document.documentElement.scrollWidth);
+  if (document.documentElement.scrollHeight > innerHeight + 1) out.push('page higher than the window: ' + document.documentElement.scrollHeight);
+  for (const e of document.querySelectorAll('button, select, input[type=text], .num, .item, .tab, .segmented')) {
+    if (!seen(e)) continue;
+    const h = e.getBoundingClientRect().height;
+    const big = e.closest('.welcome, .dialog, .card, .model, .recentrow') || e.matches('.model, .recentrow, .card');
+    if (!big && h > 26.5) out.push('thick control ' + name(e) + ' ' + Math.round(h) + ' px: ' + (e.textContent || '').trim().slice(0, 40));
+  }
+  for (const e of document.querySelectorAll('label, button, .nm, .tab, figcaption, h2, b, .caption, .share, .val, span, small, option')) {
+    if (!seen(e) || e.children.length > 1) continue;
+    const text = (e.textContent || '').trim();
+    if (!text) continue;
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') out.push('text cut ' + name(e) + ': ' + text.slice(0, 60));
+    const box = e.getBoundingClientRect();
+    if (box.right > innerWidth + 1 || box.bottom > innerHeight + 1) out.push('outside the window ' + name(e) + ': ' + text.slice(0, 60));
+  }
+  return [...new Set(out)];
+}"""
+
+
+def look(page, where: str) -> None:
+    for line in page.evaluate(LAYOUT):
+        print(f"LAYOUT {where}: {line}", flush=True)
 
 
 def main(out: Path) -> int:
@@ -36,17 +64,20 @@ def main(out: Path) -> int:
                 page.wait_for_selector("#welcome:not(.hidden)")
                 page.wait_for_timeout(2500)
                 page.screenshot(path=out / f"{lang}_{size}_1_accueil.png")
+                look(page, f"{lang} {size} welcome")
                 page.click("#m-choose")
                 page.wait_for_timeout(5000)
                 page.screenshot(path=out / f"{lang}_{size}_2_galerie.png")
                 page.click("#cards .card")
                 page.wait_for_timeout(9000)
                 page.screenshot(path=out / f"{lang}_{size}_3_roche_simple.png")
+                look(page, f"{lang} {size} rock simple")
                 page.click("#phases .item:nth-child(7)")
                 page.click("#level button[data-level=complete]")
                 page.mouse.move(width // 2 - 150, height // 2)
                 page.wait_for_timeout(800)
                 page.screenshot(path=out / f"{lang}_{size}_4_roche_complet.png")
+                look(page, f"{lang} {size} rock complete")
                 frame = page.locator(".frame").first.bounding_box()
                 page.mouse.move(frame["x"] + 100, frame["y"] + 100)
                 page.mouse.down()
@@ -58,6 +89,11 @@ def main(out: Path) -> int:
                 page.click("#rockparts .item:nth-child(2)")
                 page.wait_for_timeout(300)
                 page.screenshot(path=out / f"{lang}_{size}_6_remplissage.png")
+                look(page, f"{lang} {size} filling")
+                page.click("#studios button[data-studio=series]")
+                page.wait_for_timeout(1500)
+                page.screenshot(path=out / f"{lang}_{size}_7_serie.png")
+                look(page, f"{lang} {size} series")
                 page.close()
         browser.close()
     server.shutdown()

@@ -217,3 +217,89 @@ def test_text_from_a_file_is_read_or_refused(studio):
     assert status == 200 and body["recipe"]["phases"][0]["mineral"] == "quartz"
     status, body = _ask(studio, "POST", "/api/parse", {"text": "version: 1\nname: [\n"})
     assert status == 200 and body["problems"]
+
+
+# --- The Series screen
+
+SERIES = SHEETS["series"]
+
+
+def _series_defaults():
+    from raylith.simulation import DEFAULTS
+
+    return DEFAULTS
+
+
+@pytest.mark.parametrize("path", sorted(SERIES))
+def test_every_sheet_of_the_series_is_whole_and_holds_the_defaults_of_the_engine(path):
+    sheet = SERIES[path]
+    assert sheet["label"]["fr"].strip() and sheet["label"]["en"].strip() and sheet["about"]["fr"].strip() and sheet["about"]["en"].strip()
+    usual = _series_defaults()
+    if path in ("vary", "seed") or path.startswith("cut."):
+        where = usual
+        for part in path.split("."):
+            where = where[part]
+        assert where == sheet["default"]
+    if path == "views.xpl":
+        assert next(v for v in usual["views"] if v["mode"] == "xpl")["stage_deg"] == sheet["default"]
+        assert ",".join(str(a) for a in sheet["default"]) in sheet["choices"]
+    if path == "output.image":
+        assert usual["output"]["image"] == sheet["default"]
+    if path == "output.stats":
+        assert usual["output"]["stats"] == sheet["default"]
+    if path == "output.mineral_map":
+        assert ("mineral" in usual["output"]["maps"]) == sheet["default"]
+
+
+@pytest.mark.parametrize("path", sorted(k for k, v in SERIES.items() if v["control"] == "slider" and k != "count"))
+def test_the_ends_of_each_control_of_the_series_are_accepted(path):
+    for value in (SERIES[path]["min"], SERIES[path]["max"]):
+        data = {"version": 1, "rocks": ["granite"], "count": 1}
+        where = data
+        parts = path.split(".")
+        for part in parts[:-1]:
+            where = where.setdefault(part, {})
+        where[parts[-1]] = value
+        raylith.Simulation(data)
+
+
+def test_a_series_is_made_stopped_and_shown(studio):
+    import time
+
+    server, state = studio
+    wanted = {"version": 1, "rocks": ["granite", "diorite"], "count": 2, "cut": {"width": 64, "height": 48, "pixel_um": 12},
+              "views": [{"mode": "ppl"}, {"mode": "xpl", "stage_deg": [0]}], "output": {"maps": ["mineral"]}}
+    assert _ask(studio, "POST", "/api/series/start", {"name": "../x", "simulation": wanted})[0] == 400
+    status, body = _ask(studio, "POST", "/api/series/yaml", {"name": "lot", "simulation": wanted})
+    assert status == 200 and "diorite" in body["yaml"]
+    status, body = _ask(studio, "POST", "/api/series/start", {"name": "lot", "simulation": wanted})
+    assert status == 200 and body["total"] == 2
+    for _ in range(300):
+        status, now = _ask(studio, "GET", "/api/series/state")
+        if not now["running"]:
+            break
+        time.sleep(0.1)
+    assert now["done"] == 2 and [m["rock"] for m in now["made"]] == ["granite", "diorite"] and not now["error"]
+    status, image = _ask(studio, "GET", "/api/series/image?i=1&view=1")
+    assert status == 200 and image[:2] == b"\xff\xd8"
+    assert _ask(studio, "GET", "/api/series/image?i=9&view=0")[0] == 404
+    status, body = _ask(studio, "POST", "/api/series/sheet", {"names": {"granite": "Granite"}, "language": "fr", "view": 1})
+    assert status == 200 and (state.folder / "lot" / "planche.jpg").is_file()
+    wrong = {**wanted, "rocks": ["granite"], "cut": {"width": -5}}
+    status, body = _ask(studio, "POST", "/api/series/yaml", {"name": "lot2", "simulation": wrong})
+    assert body["problems"]
+
+
+def test_a_series_stops_when_asked(studio):
+    import time
+
+    wanted = {"version": 1, "rocks": ["granite"], "count": 40, "cut": {"width": 64, "height": 48, "pixel_um": 12}, "views": [{"mode": "xpl"}]}
+    assert _ask(studio, "POST", "/api/series/start", {"name": "long", "simulation": wanted})[0] == 200
+    assert _ask(studio, "POST", "/api/series/start", {"name": "other", "simulation": wanted})[0] == 409
+    _ask(studio, "POST", "/api/series/stop", {})
+    for _ in range(300):
+        now = _ask(studio, "GET", "/api/series/state")[1]
+        if not now["running"]:
+            break
+        time.sleep(0.1)
+    assert now["stopped"] and now["done"] < 40

@@ -28,6 +28,7 @@ from PIL import Image
 from .. import __version__
 from .._raylith import Catalog, RaylithError, Rock, minerals, rocks
 from ..progress import show_progress
+from ..simulation import Simulation
 from .recipe import short, to_yaml
 
 PAGE = resources.files("raylith.studio").joinpath("page")
@@ -71,6 +72,7 @@ class Studio:
     cut_of: str = ""
     progress: dict[str, Any] = field(default_factory=dict)
     thumbs: dict[str, bytes] = field(default_factory=dict)
+    series: dict[str, Any] = field(default_factory=dict)
 
     # The rocks offered: those of the engine, the gallery of the studio, then the recipes of the folder.
     def recipe_of(self, name: str) -> Rock:
@@ -227,6 +229,140 @@ def thumb(studio: Studio, name: str, own: bool) -> bytes:
     return studio.thumbs[name]
 
 
+class Stopped(Exception):
+    """Asked from the page: the series stops after the section under way."""
+
+
+def _simulation(studio: Studio, data: dict[str, Any]) -> tuple[str, Simulation]:
+    """The simulation that the page describes, its rocks written in place when the engine does not ship them."""
+    name, wanted = data.get("name"), data.get("simulation")
+    if not isinstance(name, str) or not NAME.match(name) or not isinstance(wanted, dict):
+        raise Refused(400, "bad series")
+    rocks_in = wanted.get("rocks")
+    if not isinstance(rocks_in, list) or not 1 <= len(rocks_in) <= 200:
+        raise Refused(400, "rocks must be a list")
+    placed: list[Any] = []
+    for rock in rocks_in:
+        if isinstance(rock, str):
+            placed.append(rock if rock in rocks() else short(studio.recipe_of(rock).to_dict()))
+        elif isinstance(rock, dict):
+            placed.append(rock)
+        else:
+            raise Refused(400, "a rock is a name or a recipe")
+    count = wanted.get("count", len(placed))
+    if not isinstance(count, int) or not 1 <= count <= 20000:
+        raise Refused(400, "count")
+    return name, Simulation({**wanted, "rocks": placed}, folder=studio.folder)
+
+
+def series_yaml(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    try:
+        name, simulation = _simulation(studio, data)
+    except RaylithError as error:
+        return {"problems": _problems(error)}
+    return {"yaml": simulation.to_yaml(), "folder": str(studio.folder / name)}
+
+
+def series_start(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """Starts the series in a thread of its own: the Rock screen stays free."""
+    if studio.series.get("running"):
+        raise Refused(409, "a series is running")
+    try:
+        name, simulation = _simulation(studio, data)
+    except RaylithError as error:
+        return {"problems": _problems(error)}
+    out = (studio.folder / name).resolve()
+    if out.parent != studio.folder.resolve():
+        raise Refused(400, "outside the folder")
+    stop = threading.Event()
+    state = {"running": True, "name": name, "done": 0, "total": len(simulation), "error": None, "stopped": False,
+             "folder": str(out), "stop": stop}
+
+    def told(done: int, total: int) -> None:
+        state["done"] = done
+        if stop.is_set():
+            raise Stopped
+
+    def work() -> None:
+        try:
+            simulation.run(out, progress=told)
+        except Stopped:
+            state["stopped"] = True
+        except (RaylithError, OSError) as error:
+            state["error"] = _problems(error) if isinstance(error, RaylithError) else [{"place": None, "reason": str(error)}]
+        finally:
+            state["running"] = False
+
+    studio.series = state
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True, "total": state["total"], "folder": state["folder"]}
+
+
+def _made(studio: Studio) -> list[dict[str, Any]]:
+    """Sections written, from the book of the series."""
+    folder = studio.series.get("folder")
+    book = Path(folder) / "manifest.jsonl" if folder else None
+    if not book or not book.is_file():
+        return []
+    out = []
+    for line in book.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        out.append({"name": entry["name"], "rock": entry["rock"], "images": entry.get("images", []),
+                    "views": [v.get("mode") for v in entry.get("views", [])]})
+    return out
+
+
+def series_state(studio: Studio) -> dict[str, Any]:
+    state = {k: v for k, v in studio.series.items() if k != "stop"}
+    return {**state, "made": [{k: v for k, v in m.items() if k != "images"} for m in _made(studio)]}
+
+
+def series_image(studio: Studio, index: int, view: int) -> bytes:
+    made = _made(studio)
+    if not 0 <= index < len(made) or not 0 <= view < len(made[index]["images"]):
+        raise Refused(404, "no image")
+    folder = Path(studio.series["folder"]).resolve()
+    path = (folder / made[index]["images"][view]).resolve()
+    if folder not in path.parents or not path.is_file():
+        raise Refused(404, "no image")
+    image = Image.open(path).convert("RGB")
+    image.thumbnail((320, 220))
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=85)
+    return buffer.getvalue()
+
+
+def series_sheet(studio: Studio, data: dict[str, Any]) -> dict[str, Any]:
+    """A contact sheet of the sections made, each with the name of its rock written below, in the folder of the series."""
+    made = _made(studio)
+    given = data.get("names")
+    names: dict[str, Any] = given if isinstance(given, dict) else {}
+    view = data.get("view", 0)
+    if not made or not isinstance(view, int):
+        raise Refused(409, "nothing made")
+    from PIL import ImageDraw
+
+    cell, text_h, columns = (300, 200), 22, min(6, len(made))
+    rows = -(-len(made) // columns)
+    sheet = Image.new("RGB", (columns * (cell[0] + 8) + 8, rows * (cell[1] + text_h + 8) + 8), (32, 34, 39))
+    draw = ImageDraw.Draw(sheet)
+    folder = Path(studio.series["folder"])
+    for i, item in enumerate(made):
+        pick = item["images"][min(view, len(item["images"]) - 1)]
+        image = Image.open(folder / pick).convert("RGB")
+        image.thumbnail(cell)
+        x, y = 8 + (i % columns) * (cell[0] + 8), 8 + (i // columns) * (cell[1] + text_h + 8)
+        sheet.paste(image, (x, y))
+        label = str(names.get(item["rock"], item["rock"]))[:40]
+        draw.text((x, y + cell[1] + 4), label, fill=(230, 232, 236))
+    target = folder / "planche.jpg" if data.get("language") == "fr" else folder / "contact_sheet.jpg"
+    sheet.save(target, quality=90)
+    return {"written": str(target)}
+
+
 def info(studio: Studio) -> dict[str, Any]:
     catalog = Catalog()
     known = []
@@ -300,6 +436,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, body, "image/jpeg")
                 if address.path == "/api/progress":
                     return self._json(self.studio.progress)
+                if address.path == "/api/series/state":
+                    return self._json(series_state(self.studio))
+                if address.path == "/api/series/image":
+                    try:
+                        index, view = int(query.get("i", "-1")), int(query.get("view", "0"))
+                    except ValueError:
+                        raise Refused(400, "numbers") from None
+                    return self._send(200, series_image(self.studio, index, view), "image/jpeg")
                 raise Refused(404, "unknown")
             self._check(api=False)
             name = "index.html" if address.path in ("/", "/index.html") else address.path.lstrip("/")
@@ -333,6 +477,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(turn(self.studio, data))
             if path == "/api/save":
                 return self._json(save(self.studio, data))
+            if path == "/api/series/yaml":
+                return self._json(series_yaml(self.studio, data))
+            if path == "/api/series/start":
+                return self._json(series_start(self.studio, data))
+            if path == "/api/series/stop":
+                if self.studio.series.get("stop"):
+                    self.studio.series["stop"].set()
+                return self._json({"stopping": bool(self.studio.series.get("running"))})
+            if path == "/api/series/sheet":
+                return self._json(series_sheet(self.studio, data))
             if path == "/api/yaml":
                 recipe = data.get("recipe")
                 if not isinstance(recipe, dict):
