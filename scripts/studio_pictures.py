@@ -111,13 +111,28 @@ def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
                 page.wait_for_timeout(1500)
                 page.screenshot(path=out / f"{lang}_{size}_7_serie.png")
                 look(page, f"{lang} {size} series")
+                if folder and lang == "fr" and size == "1366":         # a whole series, as a person starts it
+                    page.evaluate("""() => { S.run.rocks = new Set(['granite', 'gabbro', 'basalt', 'gneiss', 'sandstone', 'limestone']);
+                        S.run['cut.width'] = 480; S.run['cut.height'] = 320; S.run['cut.pixel_um'] = 6; S.run['views.xpl'] = '0,45';
+                        S.run.name = 'serie_windows'; drawSeriesLeft(); drawSeriesProps(); seriesChanged(); }""")
+                    page.wait_for_timeout(800)
+                    page.click("#run")
+                    page.wait_for_function("/finie|done/.test(document.querySelector('#seriesmessage').textContent)", timeout=600000)
+                    page.click("#sheet")
+                    page.wait_for_timeout(3000)
+                    page.screenshot(path=out / f"{lang}_{size}_8_serie_finie.png")
+                    made = sorted(p.name for p in (folder / "serie_windows").iterdir())
+                    images = len(list((folder / "serie_windows" / "images").iterdir()))
+                    print(f"SERIES {made} images={images}", flush=True)
+                    if "planche.jpg" not in made or images != 6 * 3:
+                        errors.append("fr 1366 series: files not written")
                 page.close()
         browser.close()
     if server:
         server.shutdown()
     (out / "console.txt").write_text("\n".join(errors) + "\n", encoding="utf-8")
     print("\n".join(errors) or "no error")
-    return 1 if any("error" in e or "page:" in e or "save:" in e for e in errors) else 0
+    return 1 if any("error" in e or "page:" in e or "save:" in e or "series:" in e for e in errors) else 0
 
 
 if __name__ == "__main__":

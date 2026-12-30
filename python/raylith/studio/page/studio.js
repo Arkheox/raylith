@@ -162,7 +162,13 @@ function drawLeft() {
     const share = shareOf(index);
     const bar = make("span", "bar"); const fill = make("span"); fill.style.width = `${Math.min(100, share * 100)}%`; bar.append(fill);
     const pct = make("span", "share" + (phase.fraction === "rest" ? " rest" : ""), `${number(share * 100, share < 0.01 ? 2 : 1)} %`);
-    row.append(swatch, make("span", "nm", name), bar, pct);
+    const label = make("span", "nm", name);
+    // the same mineral twice: its habit tells the two apart (first grains with their own shape, then the filling)
+    if (phase.mineral && S.recipe.phases.filter((p) => p.mineral === phase.mineral).length > 1) {
+      const habit = sheet("phases.habit").choices[phase.habit ?? "mosaic"];
+      label.append(make("small", "habit", ` · ${habit ? habit[S.lang].toLowerCase() : phase.habit}`));
+    }
+    row.append(swatch, label, bar, pct);
     if (S.selection.kind === "phase" && S.selection.index === index) row.classList.add("on");
     if (S.problems.some((p) => (p.place || "").startsWith(`phases[${index}]`))) row.classList.add("bad");
     row.addEventListener("click", () => { S.selection = { kind: "phase", index }; drawLeft(); drawProps(); });
@@ -460,7 +466,12 @@ function fillField() {
   for (const px of PIXELS) select.append(new Option(`${number((w * px) / 1000, 1)} mm`, String(px)));
   select.value = String(S.pixel);
 }
-function schedule() { clearTimeout(S.timer); S.timer = setTimeout(() => cut(false), 140); }
+function schedule() {
+  clearTimeout(S.timer);
+  S.timer = setTimeout(() => cut(false), 140);
+  json("/api/yaml", { recipe: S.recipe }).then((r) => { if (r.yaml) { S.yaml = r.yaml; drawDrawer(); } }).catch(() => {});
+}
+function waiting(on) { $$(".frame .wait").forEach((w) => w.classList.toggle("hidden", !on)); }
 async function cut(fine) {
   const job = ++S.job;
   const [w, h] = frameSize();
@@ -468,6 +479,7 @@ async function cut(fine) {
   const body = { job, recipe: S.recipe, width: Math.max(16, Math.round(w / scale)), height: Math.max(16, Math.round(h / scale)),
     pixel_um: S.pixel * scale, seed: S.seed, stage_deg: S.stage, fine };
   message(t(fine ? "status.fine" : "status.preview")); progress(true);
+  if (!$("#ppl").getAttribute("src")) waiting(true);
   let result;
   try { result = await json("/api/render", body); } catch { return; }
   if (result.stale || job < S.shown) return;
@@ -481,6 +493,7 @@ async function cut(fine) {
     return;
   }
   S.shown = job;
+  waiting(false);
   for (const mode of ["ppl", "xpl"]) { const img = $(`#${mode}`); img.src = result[mode]; img.classList.toggle("coarse", !fine); }
   S.map = Uint8Array.from(atob(result.map), (c) => c.charCodeAt(0)); S.mapSize = [result.width, result.height]; S.minerals = result.minerals;
   S.yaml = result.yaml; drawDrawer(); drawProblems(); drawLeft();

@@ -223,3 +223,7 @@ input[type="range"] { accent-color: var(--accent); height: 4px; width: 160px; }
 .yamlonly code { color: var(--link); font-family: "Cascadia Mono", Consolas, monospace; }
 .prop > label.blank { width: 0; padding: 0; }
 .prop .ctl .check { color: var(--text); white-space: nowrap; }
+.item .habit { color: var(--text-3); font-size: var(--caption); }
+.wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-2); }
+.spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--hover); border-top-color: var(--accent); animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
