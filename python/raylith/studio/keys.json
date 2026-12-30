@@ -1,0 +1,614 @@
+{
+ "version": 1,
+ "about": "Sheet of each key of a rock recipe that the studio shows: name, meaning, unit, limits of the control, default and example, in French and English. tests/test_studio.py checks it against the engine.",
+ "groups": {
+  "rock": {
+   "fr": "Roche",
+   "en": "Rock"
+  },
+  "mosaic": {
+   "fr": "Remplissage",
+   "en": "Filling"
+  },
+  "damage": {
+   "fr": "Dégâts",
+   "en": "Damage"
+  },
+  "foliation": {
+   "fr": "Foliation",
+   "en": "Foliation"
+  },
+  "phases": {
+   "fr": "Minéral",
+   "en": "Mineral"
+  },
+  "shape": {
+   "fr": "Contour",
+   "en": "Outline"
+  },
+  "composition": {
+   "fr": "Composition",
+   "en": "Composition"
+  },
+  "twins": {
+   "fr": "Macles",
+   "en": "Twins"
+  },
+  "alteration": {
+   "fr": "Altération du grain",
+   "en": "Alteration of the grain"
+  },
+  "inside": {
+   "fr": "Intérieur du grain",
+   "en": "Inside the grain"
+  },
+  "placement": {
+   "fr": "Place des grains",
+   "en": "Placement"
+  }
+ },
+ "keys": {
+  "name": {
+   "level": "simple",
+   "control": "text",
+   "label": {
+    "fr": "Nom",
+    "en": "Name"
+   },
+   "about": {
+    "fr": "Nom de la roche, repris dans les noms des images.",
+    "en": "Name of the rock, used in the names of the images."
+   },
+   "example": "name: ma_diorite"
+  },
+  "mosaic.size_um": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Taille du remplissage",
+    "en": "Size of the filling grains"
+   },
+   "about": {
+    "fr": "Taille habituelle des grains qui remplissent la place laissée par les autres minéraux.",
+    "en": "Usual size of the grains that fill the room left by the other minerals."
+   },
+   "example": "mosaic: { size_um: 700 }",
+   "unit": "µm",
+   "min": 10,
+   "max": 4000,
+   "step": 10,
+   "scale": "log",
+   "required": true
+  },
+  "mosaic.size_spread": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Remplissage inégal",
+    "en": "Uneven filling"
+   },
+   "about": {
+    "fr": "0 : grains du remplissage tous de même taille. 1 : tailles très différentes.",
+    "en": "0: filling grains all of one size. 1: very different sizes."
+   },
+   "example": "mosaic: { size_um: 700, size_spread: 0.6 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.3
+  },
+  "mosaic.suture_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Contacts ondulés",
+    "en": "Wavy contacts"
+   },
+   "about": {
+    "fr": "Hauteur des ondulations le long des contacts entre grains du remplissage.",
+    "en": "Height of the waves along the contacts between filling grains."
+   },
+   "example": "mosaic: { size_um: 700, suture_um: 20 }",
+   "unit": "µm",
+   "min": 0,
+   "max": 80,
+   "step": 1,
+   "default": 0.0
+  },
+  "mosaic.flattening": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Grains aplatis",
+    "en": "Flattened grains"
+   },
+   "about": {
+    "fr": "Largeur des grains divisée par leur hauteur. 1 : grains ronds, 2 : deux fois plus larges que hauts.",
+    "en": "Width of the grains over their height. 1: round grains, 2: twice as wide as high."
+   },
+   "example": "mosaic: { size_um: 700, flattening: 1.8 }",
+   "min": 0.3,
+   "max": 5,
+   "step": 0.05,
+   "default": 1.0
+  },
+  "damage.weathering": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Altération",
+    "en": "Weathering"
+   },
+   "about": {
+    "fr": "Fissures teintées de brun qui traversent les grains, et poussières. 0 : roche saine.",
+    "en": "Brown-stained cracks across the grains, and dust. 0: sound rock."
+   },
+   "example": "damage: { weathering: 0.4 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.0
+  },
+  "damage.cracks": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Fissures",
+    "en": "Cracks"
+   },
+   "about": {
+    "fr": "Fissures sombres et ouvertes, en faisceaux comme dans une roche sous contrainte.",
+    "en": "Dark open cracks, in bundles as in a strained rock."
+   },
+   "example": "damage: { cracks: 0.05 }",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "default": 0.0
+  },
+  "damage.breaks": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Cassures longues",
+    "en": "Long breaks"
+   },
+   "about": {
+    "fr": "Cassures presque droites qui traversent plusieurs grains.",
+    "en": "Nearly straight breaks that cross several grains."
+   },
+   "example": "damage: { breaks: 0.05 }",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "default": 0.0
+  },
+  "damage.crushed_contacts": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Contacts broyés",
+    "en": "Crushed contacts"
+   },
+   "about": {
+    "fr": "Contacts changés en traînées de petites fissures sombres et de poudre.",
+    "en": "Contacts turned into seams of short dark cracks and powder."
+   },
+   "example": "damage: { crushed_contacts: 0.5 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.0
+  },
+  "damage.open_contacts_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Contacts ouverts",
+    "en": "Open contacts"
+   },
+   "about": {
+    "fr": "Largeur la plus grande des contacts décollés, remplis de résine. 0 : contacts fermés.",
+    "en": "Largest width of the contacts that came apart and hold resin. 0: closed contacts."
+   },
+   "example": "damage: { open_contacts_um: 40 }",
+   "unit": "µm",
+   "min": 0,
+   "max": 200,
+   "step": 1,
+   "absent": 0
+  },
+  "foliation.tilt_deg": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Pente de la foliation",
+    "en": "Slope of the foliation"
+   },
+   "about": {
+    "fr": "Angle de la foliation dans l'image, en degrés.",
+    "en": "Angle of the foliation in the image, in degrees."
+   },
+   "example": "foliation: { tilt_deg: 30 }",
+   "unit": "°",
+   "min": -90,
+   "max": 90,
+   "step": 1,
+   "default": 0.0
+  },
+  "phases.mineral": {
+   "level": "simple",
+   "control": "mineral",
+   "label": {
+    "fr": "Minéral",
+    "en": "Mineral"
+   },
+   "about": {
+    "fr": "Le minéral de cette part de la roche, choisi parmi ceux que Raylith connaît.",
+    "en": "The mineral of this part of the rock, among those that Raylith knows."
+   },
+   "example": "- { mineral: hornblende, fraction: 0.27 }"
+  },
+  "phases.fraction": {
+   "level": "simple",
+   "control": "fraction",
+   "label": {
+    "fr": "Part",
+    "en": "Share"
+   },
+   "about": {
+    "fr": "Part du volume de la roche. Une seule part peut être « le reste », qui complète jusqu'à 100 %.",
+    "en": "Share of the volume of the rock. One share can be “the rest”, which fills up to 100 %."
+   },
+   "example": "- { mineral: quartz, fraction: 0.25 }  ou  fraction: rest",
+   "unit": "%",
+   "min": 0,
+   "max": 1,
+   "step": 0.005,
+   "rest": true,
+   "required": true
+  },
+  "phases.habit": {
+   "level": "simple",
+   "control": "list",
+   "label": {
+    "fr": "Forme",
+    "en": "Habit"
+   },
+   "about": {
+    "fr": "Comment les grains poussent. Au moins un minéral doit être en « remplissage » pour combler la place.",
+    "en": "How the grains grow. At least one mineral must be “filling” to fill the room."
+   },
+   "example": "- { mineral: biotite, fraction: 0.08, habit: crystal }",
+   "default": "mosaic",
+   "choices": {
+    "mosaic": {
+     "fr": "Remplissage",
+     "en": "Filling"
+    },
+    "crystal": {
+     "fr": "Cristal à faces",
+     "en": "Crystal with faces"
+    },
+    "anhedral": {
+     "fr": "Sans faces, à golfes",
+     "en": "No faces, embayed"
+    },
+    "rounded": {
+     "fr": "Arrondi",
+     "en": "Rounded"
+    },
+    "angular": {
+     "fr": "Éclat anguleux",
+     "en": "Angular chip"
+    }
+   }
+  },
+  "phases.size_um": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Taille des grains",
+    "en": "Grain size"
+   },
+   "about": {
+    "fr": "Plus grande dimension d'un grain habituel. Sans effet en « remplissage » : la taille du remplissage sert alors.",
+    "en": "Longest dimension of a usual grain. No effect for “filling”: the size of the filling serves then."
+   },
+   "example": "- { mineral: biotite, fraction: 0.08, habit: crystal, size_um: 400 }",
+   "unit": "µm",
+   "min": 5,
+   "max": 5000,
+   "step": 5,
+   "scale": "log",
+   "default": 300.0
+  },
+  "phases.shape.size_spread": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Tailles inégales",
+    "en": "Uneven sizes"
+   },
+   "about": {
+    "fr": "0 : grains tous de même taille. 1 : tailles très différentes.",
+    "en": "0: grains all of one size. 1: very different sizes."
+   },
+   "example": "shape: { size_spread: 0.5 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.3
+  },
+  "phases.shape.roughness_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Bords irréguliers",
+    "en": "Rough outlines"
+   },
+   "about": {
+    "fr": "De combien le contour s'écarte de la forme idéale.",
+    "en": "How far the outline departs from the ideal shape."
+   },
+   "example": "shape: { roughness_um: 12 }",
+   "unit": "µm",
+   "min": 0,
+   "max": 50,
+   "step": 0.5,
+   "default": 0.0
+  },
+  "phases.shape.lobes": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Golfes",
+    "en": "Embayments"
+   },
+   "about": {
+    "fr": "Profondeur des golfes des grains sans faces, par rapport à leur taille.",
+    "en": "Depth of the embayments of grains without faces, relative to their size."
+   },
+   "example": "shape: { lobes: 0.06 }",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "default": null,
+   "auto": true
+  },
+  "phases.composition.mean": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Composition",
+    "en": "Composition"
+   },
+   "about": {
+    "fr": "Pour les minéraux à composition variable (plagioclase, olivine...) : par exemple la part d'anorthite, 0,4 pour An40.",
+    "en": "For minerals of variable composition (plagioclase, olivine...): for instance the share of anorthite, 0.4 for An40."
+   },
+   "example": "composition: { mean: 0.4 }  ou  composition: An40",
+   "unit": "%",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "auto": true,
+   "only": "solid_solution"
+  },
+  "phases.composition.zoning": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Zonage",
+    "en": "Zoning"
+   },
+   "about": {
+    "fr": "Différence de composition entre le cœur et le bord d'un grain.",
+    "en": "Difference of composition between core and rim."
+   },
+   "example": "composition: { mean: 0.4, zoning: 0.12 }",
+   "min": 0,
+   "max": 0.5,
+   "step": 0.01,
+   "default": 0.0,
+   "only": "solid_solution"
+  },
+  "phases.composition.spread": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Écart entre grains",
+    "en": "Spread between grains"
+   },
+   "about": {
+    "fr": "Variation de composition d'un grain à l'autre.",
+    "en": "Change of composition from one grain to the next."
+   },
+   "example": "composition: { mean: 0.4, spread: 0.03 }",
+   "min": 0,
+   "max": 0.2,
+   "step": 0.005,
+   "default": 0.0,
+   "only": "solid_solution"
+  },
+  "phases.twins.width_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Largeur des macles",
+    "en": "Width of the twins"
+   },
+   "about": {
+    "fr": "Largeur habituelle des lamelles de macle. Par défaut, elle suit la taille du grain.",
+    "en": "Usual width of the twin lamellae. By default it follows the grain size."
+   },
+   "example": "twins: { width_um: 20 }",
+   "unit": "µm",
+   "min": 1,
+   "max": 150,
+   "step": 1,
+   "default": null,
+   "auto": true
+  },
+  "phases.twins.share": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Grains maclés",
+    "en": "Twinned grains"
+   },
+   "about": {
+    "fr": "Part des cristaux qui ont des macles. Par défaut, la part habituelle du minéral.",
+    "en": "Share of the crystals that are twinned. By default, the usual one of the mineral."
+   },
+   "example": "twins: { share: 0.6 }",
+   "unit": "%",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": null,
+   "auto": true
+  },
+  "phases.alteration.clouding": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Grains troubles",
+    "en": "Clouded grains"
+   },
+   "about": {
+    "fr": "Aspect trouble et petites micas secondaires dans le grain. 0 : grain limpide.",
+    "en": "Cloudiness and tiny secondary micas in the grain. 0: clear grain."
+   },
+   "example": "alteration: { clouding: 0.6 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.0
+  },
+  "phases.alteration.sericite": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Séricite",
+    "en": "Sericite"
+   },
+   "about": {
+    "fr": "Paillettes de mica blanc dans le plagioclase, quand elles diffèrent du trouble.",
+    "en": "Flakes of white mica in plagioclase, when they differ from the clouding."
+   },
+   "example": "alteration: { sericite: 0.06 }",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "default": null,
+   "auto": true
+  },
+  "phases.inside.undulose_deg": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Extinction onduleuse",
+    "en": "Undulose extinction"
+   },
+   "about": {
+    "fr": "De combien le cristal est tordu : l'extinction balaie le grain quand on tourne la platine.",
+    "en": "How far the crystal is bent: extinction sweeps across the grain as the stage turns."
+   },
+   "example": "inside: { undulose_deg: 4 }",
+   "unit": "°",
+   "min": 0,
+   "max": 30,
+   "step": 0.5,
+   "default": null,
+   "auto": true
+  },
+  "phases.inside.exsolution": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Lamelles d'exsolution",
+    "en": "Exsolution lamellae"
+   },
+   "about": {
+    "fr": "Part des lamelles : perthite du feldspath potassique, augite dans l'orthopyroxène.",
+    "en": "Share of the lamellae: perthite in potassic feldspar, augite in orthopyroxene."
+   },
+   "example": "inside: { exsolution: 0.004 }",
+   "min": 0,
+   "max": 0.1,
+   "step": 0.001,
+   "default": null,
+   "auto": true
+  },
+  "phases.inside.myrmekite": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Myrmékite",
+    "en": "Myrmekite"
+   },
+   "about": {
+    "fr": "Quartz en forme de vers là où le plagioclase touche le feldspath potassique.",
+    "en": "Worm-like quartz where plagioclase meets potassic feldspar."
+   },
+   "example": "inside: { myrmekite: 0.05 }",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "default": 0.0
+  },
+  "phases.inside.fractures": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Fractures du grain",
+    "en": "Fractures of the grain"
+   },
+   "about": {
+    "fr": "Fractures dans le grain lui-même. Par défaut, celles du minéral.",
+    "en": "Fractures in the grain itself. By default, those of the mineral."
+   },
+   "example": "inside: { fractures: 0.4 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": null,
+   "auto": true
+  },
+  "phases.placement.clustering": {
+   "level": "simple",
+   "control": "slider",
+   "label": {
+    "fr": "Grains groupés",
+    "en": "Clustered grains"
+   },
+   "about": {
+    "fr": "Chance qu'un grain pousse contre un autre grain du même groupe. 0 : grains dispersés.",
+    "en": "Chance that a grain grows against another one of its group. 0: scattered grains."
+   },
+   "example": "placement: { clustering: 0.6 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.0
+  },
+  "phases.placement.alignment": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Grains couchés",
+    "en": "Grains lying flat"
+   },
+   "about": {
+    "fr": "0 : grains tournés au hasard. 1 : tous couchés dans la foliation.",
+    "en": "0: grains turned at random. 1: all lie flat in the foliation."
+   },
+   "example": "placement: { alignment: 0.7 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "default": 0.0
+  }
+ }
+}
