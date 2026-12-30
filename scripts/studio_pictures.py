@@ -1,6 +1,9 @@
 """Pictures of the studio in a real browser, at the sizes of a laptop and a desktop, in French and English.
 
-    python scripts/studio_pictures.py OUT_FOLDER
+    python scripts/studio_pictures.py OUT_FOLDER [ADDRESS FOLDER]
+
+With ADDRESS, the one that `raylith studio` printed, and the FOLDER of that studio, it looks at a studio started apart, as a
+person does, and also saves a rock from the page and checks the files written.
 
 Needs Playwright (`pip install playwright`) and Chrome or Chromium. Writes PNG files and `console.txt`, the errors of the page;
 exits with 1 if there is any.
@@ -10,8 +13,6 @@ import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-
-from raylith.studio.server import address, start
 
 SIZES = {"1366": (1366, 768), "1920": (1920, 1080)}
 #: Looks at the page without a picture: what passes the window, text cut short, controls thicker than the chart allows.
@@ -46,10 +47,14 @@ def look(page, where: str) -> None:
         print(f"LAYOUT {where}: {line}", flush=True)
 
 
-def main(out: Path) -> int:
+def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    server, studio = start(Path(tempfile.mkdtemp()))
-    link = address(server, studio)
+    server = None
+    if link is None:
+        from raylith.studio.server import address, start
+
+        server, studio = start(Path(tempfile.mkdtemp()))
+        link, folder = address(server, studio), studio.folder
     errors: list[str] = []
     with sync_playwright() as p:
         try:
@@ -92,17 +97,29 @@ def main(out: Path) -> int:
                 page.wait_for_timeout(300)
                 page.screenshot(path=out / f"{lang}_{size}_6_remplissage.png")
                 look(page, f"{lang} {size} filling")
+                if lang == "fr" and size == "1366":
+                    page.click("#save")
+                    page.fill("#savename", "essai_windows")
+                    page.click("#saveok")
+                    page.wait_for_timeout(3000)
+                    page.screenshot(path=out / f"{lang}_{size}_6b_enregistre.png")
+                    written = sorted(p.name for p in folder.iterdir()) if folder else []
+                    print(f"SAVED {written}", flush=True)
+                    if "essai_windows.yml" not in written or "essai_windows_lpa.png" not in written:
+                        errors.append("fr 1366 save: files not written")
                 page.click("#studios button[data-studio=series]")
                 page.wait_for_timeout(1500)
                 page.screenshot(path=out / f"{lang}_{size}_7_serie.png")
                 look(page, f"{lang} {size} series")
                 page.close()
         browser.close()
-    server.shutdown()
+    if server:
+        server.shutdown()
     (out / "console.txt").write_text("\n".join(errors) + "\n", encoding="utf-8")
     print("\n".join(errors) or "no error")
-    return 1 if any("error" in e or "page:" in e for e in errors) else 0
+    return 1 if any("error" in e or "page:" in e or "save:" in e for e in errors) else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    given = sys.argv[1:]
+    sys.exit(main(Path(given[0]), given[1] if len(given) > 1 else None, Path(given[2]) if len(given) > 2 else None))

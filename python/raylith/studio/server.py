@@ -530,9 +530,9 @@ def run(folder: Path, port: int = 0, browser: bool = True) -> None:
     """`raylith studio`: serves until Ctrl+C."""
     server, studio = start(folder, port)
     link = address(server, studio)
-    print(f"Raylith studio: {link}")
-    print(f"Folder: {studio.folder}")
-    print("Ctrl+C to stop.")
+    print(f"Raylith studio: {link}", flush=True)
+    print(f"Folder: {studio.folder}", flush=True)
+    print("Ctrl+C to stop.", flush=True)
     if browser:
         webbrowser.open(link)
     try:

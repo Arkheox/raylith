@@ -1,5 +1,6 @@
-# Pictures of the studio in a real browser, kept as an artifact. Never on `dev`: push it to the branch `studio-pictures`
-# (git push origin dev:studio-pictures), then delete that branch; or Actions, studio-pictures, Run workflow.
+# The studio as a person on Windows gets it: the package is built, installed in a new environment, `raylith studio` is started and
+# looked at in Chrome. The package and the pictures are kept as artifacts; nothing is published. Never on `dev`: push it to the
+# branch `studio-pictures` (git push origin dev:studio-pictures); or Actions, studio-pictures, Run workflow.
 name: studio-pictures
 
 on:
@@ -11,20 +12,49 @@ permissions:
   contents: read
 
 jobs:
-  pictures:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: x64
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raylith-windows
+          path: dist
+          retention-days: 14
+      # As a person does: the Python of python.org, a new environment, the package alone.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - uses: Swatinem/rust-cache@v2
-      - run: pip install . playwright
-      - run: python scripts/studio_pictures.py pictures
+      - name: Install in a new environment
+        run: |
+          python -m venv C:\essai
+          C:\essai\Scripts\python -m pip install --upgrade pip
+          C:\essai\Scripts\pip install (Get-ChildItem dist\*.whl).FullName
+          C:\essai\Scripts\raylith --version
+      - name: Start the studio and look at it
+        run: |
+          New-Item -ItemType Directory -Force C:\raylith-essai | Out-Null
+          $studio = Start-Process -FilePath C:\essai\Scripts\raylith.exe -ArgumentList "studio","--no-browser","--port","8770","--folder","C:\raylith-essai" -RedirectStandardOutput studio.txt -RedirectStandardError studio-errors.txt -PassThru -NoNewWindow
+          for ($i = 0; $i -lt 60 -and -not (Select-String -Path studio.txt -Pattern "http://" -Quiet -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          Get-Content studio.txt
+          $address = (Select-String -Path studio.txt -Pattern "http://\S+").Matches[0].Value
+          python -m pip install playwright
+          python scripts/studio_pictures.py pictures $address C:\raylith-essai
+          $code = $LASTEXITCODE
+          Stop-Process -Id $studio.Id
+          Get-Content studio-errors.txt
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: studio-pictures
+          name: studio-pictures-windows
           path: pictures
-          retention-days: 5
+          retention-days: 14
