@@ -255,6 +255,7 @@ settings! {
         gulf_count: f64,
         gulf_width: [f64; 2],
         gulf_depth: [f64; 2],
+        gulf_bend: [f64; 2],
     }
     strain: Strain {
         wave_size: f64,

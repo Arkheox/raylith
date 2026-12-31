@@ -11,5 +11,5 @@ phases:
     size_um: 650
     shape: { size_spread: 0.25, stretch: [1, 0.9, 0.95], roughness_um: 2 }
     placement: { loose: true }
-    inside: { aggregate_um: 4, fibres: across, growth_um: 22, core: 0.3 }
+    inside: { aggregate_um: 2, fibres: across, growth_um: 22, core: 0.3 }
   - { mineral: calcite, fraction: rest }

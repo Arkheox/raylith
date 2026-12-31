@@ -66,7 +66,7 @@ Settings that smooth their outlines: `settings: { shape: { bump: 0.03 } }`.
 ```yaml
 # Ooid: fibres across its layers, a dark core over 0.3 of its width
 - { mineral: calcite, fraction: 0.6, habit: rounded, size_um: 650, placement: { loose: true },
-    inside: { aggregate_um: 4, fibres: across, growth_um: 22, core: 0.3 } }
+    inside: { aggregate_um: 2, fibres: across, growth_um: 22, core: 0.3 } }
 # Nummulite: 5 turns, 28 chambers in the last one, filled with crystals of 120 um (with mud, without cement_um)
 - { mineral: calcite, fraction: 0.26, habit: rounded, size_um: 2000, shape: { stretch: [1, 0.42, 1] }, placement: { loose: true },
     inside: { aggregate_um: 8, fibres: across, chambers: { wall_um: 34, turns: 5, per_turn: 28, cement_um: 120 } } }

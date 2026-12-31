@@ -894,6 +894,13 @@ impl Material {
         let set = &self.set.flaw;
         let draw = |k: u64, m: i64| unit(hash_cell([k as i64, m, 5], seed ^ 0x601F));
         let count = 1 + (draw(99, 0) * set.gulf_count) as u64;
+        // Bends in the channel, then in its sides.
+        let q: Vec3 = std::array::from_fn(|i| {
+            let bend = |scale: f64, k: u64| {
+                noise(q.map(|v| v / scale), seed ^ (0x6A1F + 7 * k + i as u64))
+            };
+            q[i] + set.gulf_bend[0] * bend(0.22, 0) + set.gulf_bend[1] * bend(0.06, 1)
+        });
         let deepest = (0..count).map(|k| {
             let towards = |m: i64| -> Vec3 { std::array::from_fn(|i| draw(k, m + i as i64) - 0.5) };
             let way = normalize(towards(0));
@@ -904,8 +911,8 @@ impl Material {
             let from = sub(q, start);
             let t = (dot(from, along) / dot(along, along)).clamp(0.0, 1.0);
             let off: Vec3 = std::array::from_fn(|i| from[i] - t * along[i]);
-            // Wider at the bottom than at the mouth.
-            let half = (set.gulf_width[0] + set.gulf_width[1] * draw(k, 8)) * (0.7 + 0.6 * t);
+            // Open at the mouth, narrower and rounded at the bottom, with uneven sides.
+            let half = (set.gulf_width[0] + set.gulf_width[1] * draw(k, 8)) * (1.8 - 1.1 * t);
             half - dot(off, off).sqrt()
         });
         deepest.fold(f64::MIN, f64::max)
