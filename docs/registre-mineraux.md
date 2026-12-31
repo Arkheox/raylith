@@ -11,7 +11,7 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
    `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
 4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
 
-**Prochain à traiter : les minerais opaques**, puis les roches de la galerie face à de vraies lames.
+**Prochain à traiter : les roches pas encore comparées** (voir « Roches face à de vraies lames »), puis les inclusions du grenat et de la staurotide.
 
 Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
 copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
@@ -56,8 +56,18 @@ Un verdict « juste » veut dire : aucun écart trouvé avec les sources ouverte
 | `iddingsite` | iddingsite | juste | ce n'est pas un minéral ; biréfringence estimée |
 | `sphalerite` | blende | juste | teinte jugée à l'œil, elle change avec le fer |
 
-Les huit minerais opaques ou vus en lumière réfléchie (`pyrite`, `chalcopyrite`, `bornite`, `galena`, `tennantite`, `magnetite`, `ilmenite`, et la réflexion de `sphalerite`) :
-**pas vérifiés** dans ce registre. Le catalogue dit que leurs courbes viennent du *Handbook of Mineralogy*.
+En lumière réfléchie (31 décembre 2026) :
+
+| Minéral | Nom français | Verdict | En un mot |
+|---|---|---|---|
+| `pyrite` | pyrite | juste | cube, refait |
+| `chalcopyrite` | chalcopyrite | juste | sans ses macles fines |
+| `bornite` | bornite | juste | teinte de la cassure fraîche ; la patine violette n'est pas faite |
+| `galena` | galène | juste | cube et triangles d'arrachement, refaits |
+| `tennantite` | tennantite | juste | tétraèdre, refait |
+| `magnetite` | magnétite | juste | |
+| `ilmenite` | ilménite | juste | |
+| `sphalerite` | blende | juste | reflets internes jugés à l'œil |
 
 Absents du catalogue, à décider plus tard : titanite, sanidine, cordiérite, glaucophane, actinote, clinozoïsite, dolomite, argiles, néphéline, leucite.
 
@@ -68,10 +78,10 @@ D'abord ce qui est faux et courant dans les roches, ensuite ce qui se voit.
 Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`, `epidote`, `andalusite`, `sillimanite`, `kyanite` (commit 9453bed), puis la boue de
 `calcite` et les formes de `quartz` et de `calcite` (commit 2b833b7). Tests : `tests/test_minerals.py`. Le 31 décembre 2026 : les trois feldspaths, puis les dix autres minéraux transparents. Reste, dans l'ordre :
 
-1. Les minerais opaques, jamais contrôlés ici.
-2. Les roches de la galerie face à de vraies lames.
-3. `staurolite`, `garnet` : inclusions de quartz (pas de moyen dans le moteur : à concevoir).
-4. `hornblende` : macle {100}.
+1. Les roches pas encore comparées à de vraies lames.
+2. `staurolite`, `garnet` : inclusions de quartz (pas de moyen dans le moteur : à concevoir).
+3. `hornblende` : macle {100}.
+4. Fossiles du calcaire : trop simples (voir « Roches face à de vraies lames »).
 
 ## Constats, minéral par minéral
 
@@ -220,10 +230,30 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Validé.** Indice 2,369 ; publié 2,37 à 2,50 selon le fer ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1584293629)). Isotrope : conforme. Couleur publiée : incolore à jaune ou brun pâle ; la nôtre est un brun plus soutenu.
 - **À retoucher.** Cube sans clivage. Publié : tétraèdre ou dodécaèdre, six clivages {110}.
 
+### Minerais opaques, lumière réfléchie
+- **Validé (31 décembre 2026).** Courbes de réflectance : relues une à une sur les fiches du *Handbook of Mineralogy* ([pyrite](https://www.handbookofmineralogy.org/pdfs/pyrite.pdf), [galena](https://www.handbookofmineralogy.org/pdfs/galena.pdf), et les autres à la même adresse), identiques (pour la pyrite et la galène, seulement une partie des longueurs d'onde a été relue). Puis comparées aux mesures d'un autre laboratoire, sur d'autres échantillons ([université polytechnique de Madrid](https://www.minasyenergia.upm.es/images/Investigacion/Laboratorios/LMA/Specular-Reflectance-DB.pdf)) : écart sous 3 points, pas plus que d'un échantillon à l'autre. Un test garde la comparaison.
+- **Faux, corrigé.** `pyrite`, `galena` et `tennantite` avaient toutes la forme de l'octaèdre de la magnétite. Publié : pyrite en cubes, moins souvent en octaèdres ou pyritoèdres ; galène en cubes ; tennantite en tétraèdres (fiches ci-dessus ; [Craig et Vaughan, chapitre 7](https://msaweb.org/wp-content/uploads/2022/07/Craig_Vaughan_Chptr_07.pdf)). Nouveau mot du catalogue pour une face sans son opposée : `one_way`.
+- **Manquait, ajouté.** Les triangles d'arrachement de la galène, qui la font reconnaître : tous tournés pareil dans un cristal, en rangées, absents si le cristal est coupé à plat (Craig et Vaughan, [chapitre 3](https://msaweb.org/wp-content/uploads/2022/07/Craig_Vaughan_Chptr_03.pdf) ; vus sur la [galène du Virtual Microscope](https://virtualmicroscope.org/content/galena-1)). Clé du catalogue `plucked`, réglages `plucked_*`. Leur nombre est jugé à l'œil.
+- **Manquait, ajouté.** La dureté (Mohs, clé `hardness`) : les rayures du polissage marquent la galène, la chalcopyrite et la bornite, à peine la pyrite.
+- **Faux, corrigé.** Les clivages sous la surface barraient la blende de larges traits noirs en lumière réfléchie : c'était une suite de mes clivages du 31 décembre. Seule la surface compte maintenant.
+- **Reste.** Pas de lumière réfléchie entre polariseurs croisés, donc pas d'anisotropie des minerais. Pas de grains de chalcopyrite dans la blende, pas de lamelles d'exsolution dans la magnétite. Pas de patine sur la bornite.
+
+## Roches face à de vraies lames
+
+Meilleure source trouvée : [Virtual Microscope](https://virtualmicroscope.org/collections) (Open University), plus de cent lames entières, en lumière naturelle et entre polariseurs croisés, avec une échelle en millimètres. À la souris ou au clavier (Tab jusqu'à « XPL », puis Espace). Images sous licence non commerciale : regardées, jamais copiées. Comparer **à l'échelle de la lame entière** (25 à 40 µm par pixel) : les défauts de texture se voient là, pas de près.
+
+- **Granite** ([lame S339 16](https://virtualmicroscope.org/node/383)). Couleurs et gris : bons. Nos biotites étaient des bâtonnets réguliers semés partout ; les vraies sont trapues, déchirées, groupées, logées entre les feldspaths. Nos grains avaient tous la même taille ; les vrais feldspaths sont bien plus grands que le quartz. **Corrigé** dans `sound_granite`, `granodiorite`, `diorite`, `syenite` : la biotite vient après les feldspaths dans la recette et prend la place qui reste ; magnétite moins en grappes. Reste : contours encore un peu anguleux.
+- **Calcaire à oolites** ([Weldon](https://virtualmicroscope.org/node/72)). Les vraies oolites sont brunes à presque noires en lumière naturelle, inégales, avec des coquilles autour ; les nôtres étaient rose pâle et toutes rondes. **Corrigé** : brunes, plus ou moins foncées, un peu ovales. Reste : pas de coquilles ni de grains composés.
+- **Calcaire à fossiles** ([Alwalton](https://virtualmicroscope.org/node/424)). Boue trop pâle, **corrigé** : gris-brun. **Reste faible** : les vraies coquilles sont feuilletées, cassées, de vingt sortes ; les nôtres sont des dessins simples et réguliers. C'est la roche la moins convaincante.
+- **Micaschiste** ([Connemara](https://virtualmicroscope.org/node/83)). Nos plis se répétaient comme une tôle ondulée. **Corrigé** : plis inégaux. Reste : les micas ne contournent pas les grenats, et la vraie lame est plus serrée et plus sale.
+- **Basalte** ([Clyde](https://virtualmicroscope.org/node/196)). Pâte de même allure, la nôtre plus claire : elle suit une autre lame, celle de `references/basalt`. Pas touché.
+- **Gabbro** ([Huntly](https://virtualmicroscope.org/node/8)), **diorite** ([S339 20](https://virtualmicroscope.org/node/389)), **marbre** ([Donegal](https://virtualmicroscope.org/node/82)). Pas d'écart grossier. Le vrai marbre est bien plus sale et veiné que le nôtre.
+- **Pas encore comparées** à une vraie lame entière : andésite, trachyte, rhyolite, syénite, granodiorite, quartzite, mylonite, gneiss, amphibolite, grès, arkose, siltstone, dunite.
+
 ## Constats sur les textures de roche
 
 - **Contacts noirs larges du granite.** Voulus : la roche `granite` copie une vraie lame dont les grains se sont écartés, et la photo de `references/granite` montre les mêmes vides noirs. Ce n'est pas un granite ordinaire : `sound_granite` l'est.
-- **Grains trop anguleux.** Confirmé à l'œil : dans la même photo, les grains sont arrondis et à bords irréguliers ; les nôtres ont des angles vifs et de longs côtés droits. Reste à corriger.
+- **Grains trop anguleux.** En partie corrigé le 31 décembre dans quatre roches (voir plus haut). Confirmé à l'œil : dans la même photo, les grains sont arrondis et à bords irréguliers ; les nôtres ont des angles vifs et de longs côtés droits. Reste à corriger.
 - **Taches des feldspaths.** Corrigées le 31 décembre : voir `orthoclase`.
 
 ## Ce que le studio devra suivre

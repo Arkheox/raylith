@@ -1,8 +1,9 @@
 version: 1
 name: mica_schist
 mosaic: { size_um: 130, size_spread: 0.5, suture_um: 9, flattening: 1.7 }
-foliation: { fold: { wavelength_um: 1700, amplitude_um: 130 } }
+foliation: { fold: { wavelength_um: 2400, amplitude_um: 190 } }
 damage: { weathering: 0.25 }
+settings: { fold: { drift: 1.5, drift_length: 1.6, drift_height: 1.1, small_share: 0.4 } }    # no two folds alike
 phases:
   - { mineral: zircon, fraction: 0.0012, habit: crystal, size_um: 35 }
   - { mineral: ilmenite, fraction: 0.008, habit: crystal, size_um: 130, placement: { alignment: 0.85 } }

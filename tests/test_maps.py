@@ -41,9 +41,10 @@ def test_uniaxial_crystals_follow_their_c_axis(sections, rock, mineral):
     assert np.minimum(apart, 90 - apart)[tilted].max() < 0.01
 
 
-@pytest.mark.parametrize(("rock", "least"), [("granite", 5), ("gabbro", 3), ("mica_schist", 1)])
+@pytest.mark.parametrize(("rock", "least"), [("granite", 5), ("gabbro", 3), ("mica_schist", 3)])
 def test_grains_go_dark_at_their_extinction_angle(sections, rock, least):
-    s = sections[rock]
+    # The folds bend the small grains of the schist: it takes a larger slide to find some that stayed straight.
+    s = raylith.Rock(rock).cut(500, 500, pixel_um=5, seed=2) if rock == "mica_schist" else sections[rock]
     angles = s.extinction_map()
     # Far from contacts and bright elsewhere, so that nothing else hides the effect.
     inside = (s.distance_map() > 45) & (s.retardation_map() > 100) & np.isfinite(angles)
