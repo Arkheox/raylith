@@ -117,7 +117,11 @@ def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
                     page.click("#save")
                     page.fill("#savename", "essai_windows")
                     page.click("#saveok")
-                    page.wait_for_timeout(3000)
+                    for _ in range(90):                             # the images are computed again at full quality
+                        if folder and (folder / "essai_windows_lpa.png").exists():
+                            break
+                        page.wait_for_timeout(1000)
+                    page.wait_for_timeout(1000)
                     page.screenshot(path=out / f"{lang}_{size}_6b_enregistre.png")
                     written = sorted(p.name for p in folder.iterdir()) if folder else []
                     print(f"SAVED {written}", flush=True)

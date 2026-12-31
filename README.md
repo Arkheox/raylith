@@ -12,7 +12,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 > wrong. No petrographer has validated anything yet: do not take an image of Raylith for a reference.
 > What is checked, what is wrong and what comes next is written, with the sources, in the [register of the minerals](docs/registre-mineraux.md) (in French) and in [`TODO.md`](TODO.md).
 >
-> The API can change. Raylith is not on PyPI yet: it is built from source.
+> This is a first version, 0.0.1: the API can change.
 
 ## Contents
 
@@ -24,6 +24,7 @@ Rust core, Python API, command line. It runs on an ordinary processor, with no g
 - [Start in five minutes](#start-in-five-minutes)
   - [Install it](#1-install-raylith-once), [write your rock](#2-write-your-rock), [make the images](#3-make-the-images)
   - [The same in Python](#the-same-in-python)
+- [The studio](#the-studio)
 - [How it works](#how-it-works)
 - [What you can do](#what-you-can-do)
   - [Everything it does](#everything-it-does)
@@ -253,8 +254,37 @@ Original photograph: [RAMS, Tholeiitic-Basalt-2](https://zenodo.org/records/2170
 
 ### 1. Install Raylith, once
 
-You need [Python](https://www.python.org/downloads/) 3.10 or later, [Rust](https://rustup.rs) 1.85 or later and
-[Git](https://git-scm.com/downloads). Then, in a terminal:
+**The simplest way**, with [Python](https://www.python.org/downloads/) 3.10 or later and nothing else. In a terminal:
+
+```bash
+pip install raylith
+```
+
+The engine comes ready to use, there is nothing to compile, for:
+
+| System | Computers |
+|---|---|
+| Windows | 64-bit Intel or AMD |
+| macOS | Apple chip (macOS 11 or later) or Intel (macOS 10.12 or later) |
+| Linux | 64-bit Intel, AMD or ARM (glibc 2.17 or later: Ubuntu, Debian, Fedora...) |
+
+If the terminal does not know `pip`, write `python -m pip install raylith` on Windows, `python3 -m pip install raylith` on macOS and Linux.
+If it answers `externally-managed-environment`, as recent Linux systems do, make a place for Raylith first:
+
+```bash
+python3 -m venv raylith-env
+source raylith-env/bin/activate
+pip install raylith
+```
+
+**The latest work, not yet released.** It is compiled on your computer, in a minute or two: you also need [Rust](https://rustup.rs) 1.85 or
+later and [Git](https://git-scm.com/downloads).
+
+```bash
+pip install git+https://github.com/Arkheox/raylith.git
+```
+
+**With the source code**, to read it or change it, and to have the examples of this page. It needs Rust and Git too:
 
 ```bash
 git clone https://github.com/Arkheox/raylith.git
@@ -262,7 +292,15 @@ cd raylith
 pip install .
 ```
 
-It takes a minute or two. From now on the command `raylith` works in any folder. No window opens: everything is typed in the terminal.
+**Check that it works:**
+
+```bash
+raylith --version                        # raylith 0.0.1
+raylith render granite --out images      # two images of a granite, in the folder images
+```
+
+From now on the command `raylith` works in any folder. Prefer the mouse? `raylith studio` opens [the studio](#the-studio) in your browser.
+`pip install --upgrade raylith` brings the next version.
 
 ### 2. Write your rock
 
@@ -345,6 +383,30 @@ Image.fromarray(section.image("xpl", stage_deg=30)).save("xpl.png")
 ![Granite, plane-polarized light and crossed polars](docs/images/rocks/granite.webp)
 
 The same seed always gives the same image. Another seed gives another sample of the same rock.
+
+## The studio
+
+Everything on one page, with the mouse: no file to write, no code.
+
+```bash
+raylith studio
+```
+
+![The studio: the minerals of a gabbro on the left, its thin section in plain light and between crossed polars, the settings of the plagioclase on the right, the recipe below](docs/images/studio.webp)
+
+Your browser opens. Choose a rock in the gallery, then:
+
+- **on the left**, the minerals of the rock and the share of each one; add one or take one away;
+- **in the middle**, the thin section in both lights; drag on it to turn the stage;
+- **on the right**, the settings of what you chose, each with its explanation;
+- **below**, the recipe, written for you as you go, ready to be copied or used in the terminal.
+
+**Save** keeps the recipe and both images. The **Series** screen makes many sections at once, each with the map of its minerals, to train a model.
+
+The studio speaks English and French, in light or dark. It runs on your computer: nothing is sent anywhere, and it needs no Internet.
+Its files go in a folder `raylith` where you started it; `raylith studio --folder my_rocks` chooses another.
+
+It is young: its screens can still change, and some settings are only in the recipe for now.
 
 ## How it works
 
@@ -448,7 +510,7 @@ Also: a quarter-wave plate (`plate_nm=137`), a quartz wedge (`plate_nm=[0, 1600]
 ![Garnet mica schist on the turning stage, in both lights](docs/images/plates/stage.webp)
 
 ```python
-raylith.save_turn("schist.mp4", schist)     # a film to post or to put in slides; needs: pip install -e ".[mp4]"
+raylith.save_turn("schist.mp4", schist)     # a film to post or to put in slides; needs: pip install "raylith[mp4]"
 raylith.save_turn("schist.webp", schist)    # or .gif, .png: nothing to install
 ```
 
@@ -889,7 +951,7 @@ was not run; our angles agree with the numbers printed in its documentation.
 
 ### Raylith in numbers
 
-**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **465** settings, all open · **657** automatic tests
+**33** minerals · **16** rocks ready to use · **27** exact maps · **12** measurements · **476** settings, all open · **845** automatic tests
 
 #### Speed
 
@@ -950,7 +1012,7 @@ Numbers that shape the images are not hidden in the code. They are in two files,
 
 - [`catalog/mineral_catalog.yml`](catalog/mineral_catalog.yml): each mineral, its indices, colours, faces,
   cleavages, twins and flaws.
-- [`catalog/settings.yml`](catalog/settings.yml): the engine, 465 settings such as the lamp, the resin, the halos,
+- [`catalog/settings.yml`](catalog/settings.yml): the engine, 476 settings such as the lamp, the resin, the halos,
   the look of cracks and dust, and the precision of the calculation.
 
 A recipe gives only what differs:
@@ -982,7 +1044,7 @@ Raylith needs no AI. If you work with an agent, it can use Raylith for you:
 
 - **A guide that it reads** (a skill): `raylith skill --to FOLDER`, with the skills folder of your agent. Without an
   agent, paste what `raylith skill` prints in any free chat, ask for the rock that you want, and run the file that it writes.
-- **Tools that it calls** (an MCP server), for applications that show images in the conversation: `pip install -e ".[mcp]"`,
+- **Tools that it calls** (an MCP server), for applications that show images in the conversation: `pip install "raylith[mcp]"`,
   then declare it:
 
 ```json
@@ -996,7 +1058,7 @@ It runs on your computer and writes in that folder only. Models that run locally
 1. Optics of a crystal, whole rocks, thin sections: done, realism still improving
 2. Datasets, exact maps, measurements, 3D, conoscopy: done
 3. Blind test with petrographers, and training proof on real sections
-4. Packages ready to install
+4. Packages ready to install: the first ones, 0.0.1, are on PyPI
 5. Tool to score a model against the truth
 
 ## Contribute, cite, licence
