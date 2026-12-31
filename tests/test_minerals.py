@@ -138,3 +138,42 @@ def test_mud_of_calcite_is_even_and_keeps_its_mean_light():
 def test_mud_of_weak_minerals_keeps_its_dots():
     assert np.array_equal(mud("muscovite", 2), mud("muscovite", 2, mixed_nm=1e9))
     assert np.array_equal(mud("quartz", 3), mud("quartz", 3, mixed_nm=1e9))
+
+
+# Largest extinction angle of the albite twins, cut across (010), against anorthite: the curve of Michel-Levy.
+MICHEL_LEVY = {0: 20, 10: 12.5, 20: 1, 30: 13, 40: 21, 50: 27.5, 60: 33, 70: 39}
+
+
+@pytest.mark.parametrize("anorthite, published", MICHEL_LEVY.items())
+def test_plagioclase_goes_dark_where_michel_levy_says(anorthite, published):
+    angles = []
+    for turn in range(0, 180, 15):                              # every section across (010), its trace across the image
+        t = radians(turn)
+        lattice = [{"axis": "b", "along": "pole", "then": {"axis": [cos(t), 0, sin(t)], "along": "side"}, "spread_deg": 0}]
+        rock = raylith.Rock.from_dict({"name": "x", "mosaic": {"size_um": 300}, "phases": [
+            {"mineral": "plagioclase", "fraction": 1, "lattice": lattice, "composition": {"mean": anorthite / 100, "spread": 0}}]})
+        dark = np.nanmedian(rock.cut(24, 24, pixel_um=20, seed=1).extinction_map())
+        angles.append(min(dark, 90 - dark))
+    assert max(angles) == pytest.approx(published, abs=4)
+
+
+def alone(phase, size=300, pixel_um=3, **rock):
+    return raylith.Rock.from_dict({"name": "x", "mosaic": {"size_um": 6000}, "phases": [{"fraction": 1, **phase}], **rock}).cut(
+        size, size, pixel_um=pixel_um, seed=3)
+
+
+def test_microcline_shows_one_set_of_twins_here_and_the_other_there():
+    on_001 = [{"axis": "c*", "along": "side", "then": {"axis": "b", "along": "pole"}, "spread_deg": 0}]
+    twins = alone({"mineral": "microcline", "lattice": on_001}).twin_map() > 0
+    assert 0.3 < twins.mean() < 0.7
+    down, across = (np.diff(twins, axis=k)[:299, :299].reshape(299, 299) for k in (0, 1))
+    blocks = [(slice(i, i + 50), slice(j, j + 50)) for i in range(0, 299, 50) for j in range(0, 299, 50)]
+    share = np.array([down[b].sum() / max(1, down[b].sum() + across[b].sum()) for b in blocks])
+    assert 0.3 < share.mean() < 0.7 and share.max() > 0.75 and share.min() < 0.25
+
+
+def test_dust_of_feldspar_leaves_clear_places():
+    s = alone({"mineral": "orthoclase", "alteration": {"clouding": 1.0}}, size=400, pixel_um=4)
+    light = s.image("ppl", 0, camera=None).mean(-1)
+    blocks = light.reshape(20, 20, 20, 20).mean((1, 3))       # 80 um each
+    assert np.percentile(blocks, 90) - np.percentile(blocks, 10) > 10

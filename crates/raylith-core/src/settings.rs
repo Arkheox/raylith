@@ -292,6 +292,8 @@ settings! {
         tartan_bend: f64,
         tartan_share: f64,
         tartan_patch: f64,
+        tartan_plane: [f64; 2],
+        tartan_calm: f64,
         strain_spacing: f64,
         strain_present: f64,
         strain_width: f64,
@@ -409,6 +411,8 @@ settings! {
     cloud: Cloud {
         streak_patch: f64,
         streak_patch_um: f64,
+        patch_stretch: f64,
+        patch_fray: f64,
         streak: f64,
         streak_um: [f64; 3],
         patch_um: f64,

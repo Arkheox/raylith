@@ -11,7 +11,7 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
    `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
 4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
 
-**Prochain à traiter : les feldspaths** (taches d'altération, quadrillage du microcline, macles du plagioclase), puis suivre « Ordre des corrections ».
+**Prochain à traiter : les pyroxènes** (clivages trop gras), puis suivre « Ordre des corrections ».
 
 Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
 copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
@@ -30,9 +30,9 @@ Un verdict « juste » veut dire : aucun écart trouvé avec les sources ouverte
 | Minéral | Nom français | Verdict | En un mot |
 |---|---|---|---|
 | `quartz` | quartz | à retoucher | valeurs et forme justes ; golfes de corrosion absents |
-| `plagioclase` | plagioclase | à retoucher | valeurs justes ; angles d'extinction estimés, macles trop rares à l'image |
-| `orthoclase` | orthose | à retoucher | valeurs justes ; altération en taches trop régulières |
-| `microcline` | microcline | à retoucher | valeurs justes ; quadrillage trop régulier, comme un tissu |
+| `plagioclase` | plagioclase | juste | orientation optique mesurée depuis le 31 décembre |
+| `orthoclase` | orthose | juste | nuages d'altération refaits, jugés à l'œil |
+| `microcline` | microcline | juste | quadrillage refait, jugé à l'œil |
 | `muscovite` | muscovite | juste | |
 | `biotite` | biotite | juste | |
 | `chlorite` | chlorite | juste | |
@@ -66,9 +66,9 @@ Absents du catalogue, à décider plus tard : titanite, sanidine, cordiérite, g
 D'abord ce qui est faux et courant dans les roches, ensuite ce qui se voit.
 
 Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`, `epidote`, `andalusite`, `sillimanite`, `kyanite` (commit 9453bed), puis la boue de
-`calcite` et les formes de `quartz` et de `calcite` (commit 2b833b7). Tests : `tests/test_minerals.py`. Reste, dans l'ordre :
+`calcite` et les formes de `quartz` et de `calcite` (commit 2b833b7). Tests : `tests/test_minerals.py`. Le 31 décembre 2026 : les trois feldspaths. Reste, dans l'ordre :
 
-1. Feldspaths : taches d'altération, macles du plagioclase, quadrillage du microcline, orientation optique publiée du plagioclase.
+1. (fait)
 2. `augite`, `orthopyroxene` : clivages plus fins. `garnet` : rose plus pâle. `tourmaline`, `sphalerite` : formes.
 3. `calcite` : macles en pointillés, points colorés dans les fibres des oolites. `quartz` : golfes de corrosion, et `habit: crystal` dans la rhyolite.
 4. `epidote` : couleur par taches. `staurolite`, `garnet` : inclusions. `penninite` : biréfringence mesurée.
@@ -86,18 +86,22 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Reste.** Golfes de corrosion : pas dans le moteur.
 
 ### plagioclase
+- **Corrigé (31 décembre 2026).** L'orientation optique n'est plus une estimation : ce sont les angles d'Euler mesurés par Burri, Parker et Wenk (1967), relus dans la thèse de H. E. Wolfe, *Optical and X-ray study of the low plagioclases*, Virginia Tech, 1976, tables 5 à 7 ([notice](http://hdl.handle.net/10919/43228)). Wolfe retrouve les mêmes valeurs à environ 2° sur 24 cristaux. La table 7 est dans une autre convention : elle a été ramenée à celle de la table 5 par le calcul (écart moyen 1,1°).
+- **Validé, par une source indépendante.** Extinction maximale des macles de l'albite, lue sur l'image, contre la courbe de Michel-Lévy ([Buffalo](https://www.nsm.buffalo.edu/courses/gly206/PlagioclaseComposition.pdf)) : An0 17° pour 20°, An10 12° pour 12,5°, An20 2° pour 1°, An30 15° pour 13°, An40 22° pour 21°, An50 27° pour 27,5°, An60 32° pour 33°, An70 42° pour 39°. Aussi : bytownite An85 mesurée par Wenk (24,5°, 37°, -4,5°), la nôtre 25°, 36°, -4° ([article](https://seismo.berkeley.edu/~wenk/TexturePage/Publications/1968-Bytownite-AMin.pdf)). Tests : `tests/test_minerals.py`.
+- **À savoir.** Vers An20, les macles de l'albite s'éteignent presque ensemble : dans un granite, il est normal qu'elles soient peu contrastées. Pas un défaut.
+- **Reste.** Le dernier point, l'anorthite pure, est prolongé et non mesuré. Le plan des macles du péricline ne change pas encore avec la composition. Seuls les plagioclases de basse température sont décrits : ceux des laves diffèrent un peu.
 - **Validé.** An30 : 1,5447 / 1,5482 / 1,5522, delta 0,0075 ; publié 1,527-1,577 / 1,531-1,585 / 1,534-1,590, delta 0,007-0,013 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/plagioclase/plagioclase.html), [MINTS](https://mints.uwc.ac.za/mints/view.php?id=1580932631)). Clivages {001} parfait et {010} à environ 94° : conformes.
-- **À retoucher.** L'orientation optique est une estimation. L'angle d'extinction perpendiculaire à l'axe a va de -13° (albite) à +44° (anorthite), soit 57° ; MINTS donne environ 70°. Extinction maximale calculée des macles de l'albite : An0 15°, An10 7°, An20 0°, An30 9°, An40 18°, An50 25°, An60 29°, An70 34°, An100 44°. La courbe monte dans le bon sens, mais paraît trop basse.
-- **À l'œil.** Dans `sound_granite`, beaucoup de plagioclases sont gris uni ; dans la photo de `references/granite`, les fines rayures de macles sont le trait le plus visible.
-- **Reste.** Trouver une table chiffrée (Burri, Parker et Wenk 1967, ou les figures 2 et 3 de l'article d'*American Mineralogist* de 1926) et remplacer l'estimation.
+- **Avant la correction.** L'orientation était une estimation : la courbe d'extinction montait dans le bon sens, mais jusqu'à 7° trop bas vers An100.
 
 ### orthoclase
 - **Validé.** 1,518 / 1,5235 / 1,525, delta 0,007, 2V 55° ; publié 1,520 / 1,525 / 1,527, delta 0,005-0,007, 2V surtout 60-65° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/orthoclase/orthoclase.html)) ; le catalogue cite 35-75° pour le Handbook. Z selon b, X à 10° de a (publié 5° à 14°) : conforme.
-- **À l'œil.** Altération en petits points réguliers, comme un pelage. Dans la photo de `references/granite`, ce sont des nuages bruns irréguliers, avec des bords flous et des parties intactes.
+- **Corrigé (31 décembre 2026).** Nuages bruns larges, aux bords flous, allongés selon le cristal, avec des parties intactes ; réglages `cloud` (`patch_um`, `patch_stretch`, `patch_fray`). Vaut pour tous les feldspaths. Jugé à l'œil avec la photo de `references/granite`. La roche `granite` avait en plus des taches de léopard, venues de ses propres réglages : corrigées.
+- **Avant la correction.** Altération en petits points réguliers, comme un pelage. Dans la photo de `references/granite`, ce sont des nuages bruns irréguliers, avec des bords flous et des parties intactes.
 
 ### microcline
 - **Validé.** 1,518 / 1,5218 / 1,525, delta 0,007, 2V 84° ; publié 1,514-1,526 / 1,518-1,530 / 1,521-1,533, delta 0,005-0,008, 2V 65-88° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/microcline/microcline.html)). Extinction à 15° sur {001} : 18° dans la fiche, conforme à trois degrés près.
-- **À l'œil.** Le quadrillage couvre tout le grain avec la même force. Dans les vraies lames, il est inégal, par plages, avec des fuseaux de largeurs diverses.
+- **Corrigé (31 décembre 2026).** Deux séries de lamelles qui s'amincissent, l'une dominant ici et l'autre là ; largeur 5 à 13 µm. Comparé aux photos de [Chapel Hill](https://geolab.unc.edu/Petunia/minerals/microcline.X.html), qui porte une échelle, et de [Perkins](https://sites.und.edu/dexter.perkins/opticalmin/kspar.htm). Les lamelles du péricline suivent maintenant la section rhombique, à 100° de l'axe a sur (010), et non plus le plan (100).
+- **Avant la correction.** Le quadrillage couvrait tout le grain avec la même force. Dans les vraies lames, il est inégal, par plages, avec des fuseaux de largeurs diverses.
 
 ### muscovite
 - **Validé.** 1,558 / 1,5935 / 1,598, delta 0,040, 2V 38° ; publié 1,552-1,576 / 1,582-1,615 / 1,587-1,618, delta 0,036-0,049, 2V 28-47° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/muscovite/muscovite.html)). Z selon b, allongement positif, extinction droite et mouchetée : conformes.
@@ -181,6 +185,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Validé.** 1,635 et 1,631, delta 0,004 ; publié 1,633-1,667 et 1,629-1,665, delta 0,001-0,007 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/apatite/apatite.html)). Prisme hexagonal, allongement négatif, gris du premier ordre : conformes.
 
 ### calcite
+- **Corrigé (31 décembre 2026).** Une veine prend la forme de sa fissure, et un grain `anhedral` n'a pas de faces : depuis le 30 décembre, les veines de calcite recevaient par erreur les faces du rhomboèdre et leurs branches s'en détachaient. Le test qui le voit était sauté, faute de scipy : installer les outils de la liste `dev` avant de lancer `scripts/check.sh`.
 - **Corrigé (30 décembre 2026).** Boue : le moteur prend la lumière moyenne d'un très grand nombre de cristaux tournés au hasard (formule exacte, sans tirage), et garde seulement un reste de points selon la taille des cristaux et la largeur du cône de lumière. Elle est gris-brun et presque unie, dans l'image de travail comme dans l'image enregistrée. Réglages `aggregate.mixed_nm` et `aggregate.cone`, estimés. Les minéraux peu biréfringents (argiles, quartz) gardent leurs points : aucune autre roche n'a changé. Cristaux à faces : rhomboèdre {104} (commit 2b833b7).
 - **Validé.** 1,658 et 1,486, delta 0,172 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/calcite/calcite.html)). Clivage en rhomboèdre et macles {018} : conformes ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1473600915)).
 - **Validé par calcul, teintes vives.** Les verts et roses vifs du ciment des fossiles ne sont pas une erreur : pour des cristaux tournés au hasard, à 30 µm, 22 % ont un retard sous 2200 nm et 17 % une teinte vive ; les autres sont blanc cassé. Reste à voir si un cône de lumière réel les pâlit.
@@ -209,7 +214,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 
 - **Contacts noirs larges du granite.** Voulus : la roche `granite` copie une vraie lame dont les grains se sont écartés, et la photo de `references/granite` montre les mêmes vides noirs. Ce n'est pas un granite ordinaire : `sound_granite` l'est.
 - **Grains trop anguleux.** Confirmé à l'œil : dans la même photo, les grains sont arrondis et à bords irréguliers ; les nôtres ont des angles vifs et de longs côtés droits. Reste à corriger.
-- **Taches des feldspaths.** Confirmé à l'œil : voir `orthoclase`.
+- **Taches des feldspaths.** Corrigées le 31 décembre : voir `orthoclase`.
 
 ## Ce que le studio devra suivre
 
@@ -227,5 +232,5 @@ Rien n'a été changé dans l'interface. Quand les corrections seront faites :
 - **Alex Strekeisen** : le texte se lit, mais le navigateur n'a pas pu ouvrir les pages d'images (délai dépassé). À réessayer un autre jour.
 - **Wikimedia Commons** : recherche d'images saturée ce jour-là.
 - **Hugging Face, Zenodo** : photos pas encore consultées.
-- **Angles d'extinction du plagioclase** : ni la fiche de Buffalo, ni celle de Carleton (page de contrôle), ni le texte de l'article de 1926 (valeurs seulement en figures) ne donnent de table.
+- **Angles du plagioclase** : inutile de rechercher le livre de Burri, Parker et Wenk ; leur table est dans la thèse de Wolfe (voir `plagioclase`). L'article de 1961 (Tobi) et celui de 1980 (Glazner) n'ont que des figures.
 - **Smith College**, photos : petites et peu nombreuses ; bonnes pour les valeurs.

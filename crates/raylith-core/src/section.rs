@@ -1675,7 +1675,11 @@ fn cloudiness(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> f6
                     0xC3,
                 )
     } else {
-        fractal(p.map(|v| v / set.cloud.patch_um), 5, grain.seed ^ 0xC1)
+        // Longer along the crystal, with frayed edges: products creep along cleavages and lamellae.
+        let s = set.cloud.patch_um;
+        let fray = set.cloud.patch_fray * noise(p.map(|v| v / (0.3 * s)), grain.seed ^ 0xCA);
+        let at = [q[0] / s + fray, q[1] / s - fray, q[2] / (set.cloud.patch_stretch * s)];
+        fractal(at, 5, grain.seed ^ 0xC1)
     };
     // Some crystals are far more altered than their neighbours.
     let a = if streaked {

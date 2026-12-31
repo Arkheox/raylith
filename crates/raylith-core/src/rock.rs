@@ -425,7 +425,8 @@ impl Material {
         } else {
             catalog.crystal(name)?
         };
-        if phase.habit != Habit::Crystal {
+        // A vein has the shape of its crack.
+        if phase.habit != Habit::Crystal || phase.placement.vein {
             crystal.hemmed_in();
         }
         if matches!(phase.habit, Habit::Crystal | Habit::Anhedral) {
@@ -1192,24 +1193,27 @@ impl Grain {
                 q[1] > (unit(self.seed) - 0.5) * set.twin.carlsbad_offset[1] * self.size_um,
             ),
             Twinning::Tartan => {
-                // Two crossed sets of spindles; `share` says which one dominates locally.
+                // Two crossed sets of lamellae that pinch and swell. Each place shows mostly one set, some places both.
                 let l = self.lamella_um;
-                let phase = |across: f64, along: f64, seed: u64| {
-                    let bend = noise(
-                        [
-                            across / (set.twin.tartan_length[0] * l),
-                            along / (set.twin.tartan_length[1] * l),
-                            0.5,
-                        ],
-                        seed,
-                    );
-                    (std::f64::consts::PI * (across / l + set.twin.tartan_bend * bend)).cos()
+                let set_of = |across: f64, along: f64, side: f64, seed: u64| {
+                    let long = set.twin.tartan_length[1] * l;
+                    let at = |k: f64| [k * across / l, along / long, k * side / long];
+                    noise(at(1.0), seed) + set.twin.tartan_bend * noise(at(2.3), seed ^ 1)
                 };
-                let share = set.twin.tartan_share
-                    * noise(q.map(|v| v / (set.twin.tartan_patch * l)), self.seed ^ 11);
-                let albite = phase(q[1], q[0], self.seed ^ 7) * (1.0 + share);
-                let pericline = phase(q[0], q[1], self.seed ^ 9) * (1.0 - share);
-                u8::from(albite + pericline > 0.0)
+                // The pericline lamellae hold b; the cell says where they cut (010).
+                let [px, pz] = set.twin.tartan_plane;
+                let across = px * q[0] + pz * q[2];
+                let up = px * q[2] - pz * q[0];
+                let patch = |seed: u64| {
+                    let s = set.twin.tartan_patch * l;
+                    noise([q[1] / s, across / s, up / (3.0 * s)], seed)
+                };
+                let share = (0.5 + set.twin.tartan_share * patch(self.seed ^ 11)).clamp(0.0, 1.0);
+                let albite = share * set_of(q[1], across, up, self.seed ^ 7);
+                let pericline = (1.0 - share) * set_of(across, q[1], up, self.seed ^ 9);
+                // One individual can fill a place.
+                let calm = set.twin.tartan_calm * patch(self.seed ^ 13);
+                u8::from(albite + pericline + calm > 0.0)
             }
             Twinning::Lamellar => ladder(q[0], self.lamella_um, self.seed),
             Twinning::Strain => {

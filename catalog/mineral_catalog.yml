@@ -73,6 +73,7 @@ minerals:
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
     todo: [cleavage, twinning]
     crystal:
+      free_faces: true
       faces: [{ on: { rhombohedron_deg: 44.6 }, distance: 0.42 }]  # {104}, the rhomb of its cleavage
       cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
       twins: strain
@@ -133,18 +134,19 @@ minerals:
           two_v_z: 99.5
           indices_source: { alpha: hom_midpoint, gamma: hom_midpoint, two_v_z: hom_midpoint, beta: derived }
           reported: { alpha: [1.573, 1.577], beta: [1.58, 1.585], gamma: [1.585, 1.59], two_v_z: [97, 102] }
-    todo: [optical_orientation, spectral_dispersion]
+    todo: [spectral_dispersion]
     crystal:
       beta_deg: 116.3
-      # Estimate: feldspar-like frame, turned so that the extinction angle against (010) grows with
-      # anorthite the way the classic Michel-Levy curve does.
+      # Measured: the Euler angles psi, theta and phi of low plagioclases by Burri, Parker and Wenk (1967), read in H. E. Wolfe,
+      # Optical and X-ray study of the low plagioclases, Virginia Tech (1976), tables 5 to 7, http://hdl.handle.net/10919/43228,
+      # who finds the same within 2 degrees on 24 crystals. The last node, pure anorthite, is an extrapolation.
       optics:
-        X: a
-        Z: b
+        X: c
+        Y: a*
         turns:
-          - about: a
-            angle_deg: &tilt [[0, -16], [0.2, 0], [0.3, 10], [0.4, 20], [0.5, 27], [0.6, 32], [0.7, 37], [1, 47]]
-          - { about: c, angle_deg: *tilt, times: 0.4 }
+          - { about: c, angle_deg: [[0, 106.5], [0.1, 101.5], [0.15, 97.1], [0.2, 91.3], [0.25, 82.5], [0.3, 74.5], [0.4, 65.7], [0.5, 53.5], [0.6, 37.3], [0.65, 23.5], [0.7, 12.9], [0.8, 3.0], [0.925, -7.3], [1, -9]] }
+          - { about: a*, angle_deg: [[0, 83.6], [0.1, 79.2], [0.15, 74.7], [0.2, 69.4], [0.25, 65.2], [0.3, 62.7], [0.4, 53.4], [0.5, 43.6], [0.6, 34.8], [0.65, 34.5], [0.7, 33.8], [0.8, 35.3], [0.925, 37.2], [1, 37.5]] }
+          - { about: c, times: -1, angle_deg: [[0, 89.3], [0.1, 89.8], [0.15, 90.7], [0.2, 91.3], [0.25, 90.5], [0.3, 89.8], [0.4, 84.7], [0.5, 73.7], [0.6, 59.3], [0.65, 48.4], [0.7, 39.4], [0.8, 31.9], [0.925, 21.7], [1, 19]] }
       faces:
         - { on: b, distance: 0.27 }
         - { on: c*, distance: 0.62 }
@@ -404,7 +406,7 @@ minerals:
         - { on: c*, spacing_um: 80, quality: 0.45 }
         - { on: b, spacing_um: 120, quality: 0.3 }
       twins: carlsbad
-      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 3.6, length_um: 42 }
+      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 4.0, length_um: 110 }
       grows_myrmekite: true
   microcline:
     category: essential
@@ -441,7 +443,7 @@ minerals:
         - { on: c*, spacing_um: 80, quality: 0.45 }
         - { on: b, spacing_um: 120, quality: 0.3 }
       twins: tartan
-      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 3.6, length_um: 42 }
+      exsolution: { mineral: plagioclase, composition: 0.04, pole: [0.96, 0.0, 0.28], width_um: 4.0, length_um: 110 }
       grows_myrmekite: true
   hornblende:
     category: essential
