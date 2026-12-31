@@ -221,6 +221,9 @@ flaw:
   magnetite_core_um: { value: 0.2, min: 0, about: "Half width of the middle, where magnetites are the darkest." }
   dash_taper: { value: 0.6, min: 0, max: 0.99, about: "Part of the half length after which a dash fades." }
   break_width_range: { value: [0.5, 1.0], min: 0, about: "Width of a long break: fixed part, random part." }
+  gulf_count: { value: 9.0, min: 0, max: 20, about: "Most gulfs that the melt has eaten in a crystal of quartz." }
+  gulf_width: { value: [0.05, 0.05], min: 0.001, about: "Half width of a gulf, in grain sizes: fixed part, random part." }
+  gulf_depth: { value: [0.12, 0.3], min: 0, about: "How far a gulf goes in, in grain sizes: fixed part, random part." }
 
 strain:
   about: "Undulose extinction."
@@ -377,6 +380,7 @@ drift:
   about: "Colour that changes little by little inside a crystal, `inside.color_drift` in a recipe."
   size: { value: 0.45, min: 0.001, about: "Size of the tints, in grain sizes." }
   tint: { value: [1.7, 1.2, 0.7], about: "How much each colour is absorbed: blue, green, red." }
+  bands: { value: 2.0, min: 1, max: 50, about: "Number of bands of colour from the core to the faces, in the minerals that have some, such as tourmaline." }
 
 cluster:
   about: "Grains that grow together."

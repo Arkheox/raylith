@@ -66,7 +66,7 @@ rocks:
       mosaic: { size_um: 120 }
       settings: { shape: { bump: 0.03 } }
       phases:
-        - { mineral: calcite, fraction: 0.55, habit: rounded, size_um: 550, placement: { loose: true }, inside: { aggregate_um: 7, fibres: across, growth_um: 22, core: 0.3 } }
+        - { mineral: calcite, fraction: 0.55, habit: rounded, size_um: 550, placement: { loose: true }, inside: { aggregate_um: 4, fibres: across, growth_um: 22, core: 0.3 } }
         - { mineral: calcite, fraction: rest }
   shells:
     cut: { pixel_um: 4 }

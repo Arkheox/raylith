@@ -110,7 +110,8 @@ def test_branches_leave_their_vein():
 
 def test_colour_drifts_inside_a_crystal_and_nothing_else_changes():
     def cut(drift):
-        return Rock.from_dict({"name": "t", "mosaic": {"size_um": 1500}, "phases": [
+        # Without its cleavages, whose lines blend into shades at this scale: only the colour is wanted.
+        return Rock.from_dict({"name": "t", "mosaic": {"size_um": 1500}, "minerals": {"augite": {"crystal": {"cleavages": []}}}, "phases": [
             {"mineral": "augite", "fraction": 1, "inside": {"fractures": 0, "color_drift": drift}}]}).cut(
                 300, 300, pixel_um=8, seed=2, supersample=1)
     plain, drifted = cut(0), cut(1)

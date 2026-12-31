@@ -289,16 +289,12 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 46.4 }, spacing_um: 13, quality: 0.5 }
-        - { on: a*, spacing_um: 9, quality: 0.55 }  # parting and very fine lamellae
-        # Mostly streaked by its parting.
-        - { on: a*, spacing_um: 15, quality: 0.78, width_um: 1.0 }
-        - { on: { from_a_to_b_deg: 46 }, spacing_um: 60, quality: 0.5, width_um: 1.6 }
-        - { on: [0.12, 0.10, 0.98], spacing_um: 110, quality: 0.7, width_um: 2.4 }
+        - { on: { prism_deg: 46.4 }, spacing_um: 16, quality: 0.72 }
+        - { on: a*, spacing_um: 45, quality: 0.35 }  # parting
       twins: lamellar
-      fractures: 0.55
-      fracture_spacing: 0.13
-      fracture_width_um: 2.2
+      fractures: 0.35
+      fracture_spacing: 0.24
+      fracture_width_um: 1.3
       patchy_cleavage: true
       streaked_dust: true
   epidote:
@@ -330,6 +326,7 @@ minerals:
       faces: [{ on: c*, distance: 0.29 }, { on: a*, distance: 0.32 }, { on: [-0.6198, 0, 0.7848], distance: 0.32 }, { on: b, distance: 0.9 }]
       cleavages: [{ on: c*, spacing_um: 25, quality: 0.75 }, { on: a*, spacing_um: 60, quality: 0.3 }]
       fractures: 0.35
+      color_drift: 1.0
   zircon:
     category: accessory
     crystal_system: tetragonal
@@ -373,7 +370,9 @@ minerals:
     thin_section_color: { X: [0.45, 0.38, 0.18], Y: [0.45, 0.38, 0.18], Z: [0.93, 0.89, 0.72], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
-      faces: [{ on: { hexagon: c }, distance: 0.28 }, { on: c, distance: 0.9 }]
+      # A rounded triangle across c: three sides, each bent by two of the hexagonal prism.
+      faces: [{ on: { trigon_deg: 30 }, distance: 0.215 }, { on: { hexagon: c }, distance: 0.265 }, { on: c, distance: 0.9 }]
+      color_zones: 0.35
   orthoclase:
     category: essential
     crystal_system: monoclinic
@@ -527,15 +526,11 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 45.9 }, spacing_um: 13, quality: 0.5 }
-        - { on: a*, spacing_um: 9, quality: 0.55 }  # parting and very fine lamellae
-        # Broken in small blocks.
-        - { on: { from_a_to_b_deg: 46 }, spacing_um: 17, quality: 0.74, width_um: 2.3 }
-        - { on: { from_a_to_b_deg: -46 }, spacing_um: 21, quality: 0.66, width_um: 2.2 }
-        - { on: [0.12, 0.10, 0.98], spacing_um: 23, quality: 0.8, width_um: 2.8 }
-      fractures: 0.55
-      fracture_spacing: 0.13
-      fracture_width_um: 2.2
+        - { on: { prism_deg: 45.9 }, spacing_um: 15, quality: 0.72 }
+        - { on: a*, spacing_um: 40, quality: 0.35 }  # parting
+      fractures: 0.4
+      fracture_spacing: 0.22
+      fracture_width_um: 1.4
       patchy_cleavage: true
       streaked_dust: true
       exsolution: { mineral: augite, pole: a*, width_um: 1.0, length_um: 120 }
@@ -551,7 +546,7 @@ minerals:
     n_source: hom
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.95, 0.84, 0.82], Y: [0.95, 0.84, 0.82], Z: [0.95, 0.84, 0.82], quality: estimate }
+    thin_section_color: { X: [0.965, 0.905, 0.89], Y: [0.965, 0.905, 0.89], Z: [0.965, 0.905, 0.89], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces:
@@ -561,8 +556,9 @@ minerals:
         - { on: [1, 0, -1], distance: 0.48 }
         - { on: [0, 1, 1], distance: 0.48 }
         - { on: [0, 1, -1], distance: 0.48 }
-      fractures: 0.8
-      fracture_width_um: 2.2
+      fractures: 0.55
+      fracture_spacing: 0.24
+      fracture_width_um: 1.6
   kyanite:
     category: metamorphic
     crystal_system: triclinic
@@ -717,9 +713,11 @@ minerals:
     optical_class: uniaxial
     optical_sign: "-"
     # Not a mineral: smectite and iron oxides that replace olivine in lavas, all turned alike. Its indices and colours change from
-    # one rock to the next, so that the sheets give none: these are estimates.
-    indices: { omega: 1.755, epsilon: 1.710 }
-    indices_source: { omega: estimate, epsilon: estimate }
+    # one rock to the next, so that the sheets give none. Measured in the plane of the cleavage: 1.76 for the freshest to 1.885 for the most
+    # altered (Gay and Le Maitre, American Mineralogist 46, 92, 1961), red brown along the cleavage and paler across, as here. The
+    # birefringence is an estimate.
+    indices: { omega: 1.763, epsilon: 1.718 }
+    indices_source: { omega: measured, epsilon: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: good }
     thin_section_color: { X: [0.62, 0.27, 0.08], Y: [0.62, 0.27, 0.08], Z: [0.80, 0.50, 0.20], quality: estimate }
@@ -981,5 +979,21 @@ minerals:
       R: [19.6, 19.0, 18.3, 17.9, 17.5, 17.2, 16.9, 16.7, 16.5, 16.4, 16.3, 16.2, 16.1, 16.0, 15.9, 15.8]
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.8, 0.62, 0.35], Y: [0.8, 0.62, 0.35], Z: [0.8, 0.62, 0.35], quality: estimate }
+    thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate }
     todo: [spectral_absorption]
+    crystal:
+      faces:
+        - { on: [1, 1, 0], distance: 0.48 }
+        - { on: [1, -1, 0], distance: 0.48 }
+        - { on: [1, 0, 1], distance: 0.48 }
+        - { on: [1, 0, -1], distance: 0.48 }
+        - { on: [0, 1, 1], distance: 0.48 }
+        - { on: [0, 1, -1], distance: 0.48 }
+      cleavages:  # {110}, six directions
+        - { on: [1, 1, 0], spacing_um: 110, quality: 0.5 }
+        - { on: [1, -1, 0], spacing_um: 110, quality: 0.5 }
+        - { on: [1, 0, 1], spacing_um: 110, quality: 0.5 }
+        - { on: [1, 0, -1], spacing_um: 110, quality: 0.5 }
+        - { on: [0, 1, 1], spacing_um: 110, quality: 0.5 }
+        - { on: [0, 1, -1], spacing_um: 110, quality: 0.5 }
+

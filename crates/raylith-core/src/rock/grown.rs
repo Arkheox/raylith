@@ -75,6 +75,13 @@ impl Material {
             && (inside.fibres.is_some() || inside.growth_um.is_some() || inside.chambers.is_some())
     }
 
+    /// Grown of fibres alone, such as an ooid: no chambers filled with clear crystals.
+    pub(crate) fn is_fibrous(&self) -> bool {
+        self.is_grown()
+            && self.phase.inside.fibres.is_some()
+            && self.phase.inside.chambers.is_none()
+    }
+
     /// Same as [`Material::crumbs`] for such a grain, whose centre is known.
     pub(crate) fn built(
         &self,

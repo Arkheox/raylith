@@ -363,7 +363,10 @@ impl Material {
         let set = &self.set.aggregate;
         let size = self.phase.inside.aggregate_um.unwrap_or(1.0);
         let delay = self.crumbs.iter().map(|s| s.n_slow - s.n_fast).fold(0.0, f32::max);
-        if !self.is_aggregate() || self.is_grown() || f64::from(delay) * size * 1e3 < set.mixed_nm {
+        if !self.is_aggregate()
+            || (self.is_grown() && !self.is_fibrous())
+            || f64::from(delay) * size * 1e3 < set.mixed_nm
+        {
             return 1.0;
         }
         size / (size * size + step_um.powi(2) + (set.cone * thickness_um).powi(2)).sqrt()
@@ -869,7 +872,43 @@ impl Material {
         };
         let others = grain.others.iter().map(|s| signed(apply(&s.turn, p), s.size, s.center));
         let other = others.fold(f64::MAX, f64::min);
-        signed(p, 1.0, [0.0; 3]).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
+        let least = stretch[0].min(stretch[1]).min(stretch[2]);
+        let beyond = signed(p, 1.0, [0.0; 3]).min(other) * size_um * least;
+        if self.has_gulfs(seed) {
+            let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
+            return beyond.max(self.eaten(q, seed) * size_um * least);
+        }
+        beyond
+    }
+
+    /// Whether the melt has eaten in this crystal.
+    fn has_gulfs(&self, seed: u64) -> bool {
+        self.phase.habit == Habit::Crystal
+            && !self.phase.placement.vein
+            && unit(hash(seed ^ 0x601F)) < self.crystal.gulfs
+    }
+
+    /// How deep a point lies in the gulfs that the melt has eaten in a crystal, in grain sizes: above zero, inside one.
+    /// Each is a rounded channel that starts outside and goes in, not quite towards the centre.
+    fn eaten(&self, q: Vec3, seed: u64) -> f64 {
+        let set = &self.set.flaw;
+        let draw = |k: u64, m: i64| unit(hash_cell([k as i64, m, 5], seed ^ 0x601F));
+        let count = 1 + (draw(99, 0) * set.gulf_count) as u64;
+        let deepest = (0..count).map(|k| {
+            let towards = |m: i64| -> Vec3 { std::array::from_fn(|i| draw(k, m + i as i64) - 0.5) };
+            let way = normalize(towards(0));
+            let start = way.map(|v| 0.62 * v);
+            let end_at = 0.44 - set.gulf_depth[0] - set.gulf_depth[1] * draw(k, 7);
+            let end: Vec3 = std::array::from_fn(|i| end_at * way[i] + 0.25 * towards(3)[i]);
+            let along = sub(end, start);
+            let from = sub(q, start);
+            let t = (dot(from, along) / dot(along, along)).clamp(0.0, 1.0);
+            let off: Vec3 = std::array::from_fn(|i| from[i] - t * along[i]);
+            // Wider at the bottom than at the mouth.
+            let half = (set.gulf_width[0] + set.gulf_width[1] * draw(k, 8)) * (0.7 + 0.6 * t);
+            half - dot(off, off).sqrt()
+        });
+        deepest.fold(f64::MIN, f64::max)
     }
 
     /// Rank of the material met at a hit: the grain's own, or the mineral that replaces it.
@@ -925,7 +964,7 @@ impl Material {
     }
 
     /// The same in the frame of the outline.
-    fn depth_in(&self, p: Vec3, grain: &Grain) -> f64 {
+    pub(crate) fn depth_in(&self, p: Vec3, grain: &Grain) -> f64 {
         let set = &*self.set;
         let (size_um, seed) = (grain.size_um, grain.seed);
         let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * self.phase.shape.stretch[k]));
@@ -1055,7 +1094,7 @@ impl Material {
 
 impl Grain {
     /// From the frame of the crystal to that of the outline, where a curved grain is straight.
-    fn to_outline(&self, p: Vec3) -> Vec3 {
+    pub(crate) fn to_outline(&self, p: Vec3) -> Vec3 {
         let mut q = self.flat_outline(p);
         if let Some((thin, bow)) = self.bow {
             let aside = dot(q, q) - q[thin] * q[thin];
@@ -2577,8 +2616,8 @@ impl Block {
             near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
             return near;
         }
-        if !grain.others.is_empty() {
-            // A cross is not cut by planes alone: each height is asked, see [`Self::holds`].
+        if !grain.others.is_empty() || material.has_gulfs(grain.seed) {
+            // A cross, or a crystal with gulfs, is not cut by planes alone: each height is asked, see [`Self::holds`].
             return near;
         }
         // Only what the slide holds matters.

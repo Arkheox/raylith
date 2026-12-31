@@ -1642,14 +1642,29 @@ fn zone(
 
 /// How much more or less each colour is absorbed at this place of a crystal: blue, green, red.
 fn color_drift(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> [f32; 3] {
-    let amount = material.phase.inside.color_drift;
-    if amount <= 0.0 {
+    let crystal = &material.crystal;
+    let amount = material.phase.inside.color_drift.max(crystal.color_drift);
+    if amount <= 0.0 && crystal.color_zones <= 0.0 {
         return [1.0; 3];
     }
-    let scale = set.drift.size * grain.size_um;
-    let q = grain.to_crystal(p).map(|v| v / scale);
-    let tint = fractal(q, 2, grain.seed ^ 0xD21F);
-    set.drift.tint.map(|weight| (amount * weight * tint).exp() as f32)
+    let q = grain.to_crystal(p);
+    let mut tint = [0.0; 3];
+    if amount > 0.0 {
+        let scale = set.drift.size * grain.size_um;
+        let shade = fractal(q.map(|v| v / scale), 2, grain.seed ^ 0xD21F);
+        tint = set.drift.tint.map(|weight| amount * weight * shade);
+    }
+    if crystal.color_zones > 0.0 {
+        // Bands parallel to the faces, each a little darker or paler, browner or bluer than the next.
+        let place = material.depth_in(grain.to_outline(q), grain).clamp(0.0, 1.0);
+        let band = (place * set.drift.bands + unit(hash(grain.seed ^ 0xBA4D))).floor() as i64;
+        let draw = |k| 2.0 * unit(hash_cell([band, k, 3], grain.seed ^ 0xBA4D)) - 1.0;
+        let (hue, dark) = (draw(0), 0.5 * draw(1));
+        for (k, side) in [hue, 0.0, -hue].into_iter().enumerate() {
+            tint[k] += crystal.color_zones * (side + dark);
+        }
+    }
+    tint.map(|v| v.exp() as f32)
 }
 
 /// Brownish dust that clouds altered feldspars, as an optical density.

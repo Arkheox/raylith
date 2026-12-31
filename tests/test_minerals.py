@@ -9,13 +9,13 @@ CATALOG = raylith.Catalog()
 SHEETS = ["chlorite", "penninite", "lizardite", "iddingsite", "biotite"]
 
 
-def slide(name, axis, along, second, then, size=140):
+def slide(name, axis, along, second, then, size=140, pixel_um=12):
     """Loose crystals in resin, `axis` and `second` turned as asked: the slide and where the mineral is, its cut edges left out."""
     lattice = [{"axis": axis, "along": along, "then": {"axis": second, "along": then}, "spread_deg": 0}]
     phase = {"mineral": name, "fraction": 0.2, "habit": "crystal", "size_um": 460, "lattice": lattice, "shape": {"size_spread": 0},
              "placement": {"loose": True}}
     rock = raylith.Rock.from_dict({"name": name, "mosaic": {"size_um": 300}, "phases": [phase, {"mineral": "pore", "fraction": "rest"}]})
-    s = rock.cut(size, size, pixel_um=12, seed=2)
+    s = rock.cut(size, size, pixel_um=pixel_um, seed=2)
     return s, s.mineral_map() == s.minerals.index(name)
 
 
@@ -177,3 +177,58 @@ def test_dust_of_feldspar_leaves_clear_places():
     light = s.image("ppl", 0, camera=None).mean(-1)
     blocks = light.reshape(20, 20, 20, 20).mean((1, 3))       # 80 um each
     assert np.percentile(blocks, 90) - np.percentile(blocks, 10) > 10
+
+
+@pytest.mark.parametrize("name, angle", [("augite", 87.2), ("orthopyroxene", 88.2)])
+def test_pyroxenes_have_two_thin_cleavages_near_a_right_angle(name, angle):
+    crystal = CATALOG.entry(name)["crystal"]
+    best = max(crystal["cleavages"], key=lambda c: c["quality"])
+    assert 2 * best["on"]["prism_deg"] == pytest.approx(180 - angle, abs=4) and "width_um" not in best
+
+
+def test_tourmaline_is_a_rounded_triangle_with_bands_of_colour():
+    s, own = slide("tourmaline", "c", "side", "b", "lineation", size=400, pixel_um=4)
+    grains = s.grain_map()
+    ids, areas = np.unique(grains[own], return_counts=True)
+    i, j = np.nonzero(grains == ids[areas.argmax()])
+    around = np.arctan2(i - i.mean(), j - j.mean())
+    away = np.hypot(i - i.mean(), j - j.mean())
+    reach = np.array([away[np.abs(around - t) < 0.08].max() for t in np.linspace(-3, 3, 60)])
+    waves = np.abs(np.fft.rfft(reach))
+    assert waves[3] == waves[2:8].max()                         # three sides, not six
+    colours = s.image("ppl", 0, camera=None)[own].astype(float)
+    assert (colours[:, 0] - colours[:, 2]).std() > 8
+
+
+def test_sphalerite_splits_along_six_planes():
+    planes = {tuple(sorted(abs(v) for v in c["on"])) for c in CATALOG.entry("sphalerite")["crystal"]["cleavages"]}
+    assert planes == {(0, 1, 1)} and len(CATALOG.entry("sphalerite")["crystal"]["cleavages"]) == 6
+
+
+def test_melt_eats_gulfs_in_the_quartz_of_lavas():
+    shares = []
+    for gulfs in (0.0, 1.0):
+        rock = raylith.Rock.from_dict({"name": "x", "mosaic": {"size_um": 30, "matrix": True}, "minerals": {"quartz": {"crystal": {"gulfs": gulfs}}},
+            "phases": [{"mineral": "quartz", "fraction": 0.1, "habit": "crystal", "size_um": 900, "shape": {"size_spread": 0}, "placement": {"loose": True}},
+                       {"mineral": "orthoclase", "fraction": "rest"}]})
+        s = rock.cut(400, 400, pixel_um=10, seed=1)
+        shares.append(np.mean([f[2] for f in whole(s, s.mineral_map() == s.minerals.index("quartz"))]))
+    assert shares[1] < shares[0] - 0.03
+
+
+def test_ooid_shows_a_dark_cross_without_coloured_dots():
+    rock = raylith.Rock.from_dict({"name": "x", "mosaic": {"size_um": 300}, "phases": [
+        {"mineral": "calcite", "fraction": 0.3, "habit": "rounded", "size_um": 700, "shape": {"size_spread": 0, "roughness_um": 0},
+         "placement": {"loose": True}, "inside": {"aggregate_um": 4, "fibres": "across", "growth_um": 22}}, {"mineral": "pore", "fraction": "rest"}]})
+    s = rock.cut(300, 300, pixel_um=8, seed=1)
+    light, grains = s.image("xpl", 0, camera=None).astype(float), s.grain_map()
+    own = s.mineral_map() == s.minerals.index("calcite")
+    ids, areas = np.unique(grains[own], return_counts=True)
+    i, j = np.nonzero(grains == ids[areas.argmax()])
+    turn = np.degrees(np.arctan2(i - i.mean(), j - j.mean())) % 90
+    away = np.hypot(i - i.mean(), j - j.mean())
+    ring = (away > 0.5 * away.max()) & (away < 0.85 * away.max())
+    values = light[i, j]
+    along, between = ring & (np.minimum(turn, 90 - turn) < 8), ring & (np.abs(turn - 45) < 8)
+    assert values[along].mean() < 0.45 * values[between].mean()
+    assert np.ptp(values[between], axis=1).mean() < 40

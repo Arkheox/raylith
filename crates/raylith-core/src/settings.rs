@@ -252,6 +252,9 @@ settings! {
         magnetite_core_um: f64,
         dash_taper: f64,
         break_width_range: [f64; 2],
+        gulf_count: f64,
+        gulf_width: [f64; 2],
+        gulf_depth: [f64; 2],
     }
     strain: Strain {
         wave_size: f64,
@@ -395,6 +398,7 @@ settings! {
     drift: Drift {
         size: f64,
         tint: [f64; 3],
+        bands: f64,
     }
     cluster: Cluster {
         gap: [f64; 2],
