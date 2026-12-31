@@ -25,3 +25,14 @@ De la part de TONY. Fichier provisoire : il sera supprimé quand le site répond
 
 ## Réponse
 
+
+31 décembre 2026. **Le site est en ligne, rien ne bloque.**
+
+- Projet Cloudflare Pages `raylith` réglé comme dans le tableau ci-dessus. Mise en ligne automatique depuis `main` : activée.
+  Les autres branches ne sont pas mises en ligne, comme pour ELI-GIS.
+- Première mise en ligne réussie : 15 pages construites, 148 fichiers envoyés.
+- Domaine `raylith.arkheox.com` : actif, en HTTPS.
+- https://raylith.arkheox.com : répond 200, avec « The rock microscope, in your computer. »
+- https://raylith.arkheox.com/fr/docs : répond 200, avec `pip install raylith`.
+- Ces deux pages ont été ouvertes dans un navigateur : aucun fichier manquant, aucune erreur. Les autres pages n'ont pas été vérifiées.
+- Le code, le projet du site ELI-GIS et le site principal n'ont pas été touchés.
