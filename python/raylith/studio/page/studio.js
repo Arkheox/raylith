@@ -610,8 +610,12 @@ function showWelcome() {
 }
 const closeVeil = (id) => {
   $(id).classList.add("hidden");
-  if (id === "#welcome" && !localStorage.getItem("raylith.tour")) setTimeout(() => tour(0), 500);
+  if (id !== "#savebox") setTimeout(firstTour, 500);
 };
+// The first tour waits until nothing covers the screen: the gallery often follows the welcome window.
+function firstTour() {
+  if (!localStorage.getItem("raylith.tour") && !$(".veil:not(.hidden)") && $("#tour").classList.contains("hidden")) tour(0);
+}
 async function thumbInto(img, name, own) {
   try { const answer = await api(`/api/thumb?name=${encodeURIComponent(name)}${own ? "&own=1" : ""}`); if (answer.ok) img.src = URL.createObjectURL(await answer.blob()); } catch { /* no image */ }
 }

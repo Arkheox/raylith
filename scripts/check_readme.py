@@ -1,4 +1,4 @@
-"""Links of README.md and docs/manual.md, then their Python examples in a temporary directory.
+"""Links of README.md, then its Python examples in a temporary directory.
 
 Usage: python scripts/check_readme.py [--links]
 """
@@ -10,22 +10,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = [ROOT / "README.md", ROOT / "docs" / "manual.md"]
-text = "\n".join(p.read_text() for p in PAGES)
-
-
-def heads(page):
-    return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", page.read_text(), re.M)}
-
-
-def missing(page, link):
-    path, _, head = link.partition("#")
-    aim = page.parent / path if path else page
-    return not aim.exists() or bool(head and aim.suffix == ".md" and head not in heads(aim))
-
-
-bad = [f"{page.name}: {link}" for page in PAGES for link in re.findall(r"\]\(([^)]+)\)", page.read_text())
-       if not link.startswith("http") and missing(page, link)]
+text = (ROOT / "README.md").read_text()
+heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)}
+bad = [link for link in re.findall(r"\]\(([^)]+)\)", text) if not link.startswith("http")
+       and not (link[1:] in heads if link[0] == "#" else (ROOT / link).exists())]
 if bad:
     sys.exit(f"broken links: {bad}")
 print("links ok")

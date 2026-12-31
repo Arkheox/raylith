@@ -5,6 +5,11 @@ name: studio-pictures
 
 on:
   workflow_dispatch:
+    inputs:
+      readme:
+        description: Send the picture of README.md to the branch readme-picture, to look at it before it goes on dev
+        type: boolean
+        default: false
   push:
     branches: [studio-pictures]
 
@@ -58,3 +63,26 @@ jobs:
           name: studio-pictures-windows
           path: pictures
           retention-days: 14
+
+  # One picture alone goes to the working branch, never to `dev`.
+  readme:
+    needs: windows
+    if: always() && inputs.readme
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-pictures-windows
+          path: pictures
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b picture
+          mkdir -p docs/images && cp pictures/readme.png docs/images/studio.png
+          git add docs/images/studio.png
+          git commit -m "Picture of the studio for README.md, to look at"
+          git push origin picture:readme-picture

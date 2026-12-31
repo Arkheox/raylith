@@ -48,6 +48,20 @@ def look(page, where: str) -> None:
         print(f"LAYOUT {where}: {line}", flush=True)
 
 
+def for_readme(browser, link: str, out: Path) -> None:
+    """The Rock screen in English, as in README.md."""
+    page = browser.new_page(viewport={"width": 1600, "height": 900})
+    page.add_init_script("for (const [k, v] of [['lang', 'en'], ['theme', 'light'], ['tour', 'seen']]) localStorage.setItem('raylith.' + k, v)")
+    page.goto(link)
+    page.click("#m-choose")
+    page.click("#cards .card:has-text('Gabbro')")
+    page.wait_for_timeout(1500)
+    page.click("#phases .item:has-text('plagioclase')")
+    page.wait_for_timeout(15000)                                    # the fine image, not the first draft
+    page.screenshot(path=out / "readme.png")
+    page.close()
+
+
 def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     server = None
@@ -77,6 +91,7 @@ def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
                 page.wait_for_timeout(5000)
                 page.screenshot(path=out / f"{lang}_{size}_2_galerie.png")
                 page.click("#cards .card")
+                page.click("#tourskip")                             # the first tour comes once a rock is chosen, not before
                 page.wait_for_timeout(9000)
                 page.screenshot(path=out / f"{lang}_{size}_3_roche_simple.png")
                 look(page, f"{lang} {size} rock simple")
@@ -131,6 +146,7 @@ def main(out: Path, link: str | None = None, folder: Path | None = None) -> int:
                     if "planche.jpg" not in made or images != 6 * 3:
                         errors.append("fr 1366 series: files not written")
                 page.close()
+        for_readme(browser, link, out)
         browser.close()
     if server:
         server.shutdown()
