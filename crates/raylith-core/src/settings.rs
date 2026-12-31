@@ -118,6 +118,7 @@ settings! {
         dark: f64,
         place: [f64; 2],
         least_light: f64,
+        by_hardness: [f64; 2],
     }
     reflected: Reflected {
         absorption_per_um: f64,
@@ -128,6 +129,9 @@ settings! {
         pit_large: [f64; 2],
         pit_small: [f64; 2],
         pit_light: f64,
+        plucked_um: [f64; 2],
+        plucked_row_um: [f64; 2],
+        plucked_flat: [f64; 2],
         torn_um: [f64; 2],
         torn_scale_um: f64,
         torn_light: f64,

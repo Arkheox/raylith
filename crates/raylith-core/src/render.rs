@@ -3,10 +3,11 @@
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
-use crate::math::{apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
+use crate::crystal::Crystal;
+use crate::math::{apply, apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
 use crate::optics::{band_mix, Transparent};
 use crate::progress::Step;
-use crate::rock::{AIR, PORE};
+use crate::rock::{Grain, AIR, PORE};
 use crate::section::{Layer, ThinSection};
 use crate::settings::Settings;
 
@@ -713,6 +714,11 @@ impl ThinSection {
                         return [(set.reflected.pit_light as f32) * mount; 3];
                     }
                 }
+                let grain = &self.block.grains[self.top[at] as usize];
+                let crystal = &self.block.materials[material].crystal;
+                if crystal.plucked > 0.0 && plucked(set, crystal, grain, [x, y]) {
+                    return [(set.reflected.pit_light as f32) * mount; 3];
+                }
                 // Hard and soft grains polish to different heights: a thin dark step.
                 // The harder the contact, the wider the material torn from it.
                 let torn = set.reflected.torn_um[0]
@@ -731,15 +737,15 @@ impl ThinSection {
                         self.block.materials[usize::from(other)].phase.mineral != phase.mineral
                     });
                 let kept = if step { set.reflected.torn_light as f32 } else { 1.0 };
-                // Cracks are black here, whatever lines them.
+                // Cracks are black here, whatever lines them. Cleavages under the surface do not show.
+                let cracked = self.dirt[at][1] - self.inside[at].cleavage;
                 let open = (-(set.reflected.crack_gain as f32)
-                    * (self.dirt[at][1] - (set.reflected.crack_level as f32)).max(0.0))
+                    * (cracked - (set.reflected.crack_level as f32)).max(0.0))
                 .exp();
                 // Bireflectance: the colour follows the axis of the crystal.
-                let grain = &self.block.grains[self.top[at] as usize];
                 let along = apply_inverse(&grain.rotation, vibration)[2].powi(2) as f32;
                 let [across, axis] = colors[material];
-                let polish = scratches(set, x, y, self.step_um, seed) * open;
+                let polish = scratches(set, x, y, self.step_um, crystal.hardness, seed) * open;
                 // Light that enters a translucent ore comes back coloured, from flaws inside.
                 let glow = if self.block.materials[material].optics.is_some() {
                     smoothstep(
@@ -820,7 +826,47 @@ fn shoulder(v: f64, knee: f64) -> f64 {
 }
 
 /// Fine lines left by polishing: long, straight, in a few directions. 1 on a clean surface.
-fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
+/// Where polishing plucked a corner out of a grain, between three of its cleavages: a triangle, the same way round in
+/// the whole crystal, in rows along one of them.
+fn plucked(set: &Settings, crystal: &Crystal, grain: &Grain, p: [f64; 2]) -> bool {
+    // The three planes, turned towards the eye: how steep each is, and the way it goes down in the surface.
+    let planes: [(f64, [f64; 2]); 3] = std::array::from_fn(|i| {
+        let n = apply(&grain.rotation, crystal.cleavages[i].normal);
+        let up = if n[2] < 0.0 { -1.0 } else { 1.0 };
+        let flat = n[0].hypot(n[1]).max(1e-6);
+        (n[2].abs() / flat, [up * n[0] / flat, up * n[1] / flat])
+    });
+    let least = planes.iter().map(|v| v.0).fold(f64::MAX, f64::min);
+    let oblique = smoothstep(set.reflected.plucked_flat[0], set.reflected.plucked_flat[1], least);
+    if oblique <= 0.0 {
+        return false;
+    }
+    let [along, between] = set.reflected.plucked_row_um;
+    let way = planes[0].1;
+    let q = [p[1] * way[0] - p[0] * way[1], p[0] * way[0] + p[1] * way[1]];
+    let cell = [(q[0] / along).floor() as i64, (q[1] / between).floor() as i64];
+    (-1..=1).flat_map(|i| (-1..=1).map(move |j| [cell[0] + i, cell[1] + j])).any(|c| {
+        let h = hash_cell([c[0], c[1], 0x71], grain.seed);
+        let row = hash_cell([c[1], 0x72, 0], grain.seed);
+        if unit(h) > crystal.plucked * oblique * 2.0 * unit(row) {
+            return false;
+        }
+        let draw = |k: u64| unit(hash(h ^ k));
+        let place = [
+            (c[0] as f64 + draw(1)) * along,
+            (c[1] as f64 + unit(hash(row ^ 1)) + 0.03 * draw(2)) * between,
+        ];
+        let size = set.reflected.plucked_um[0] + set.reflected.plucked_um[1] * draw(3).powi(2);
+        let d = [q[0] - place[0], q[1] - place[1]];
+        // Back to the frame of the image.
+        let d = [d[1] * way[0] - d[0] * way[1], d[1] * way[1] + d[0] * way[0]];
+        planes.iter().all(|(steep, n)| d[0] * n[0] + d[1] * n[1] > -size * steep.min(1.5))
+    })
+}
+
+fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, hardness: f64, seed: u64) -> f32 {
+    let [soft, hard] = set.scratch.by_hardness;
+    let marked = 2.0 - 1.9 * smoothstep(soft, hard, hardness);
     let width = f64::max(set.scratch.width_um, step_um);
     let mut dark = 0.0;
     for k in 0..4u64 {
@@ -839,8 +885,11 @@ fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
                 set.scratch.fade,
                 noise([along / set.scratch.length_um, unit(own) * 99.0, 0.5], own),
             );
-            dark +=
-                set.scratch.dark * present * (1.0 - away / width) * (set.scratch.width_um / width);
+            dark += marked
+                * set.scratch.dark
+                * present
+                * (1.0 - away / width)
+                * (set.scratch.width_um / width);
         }
     }
     (1.0 - dark).max(set.scratch.least_light) as f32

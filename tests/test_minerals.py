@@ -232,3 +232,40 @@ def test_ooid_shows_a_dark_cross_without_coloured_dots():
     along, between = ring & (np.minimum(turn, 90 - turn) < 8), ring & (np.abs(turn - 45) < 8)
     assert values[along].mean() < 0.45 * values[between].mean()
     assert np.ptp(values[between], axis=1).mean() < 40
+
+
+# Laboratory of applied microscopy, Madrid (link in the register): samples of other places than those of the Handbook, 400 to 700 nm by 50.
+@pytest.mark.parametrize("name, measured", [
+    ("pyrite", [38.9, 45.4, 50.9, 53.5, 54.4, 55.1, 55.4]), ("chalcopyrite", [16.9, 30.5, 41.1, 46.3, 47.5, 47.4, 47.0]),
+    ("bornite", [19.7, 18.2, 19.8, 23.2, 26.2, 29.3, 32.5]), ("galena", [50.1, 46.8, 44.4, 43.0, 42.4, 42.3, 42.1]),
+    ("tennantite", [30.9, 30.8, 30.8, 31.2, 30.8, 29.6, 28.4]), ("magnetite", [21.6, 20.7, 20.4, 20.5, 20.6, 20.7, 20.3]),
+    ("ilmenite", [22.2, 20.3, 19.3, 19.0, 18.9, 18.9, 18.9]), ("sphalerite", [19.5, 18.2, 17.6, 17.2, 16.8, 16.6, 16.4])])
+def test_ores_reflect_what_another_laboratory_measured(name, measured):
+    sheet = CATALOG.entry(name)["reflectance"]
+    ours = np.mean([sheet[k] for k in ("R", "R1", "R2") if k in sheet], axis=0)
+    assert np.abs(np.interp(np.arange(400, 701, 50), sheet["wavelength_nm"], ours) - measured).max() < 3.1
+
+
+@pytest.mark.parametrize("name, sides", [("pyrite", 1), ("galena", 1), ("tennantite", 0.5)])
+def test_ores_show_their_published_forms(name, sides):
+    """Seen along c, a cube fills its frame; a tetrahedron cut anywhere but its middle fills far less."""
+    s, own = slide(name, "c", "side", "b", "lineation")
+    shapes = whole(s, own)[:, 2]
+    assert shapes.max() > 0.95 if sides == 1 else np.median(shapes) < 0.93
+
+
+def ore(name, lattice, seed=4):
+    """Share of dark holes on a polished surface of a single mineral, in reflected light."""
+    phase = {"mineral": name, "fraction": 1, "habit": "mosaic", **({"lattice": lattice} if lattice else {})}
+    rock = raylith.Rock.from_dict({"name": name, "mosaic": {"size_um": 1500}, "phases": [phase]})
+    image = rock.cut(400, 400, pixel_um=2, seed=seed).image("rl", camera=None).mean(-1)
+    return float((image < 0.5 * np.median(image)).mean())
+
+
+def test_galena_loses_triangles_when_it_is_cut_across_its_cleavages():
+    flat = ore("galena", [{"axis": "c", "along": "side", "then": {"axis": "b", "along": "lineation"}, "spread_deg": 0}])
+    assert np.mean([ore("galena", None, seed) for seed in range(1, 5)]) > 0.004 + 2 * flat
+
+
+def test_cleavages_under_a_polished_surface_do_not_show():
+    assert max(ore("sphalerite", None, seed) for seed in range(1, 4)) < 0.02

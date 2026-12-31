@@ -41,7 +41,7 @@ The olivine values were read through search extracts of the sheets, all others f
 
 **Crystals.** The `crystal` section of a mineral says what the microscope shows besides the indices: position of the
 optical axes, faces, cleavages, twins, fractures, strain. A mineral without it gets a plain crystal without cleavage.
-The keys are explained in `crates/raylith-core/src/crystal.rs`.
+`hardness` (Mohs) says how much polishing scratches it. The keys are explained in `crates/raylith-core/src/crystal.rs`.
 
 `cell` gives the unit cell (a, b, c in angstroms, then the angles). `fabrics.yml` holds the published orientations of crystals.
 
@@ -50,7 +50,7 @@ The keys are explained in `crates/raylith-core/src/crystal.rs`.
 **Known gaps**
 
 - Spectral absorption: colours are described in words only. Biotite has a rough estimate from the specification.
-- Optical orientation of plagioclase, needed for twin extinction angles; partial for microcline, epidote and kyanite.
+- Optical orientation: partial for microcline, epidote and kyanite.
 - Dispersion of the indices, except quartz and calcite. `penninite`, the chlorite with "Berlin blue"
   colours, has a dispersion set to give them: an estimate, not a measurement.
 - Iron-rich orthopyroxene (below En70): the ferrosilite sheet prints a negative sign that its own highest indices contradict.

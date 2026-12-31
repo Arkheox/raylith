@@ -27,6 +27,7 @@ minerals:
       fracture_width_um: 1.0
       cleavage_width_um: 0.7
       undulose_deg: 0.6
+      hardness: 6  # Mohs, for the scratches of a polished surface
   quartz:
     category: essential
     crystal_system: trigonal
@@ -73,6 +74,7 @@ minerals:
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
     todo: [cleavage, twinning]
     crystal:
+      hardness: 3
       free_faces: true
       faces: [{ on: { rhombohedron_deg: 44.6 }, distance: 0.42 }]  # {104}, the rhomb of its cleavage
       cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
@@ -849,11 +851,18 @@ minerals:
       R: [38.2, 40.5, 42.8, 45.5, 48.5, 51.0, 52.6, 53.8, 54.6, 55.0, 55.2, 55.5, 56.0, 56.4, 56.8, 57.0]
     todo: []
     crystal:
+      hardness: 6.25
+      # Cube with narrow faces of the pyritohedron {210}
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: a, distance: 0.45 }
+        - { on: b, distance: 0.45 }
+        - { on: c, distance: 0.45 }
+        - { on: [2, 1, 0], distance: 0.575 }
+        - { on: [2, -1, 0], distance: 0.575 }
+        - { on: [0, 2, 1], distance: 0.575 }
+        - { on: [0, 2, -1], distance: 0.575 }
+        - { on: [1, 0, 2], distance: 0.575 }
+        - { on: [-1, 0, 2], distance: 0.575 }
   bornite:
     category: ore
     crystal_system: orthorhombic
@@ -868,6 +877,8 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [19.9, 18.8, 17.9, 17.6, 18.0, 18.8, 20.0, 21.3, 22.9, 24.4, 26.0, 27.5, 28.8, 30.2, 31.6, 32.7]
     todo: [bireflectance]
+    crystal:
+      hardness: 3.1
   tennantite:
     category: ore
     crystal_system: cubic
@@ -883,11 +894,18 @@ minerals:
       R: [31.5, 31.4, 31.4, 31.2, 31.0, 30.8, 30.6, 30.2, 29.7, 29.0, 28.3, 27.7, 27.1, 26.6, 26.2, 25.9]
     todo: []
     crystal:
+      hardness: 3.75
+      # Tetrahedron, its corners cut by the opposite one; among other ores it only fills what they leave
+      free_faces: true
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: { one_way: [1, 1, 1] }, distance: 0.29 }
+        - { on: { one_way: [1, -1, -1] }, distance: 0.29 }
+        - { on: { one_way: [-1, 1, -1] }, distance: 0.29 }
+        - { on: { one_way: [-1, -1, 1] }, distance: 0.29 }
+        - { on: { one_way: [-1, -1, -1] }, distance: 0.62 }
+        - { on: { one_way: [-1, 1, 1] }, distance: 0.62 }
+        - { on: { one_way: [1, -1, 1] }, distance: 0.62 }
+        - { on: { one_way: [1, 1, -1] }, distance: 0.62 }
   magnetite:
     category: ore
     crystal_system: cubic
@@ -903,6 +921,7 @@ minerals:
       R: [22.3, 21.8, 21.3, 20.8, 20.5, 20.3, 20.3, 20.4, 20.5, 20.6, 20.6, 20.7, 20.8, 20.9, 21.0, 21.2]
     todo: []
     crystal:
+      hardness: 6
       faces:
         - { on: [1, 1, 1], distance: 0.42 }
         - { on: [1, -1, 1], distance: 0.42 }
@@ -925,6 +944,7 @@ minerals:
       R2: [21.2, 20.8, 20.4, 20.1, 20.0, 19.8, 19.8, 19.7, 19.6, 19.8, 19.9, 19.9, 19.9, 20.0, 20.1, 20.4]
     todo: []
     crystal:
+      hardness: 5.5
       faces: [{ on: c, distance: 0.2 }, { on: { hexagon: c }, distance: 0.5 }]
   chalcopyrite:
     category: ore
@@ -942,6 +962,8 @@ minerals:
       R1: [16.0, 20.0, 24.8, 30.2, 34.9, 38.9, 41.9, 44.0, 45.4, 46.6, 47.1, 47.5, 47.6, 47.6, 47.6, 47.6]
       R2: [17.3, 21.3, 26.1, 31.4, 35.9, 39.9, 42.7, 44.9, 46.4, 47.6, 48.3, 48.6, 48.7, 48.7, 48.6, 48.6]
     todo: []
+    crystal:
+      hardness: 3.75
   galena:
     category: ore
     crystal_system: cubic
@@ -957,11 +979,23 @@ minerals:
       R: [51.9, 50.5, 49.1, 47.7, 46.6, 45.4, 44.4, 43.7, 43.1, 42.8, 42.7, 42.7, 42.8, 42.9, 42.9, 42.6]
     todo: []
     crystal:
+      hardness: 2.6
+      # Cube with small faces of the octahedron; among other ores it only fills what they leave
+      free_faces: true
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: a, distance: 0.45 }
+        - { on: b, distance: 0.45 }
+        - { on: c, distance: 0.45 }
+        - { on: [1, 1, 1], distance: 0.68 }
+        - { on: [1, -1, 1], distance: 0.68 }
+        - { on: [-1, 1, 1], distance: 0.68 }
+        - { on: [-1, -1, 1], distance: 0.68 }
+      cleavages:  # {001}, three directions
+        - { on: a, spacing_um: 40, quality: 1 }
+        - { on: b, spacing_um: 40, quality: 1 }
+        - { on: c, spacing_um: 40, quality: 1 }
+      # The triangles that tell galena apart on a polished surface
+      plucked: 0.6
   sphalerite:
     category: ore
     crystal_system: cubic
@@ -982,6 +1016,7 @@ minerals:
     thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate }
     todo: [spectral_absorption]
     crystal:
+      hardness: 3.75
       faces:
         - { on: [1, 1, 0], distance: 0.48 }
         - { on: [1, -1, 0], distance: 0.48 }
