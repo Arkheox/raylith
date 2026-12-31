@@ -24,3 +24,6 @@ To work on Raylith itself, install it with `pip install -e ".[dev]"`: the Python
 2. Once `dev` is approved, it is pushed to `second`, where GitHub runs all the tests and builds the packages.
 3. If everything passes, `second` is merged into `main`, and the release is made from there. If not, the mend goes to
    `dev` first.
+4. The number of the version is in `Cargo.toml`, and in the links of `docs/pypi.md`, the page shown on PyPI. The tag `vX.Y.Z` on the
+   commit chosen, pushed to GitHub, starts `release.yml`: it builds and tests the packages again, then sends them to PyPI. A number
+   already sent can never be used again.
