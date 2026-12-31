@@ -8,6 +8,8 @@ which mineral, which grain, turned which way.
 
 It runs on an ordinary processor, with no graphics card, no account and no network.
 
+**Site and examples: [raylith.arkheox.com](https://raylith.arkheox.com)**
+
 > **First version, work in progress.** The minerals and the rocks are still being compared with real thin sections, one by one.
 > No petrographer has validated anything yet: do not take an image of Raylith for a reference. The API can change.
 
