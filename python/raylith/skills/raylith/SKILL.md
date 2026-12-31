@@ -55,7 +55,8 @@ something else. `raylith list minerals` gives the 33 minerals; `raylith show bio
 - **Finer or coarser**: `size_um` of the phases and of the `mosaic`, together.
 - **More altered**: `damage.weathering`, `alteration.clouding`, `alteration.sericite`, `alteration.replaced`.
 - **Fractured, crushed**: `damage.cracks`, `damage.breaks`, `damage.crushed_contacts`, `damage.open_contacts_um` (grains set apart by resin), `damage.shear`.
-- **Foliated**: `placement.alignment` of the sheets, `mosaic.flattening`, `foliation.tilt_deg`, `foliation.fold`; `placement.wrapped` on the feldspars or garnets that the foliation bends around.
+- **Foliated**: `placement.alignment` of the sheets, `mosaic.flattening`, `foliation.tilt_deg`, `foliation.fold`; `foliation.layers` with `placement.layering` for the light and dark layers of a gneiss; `placement.wrapped` on the feldspars or garnets that the foliation bends around.
+- **Ooids, fossils**: `inside.fibres`, `inside.growth_um`, `inside.core`, `inside.chambers`, `shape.bow`; ready examples in `references/recipe.md`.
 - **Another sample of the same rock**: another `--seed`; `--vary 0.2` also drifts its shares and sizes.
 - **Flaws of the photograph**: `--blur-um`, `--noise`, `--vignetting`, `--defocus-um`, `--analyzer-offset-deg`; `--ideal` for none of the camera.
 - **Look of the microscope** (lamp, resin, dust, halos): `raylith show settings`, then `--set settings.light.lamp=halogen`.

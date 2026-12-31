@@ -18,6 +18,7 @@ use raylith_core::{
     Plane, Problem, Problems, Rock, RockError, Section, ThinSection, View,
 };
 use rayon::prelude::*;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Arc;
 use yaml_serde::{Mapping, Value};
@@ -144,8 +145,15 @@ fn to_python<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<'py, PyAny>>
 #[pyfunction(name = "_read_text")]
 fn read_file(path: PathBuf) -> PyResult<String> {
     let bytes = std::fs::read(&path).map_err(|e| {
-        // With a number, Python picks the right class, such as FileNotFoundError.
-        PyOSError::new_err((e.raw_os_error(), e.to_string(), path.clone()))
+        // With a number, Python picks the right class, such as FileNotFoundError. Windows has numbers of its own.
+        let number = match e.kind() {
+            _ if path.is_dir() => Some(21),
+            _ if !cfg!(windows) => e.raw_os_error(),
+            ErrorKind::NotFound => Some(2),
+            ErrorKind::PermissionDenied => Some(13),
+            _ => None,
+        };
+        PyOSError::new_err((number, e.to_string(), path.clone()))
     })?;
     let wide = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
         let units = rest.chunks(2).map(|c| <[u8; 2]>::try_from(c).ok().map(unit));

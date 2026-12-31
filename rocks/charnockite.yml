@@ -12,6 +12,17 @@ minerals:
   # Rich in iron, as in charnockites. Indices follow the line of the Handbook of Mineralogy from enstatite to ferrosilite; 2V is an
   # estimate.
   orthopyroxene:
+    # Broken in small blocks, as in the photographed section.
+    crystal:
+      cleavages:
+        - { on: { prism_deg: 45.9 }, spacing_um: 13, quality: 0.5 }
+        - { on: a*, spacing_um: 9, quality: 0.55 }
+        - { on: { from_a_to_b_deg: 46 }, spacing_um: 17, quality: 0.74, width_um: 2.3 }
+        - { on: { from_a_to_b_deg: -46 }, spacing_um: 21, quality: 0.66, width_um: 2.2 }
+        - { on: [0.12, 0.10, 0.98], spacing_um: 23, quality: 0.8, width_um: 2.8 }
+      fractures: 0.55
+      fracture_spacing: 0.13
+      fracture_width_um: 2.2
     solid_solution:
       default: 0.4
       range: [0.4, 1.0]

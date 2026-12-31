@@ -48,6 +48,46 @@ rocks:
         - { mineral: garnet, fraction: 0.12, habit: crystal, size_um: 450, placement: { wrapped: false } }
         - { mineral: biotite, fraction: 0.25, habit: crystal, size_um: 180, placement: { alignment: 0.95 } }
         - { mineral: quartz, fraction: rest }
+  layered:
+    cut: { pixel_um: 6 }
+    view: { mode: ppl }
+    recipe:
+      name: layered
+      mosaic: { size_um: 150 }
+      foliation: { layers: { spacing_um: 600, share: 0.35 } }
+      phases:
+        - { mineral: biotite, fraction: 0.15, habit: crystal, size_um: 200, placement: { alignment: 0.9, layering: 0.95 } }
+        - { mineral: quartz, fraction: rest }
+  ooids:
+    cut: { pixel_um: 4 }
+    view: { mode: xpl }
+    recipe:
+      name: ooids
+      mosaic: { size_um: 120 }
+      settings: { shape: { bump: 0.03 } }
+      phases:
+        - { mineral: calcite, fraction: 0.55, habit: rounded, size_um: 550, placement: { loose: true }, inside: { aggregate_um: 2, fibres: across, growth_um: 22, core: 0.3 } }
+        - { mineral: calcite, fraction: rest }
+  shells:
+    cut: { pixel_um: 4 }
+    view: { mode: ppl }
+    recipe:
+      name: shells
+      mosaic: { size_um: 14, matrix: true }
+      settings: { shape: { bump: 0.03 } }
+      phases:
+        - { mineral: calcite, fraction: 0.15, habit: rounded, size_um: 800, shape: { stretch: [1, 0.08, 0.8], bow: 0.7 }, placement: { loose: true }, inside: { aggregate_um: 10, fibres: along, growth_um: 14 } }
+        - { mineral: calcite, fraction: rest, inside: { aggregate_um: 2 }, alteration: { clouding: 0.8 } }
+  chambered:
+    cut: { pixel_um: 4, seed: 2 }
+    view: { mode: ppl }
+    recipe:
+      name: chambered
+      mosaic: { size_um: 14, matrix: true }
+      settings: { shape: { bump: 0.03 } }
+      phases:
+        - { mineral: calcite, fraction: 0.4, habit: rounded, size_um: 1100, shape: { stretch: [1, 0.45, 1], size_spread: 0.1 }, placement: { loose: true }, inside: { aggregate_um: 8, fibres: across, chambers: { wall_um: 24, turns: 4, per_turn: 20, cement_um: 80 } } }
+        - { mineral: calcite, fraction: rest, inside: { aggregate_um: 2 }, alteration: { clouding: 0.8 } }
   drifting:
     cut: { pixel_um: 5 }
     view: { mode: ppl }
@@ -152,7 +192,7 @@ chapters:
       - { set: version, text: "Version of the format, always 1. It can be left out." }
       - { set: name, text: "Name of the rock. It names the files that a simulation writes." }
       - { set: settings, rock: garnets, change: "settings.mount.index", values: [1.4, 1.54, 1.7],
-          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 445 of them, with what they mean." }
+          text: "Numbers of the engine that differ for this rock, group by group: here the refractive index of the resin that holds the slide. `raylith show settings` prints the 465 of them, with what they mean." }
       - { set: minerals, rock: garnets, change: "minerals.garnet.crystal.fractures", values: [0, 0.4, 1],
           text: "Entries of the catalogue that differ for this rock: here the fractures of garnet. `raylith show garnet` prints what can be changed." }
   - title: The mosaic
@@ -173,6 +213,8 @@ chapters:
           text: "How far the lineation leaves the image: 0 in the image, 90 along the light. Here the c axes of quartz follow it, under the 530 nm plate: seen end on, they keep only the purple of the plate." }
       - { set: foliation.fold.wavelength_um, rock: schist, values: [400, 800, 1600], with: { foliation.fold.amplitude_um: 80 }, text: "Distance from one fold to the next, in micrometres." }
       - { set: foliation.fold.amplitude_um, rock: schist, values: [0, 60, 150], with: { foliation.fold.wavelength_um: 800 }, text: "Height of the folds, in micrometres." }
+      - { set: foliation.layers.spacing_um, rock: layered, values: [300, 600, 1200], text: "Light and dark layers along the foliation, as in a gneiss: usual distance from one dark layer to the next, in micrometres. They act on the minerals whose `placement.layering` is not 0." }
+      - { set: foliation.layers.share, rock: layered, values: [0.15, 0.35, 0.7], text: "Share of the rock that the dark layers take, 0 to 1. The amount of each mineral does not change: in thin layers, micas crowd." }
   - title: Damage
     about: What time, stress and the workshop did to the rock.
     settings:
@@ -204,6 +246,7 @@ chapters:
       - { set: phases.0.shape.roughness_um, rock: garnets, values: [0, 10, 40], text: "How far the outline leaves its ideal shape, in micrometres." }
       - { set: phases.0.shape.lobes, rock: two_minerals, values: [0, 0.2, 0.5], text: "Depth of the embayments of an `anhedral` grain, as a share of its size." }
       - { set: phases.0.shape.alignment, rock: sandstone, values: [0, 0.6, 1], with: { phases.0.shape.stretch: [2.5, 1.5, 1] }, view: { mode: xpl }, text: "Lays the outline of grains without faces flat in the foliation, 0 to 1. The crystal inside keeps its own direction, as in a sediment." }
+      - { set: phases.0.shape.bow, rock: shells, values: [0, 0.5, 1], text: "Bends a `rounded` grain along its shortest axis, as the valve of a shell: 0 is flat, 1 an arch a quarter as high as it is wide. With a flat `shape.stretch`, here `[1, 0.08, 0.8]`." }
   - title: "A phase: where its grains are"
     settings:
       - { set: phases.0.placement.alignment, rock: schist, values: [0, 0.7, 1], text: "0 when grains lie at random, 1 when all lie flat in the foliation." }
@@ -224,6 +267,7 @@ chapters:
           with: { phases: [{}, { mineral: quartz, fraction: rest }] },
           text: "Thinner veins that leave each `vein`, or each other." }
       - { set: phases.0.placement.wrapped, rock: wrapped, values: [false, true], text: "`true` for hard grains in a rock that flowed: the foliation, and every other mineral, bend around them. Here garnets in a mica schist." }
+      - { set: phases.0.placement.layering, rock: layered, values: [0, 1, -1], text: "Which layers of `foliation.layers` the grains prefer: 1 the dark ones only, -1 the light ones only, 0 no matter which." }
   - title: "A phase: composition and twins"
     settings:
       - { set: phases.0.composition.mean, rock: zoned, values: [0.1, 0.5, 0.9], text: "Place in a solid solution, 0 to 1. Also written `An50`, `Fo85` or `En70`. The indices follow, and with them the colours between crossed polars." }
@@ -255,6 +299,18 @@ chapters:
       - { set: phases.0.inside.cross, rock: chiastolite, values: [0, 0.15, 0.3], text: "Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite." }
       - { set: phases.0.inside.color_drift, rock: drifting, values: [0, 0.5, 1], text: "How much the colour changes little by little inside a crystal, 0 to 1. For minerals that have a colour in plain light." }
       - { set: phases.0.inside.aggregate_um, rock: quartzite, values: [null, 20, 2], with: { mosaic.size_um: 400 }, text: "Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage." }
+  - title: "A phase: coated grains and shells"
+    about: >-
+      For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives their size. A whole rock of each kind:
+      [`limestone.yml`](../examples/twenty_rocks/limestone.yml) and [`oolitic_limestone.yml`](../examples/oolitic_limestone.yml).
+    settings:
+      - { set: phases.0.inside.fibres, rock: ooids, values: [null, across, along], text: "Sets the tiny crystals in order: `across` the layers of the grain, as in many ooids and in the walls of foraminifera, or `along` them, as in many shells. In a round grain, `across` draws a dark cross whose arms stay along the polarizers as the stage turns; with `along`, it depends on how the slide cuts the grain." }
+      - { set: phases.0.inside.growth_um, rock: ooids, values: [null, 15, 40], view: { mode: ppl }, text: "Thickness of the growth layers, in micrometres. Some are darker than others." }
+      - { set: phases.0.inside.core, rock: ooids, values: [0, 0.3, 0.6], view: { mode: ppl }, text: "Width of a core without order, dark as mud, over that of the grain, 0 to 1. The slide misses the core of many grains." }
+      - { set: phases.0.inside.chambers.wall_um, rock: chambered, values: [10, 24, 45], text: "Chambers that the animal left in its shell: thickness of the walls, in micrometres." }
+      - { set: phases.0.inside.chambers.turns, rock: chambered, values: [0, 2, 5], with: { phases.0.inside.chambers.per_turn: 0 }, text: "Turns of the spiral that the chambers follow. 0 leaves one hollow inside a single wall, as in an ostracod." }
+      - { set: phases.0.inside.chambers.per_turn, rock: chambered, values: [0, 12, 30], text: "Chambers in the last turn; there are fewer in the inner ones. 0 leaves a spiral without partitions." }
+      - { set: phases.0.inside.chambers.cement_um, rock: chambered, values: [null, 30, 120], view: { mode: xpl }, text: "Size of the crystals that fill the chambers, in micrometres. Without it, they hold mud." }
   - title: Crystals that line up
     about: >-
       `lattice` lists families of crystals turned alike. The images are between crossed polars with the 530 nm plate, which gives

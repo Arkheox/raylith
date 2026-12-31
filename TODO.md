@@ -5,18 +5,56 @@ Defects are seen by comparing with the photographs in `references/` (`python exa
 
 Priority: **A** blocks the goal, **B** visible to a petrographer or needed by users, **C** detail.
 
+## Urgent: before the repository is made public
+
+- [ ] **A** Condition of the public release: compare every rock with one or more real thin sections, in plain and in crossed polarized
+      light. The 16 rocks that come with Raylith, those of `examples/twenty_rocks` and `examples/oolitic_limestone.yml`. For each one, write down
+      the photographs used, what differs, and what was corrected. Most were judged by eye or from descriptions only.
+      - How: the same scale side by side (`examples/side_by_side.py`), then what can be measured on both: shares of the minerals, sizes of the
+        grains, colours (`examples/compare.py`). Several photographs for a rock, since one sample is not a type. Then have a petrographer read them.
+      - Already here, in `references/`: granite, dunite, gabbro, foliated gabbro, two basalts, charnockite, muscovite schist, lithic sandstone, sand.
+      - Where to look for the others: the rest of RAMS (Zenodo 21704195, CC BY 4.0, the scale is not given); the thin section images of the IODP
+        expeditions on Zenodo (licence on each page); the Nanjing University Rock Thin Section Dataset (ScienceDB, doi 10.11922/sciencedb.j00001.00097: about a hundred
+        rocks named by their authors, licence to check); the mafic rocks of the USGS (ScienceBase, doi 10.5066/P1SUMMMI, public domain);
+        Wikimedia Commons, where each image has its own licence.
+      - Catalogues to look at on line, never to copy from (their terms were read on 29 December 2026):
+        [Alex Strekeisen](https://www.alexstrekeisen.it/english/index.php), plutonic, volcanic, metamorphic and sedimentary rocks, written
+        permission needed for any use; [MINTS](https://mints.uwc.ac.za/), minerals in both lights, personal use or teaching, with the source;
+        [Virtual Microscope](https://virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals), minerals and samples, CC BY-NC-SA 2.0
+        but for what belongs to others.
+      - Only photographs whose licence allows it go in `references/`, with their author. The others serve to compare on one's own computer:
+        never in the repository, nor on a plate that is published.
+      - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
+        siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
+
+- [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French) holds each finding with its source, the verdict, the order
+      of the corrections and the leads that gave nothing. 13 minerals are right, 13 to touch up (30 December 2026); the 8 that were wrong are corrected.
+      The next one is written at its top. `scripts/mineral_plate.py` draws them all. No petrographer has read it.
+
 ## Urgent: ease of use
 
-- [ ] **A** `raylith studio`: a window with buttons, for those who do not type commands. This is a large piece of work: **write its design
-      and have it approved before any code**. The design must settle:
-      - its form: pages in HTML shipped inside the package, opened in the browser, and a small server on the same computer that calls the
-        engine. Nothing leaves the computer and no network is needed;
-      - its safety: reachable from this computer only, refuses requests of other sites, writes in the chosen folder only;
-      - who it is for, screen by screen: student, teacher, researcher, maker of datasets;
-      - the first version and what waits: choose a rock, set it, look at it, save; then grains to click, measures, 3D, datasets;
-      - fast small previews, a calculation that can be cancelled, and the steps of the point above on screen;
-      - one source of truth: the studio reads and writes the same recipes, and shows the equivalent command. No setting of its own;
-      - what it depends on (nothing more than now, if possible), its languages, and its tests in a real browser.
+- [ ] **A** `raylith studio`, first version on `dev` (30 December 2026), not yet tried by its author on an ordinary computer; the screen may
+      still change. Done: one sheet for each key of the Rock screen (`python/raylith/studio/keys.json`,
+      French and English, checked against the engine), the server on this computer only, the welcome window, the Rock screen and the Series
+      screen (rocks ticked, sections computed in the folder of the studio, stop and go on, contact sheet). Missing or known limits:
+      - clear names of images (the series keeps those of the engine: `granite_0_000000_1.jpg`); a stop waits for the section under way;
+      - while one sets a rock, the page shows a working image (one ray per pixel, about three times faster); saving and the Series
+        compute full quality, the same pixels as the terminal (checked by a test). The working image of fine-grained rocks is
+        a little grainier in crossed polars; a newer setting stops the calculation under way at once;
+      - while a Series runs, it takes every core: the Rock screen waits much longer for its images;
+      - added on 30 December, not yet tried by a person: a guided tour at the first opening (four bubbles, help button to see it again),
+        "Save the image" apart from saving the rock, plain words beside numbers with no unit, large text, one card per section of a
+        Series with its state. Still to do: the tour does not show the Series screen; the words are the same four for every key, whatever
+        it means; in large text, long names of minerals may still be cut;
+      - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
+        the others, with the place;
+      - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, the layers of the
+        gneiss, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
+        panel names them as set in the YAML for now;
+      - grain under the mouse (the mineral only), measures, 3D: later. Light and dark themes are there, after the computer the first time;
+      - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.
+- [ ] **A** An installer for Windows to double-click, with an icon and no Python to see, for people who know nothing of code (a teacher
+      who never programmed). Not built yet. The researcher keeps `pip install`.
 - [ ] **A** Installation by `pip install raylith` alone: engine already compiled, catalogue, rocks and pages of the studio inside, no Rust
       needed. To check on a clean Windows, macOS and Linux before publishing.
 - [ ] **C** Show the progress in AI applications too: the server for agents (`raylith mcp`) still answers only when a tool has finished.
@@ -39,7 +77,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       tried and is slower. The irregular outlines cost the most in the rest: going much faster needs another method.
 - [ ] **C** Only the visible part of the fragments has its parent rock built: `precision.fragment_crystals` and
       `fragment_room` set how much. Small values can show the same crystals in two fragments.
-- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 445 settings of the engine it shows
+- [ ] **C** The guide (`docs/guide.md`) shows each setting alone, on small rocks, in English only. Of the 467 settings of the engine it shows
       one; the entries of a mineral have no images either.
 - [ ] **B** The JSON Schemas are not on the web yet: `raylith schema` writes them. They do not know the limits that depend on several
       values, nor a wrong name of mineral.
@@ -137,6 +175,19 @@ Maps, each aligned with the images:
 ## 5. Realism: minerals and grains
 
 - [ ] **B** `quartz_mylonite`: no photograph to compare.
+- [ ] **B** `examples/twenty_rocks`: the shares are usual values chosen inside the limits of each name, and the textures were judged by eye:
+      no photograph of these rocks was followed, and no petrographer has read them.
+- [ ] **B** Layers of a gneiss (`foliation.layers`): they sort the minerals, and all share one mosaic: grains are not finer in the dark
+      layers, and minerals of the mosaic follow only while enough of each is left. A real gneiss has layers over 5 mm thick; those of
+      `examples/twenty_rocks/gneiss.yml` are thinner, so that a slide shows several. Around the slide, crystals keep to their layers too.
+- [ ] **B** Coated grains and shells (`inside.fibres`, `growth_um`, `core`, `chambers`): one ellipsoid each, whole, with regular layers. Two
+      thin shells sometimes cross. No broken shells, no two valves together, no layers that change of thickness on one side, no ooid around
+      a grain of quartz or a piece of shell. The spiral has a constant step. What fills the chambers counts as the fossil in the maps, and
+      these grains have no orientation there, as every `aggregate_um`. Drawn from descriptions, by eye: no photograph was followed.
+- [ ] **B** Limestones: no corals, echinoderms, bryozoans nor algae, and no dolomite in the catalogue. The mud is paler than in most
+      real sections.
+- [ ] **B** The catalogue has no sanidine and no clay. `rhyolite` and `trachyte` change the faces of `orthoclase`, `siltstone` and `arkose` copy the
+      `brown_clay` of `lithic_sandstone`.
 - [ ] **C** Foliation around hard grains (`placement.wrapped`): each grain counts as an ellipsoid that pushed the rock aside, without
       turning. No tails of small grains on its sides, no spiral, and little or no thinning of the layers between two grains that nearly touch.
       The rock moves in the plane of the image only.

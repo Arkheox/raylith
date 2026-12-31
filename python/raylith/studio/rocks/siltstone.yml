@@ -1,0 +1,21 @@
+version: 1
+name: siltstone
+mosaic: { size_um: 20, matrix: true }
+minerals:
+  brown_clay:
+    category: sedimentary
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: '-'
+    indices: { alpha: 1.55, beta: 1.575, gamma: 1.58 }
+    two_v_z: 145
+    thin_section_color: { X: [0.91, 0.89, 0.84], Y: [0.87, 0.84, 0.77], Z: [0.87, 0.84, 0.77], quality: estimate }
+    crystal:
+      optics: { X: c*, Z: b }
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
+phases:
+  - { mineral: muscovite, fraction: 0.05, habit: crystal, size_um: 100, placement: { alignment: 0.85 } }
+  - { mineral: quartz, fraction: 0.50, habit: angular, size_um: 55 }
+  - { mineral: plagioclase, fraction: 0.06, habit: angular, size_um: 55, composition: An20 }
+  - { mineral: magnetite, fraction: 0.01, habit: crystal, size_um: 25 }
+  - { mineral: brown_clay, fraction: rest, inside: { aggregate_um: 1 } }

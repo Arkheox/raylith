@@ -43,7 +43,7 @@ def save_ebsd(path: str | os.PathLike[str], section: ThinSection, *, every: int 
     angles = np.asarray(section.orientation_map())[::every, ::every]
     minerals = np.asarray(section.mineral_map())[::every, ::every]
     known = ~np.isnan(angles).any(-1)
-    phase = np.zeros(minerals.shape, int)
+    phase: np.ndarray = np.zeros(minerals.shape, int)
     phases = []
     for k, name in enumerate(section.minerals):
         entry = catalog.entry(name) if name in catalog.names() else {}

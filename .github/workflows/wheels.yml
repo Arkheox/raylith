@@ -1,8 +1,14 @@
 # Builds the packages and tests each one where it will be used. Nothing is published from here.
-# Runs on `second` or by hand, like `test`.
+# Runs on `second` or by hand, like `test`, and for a release (release.yml).
 name: wheels
 
 on:
+  workflow_call:
+    inputs:
+      install_only:
+        description: The tests of the code already passed on `second`; only try to install each package and use it
+        type: boolean
+        default: false
   workflow_dispatch:
   push:
     branches: [second]
@@ -41,10 +47,15 @@ jobs:
         with:
           python-version: ${{ matrix.oldest || '3.10' }}
           architecture: ${{ matrix.python }}
-      - name: Test with the oldest Python
+      - name: Install with the oldest Python
         run: |
-          pip install pytest pyyaml dist/*.whl
-          mkdir empty && cd empty && python -m pytest ../tests
+          pip install dist/*.whl
+          mkdir empty && cd empty && raylith --version && raylith render granite --width 100 --height 100 --out images
+      - name: Test with the oldest Python
+        if: ${{ !inputs.install_only }}
+        run: |
+          pip install pytest pyyaml
+          cd empty && python -m pytest ../tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"

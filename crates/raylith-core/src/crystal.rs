@@ -127,7 +127,7 @@ impl Direction {
 #[serde(
     untagged,
     deny_unknown_fields,
-    expecting = "planes are a direction (their pole), prism_deg, hexagon or rhombohedron_deg"
+    expecting = "planes are a direction (their pole), prism_deg, hexagon, trigon_deg or rhombohedron_deg"
 )]
 enum Planes {
     /// Two planes along c, their poles at this angle on both sides of a*.
@@ -137,6 +137,10 @@ enum Planes {
     /// Three planes along an axis, 60 degrees apart.
     Hexagon {
         hexagon: Axis,
+    },
+    /// Three planes along c, 120 degrees apart, that face one way only: as faces, a prism with three sides.
+    Trigon {
+        trigon_deg: f64,
     },
     /// Three planes, their poles at this angle from c.
     Rhombohedron {
@@ -168,6 +172,12 @@ impl Planes {
                     })
                     .collect()
             }
+            Self::Trigon { trigon_deg } => (0..3)
+                .map(|k| {
+                    let (s, c) = deg(trigon_deg + 120.0 * f64::from(k));
+                    [c, s, 0.0]
+                })
+                .collect(),
             Self::Rhombohedron { rhombohedron_deg } => (0..3)
                 .map(|k| {
                     let (s, c) = deg(120.0 * f64::from(k));
@@ -184,7 +194,7 @@ impl Planes {
 #[serde(deny_unknown_fields)]
 struct Faces {
     on: Planes,
-    /// From the centre, for a unit-size grain. Each face comes with its opposite.
+    /// From the centre, for a unit-size grain. Each face comes with its opposite, but for `trigon_deg`.
     distance: f64,
 }
 
@@ -253,6 +263,7 @@ pub(crate) struct CrystalEntry {
     beta_deg: Option<f64>,
     optics: Axes,
     faces: Vec<Faces>,
+    free_faces: bool,
     cleavages: Vec<Cleavages>,
     twins: Twinning,
     twin_pole: Option<Vec3>,
@@ -274,6 +285,9 @@ pub(crate) struct CrystalEntry {
     grows_myrmekite: bool,
     radioactive: bool,
     halos: bool,
+    gulfs: f64,
+    color_drift: f64,
+    color_zones: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -292,6 +306,8 @@ struct ExsolutionEntry {
 pub struct Crystal {
     /// Faces of the ideal crystal: outward normal and distance for a unit-size grain.
     pub faces: Vec<(Vec3, f64)>,
+    /// These faces show only on crystals that grew free (`crystal`), never on `anhedral` grains.
+    pub free_faces: bool,
     pub cleavages: Vec<Cleavage>,
     pub twinning: Twinning,
     pub twin_pole: Vec3,
@@ -328,6 +344,12 @@ pub struct Crystal {
     /// Darkens the minerals around it that take halos.
     pub radioactive: bool,
     pub halos: bool,
+    /// Share of the free crystals that the melt has eaten in rounded gulfs.
+    pub gulfs: f64,
+    /// Colour that changes in patches when the recipe asks for no more, as `inside.color_drift`.
+    pub color_drift: f64,
+    /// Contrast of the bands of colour that follow the faces, 0 for none.
+    pub color_zones: f64,
     pub laue: Laue,
     /// a, b, c in angstroms, then alpha, beta, gamma.
     pub cell: Option<[f64; 6]>,
@@ -408,6 +430,11 @@ impl CrystalEntry {
         if !share(self.fractures) || !share(self.fluid_inclusions) {
             return Err("crystal: fractures and fluid_inclusions must be between 0 and 1");
         }
+        if !share(self.gulfs)
+            || ![self.color_drift, self.color_zones].iter().all(|v| (0.0..=3.0).contains(v))
+        {
+            return Err("crystal: gulfs must be between 0 and 1, color_drift and color_zones between 0 and 3");
+        }
         if [self.fracture_spacing, self.fracture_width_um, self.cleavage_width_um]
             .into_iter()
             .any(|v| !positive(v))
@@ -444,17 +471,16 @@ impl CrystalEntry {
     pub(crate) fn build(&self, laue: Laue) -> Crystal {
         let beta_deg = self.beta_deg.unwrap_or(90.0);
         let mut faces = Vec::new();
-        let mut add = |pole: Vec3, distance: f64| {
-            faces.push((pole, distance));
-            faces.push((pole.map(|v| -v), distance));
-        };
         for f in &self.faces {
-            f.on.poles(beta_deg).into_iter().for_each(|pole| add(pole, f.distance));
+            for pole in f.on.poles(beta_deg) {
+                faces.push((pole, f.distance));
+                if !matches!(f.on, Planes::Trigon { .. }) {
+                    faces.push((pole.map(|v| -v), f.distance));
+                }
+            }
         }
         if self.faces.is_empty() {
-            for pole in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
-                add(pole, 0.45);
-            }
+            faces = block();
         }
         let cleavages = self.cleavages.iter().flat_map(|c| {
             c.on.poles(beta_deg).into_iter().map(|normal| Cleavage {
@@ -466,6 +492,7 @@ impl CrystalEntry {
         });
         Crystal {
             faces,
+            free_faces: self.free_faces,
             cleavages: cleavages.collect(),
             twinning: self.twins,
             twin_pole: self.twin_pole.unwrap_or([0.0, 0.0, 1.0]),
@@ -493,6 +520,9 @@ impl CrystalEntry {
             grows_myrmekite: self.grows_myrmekite,
             radioactive: self.radioactive,
             halos: self.halos,
+            gulfs: self.gulfs,
+            color_drift: self.color_drift,
+            color_zones: self.color_zones,
             laue,
             cell: None,
             beta_deg,
@@ -505,7 +535,20 @@ impl CrystalEntry {
     }
 }
 
+/// The faces of a grain that shows none of its own.
+fn block() -> Vec<(Vec3, f64)> {
+    let poles = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    poles.into_iter().flat_map(|p: Vec3| [(p, 0.45), (p.map(|v| -v), 0.45)]).collect()
+}
+
 impl Crystal {
+    /// A grain that had to fit between the others has no faces of its own, for the minerals that say so.
+    pub(crate) fn hemmed_in(&mut self) {
+        if self.free_faces {
+            self.faces = block();
+        }
+    }
+
     /// A mass of tiny crystals shows none of what follows the lattice of a single one.
     pub(crate) fn lose_unity(&mut self) {
         self.cleavages.clear();

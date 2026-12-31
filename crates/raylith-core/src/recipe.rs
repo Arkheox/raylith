@@ -121,6 +121,17 @@ pub struct Shape {
     /// foliation and the long one along the lineation. For `rounded`, `angular` and `anhedral` grains.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alignment: Option<f64>,
+    /// Bends a `rounded` grain along its shortest axis, as a valve of a shell: 0 is flat, 1 an arch a quarter
+    /// as high as it is wide.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub bow: f64,
+}
+
+impl Shape {
+    /// The axis along which a grain is the thinnest.
+    pub fn shortest_axis(&self) -> usize {
+        (0..3).min_by(|&a, &b| self.stretch[a].total_cmp(&self.stretch[b])).unwrap_or(0)
+    }
 }
 
 impl Default for Shape {
@@ -131,6 +142,7 @@ impl Default for Shape {
             roughness_um: 0.0,
             lobes: None,
             alignment: None,
+            bow: 0.0,
         }
     }
 }
@@ -286,6 +298,33 @@ pub struct Replacement {
     pub share: f64,
 }
 
+/// How the tiny crystals of a grain are set.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Fibres {
+    /// Optic axes across the layers of the grain: a dark cross between crossed polars in a round one.
+    Across,
+    /// Optic axes in the layers, all near one direction of the grain.
+    Along,
+}
+
+/// Room left inside a grain by the animal that built it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Chambers {
+    /// Thickness of the walls, micrometres.
+    pub wall_um: f64,
+    /// Turns of the spiral that the chambers follow. 0 leaves one hollow inside a single wall.
+    #[serde(default)]
+    pub turns: f64,
+    /// Chambers in the last turn; there are fewer in the inner ones. 0 leaves a spiral without partitions.
+    #[serde(default)]
+    pub per_turn: f64,
+    /// Size of the crystals that fill the chambers, micrometres. Without it, they hold mud.
+    #[serde(default)]
+    pub cement_um: Option<f64>,
+}
+
 /// What is seen inside a grain. `None` takes the usual value of the mineral.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -310,6 +349,19 @@ pub struct Inside {
     /// chert, fine serpentine. Such a grain has no cleavage, twin nor orientation of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub aggregate_um: Option<f64>,
+    /// Sets these tiny crystals in order, as in a coated grain or a shell: `across` the layers of the grain or `along`
+    /// them. For `rounded` grains.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fibres: Option<Fibres>,
+    /// Thickness of the growth layers, some darker than others, micrometres. For `rounded` grains with `aggregate_um`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub growth_um: Option<f64>,
+    /// Width of a core without order, dark as mud, over that of the grain, 0..1. It goes with `fibres` or `growth_um`.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub core: f64,
+    /// Chambers of a shell, wound in a spiral or single. For `rounded` grains with `aggregate_um`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chambers: Option<Chambers>,
 }
 
 /// Where the grains sit and how they turn.
@@ -330,6 +382,9 @@ pub struct Placement {
     pub branches: u32,
     /// Hard grains in a rock that flowed: the foliation, and every phase named after them, bend around them.
     pub wrapped: bool,
+    /// Which `foliation.layers` the grains prefer: 1 the dark ones only, -1 the light ones only, 0 no matter which.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub layering: f64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
@@ -555,6 +610,19 @@ pub struct Foliation {
     /// From the plane of the image, 0, to the light path, 90: how far the lineation leaves the image.
     pub lineation_deg: f64,
     pub fold: Option<Fold>,
+    /// Light and dark layers along the foliation, as in a gneiss. `placement.layering` says which minerals go where.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layers: Option<Layers>,
+}
+
+/// Light and dark layers of a rock.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Layers {
+    /// Usual distance from one dark layer to the next, micrometres.
+    pub spacing_um: f64,
+    /// Share of the rock that the dark layers take, 0..1.
+    pub share: f64,
 }
 
 /// Folds the whole rock after the grains have grown.
@@ -898,6 +966,13 @@ impl Rock {
             found.positive(&at("foliation.fold.wavelength_um"), f.wavelength_um);
             found.zero_or_more(&at("foliation.fold.amplitude_um"), f.amplitude_um);
         }
+        if let Some(l) = self.foliation.layers {
+            found.positive(&at("foliation.layers.spacing_um"), l.spacing_um);
+            found.within(&at("foliation.layers.share"), l.share, 0.0, 1.0);
+        } else if let Some(i) = self.phases.iter().position(|p| p.placement.layering != 0.0) {
+            let reason = "there are no layers to choose from: add foliation.layers";
+            found.push(Problem::new(at(&format!("phases[{i}].placement.layering")), reason));
+        }
     }
 }
 
@@ -974,6 +1049,8 @@ impl Phase {
             ("inside.pits", Some(self.inside.pits)),
             ("inside.cross", self.inside.cross),
             ("inside.color_drift", Some(self.inside.color_drift)),
+            ("inside.core", Some(self.inside.core)),
+            ("shape.bow", Some(self.shape.bow)),
             ("placement.alignment", Some(self.placement.alignment)),
             ("placement.clustering", Some(self.placement.clustering)),
         ];
@@ -989,6 +1066,12 @@ impl Phase {
             if self.rock.is_some() || FILLINGS.contains(&self.mineral.as_str()) || !clear {
                 found.push(Problem::new(place, "works on transparent minerals only"));
             }
+        }
+        self.check_structure(&at, found);
+        found.within(&at("placement.layering"), self.placement.layering, -1.0, 1.0);
+        if self.placement.layering != 0.0 && self.placement.wrapped {
+            let reason = "hard grains that the rock flowed around are placed before its layers: leave one of the two out";
+            found.push(Problem::new(at("placement.layering"), reason));
         }
         if let Some(size) = self.placement.domain_um {
             found.positive(&at("placement.domain_um"), size);
@@ -1041,6 +1124,48 @@ impl Phase {
             found.zero_or_more(&at("alteration.replaced.edge_um"), r.edge_um);
             found.zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um);
             found.within(&at("alteration.replaced.share"), r.share, 0.0, 1.0);
+        }
+    }
+
+    /// What makes coated grains and shells.
+    fn check_structure(&self, at: &impl Fn(&str) -> String, found: &mut Problems) {
+        let inside = &self.inside;
+        let rounded = self.habit == Habit::Rounded;
+        if self.shape.bow > 0.0 && !rounded {
+            found.push(Problem::new(at("shape.bow"), "is for rounded grains"));
+        }
+        let given = [
+            ("inside.fibres", inside.fibres.is_some()),
+            ("inside.growth_um", inside.growth_um.is_some()),
+            ("inside.chambers", inside.chambers.is_some()),
+        ];
+        for (name, _) in given.iter().filter(|g| g.1) {
+            if !rounded {
+                found.push(Problem::new(at(name), "is for rounded grains"));
+            } else if inside.aggregate_um.is_none() {
+                let reason =
+                    "needs inside.aggregate_um, the size of the crystals that build the grain";
+                found.push(Problem::new(at(name), reason));
+            }
+        }
+        if inside.core > 0.0 && inside.fibres.is_none() && inside.growth_um.is_none() {
+            let reason = "has nothing around it: add inside.fibres or inside.growth_um";
+            found.push(Problem::new(at("inside.core"), reason));
+        }
+        if let Some(size) = inside.growth_um {
+            found.positive(&at("inside.growth_um"), size);
+        }
+        if let Some(c) = &inside.chambers {
+            found.positive(&at("inside.chambers.wall_um"), c.wall_um);
+            found.within(&at("inside.chambers.turns"), c.turns, 0.0, 30.0);
+            found.within(&at("inside.chambers.per_turn"), c.per_turn, 0.0, 200.0);
+            if let Some(size) = c.cement_um {
+                found.positive(&at("inside.chambers.cement_um"), size);
+            }
+            if c.per_turn > 0.0 && c.turns <= 0.0 {
+                let reason = "partitions follow a spiral: give inside.chambers.turns";
+                found.push(Problem::new(at("inside.chambers.per_turn"), reason));
+            }
         }
     }
 

@@ -1,9 +1,29 @@
+# Badly sorted angular grains, many cloudy feldspars, in a brown clay.
+version: 1
 name: arkose
-mosaic: { size_um: 150, matrix: true }
+mosaic: { size_um: 40, size_spread: 0.6, matrix: true }
+damage: { weathering: 0.7 }
+minerals:
+  brown_clay:
+    category: sedimentary
+    crystal_system: monoclinic
+    optical_class: biaxial
+    optical_sign: '-'
+    indices: { alpha: 1.55, beta: 1.575, gamma: 1.58 }
+    two_v_z: 145
+    thin_section_color: { X: [0.91, 0.89, 0.84], Y: [0.87, 0.84, 0.77], Z: [0.87, 0.84, 0.77], quality: estimate }
+    crystal:
+      optics: { X: c*, Z: b }
+      faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
 phases:
-- { mineral: muscovite, fraction: 0.01, habit: crystal, size_um: 300 }
-- { mineral: quartz, fraction: 0.42, habit: angular, size_um: 450 }
-- { mineral: microcline, fraction: 0.22, habit: angular, size_um: 480, alteration: { clouding: 0.6 } }
-- { mineral: plagioclase, fraction: 0.10, habit: angular, size_um: 400, composition: An20, alteration: { clouding: 0.5 } }
-- { mineral: pore, fraction: 0.08 }
-- { mineral: calcite, fraction: rest }
+  - { mineral: quartz, fraction: 0.36, habit: angular, size_um: 620, shape: { size_spread: 0.6, stretch: [1.0, 0.8, 1.0], roughness_um: 10 }, inside: { undulose_deg: 5 } }
+  - { mineral: microcline, fraction: 0.25, habit: angular, size_um: 700, shape: { size_spread: 0.55, stretch: [1.1, 0.8, 1.0], roughness_um: 10 },
+      alteration: { clouding: 1.0 }, inside: { exsolution: 0.02 } }
+  - { mineral: plagioclase, fraction: 0.12, habit: angular, size_um: 550, shape: { size_spread: 0.5, roughness_um: 10 }, composition: An20,
+      alteration: { clouding: 0.8, sericite: 0.15 } }
+  - { mineral: magnetite, fraction: 0.006, habit: angular, size_um: 130, shape: { size_spread: 0.5 } }
+  - { mineral: biotite, fraction: 0.015, habit: crystal, size_um: 450, shape: { size_spread: 0.5, stretch: [1.4, 1.4, 0.45], roughness_um: 10 },
+      alteration: { replaced: { by: chlorite, edge_um: 15, share: 0.4 } }, placement: { alignment: 0.6 } }
+  - { mineral: muscovite, fraction: 0.01, habit: crystal, size_um: 350, shape: { stretch: [1.4, 1.4, 0.45], roughness_um: 8 }, placement: { alignment: 0.6 } }
+  - { mineral: quartz, fraction: 0.05, habit: angular, size_um: 90, shape: { size_spread: 0.5 } }
+  - { mineral: brown_clay, fraction: rest, inside: { aggregate_um: 1 }, alteration: { clouding: 0.8 } }

@@ -1,0 +1,10 @@
+# Every number is a usual value chosen for the name of the rock, not measured on a sample. No photograph was followed.
+version: 1
+name: amphibolite
+mosaic: { size_um: 250 }
+phases:
+  - { mineral: ilmenite, fraction: 0.015, habit: crystal, size_um: 120, placement: { alignment: 0.8 } }
+  - { mineral: garnet, fraction: 0.04, habit: crystal, size_um: 800 }
+  - { mineral: hornblende, fraction: 0.55, habit: crystal, size_um: 600, placement: { alignment: 0.85 } }
+  - { mineral: quartz, fraction: 0.05 }
+  - { mineral: plagioclase, fraction: rest, composition: An35 }

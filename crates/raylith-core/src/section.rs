@@ -10,7 +10,7 @@ use crate::catalog::Catalog;
 use crate::math::*;
 use crate::progress::Step;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
-use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, AIR, PORE};
+use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, State, AIR, PORE};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -890,8 +890,8 @@ fn trace(
             if material.is_aggregate() && spot.hit.twin < crate::rock::LAMELLA {
                 let place = [middle[0], middle[1]];
                 let turn = turned.to_radians() as f32;
-                for (state, thickness) in material.crumbs(place, [base + z0, base + z1], grain.seed)
-                {
+                let heights = [base + z0, base + z1];
+                let mut lay = |state: State, thickness: f64| {
                     let thickness = (thickness * (1.0 - taken)) as f32;
                     let density = |mu: [f32; 3]| mu.map(|m| m * thickness * 1e-3);
                     let [n_slow, n_fast] = dimmed([state.n_slow, state.n_fast]);
@@ -904,6 +904,14 @@ fn trace(
                         density_fast: density(state.absorption_fast),
                         ..layer
                     });
+                };
+                if material.is_grown() {
+                    let built = material.built(grain, place, heights);
+                    built.into_iter().for_each(|(state, thickness)| lay(state, thickness));
+                } else {
+                    material
+                        .crumbs(place, heights, grain.seed)
+                        .for_each(|(state, thickness)| lay(state, thickness));
                 }
                 continue;
             }
@@ -1634,14 +1642,29 @@ fn zone(
 
 /// How much more or less each colour is absorbed at this place of a crystal: blue, green, red.
 fn color_drift(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> [f32; 3] {
-    let amount = material.phase.inside.color_drift;
-    if amount <= 0.0 {
+    let crystal = &material.crystal;
+    let amount = material.phase.inside.color_drift.max(crystal.color_drift);
+    if amount <= 0.0 && crystal.color_zones <= 0.0 {
         return [1.0; 3];
     }
-    let scale = set.drift.size * grain.size_um;
-    let q = grain.to_crystal(p).map(|v| v / scale);
-    let tint = fractal(q, 2, grain.seed ^ 0xD21F);
-    set.drift.tint.map(|weight| (amount * weight * tint).exp() as f32)
+    let q = grain.to_crystal(p);
+    let mut tint = [0.0; 3];
+    if amount > 0.0 {
+        let scale = set.drift.size * grain.size_um;
+        let shade = fractal(q.map(|v| v / scale), 2, grain.seed ^ 0xD21F);
+        tint = set.drift.tint.map(|weight| amount * weight * shade);
+    }
+    if crystal.color_zones > 0.0 {
+        // Bands parallel to the faces, each a little darker or paler, browner or bluer than the next.
+        let place = material.depth_in(grain.to_outline(q), grain).clamp(0.0, 1.0);
+        let band = (place * set.drift.bands + unit(hash(grain.seed ^ 0xBA4D))).floor() as i64;
+        let draw = |k| 2.0 * unit(hash_cell([band, k, 3], grain.seed ^ 0xBA4D)) - 1.0;
+        let (hue, dark) = (draw(0), 0.5 * draw(1));
+        for (k, side) in [hue, 0.0, -hue].into_iter().enumerate() {
+            tint[k] += crystal.color_zones * (side + dark);
+        }
+    }
+    tint.map(|v| v.exp() as f32)
 }
 
 /// Brownish dust that clouds altered feldspars, as an optical density.
@@ -1667,7 +1690,11 @@ fn cloudiness(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> f6
                     0xC3,
                 )
     } else {
-        fractal(p.map(|v| v / set.cloud.patch_um), 5, grain.seed ^ 0xC1)
+        // Longer along the crystal, with frayed edges: products creep along cleavages and lamellae.
+        let s = set.cloud.patch_um;
+        let fray = set.cloud.patch_fray * noise(p.map(|v| v / (0.3 * s)), grain.seed ^ 0xCA);
+        let at = [q[0] / s + fray, q[1] / s - fray, q[2] / (set.cloud.patch_stretch * s)];
+        fractal(at, 5, grain.seed ^ 0xC1)
     };
     // Some crystals are far more altered than their neighbours.
     let a = if streaked {

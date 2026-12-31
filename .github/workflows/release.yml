@@ -1,0 +1,60 @@
+# Sends a release to PyPI. Starts with a tag such as v0.0.1 on a commit of `main`, never with a mere commit: a number already sent
+# cannot be used again.
+# No password here: PyPI knows this repository, this file and the environment `pypi` (https://docs.pypi.org/trusted-publishers/).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag and the engine give the same version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          echo "tag $GITHUB_REF_NAME, engine $version"
+          test "$GITHUB_REF_NAME" = "v$version"
+          grep -q "/raylith/v$version/" docs/pypi.md
+      - name: The commit is on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          echo "from main, this commit is: $place"
+          test "$place" = identical || test "$place" = behind
+
+  # Builds every package, installs it on its own system and makes images with it. All the other tests passed on `second`.
+  packages:
+    needs: version
+    uses: ./.github/workflows/wheels.yml
+    with:
+      install_only: true
+
+  # Apart from the building, so that it alone has the right to publish.
+  publish:
+    needs: packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/raylith/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Five packages and the sources
+        run: |
+          ls -l dist
+          test "$(ls dist/*.whl | wc -l)" = 5
+          test "$(ls dist/*.tar.gz | wc -l)" = 1
+      - uses: pypa/gh-action-pypi-publish@release/v1

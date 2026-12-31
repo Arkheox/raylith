@@ -5,6 +5,19 @@ name: foliated_gabbro
 mosaic: { size_um: 330, size_spread: 0.8, suture_um: 60 }
 damage: { weathering: 0.5, cracks: 1.0, shear: { angle_deg: -24, spacing_um: 2600, crushing: 0.55 } }
 foliation: { tilt_deg: -24, fold: { wavelength_um: 9000, amplitude_um: 260 } }
+minerals:
+  # Streaked by its parting, as in the photographed section.
+  augite:
+    crystal:
+      cleavages:
+        - { on: { prism_deg: 46.4 }, spacing_um: 13, quality: 0.5 }
+        - { on: a*, spacing_um: 9, quality: 0.55 }
+        - { on: a*, spacing_um: 15, quality: 0.78, width_um: 1.0 }
+        - { on: { from_a_to_b_deg: 46 }, spacing_um: 60, quality: 0.5, width_um: 1.6 }
+        - { on: [0.12, 0.10, 0.98], spacing_um: 110, quality: 0.7, width_um: 2.4 }
+      fractures: 0.55
+      fracture_spacing: 0.13
+      fracture_width_um: 2.2
 phases:
   - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 180, shape: { size_spread: 0.5 } }
   - { mineral: augite, fraction: 0.17, habit: anhedral, size_um: 5200,

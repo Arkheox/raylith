@@ -590,6 +590,9 @@ impl<'a> Around<'a> {
                 }) {
                     continue;
                 }
+                if block.is_unwelcome(m, center, rng) {
+                    continue;
+                }
                 let mut grain = material.grain(m, center, size, rng);
                 if phase.placement.loose && self.touches(&grain, radius, rng) {
                     continue;
@@ -944,9 +947,12 @@ impl<'a> Around<'a> {
 
     /// A cell that misses the slide takes a mineral of the matrix at random.
     fn filling(&self, at: usize) -> Option<usize> {
+        let mut place = self.cubes.seeds[at].0;
+        place[1] /= self.block.flattening;
         let materials = self.block.materials.iter().take(self.block.own).enumerate();
         let mosaic = materials.filter(|(_, m)| m.phase.habit == Habit::Mosaic);
-        let phases: Vec<(usize, f64)> = mosaic.map(|(k, m)| (k, m.phase.fraction)).collect();
+        let phases: Vec<(usize, f64)> =
+            mosaic.map(|(k, m)| (k, m.phase.fraction * self.block.at_home(k, place))).collect();
         let total: f64 = phases.iter().map(|p| p.1).sum();
         let mut pick = unit(hash_cell([at as i64, 0, 0], self.block.seed ^ 0x3D3D)) * total;
         let chosen = phases.iter().find(|p| {

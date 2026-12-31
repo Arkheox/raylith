@@ -451,12 +451,12 @@ def junctions(
     around.sort(0)
     many = (np.diff(around, axis=0) > 0).sum(0) >= 2
     found: dict[tuple[int, ...], list[tuple[int, int]]] = {}
-    for row, column in np.argwhere(many & (around[0] > 0)) + 1:
+    for row, column in (np.argwhere(many & (around[0] > 0)) + 1).tolist():
         three = tuple(np.unique(around[:, row - 1, column - 1]).tolist())
         places = found.setdefault(three, [])
         # Neighbouring corners show the same point.
         if all((row - r) ** 2 + (column - c) ** 2 > reach**2 for r, c in places):
-            places.append((int(row), int(column)))
+            places.append((row, column))
     angles: list[tuple[str, tuple[str, ...], float]] = []
     measured = 0
     for three, places in found.items():

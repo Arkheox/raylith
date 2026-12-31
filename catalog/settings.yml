@@ -221,6 +221,10 @@ flaw:
   magnetite_core_um: { value: 0.2, min: 0, about: "Half width of the middle, where magnetites are the darkest." }
   dash_taper: { value: 0.6, min: 0, max: 0.99, about: "Part of the half length after which a dash fades." }
   break_width_range: { value: [0.5, 1.0], min: 0, about: "Width of a long break: fixed part, random part." }
+  gulf_count: { value: 9.0, min: 0, max: 20, about: "Most gulfs that the melt has eaten in a crystal of quartz." }
+  gulf_width: { value: [0.05, 0.05], min: 0.001, about: "Half width of a gulf, in grain sizes: fixed part, random part." }
+  gulf_depth: { value: [0.12, 0.24], min: 0, about: "How far a gulf goes in, in grain sizes: fixed part, random part." }
+  gulf_bend: { value: [0.07, 0.015], min: 0, about: "How crooked a gulf and its sides are, in grain sizes." }
 
 strain:
   about: "Undulose extinction."
@@ -234,13 +238,13 @@ strain:
 twin:
   about: "Twins."
   albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
-  lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites with twins." }
+  lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites and kyanites with twins." }
   strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
   cross_chance: { value: 0.3, min: 0, max: 1, about: "Share of the staurolites that are two crystals grown through each other. It changes with the place: 0.8 in Patrick County, Virginia (C. H. Moore, American Mineralogist 22, 990, 1937), few in most rocks.", source: "estimate" }
   cross_size: { value: [0.5, 1.0], min: 0.05, max: 1, about: "Smallest and largest size of the second crystal of a cross, over that of the first.", source: "estimate" }
   third_chance: { value: 0.05, min: 0, max: 1, about: "Share of the slanted crosses that hold a third crystal, 60 degrees from the two others.", source: "estimate: rare in nature" }
-  tartan_um: { value: [5.0, 9.0], min: 0.001, about: "Smallest and largest lamellae of microcline." }
-  lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite, in grain sizes." }
+  tartan_um: { value: [5.0, 13.0], min: 0.001, about: "Smallest and largest lamellae of microcline." }
+  lamellar_size: { value: [0.15, 0.4], min: 0.001, about: "Smallest and largest lamellae of augite and kyanite, in grain sizes." }
   width: { value: 0.013, min: 0, about: "Lamellae of plagioclase when the recipe does not say, in grain sizes." }
   width_limits_um: { value: [2.5, 20.0], min: 0.001, about: "Smallest and largest of these." }
   width_spread: { value: 0.45, min: 0, about: "Spread of the logarithm of the width, from grain to grain." }
@@ -259,10 +263,12 @@ twin:
   pericline_level: { value: 0.16, about: "Noise level where they appear: higher gives fewer." }
   pericline_width: { value: 0.3, min: 0.001, about: "Their width, over that of albite lamellae." }
   carlsbad_offset: { value: [0.2, 0.3], about: "How far the Carlsbad plane is from the middle, in grain sizes: plagioclase, orthoclase." }
-  tartan_length: { value: [5.0, 22.0], min: 0.001, about: "Size of the crossed lamellae across and along, in widths." }
-  tartan_bend: { value: 2.4, min: 0, about: "Their irregularity." }
-  tartan_share: { value: 1.3, min: 0, about: "How much one set takes over the other in places." }
-  tartan_patch: { value: 14.0, min: 0.001, about: "Size of these places, in widths." }
+  tartan_length: { value: [5.0, 36.0], min: 0.001, about: "Size of the crossed lamellae along their length, in widths: the second number (the first is no longer used)." }
+  tartan_bend: { value: 0.5, min: 0, about: "Weight of the thin lamellae among the wide ones." }
+  tartan_share: { value: 2.0, min: 0, about: "How much one set takes over the other in places." }
+  tartan_patch: { value: 16.0, min: 0.001, about: "Size of these places, in widths." }
+  tartan_plane: { value: [0.96, -0.28], about: "Pole of the pericline lamellae of microcline, along a* and c.", source: "usual rhombic section of microcline, 100 degrees from a on (010): cot(s) = cos(alpha*) / cot(gamma) with alpha 90.65 and gamma 87.7" }
+  tartan_calm: { value: 0.35, min: 0, about: "How much one individual fills some places: 0 gives twins everywhere." }
   strain_spacing: { value: 4.0, min: 0.001, about: "Distance between calcite lamellae, in widths." }
   strain_present: { value: 0.6, min: 0, about: "Share of them that is present." }
   strain_width: { value: 0.13, min: 0.001, about: "Their width, over the distance between them." }
@@ -375,6 +381,7 @@ drift:
   about: "Colour that changes little by little inside a crystal, `inside.color_drift` in a recipe."
   size: { value: 0.45, min: 0.001, about: "Size of the tints, in grain sizes." }
   tint: { value: [1.7, 1.2, 0.7], about: "How much each colour is absorbed: blue, green, red." }
+  bands: { value: 2.0, min: 1, max: 50, about: "Number of bands of colour from the core to the faces, in the minerals that have some, such as tourmaline." }
 
 cluster:
   about: "Grains that grow together."
@@ -397,23 +404,25 @@ cloud:
   streak_patch_um: { value: 420.0, min: 0.001, about: "In streaks: their size." }
   streak: { value: 1.1, min: 0, about: "In streaks: strength of the streaks." }
   streak_um: { value: [30.0, 45.0, 900.0], min: 0.001, about: "In streaks: size of the streaks along a*, b and c." }
-  patch_um: { value: 130.0, min: 0.001, about: "Size of the clouds." }
-  grain: { value: [0.3, 1.6], min: 0, about: "Alteration of each crystal: fixed part, random part." }
+  patch_um: { value: 330.0, min: 0.001, about: "Size of the clouds." }
+  patch_stretch: { value: 1.7, min: 0.01, about: "Their length along c, over their width." }
+  patch_fray: { value: 0.25, min: 0, about: "How frayed their edges are." }
+  grain: { value: [0.35, 1.9], min: 0, about: "Alteration of each crystal: fixed part, random part." }
   streak_dust_um: { value: 5.0, min: 0.001, about: "In streaks: size of the dust." }
   crowd_um: { value: 34.0, min: 0.001, about: "Size of the crowds of specks." }
   fine_um: { value: 3.6, min: 0.001, about: "Size of the fine specks." }
-  coarse_um: { value: 8.5, min: 0.001, about: "Size of the coarse specks." }
-  level: { value: 0.42, about: "Noise level of the specks: lower gives more." }
-  fine: { value: 1.6, min: 0, about: "Darkness of the fine specks." }
+  coarse_um: { value: 6.5, min: 0.001, about: "Size of the coarse specks." }
+  level: { value: 0.22, about: "Noise level of the specks: lower gives more." }
+  fine: { value: 1.3, min: 0, about: "Darkness of the fine specks." }
   fine_step: { value: 0.25, min: 0, about: "Softness of their edge." }
   coarse_steps: { value: [0.12, 0.4], min: 0, about: "Start and end of the edge of coarse specks, above the level." }
   offset: { value: 0.05, about: "Darkness removed between specks." }
   dense_index: { value: 1.6, min: 1, max: 4, about: "Refractive index from which dust gathers more." }
   dense_gain: { value: 1.7, min: 0, about: "How much more." }
   strength: { value: 0.55, min: 0, about: "Overall darkness." }
-  patch_limits: { value: [-0.45, 0.6], about: "Noise levels that separate clear and cloudy places." }
-  dust: { value: [0.4, 1.5], min: 0, about: "Even haze, and weight of the specks." }
-  coarse: { value: 2.0, min: 0, about: "Darkness of the coarse specks." }
+  patch_limits: { value: [-0.12, 0.6], about: "Noise levels that separate clear and cloudy places." }
+  dust: { value: [0.5, 1.9], min: 0, about: "Even haze, and weight of the specks." }
+  coarse: { value: 1.0, min: 0, about: "Darkness of the coarse specks." }
   crowding: { value: 0.5, min: 0, about: "How much specks gather." }
 
 aggregate:
@@ -423,7 +432,35 @@ aggregate:
   bend: { value: 0.8, min: 0, about: "Irregularity of the crystals, over their size." }
   coarse: { value: 0.02, min: 0, max: 1, about: "Share of the surface where a single crystal takes the whole thickness: bright dots between crossed polars." }
   coarse_size: { value: 3.0, min: 0.001, about: "Size of these crystals, over that of the others." }
+  mixed_nm: { value: 100.0, min: 0, about: "Crystals that each delay one ray by more than this (carbonates) mix their light: a mud of calcite is a nearly even brownish grey, without coloured dots. The others keep the dots of the crystals drawn.", source: "estimate" }
+  cone: { value: 0.25, min: 0, max: 2, about: "Width of the cone of light through the slide, over its thickness: how many crystals side by side mix their light at one place.", source: "estimate: condenser of a low power" }
   contact: { value: 0.0, min: 0, max: 1, about: "What is left of the dark line where two such grains meet." }
+
+skeleton:
+  about: "Coated grains, shells and their chambers (`inside.fibres`, `growth_um`, `core`, `chambers`)."
+  most_layers: { value: 5, min: 1, max: 1000, about: "Places looked at through the thickness of the slide: more is slower and finer." }
+  lean_deg: { value: 9.0, min: 0, about: "Scatter of the fibres around their direction." }
+  color: { value: [15.0, 12.0, 9.5], min: 0, about: "Absorption per millimetre in blue, green and red light where a darkness below is 1." }
+  wall: { value: 1.1, min: 0, about: "Darkness of a wall, or of a pale growth layer." }
+  growth: { value: 1.2, min: 0, about: "Darkness added in the dark growth layers." }
+  growth_share: { value: 0.4, min: 0, max: 1, about: "Part of each growth layer that is dark." }
+  growth_spread: { value: 0.6, min: 0, max: 1, about: "How much that part changes from one layer to the next." }
+  core: { value: 1.8, min: 0, about: "Darkness of a core." }
+  core_spread: { value: 0.4, min: 0, max: 1, about: "How much the width of the cores changes from one grain to the next." }
+  mud: { value: 1.0, min: 0, about: "Darkness of the mud in the chambers." }
+  mud_um: { value: 3.0, min: 0.001, about: "Largest crystals of a core or of this mud." }
+  contact: { value: 0.5, min: 0, about: "Darkness between two crystals of the cement of a chamber." }
+  contact_um: { value: 2.0, min: 0.001, about: "Width of that line, on each side." }
+  septum: { value: 0.7, min: 0, about: "Thickness of the partitions between chambers, over that of the walls." }
+  septum_bend: { value: 0.6, about: "How far partitions lean back near the outer wall, in chambers." }
+
+layers:
+  about: "Light and dark layers of a rock (`foliation.layers`)."
+  wave: { value: 0.35, min: 0, about: "How far layers bend, in distances from one to the next." }
+  wave_size: { value: 3.0, min: 0.001, about: "Length of these bends, in the same distances." }
+  uneven: { value: 0.5, min: 0, max: 1, about: "How much the thickness changes from one layer to another." }
+  pinch: { value: 0.7, min: 0, about: "How much a layer thins and swells along its way: high values cut it into lenses." }
+  pinch_size: { value: 2.5, min: 0.001, about: "Length of these lenses, in distances from one layer to the next." }
 
 sericite:
   about: "White mica flakes in plagioclase."

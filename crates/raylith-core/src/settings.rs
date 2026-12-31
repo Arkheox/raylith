@@ -252,6 +252,10 @@ settings! {
         magnetite_core_um: f64,
         dash_taper: f64,
         break_width_range: [f64; 2],
+        gulf_count: f64,
+        gulf_width: [f64; 2],
+        gulf_depth: [f64; 2],
+        gulf_bend: [f64; 2],
     }
     strain: Strain {
         wave_size: f64,
@@ -292,6 +296,8 @@ settings! {
         tartan_bend: f64,
         tartan_share: f64,
         tartan_patch: f64,
+        tartan_plane: [f64; 2],
+        tartan_calm: f64,
         strain_spacing: f64,
         strain_present: f64,
         strain_width: f64,
@@ -393,6 +399,7 @@ settings! {
     drift: Drift {
         size: f64,
         tint: [f64; 3],
+        bands: f64,
     }
     cluster: Cluster {
         gap: [f64; 2],
@@ -409,6 +416,8 @@ settings! {
     cloud: Cloud {
         streak_patch: f64,
         streak_patch_um: f64,
+        patch_stretch: f64,
+        patch_fray: f64,
         streak: f64,
         streak_um: [f64; 3],
         patch_um: f64,
@@ -436,7 +445,33 @@ settings! {
         bend: f64,
         coarse: f64,
         coarse_size: f64,
+        mixed_nm: f64,
+        cone: f64,
         contact: f64,
+    }
+    skeleton: Skeleton {
+        most_layers: usize,
+        lean_deg: f64,
+        color: [f64; 3],
+        wall: f64,
+        growth: f64,
+        growth_share: f64,
+        growth_spread: f64,
+        core: f64,
+        core_spread: f64,
+        mud: f64,
+        mud_um: f64,
+        contact: f64,
+        contact_um: f64,
+        septum: f64,
+        septum_bend: f64,
+    }
+    layers: Layers {
+        wave: f64,
+        wave_size: f64,
+        uneven: f64,
+        pinch: f64,
+        pinch_size: f64,
     }
     sericite: Sericite {
         patch_um: f64,

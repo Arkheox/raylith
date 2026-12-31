@@ -1,0 +1,22 @@
+# Light and dark layers along the foliation: the micas crowd in the dark ones, the microcline keeps to the light ones.
+# In a real gneiss some layers are over 5 mm thick (British Geological Survey); these are thinner, so that a slide shows several.
+version: 1
+name: gneiss
+mosaic: { size_um: 380, size_spread: 0.6, flattening: 1.7, suture_um: 22 }
+foliation: { layers: { spacing_um: 1100, share: 0.33 } }
+phases:
+  - mineral: biotite
+    fraction: 0.16
+    habit: crystal
+    size_um: 330
+    shape: { size_spread: 0.45, stretch: [1.4, 1.4, 0.45], roughness_um: 8 }
+    placement: { alignment: 0.88, layering: 0.92 }
+  - mineral: muscovite
+    fraction: 0.03
+    habit: crystal
+    size_um: 300
+    shape: { stretch: [1.4, 1.4, 0.5], roughness_um: 8 }
+    placement: { alignment: 0.88, layering: 0.8 }
+  - { mineral: quartz, fraction: 0.32, inside: { undulose_deg: 6 } }
+  - { mineral: plagioclase, fraction: 0.22, composition: An25, alteration: { clouding: 0.3 } }
+  - { mineral: microcline, fraction: rest, placement: { layering: -0.9 }, alteration: { clouding: 0.4 } }

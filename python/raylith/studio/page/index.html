@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Raylith Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="raylith-icon.png">
+<link rel="stylesheet" href="studio.css">
+<script src="studio.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="home" class="brand" data-tip="bar.home"><span class="tile"></span><span data-t="app.title"></span></button>
+    <span class="sep"></span>
+    <div class="segmented" id="studios">
+      <button data-studio="rock" class="on" data-t="studio.rock"></button><button data-studio="series" data-t="studio.series"></button>
+    </div>
+    <span class="sep"></span>
+    <button class="tool rockonly" id="new" data-tip="bar.new"><i data-icon="new"></i><span data-t="bar.new"></span></button>
+    <button class="tool rockonly" id="open" data-tip="bar.open"><i data-icon="open"></i><span data-t="bar.open"></span></button>
+    <span class="sep rockonly"></span>
+    <button class="tool icon rockonly" id="undo" data-tip="bar.undo"><i data-icon="undo"></i></button>
+    <button class="tool icon rockonly" id="redo" data-tip="bar.redo"><i data-icon="redo"></i></button>
+    <span class="grow"></span>
+    <span class="caption" data-t="bar.level"></span>
+    <div class="segmented" id="level">
+      <button data-level="simple" data-t="bar.simple"></button><button data-level="complete" data-t="bar.complete"></button>
+    </div>
+    <span class="sep"></span>
+    <button class="tool icon" id="big" data-tip="bar.big"><i data-icon="text"></i></button>
+    <button class="tool icon" id="theme" data-tip="theme.switch"><i data-icon="sun"></i></button>
+    <button class="tool icon" id="help" data-tip="bar.help"><i data-icon="help"></i></button>
+    <span class="sep"></span>
+    <button class="tool rockonly" id="saveimage" data-tip="bar.image.tip"><i data-icon="image"></i><span data-t="bar.image"></span></button>
+    <button class="primary rockonly" id="save"><i data-icon="save"></i><span data-t="bar.save"></span></button>
+    <button class="primary seriesonly hidden" id="run"><i data-icon="play"></i><span data-t="series.run"></span></button>
+  </header>
+
+  <main id="body">
+    <aside id="left" class="panel">
+      <div class="head"><span data-t="left.rock"></span></div>
+      <div id="rockparts" class="list"></div>
+      <div class="head"><span data-t="left.minerals"></span><span class="caption pushright" data-t="left.order"></span></div>
+      <div id="phases" class="list grow"></div>
+      <div class="adder"><select id="addmineral"></select></div>
+      <div id="sum" class="sum"></div>
+    </aside>
+
+    <section id="center">
+      <div class="viewhead">
+        <span class="caption" data-t="view.stage"></span>
+        <input type="range" id="stage" min="0" max="180" step="1" value="0">
+        <span id="stagevalue" class="value">0°</span>
+        <span class="sep"></span>
+        <span class="caption" data-t="view.field"></span>
+        <select id="field"></select>
+        <span class="sep"></span>
+        <button class="tool" id="sample" data-tip="view.sample"><i data-icon="dice"></i><span data-t="view.sample"></span></button>
+        <span class="grow"></span>
+        <span id="previewtag" class="tag hidden" data-t="view.preview"></span>
+      </div>
+      <div id="views">
+        <div id="working" class="working hidden" role="status" aria-live="polite"><b id="workkind"></b><span id="workstep"></span><span id="workbar" class="progress"><span></span></span><span id="workleft"></span></div>
+        <figure class="view"><figcaption data-t="view.ppl"></figcaption><div class="frame"><img id="ppl" alt=""><div class="hover hidden"></div><div class="wait hidden"><span class="spinner"></span><span data-t="view.computing"></span></div></div></figure>
+        <figure class="view"><figcaption data-t="view.xpl"></figcaption><div class="frame"><img id="xpl" alt=""><div class="hover hidden"></div><div class="wait hidden"><span class="spinner"></span><span data-t="view.computing"></span></div></div></figure>
+      </div>
+      <div id="problems" class="problems hidden"></div>
+    </section>
+
+    <aside id="right" class="panel">
+      <div class="head"><span data-t="right.title"></span><span id="righttitle" class="strong"></span></div>
+      <div id="props"></div>
+    </aside>
+  </main>
+
+  <main id="seriesbody" class="hidden">
+    <aside class="panel left">
+      <div class="head"><span data-t="series.rocks"></span><span id="seriescount" class="caption pushright"></span></div>
+      <div id="seriesrocks" class="list grow"></div>
+    </aside>
+    <section id="seriescenter">
+      <div class="viewhead">
+        <span id="seriesmessage"></span>
+        <span id="seriesprogress" class="progress hidden"><span></span></span>
+        <span class="grow"></span>
+        <button class="tool" id="stop"><i data-icon="x"></i><span data-t="series.stop"></span></button>
+        <button class="tool" id="sheet"><i data-icon="grid"></i><span data-t="series.sheet"></span></button>
+      </div>
+      <div id="seriesgrid" class="cards sheetgrid"></div>
+      <div id="seriesproblems" class="problems hidden"></div>
+    </section>
+    <aside class="panel right">
+      <div class="head"><span data-t="right.title"></span></div>
+      <div id="seriesprops"></div>
+    </aside>
+  </main>
+
+  <section id="drawer">
+    <div class="tabs">
+      <button class="tab on" data-tab="yaml" data-t="drawer.yaml"></button>
+      <button class="tab" data-tab="command" data-t="drawer.command"></button>
+      <span class="grow"></span>
+      <button class="tool" id="copy"><i data-icon="copy"></i><span data-t="drawer.copy"></span></button>
+      <button class="tool icon" id="fold" data-tip="drawer.fold"><i data-icon="chevron"></i></button>
+    </div>
+    <pre id="yaml" class="code"></pre>
+  </section>
+
+  <footer id="status">
+    <span id="hint" class="caption" data-t="view.drag"></span>
+    <span class="sep"></span>
+    <span id="message"></span>
+    <span id="progress" class="progress hidden"><span></span></span>
+    <span class="grow"></span>
+    <span id="hoverline"></span>
+    <span class="sep"></span>
+    <span class="caption" data-t="status.offline"></span>
+    <span class="sep"></span>
+    <span id="engine" class="caption"></span>
+  </footer>
+</div>
+
+<div id="welcome" class="veil hidden">
+  <div class="welcome" role="dialog" aria-modal="true">
+    <div class="band"><img src="banner.jpg" alt="">
+      <div class="brandline"><span class="tile big"></span><div><div class="name" data-t="app.title"></div><div id="version" class="caption"></div></div></div>
+      <div class="credit" data-t="welcome.credit"></div>
+    </div>
+    <div class="columns">
+      <div class="col new">
+        <h2 data-t="welcome.new"></h2>
+        <button class="model" id="m-general"><span class="mi"><i data-icon="new"></i></span><span class="mt"><b data-t="welcome.general"></b><small data-t="welcome.general.about"></small></span></button>
+        <button class="model" id="m-choose"><span class="mi"><i data-icon="grid"></i></span><span class="mt"><b data-t="welcome.choose"></b><small data-t="welcome.choose.about"></small></span></button>
+        <hr>
+        <button class="link" id="w-open" data-t="welcome.open"></button>
+        <button class="link" id="w-resume" data-t="welcome.resume"></button>
+      </div>
+      <div class="col recent">
+        <h2 data-t="welcome.recent"></h2>
+        <div id="recents"></div>
+      </div>
+    </div>
+    <div class="foot"><span class="caption" data-t="welcome.language"></span>
+      <select id="language"><option value="fr">Français</option><option value="en">English</option></select>
+      <span class="sep"></span><span class="caption" data-t="theme.title"></span>
+      <div class="segmented" id="themes"><button data-theme-pick="dark" data-t="theme.dark"></button><button data-theme-pick="light" data-t="theme.light"></button></div></div>
+    <div class="arkheox"><img class="wordmark" src="arkheox-logo.png" alt="ArkheOx"><span data-t="welcome.range"></span></div>
+  </div>
+</div>
+
+<div id="gallery" class="veil hidden">
+  <div class="dialog wide">
+    <div class="dhead"><b data-t="gallery.title"></b><span class="grow"></span><button class="tool icon" id="gclose" data-tip="gallery.close"><i data-icon="x"></i></button></div>
+    <div class="segmented" id="families"></div>
+    <div id="cards" class="cards"></div>
+  </div>
+</div>
+
+<div id="tour" class="tour hidden" role="dialog"><b id="tourtitle"></b><p id="tourtext"></p>
+  <div class="buttons"><span id="tourcount" class="caption"></span><span class="grow"></span><button class="tool" id="tourskip" data-t="tour.skip"></button><button class="primary" id="tournext"></button></div></div>
+<div id="savebox" class="veil hidden">
+  <div class="dialog">
+    <div class="dhead"><b data-t="save.title"></b></div>
+    <p class="caption" data-t="save.about"></p>
+    <p id="savefolder" class="code small"></p>
+    <label class="field"><span data-t="save.name"></span><input id="savename" type="text" maxlength="64" spellcheck="false"></label>
+    <p id="saveerror" class="error hidden"></p>
+    <div class="buttons"><button class="tool" id="savecancel" data-t="save.cancel"></button><button class="primary" id="saveok" data-t="save.ok"></button></div>
+  </div>
+</div>
+
+<input id="filepick" type="file" accept=".yml,.yaml,.json" class="hidden">
+<div id="tooltip" class="tooltip hidden"></div>
+</body>
+</html>

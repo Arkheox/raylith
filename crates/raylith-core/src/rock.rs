@@ -18,10 +18,12 @@ use crate::optics::{Dispersion, Orientation, Section, Transparent};
 use crate::progress::{tick, Step};
 use crate::recipe::{Composition, Habit, Phase, Rock, RockError, Source};
 use crate::settings::Settings;
+use grown::Layers;
 use oblique::Lump;
 use wrap::Wrap;
 
 mod around;
+mod grown;
 mod oblique;
 mod wrap;
 
@@ -159,6 +161,8 @@ pub struct Grain {
     outline: Option<Box<Mat3>>,
     /// For angular fragments.
     chip: Option<Box<Chip>>,
+    /// For a curved grain: the axis of the outline along which it bends, and how much, per micrometre.
+    bow: Option<(usize, f64)>,
     /// The other crystals of a cross: none, one or two.
     others: Box<[Second]>,
     /// Mean composition, for a solid solution.
@@ -307,6 +311,7 @@ pub struct Block {
     gap: Option<(u32, f64)>,
     /// Where every phase but the hard grains is drawn, when the rock flowed around them.
     wrap: Option<Wrap>,
+    layers: Option<Layers>,
     /// For a slide cut across another one: the rock as that one knows it.
     pub(crate) oblique: Option<Arc<Oblique>>,
     pub set: Arc<Settings>,
@@ -349,6 +354,22 @@ impl Material {
     /// Whether its grains are masses of tiny crystals.
     pub(crate) fn is_aggregate(&self) -> bool {
         !self.crumbs.is_empty()
+    }
+
+    /// What is left of the dots that one draw of tiny crystals gives between crossed polars, 1 for all, at a place that light
+    /// reaches as a cone: it goes through many crystals side by side, and their light adds up. Crystals that delay the light too little
+    /// to give colours keep their dots.
+    pub(crate) fn dots(&self, step_um: f64, thickness_um: f64) -> f64 {
+        let set = &self.set.aggregate;
+        let size = self.phase.inside.aggregate_um.unwrap_or(1.0);
+        let delay = self.crumbs.iter().map(|s| s.n_slow - s.n_fast).fold(0.0, f32::max);
+        if !self.is_aggregate()
+            || (self.is_grown() && !self.is_fibrous())
+            || f64::from(delay) * size * 1e3 < set.mixed_nm
+        {
+            return 1.0;
+        }
+        size / (size * size + step_um.powi(2) + (set.cone * thickness_um).powi(2)).sqrt()
     }
 
     /// Sections and thicknesses, in micrometres, of the tiny crystals that light meets in an aggregate, from `z0` to
@@ -407,6 +428,10 @@ impl Material {
         } else {
             catalog.crystal(name)?
         };
+        // A vein has the shape of its crack.
+        if phase.habit != Habit::Crystal || phase.placement.vein {
+            crystal.hemmed_in();
+        }
         if matches!(phase.habit, Habit::Crystal | Habit::Anhedral) {
             let radius = corner_radius(&crystal.faces, phase.shape.stretch);
             for face in &mut crystal.faces {
@@ -610,9 +635,13 @@ impl Material {
             mul(&back, &rotation)
         });
         let chip = (self.phase.habit == Habit::Angular).then(|| Box::new(self.chip(seed)));
+        let bow = (self.phase.shape.bow > 0.0).then(|| {
+            (self.phase.shape.shortest_axis(), self.phase.shape.bow / (size_um * self.longest()))
+        });
         Grain {
             outline: outline.map(Box::new),
             chip,
+            bow,
             rims,
             curl: curl.map(Box::new),
             material,
@@ -760,12 +789,16 @@ impl Material {
         self.phase.shape.lobes.unwrap_or(self.set.shape.lobes)
     }
 
+    fn longest(&self) -> f64 {
+        self.phase.shape.stretch.iter().copied().fold(0.0, f64::max)
+    }
+
     /// Of a ball around the centre that holds the whole crystal.
     fn radius(&self, size: f64) -> f64 {
         let phase = &self.phase;
-        let longest = phase.shape.stretch.iter().copied().fold(0.0, f64::max);
+        let longest = self.longest();
         let reach = match phase.habit {
-            Habit::Rounded => 0.5 * size * longest * 1.3,
+            Habit::Rounded => 0.5 * size * longest * 1.3 * 1f64.hypot(0.5 * phase.shape.bow),
             _ => 0.5 * size,
         };
         let anhedral = phase.habit == Habit::Anhedral;
@@ -839,7 +872,50 @@ impl Material {
         };
         let others = grain.others.iter().map(|s| signed(apply(&s.turn, p), s.size, s.center));
         let other = others.fold(f64::MAX, f64::min);
-        signed(p, 1.0, [0.0; 3]).min(other) * size_um * stretch[0].min(stretch[1]).min(stretch[2])
+        let least = stretch[0].min(stretch[1]).min(stretch[2]);
+        let beyond = signed(p, 1.0, [0.0; 3]).min(other) * size_um * least;
+        if self.has_gulfs(seed) {
+            let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * stretch[k]));
+            return beyond.max(self.eaten(q, seed) * size_um * least);
+        }
+        beyond
+    }
+
+    /// Whether the melt has eaten in this crystal.
+    fn has_gulfs(&self, seed: u64) -> bool {
+        self.phase.habit == Habit::Crystal
+            && !self.phase.placement.vein
+            && unit(hash(seed ^ 0x601F)) < self.crystal.gulfs
+    }
+
+    /// How deep a point lies in the gulfs that the melt has eaten in a crystal, in grain sizes: above zero, inside one.
+    /// Each is a rounded channel that starts outside and goes in, not quite towards the centre.
+    fn eaten(&self, q: Vec3, seed: u64) -> f64 {
+        let set = &self.set.flaw;
+        let draw = |k: u64, m: i64| unit(hash_cell([k as i64, m, 5], seed ^ 0x601F));
+        let count = 1 + (draw(99, 0) * set.gulf_count) as u64;
+        // Bends in the channel, then in its sides.
+        let q: Vec3 = std::array::from_fn(|i| {
+            let bend = |scale: f64, k: u64| {
+                noise(q.map(|v| v / scale), seed ^ (0x6A1F + 7 * k + i as u64))
+            };
+            q[i] + set.gulf_bend[0] * bend(0.22, 0) + set.gulf_bend[1] * bend(0.06, 1)
+        });
+        let deepest = (0..count).map(|k| {
+            let towards = |m: i64| -> Vec3 { std::array::from_fn(|i| draw(k, m + i as i64) - 0.5) };
+            let way = normalize(towards(0));
+            let start = way.map(|v| 0.62 * v);
+            let end_at = 0.44 - set.gulf_depth[0] - set.gulf_depth[1] * draw(k, 7);
+            let end: Vec3 = std::array::from_fn(|i| end_at * way[i] + 0.25 * towards(3)[i]);
+            let along = sub(end, start);
+            let from = sub(q, start);
+            let t = (dot(from, along) / dot(along, along)).clamp(0.0, 1.0);
+            let off: Vec3 = std::array::from_fn(|i| from[i] - t * along[i]);
+            // Open at the mouth, narrower and rounded at the bottom, with uneven sides.
+            let half = (set.gulf_width[0] + set.gulf_width[1] * draw(k, 8)) * (1.8 - 1.1 * t);
+            half - dot(off, off).sqrt()
+        });
+        deepest.fold(f64::MIN, f64::max)
     }
 
     /// Rank of the material met at a hit: the grain's own, or the mineral that replaces it.
@@ -895,7 +971,7 @@ impl Material {
     }
 
     /// The same in the frame of the outline.
-    fn depth_in(&self, p: Vec3, grain: &Grain) -> f64 {
+    pub(crate) fn depth_in(&self, p: Vec3, grain: &Grain) -> f64 {
         let set = &*self.set;
         let (size_um, seed) = (grain.size_um, grain.seed);
         let q: Vec3 = std::array::from_fn(|k| p[k] / (size_um * self.phase.shape.stretch[k]));
@@ -1024,8 +1100,18 @@ impl Material {
 }
 
 impl Grain {
-    /// From the frame of the crystal to that of the outline.
-    fn to_outline(&self, p: Vec3) -> Vec3 {
+    /// From the frame of the crystal to that of the outline, where a curved grain is straight.
+    pub(crate) fn to_outline(&self, p: Vec3) -> Vec3 {
+        let mut q = self.flat_outline(p);
+        if let Some((thin, bow)) = self.bow {
+            let aside = dot(q, q) - q[thin] * q[thin];
+            q[thin] += bow * aside;
+        }
+        q
+    }
+
+    /// The same, where a curved grain is curved.
+    fn flat_outline(&self, p: Vec3) -> Vec3 {
         self.outline.as_ref().map_or(p, |m| apply(m, p))
     }
 
@@ -1153,24 +1239,27 @@ impl Grain {
                 q[1] > (unit(self.seed) - 0.5) * set.twin.carlsbad_offset[1] * self.size_um,
             ),
             Twinning::Tartan => {
-                // Two crossed sets of spindles; `share` says which one dominates locally.
+                // Two crossed sets of lamellae that pinch and swell. Each place shows mostly one set, some places both.
                 let l = self.lamella_um;
-                let phase = |across: f64, along: f64, seed: u64| {
-                    let bend = noise(
-                        [
-                            across / (set.twin.tartan_length[0] * l),
-                            along / (set.twin.tartan_length[1] * l),
-                            0.5,
-                        ],
-                        seed,
-                    );
-                    (std::f64::consts::PI * (across / l + set.twin.tartan_bend * bend)).cos()
+                let set_of = |across: f64, along: f64, side: f64, seed: u64| {
+                    let long = set.twin.tartan_length[1] * l;
+                    let at = |k: f64| [k * across / l, along / long, k * side / long];
+                    noise(at(1.0), seed) + set.twin.tartan_bend * noise(at(2.3), seed ^ 1)
                 };
-                let share = set.twin.tartan_share
-                    * noise(q.map(|v| v / (set.twin.tartan_patch * l)), self.seed ^ 11);
-                let albite = phase(q[1], q[0], self.seed ^ 7) * (1.0 + share);
-                let pericline = phase(q[0], q[1], self.seed ^ 9) * (1.0 - share);
-                u8::from(albite + pericline > 0.0)
+                // The pericline lamellae hold b; the cell says where they cut (010).
+                let [px, pz] = set.twin.tartan_plane;
+                let across = px * q[0] + pz * q[2];
+                let up = px * q[2] - pz * q[0];
+                let patch = |seed: u64| {
+                    let s = set.twin.tartan_patch * l;
+                    noise([q[1] / s, across / s, up / (3.0 * s)], seed)
+                };
+                let share = (0.5 + set.twin.tartan_share * patch(self.seed ^ 11)).clamp(0.0, 1.0);
+                let albite = share * set_of(q[1], across, up, self.seed ^ 7);
+                let pericline = (1.0 - share) * set_of(across, q[1], up, self.seed ^ 9);
+                // One individual can fill a place.
+                let calm = set.twin.tartan_calm * patch(self.seed ^ 13);
+                u8::from(albite + pericline + calm > 0.0)
             }
             Twinning::Lamellar => ladder(q[0], self.lamella_um, self.seed),
             Twinning::Strain => {
@@ -1466,6 +1555,8 @@ impl Block {
             breaks: Breaks::new(rock.damage.breaks, seed, set.clone()),
             gap: None,
             wrap: None,
+            layers: (rock.foliation.layers.as_ref())
+                .map(|l| Layers::new(l, rock.foliation.tilt_deg.to_radians(), &set, seed)),
             oblique: None,
             set: set.clone(),
         };
@@ -1879,7 +1970,7 @@ impl Block {
                 ];
             }
             // Growing inside an earlier crystal is not possible.
-            if self.is_taken(center) {
+            if self.is_taken(center) || self.is_unwelcome(m, center, rng) {
                 misses += 1;
                 continue;
             }
@@ -1907,6 +1998,21 @@ impl Block {
                 hosts.push(id);
             }
         }
+    }
+
+    /// Whether a crystal is refused at a place, because its phase prefers the other layers.
+    fn is_unwelcome(&self, material: usize, p: Vec3, rng: &mut Rng) -> bool {
+        let layering = self.materials[material].phase.placement.layering;
+        self.layers
+            .as_ref()
+            .filter(|_| layering != 0.0)
+            .is_some_and(|l| rng.uniform() >= l.welcome(p, layering))
+    }
+
+    /// How much each phase of the matrix is at home at a place, from 0 to 1.
+    fn at_home(&self, material: usize, p: Vec3) -> f64 {
+        let layering = self.materials[material].phase.placement.layering;
+        self.layers.as_ref().map_or(1.0, |l| l.welcome(p, layering))
     }
 
     /// Adds a crystal to the block, and takes the points of `free` that it holds. Gives how many, and its rank.
@@ -2076,13 +2182,18 @@ impl Block {
         let mut order: Vec<usize> = (0..self.cells.len()).filter(|&c| volume[c] > 0).collect();
         order.sort_by_key(|&c| std::cmp::Reverse(volume[c]));
         for c in order {
-            let total: f64 = missing.iter().map(|v| v.max(0.0)).sum();
+            let mut place = self.cells[c].seed;
+            place[1] /= flat;
+            let lacks: Vec<f64> = (phases.iter().zip(&missing))
+                .map(|(&m, v)| v.max(0.0) * self.at_home(m, place))
+                .collect();
+            let total: f64 = lacks.iter().sum();
             let mut pick = rng.uniform() * total;
             let mut chosen = (0..phases.len())
                 .max_by(|&a, &b| missing[a].total_cmp(&missing[b]))
                 .expect("a matrix phase");
-            for (i, v) in missing.iter().enumerate() {
-                pick -= v.max(0.0);
+            for (i, v) in lacks.iter().enumerate() {
+                pick -= v;
                 if pick < 0.0 {
                     chosen = i;
                     break;
@@ -2325,7 +2436,7 @@ impl Block {
         }
         let grain = &self.grains[shape.grain as usize];
         let material = &self.materials[grain.material];
-        if material.crystal.mottling_deg > 0.0 {
+        if material.crystal.mottling_deg > 0.0 || grain.bow.is_some() {
             return Meets::Maybe;
         }
         let habit = material.phase.habit;
@@ -2437,6 +2548,10 @@ impl Block {
             path: None,
             round: None,
         };
+        if grain.bow.is_some() {
+            // No shortcut for a curved grain: each height is asked, see [`Self::holds`].
+            return near;
+        }
         let set = &*self.set;
         let mut size = material.phase.shape.stretch.map(|s| s * grain.size_um);
         let shortest = size[0].min(size[1]).min(size[2]);
@@ -2508,8 +2623,8 @@ impl Block {
             near.aside = self.lining_um <= 0.0 && !self.in_slide(near.outer);
             return near;
         }
-        if !grain.others.is_empty() {
-            // A cross is not cut by planes alone: each height is asked, see [`Self::holds`].
+        if !grain.others.is_empty() || material.has_gulfs(grain.seed) {
+            // A cross, or a crystal with gulfs, is not cut by planes alone: each height is asked, see [`Self::holds`].
             return near;
         }
         // Only what the slide holds matters.

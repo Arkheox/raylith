@@ -5,9 +5,27 @@ build-backend = "maturin"
 [project]
 name = "raylith"
 description = "Virtual petrographic microscope: physically based thin-section simulation"
-readme = "README.md"
+readme = "docs/pypi.md"  # links of README.md only work on GitHub
 requires-python = ">=3.10"
 license = "Apache-2.0"
+authors = [{ name = "ArkheOx" }]
+keywords = ["geology", "petrography", "thin section", "polarized light", "microscopy", "mineralogy", "synthetic data"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Natural Language :: French",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Topic :: Scientific/Engineering :: Physics",
+]
 dynamic = ["version"]
 dependencies = ["loguru>=0.7", "numpy>=1.26", "pillow>=10.1"]
 
@@ -15,7 +33,7 @@ dependencies = ["loguru>=0.7", "numpy>=1.26", "pillow>=10.1"]
 raylith = "raylith.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "jsonschema", "mcp>=2", "pyyaml", "imageio-ffmpeg", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
+dev = ["pytest", "jsonschema", "mcp>=2", "pyyaml", "scipy", "imageio-ffmpeg", "pyarrow", "h5py", "tifffile", "zarr>=3; python_version >= '3.11'", "trimesh", "pyvista"]
 hdf5 = ["h5py>=3.10"]
 mcp = ["mcp>=2"]
 mp4 = ["imageio-ffmpeg>=0.5"]
@@ -25,6 +43,8 @@ zarr = ["zarr>=3"]
 
 [project.urls]
 Source = "https://github.com/Arkheox/raylith"
+Documentation = "https://github.com/Arkheox/raylith/blob/dev/docs/guide.md"
+Issues = "https://github.com/Arkheox/raylith/issues"
 
 [tool.maturin]
 # Read by the engine when it is compiled.
