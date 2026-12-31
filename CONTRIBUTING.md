@@ -20,10 +20,10 @@
 
 To work on Raylith itself, install it with `pip install -e ".[dev]"`: the Python files are then used where they are, and the tools of the tests come with it.
 
-1. Work goes to `dev`. The checks run on the developer's machine; GitHub runs nothing.
-2. Once `dev` is approved, it is pushed to `second`, where GitHub runs all the tests and builds the packages.
-3. If everything passes, `second` is merged into `main`, and the release is made from there. If not, the mend goes to
-   `dev` first.
+1. Work goes to `dev`. The checks run on the developer's machine; GitHub runs nothing by itself.
+2. Once `dev` is approved, it goes to `second`, where GitHub runs all the tests, once: the code, the bugs, the packages of each system.
+3. If everything passes, `second` goes to `main`, and the release is made from there. Only the installation is tried again: the same
+   tests are not run twice on the same code. If something fails, the mend goes to `dev` first.
 4. The number of the version is in `Cargo.toml`, and in the links of `docs/pypi.md`, the page shown on PyPI. The tag `vX.Y.Z` on the
-   commit of `main`, pushed to GitHub, starts `release.yml`: it builds and tests the packages again, then sends them to PyPI. A number
-   already sent can never be used again.
+   commit of `main`, pushed to GitHub, starts `release.yml`: it builds the packages, installs each one on its own system, then sends
+   them to PyPI. A number already sent can never be used again.

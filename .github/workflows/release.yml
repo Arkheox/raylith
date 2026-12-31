@@ -30,10 +30,12 @@ jobs:
           echo "from main, this commit is: $place"
           test "$place" = identical || test "$place" = behind
 
-  # Builds every package and tests it on its own system.
+  # Builds every package, installs it on its own system and makes images with it. All the other tests passed on `second`.
   packages:
     needs: version
     uses: ./.github/workflows/wheels.yml
+    with:
+      install_only: true
 
   # Apart from the building, so that it alone has the right to publish.
   publish:
