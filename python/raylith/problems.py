@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import difflib
+import inspect
+import sys
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -87,6 +89,21 @@ def _join(place: str, name: str) -> str:
     return f"{place}.{name}" if place and name else place or name
 
 
+def _refused(function: Callable[..., Any], values: dict[str, Any], error: Exception) -> str:
+    """The argument that the engine could not read. It reads them in the order of its signature and stops at the first wrong one:
+    something that nobody can read, put in the place of a later one, changes nothing."""
+    last = ""
+    for name in inspect.signature(function).parameters:
+        if name in values:
+            try:
+                function(**{**values, name: object()})
+            except Exception as other:
+                if (type(other), str(other)) == (type(error), str(error)):
+                    continue
+            last = name
+    return last
+
+
 def told(place: str, function: Callable[..., Any], **values: Any) -> Any:
     """Calls the engine; its errors say where the wrong value is."""
     found = Problems()
@@ -100,6 +117,8 @@ def told(place: str, function: Callable[..., Any], **values: Any) -> Any:
         # The engine notes which argument it was reading.
         notes = " ".join(getattr(e, "__notes__", []))
         name = next((n for n in values if f"'{n}'" in f"{notes} {e}"), "")
+        if not name and sys.version_info < (3, 11):  # errors carry no note yet
+            name = _refused(function, values, e)
         reason = str(e).replace("must be real number, not str", "must be a number")
         found.add(_join(place, name), f"{reason}, got {values[name]!r}" if name else reason,
                   values.get(name))
