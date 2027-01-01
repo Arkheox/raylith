@@ -53,3 +53,4 @@ main figure.small{max-width:440px}.small svg{width:100%;height:auto}.small :is(p
 .facts+.code{margin-top:18px}.side code{font:inherit;background:none;border:0;padding:0}.long td:last-child{min-width:260px}
 @media (max-width:820px){.long thead{display:none}.long :is(table,tbody,tr){display:block}.long tr{border-bottom:1px solid var(--line);padding:10px 0}.keys.long td{display:inline-block;border:0;padding:0 10px 0 0;min-width:0}.keys.long td:last-child{display:block;padding-top:5px}.long code{white-space:normal;overflow-wrap:anywhere}}
 .toc a{overflow-wrap:anywhere}.toc{overflow-x:hidden}
+p.group { margin-top: 2.2rem; }

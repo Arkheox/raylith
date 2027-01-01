@@ -1,0 +1,1 @@
+"raylith: bad.yml: 2 problems\n  - mosaic is missing\n  - phases[0].size: unknown name; choose among alteration, composition, fraction, habit, inside, lattice, mineral, placement, rock, shape, size_um, twins (line 3)\n"

@@ -9,7 +9,7 @@ WORDS = {
         "where": "Where to write it", "studio": "In the studio", "says": "What Raylith answers", "prints": "What it prints",
         "writes": "What it writes",
         "ppl": "plain light", "xpl": "crossed polars", "rl": "reflected light", "field": "field of", "in": "In", "whole": "The whole rock",
-        "key": "Key", "what": "What it does", "signature": "Signature", "named": "by name only", "needed": "required", "colon": ":",
+        "key": "Key", "option": "Option", "what": "What it does", "signature": "Signature", "named": "by name only", "needed": "required", "colon": ":",
         "class": "Classes", "function": "Functions", "module": "Modules",
         "limits": {
             r"between (\S+) and ([\d.]+)": r"from \1 to \2", r"more than 0": "any number above 0", r"(\S+) or more": r"\1 or more", r"true or false": "`true` or `false`",
@@ -27,7 +27,7 @@ WORDS = {
         "where": "Où l’écrire", "studio": "Dans le studio", "says": "Ce que répond Raylith", "prints": "Ce qui s’affiche",
         "writes": "Ce qui est écrit",
         "ppl": "lumière naturelle", "xpl": "lumière polarisée", "rl": "lumière réfléchie", "field": "champ de", "in": "Dans", "whole": "La roche entière",
-        "key": "Clé", "what": "Ce qu’il fait", "signature": "Signature", "named": "par son nom seulement", "needed": "obligatoire", "colon": " :",
+        "key": "Clé", "option": "Option", "what": "Ce qu’il fait", "signature": "Signature", "named": "par son nom seulement", "needed": "obligatoire", "colon": " :",
         "class": "Classes", "function": "Fonctions", "module": "Modules",
         "limits": {
             r"between (\S+) and ([\d.]+)": r"de \1 à \2", r"more than 0": "tout nombre supérieur à 0", r"(\S+) or more": r"\1 ou plus", r"true or false": "`true` ou `false`",

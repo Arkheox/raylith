@@ -174,17 +174,23 @@ class Raises(Run):
 
 class Terminal(Example):
     """A command, run as it is written. `:made:` gives the words that come before the files it writes; `:listing:` shows in a box
-    those whose name holds this word, and those of the folder itself."""
-    option_spec = {"made": directives.unchanged, "listing": directives.unchanged}
+    those whose name holds this word, and those of the folder itself; `:prints:` shows what it answers."""
+    option_spec = {"made": directives.unchanged, "listing": directives.unchanged, "prints": directives.flag}
 
     def run(self):
         def make(_):
             with folder(self.files):
                 subprocess.run(self.code, shell=True, check=True, capture_output=True, env=PLACE)
                 return sorted(p.as_posix() for p in Path().rglob("*") if p.is_file() and p.as_posix() not in self.files)
-        made = kept(make, "terminal", self.files, self.code)
+        made = kept(make, "terminal", self.files, self.code) if "prints" not in self.options else []
         self.env.temp_data["raylith command"] = (dict(self.files), self.code)
         out = [self.box(self.code, "Terminal")]
+        if "prints" in self.options:
+            def says(_):
+                with folder(self.files):
+                    done = subprocess.run(self.code, shell=True, capture_output=True, text=True, env=PLACE)
+                    return done.stdout + done.stderr
+            out.append(self.box(kept(says, "printed", self.files, self.code), self.words["prints"]))
         if "made" in self.options:
             out.append(nodes.paragraph("", "", nodes.strong("", self.options["made"]), *(nodes.literal("", f) for f in made), classes=["files"]))
         if "listing" in self.options:
@@ -375,6 +381,60 @@ class Settings(Keys):
         return out
 
 
+class Manifest(Keys):
+    """Every key of a simulation file, part by part: default, accepted values and meaning. The meanings come from the engine, in
+    English; those that it lacks, and the other languages, from `simulation.yml` beside the pages. A measure leads to its function."""
+
+    def run(self):
+        w, language, out, groups = self.words, self.config.language, [], {}
+        said = engine.yaml_of(Path(self.env.srcdir, "yaml/simulation.yml"))
+        known = pages_of("yaml", self.env.srcdir) | {f"output.measures.{n.split('.')[1]}": f"../{at}" for n, at in pages_of("python", self.env.srcdir).items() if n.startswith("measure.")}
+        for key, k in engine.keys("simulation").items():
+            if not (key.startswith(("rocks.", "settings.")) or key.endswith(".between") or key.count(".") > 2):
+                groups.setdefault("output.measures" if key.startswith("output.measures.") else key.split(".")[0] if "." in key else "", []).append((key, k))
+        for group, holds in groups.items():
+            rows = []
+            for key, k in holds:
+                about = said.pop(key, None) or (k["about"] if language == "en" else None)
+                if not about:
+                    raise ValueError(f"`{key}` has no text in {language}/yaml/simulation.yml")
+                name = key.rsplit(".", 1)[-1]
+                page = known.get(key) or known.get(key.replace("views.", "view.").replace("camera.", "view.")) or known.get(f"cut.{key}")
+                link = nodes.reference("", "", nodes.literal("", name), internal=True, refuri=page if page.startswith("..") else page.split("/", 1)[1]) if page else nodes.literal("", name)
+                default = flow(k["default"]) if k["default"] not in (None, {}, []) else None
+                limit = ", ".join(f"`{c}`" for c in k["choices"]) if k["choices"] else ", ".join(w["types"].get(t, t) for t in k["types"] if t != "object" or len(k["types"]) == 1)
+                rows.append([link, nodes.literal("", default) if default else nodes.Text("—"), self.text(limit), self.text(about)])
+            title = [nodes.Text(w["in"] + " "), nodes.literal("", group)] if group else [nodes.Text(w["whole"])]
+            out.append(nodes.section("", nodes.title("", "", *title), self.table([w["key"], w["default"], w["allowed"], w["what"]], rows), ids=[f"keys-{group.replace('.', '-') or 'top'}"]))
+        if said:
+            raise ValueError(f"simulation.yml speaks of keys that do not exist: {', '.join(said)}")
+        return out
+
+
+class Command(Keys):
+    """The options of a command of the terminal, as `--name VALUE: what it does`. The names come from `raylith ... --help`, and
+    the build stops if one is missing here, or no longer exists. A line `# Title` starts a group."""
+
+    def run(self):
+        told = subprocess.run(["raylith", self.arguments[0], "--help"], capture_output=True, text=True, check=True, env=PLACE).stdout
+        real = {n for n in re.findall(r"^  (?:-\w, )?(--[\w-]+)", told, re.M)} - {"--help"}
+        groups, seen = [("", [])], set()
+        for line in filter(str.strip, self.content):
+            if line.startswith("# "):
+                groups.append((line[2:], []))
+            else:
+                name, text = line.split(": ", 1)
+                seen.add(name.split()[0])
+                groups[-1][1].append([nodes.literal("", name), self.text(text)])
+        if real != seen:
+            raise ValueError(f"raylith {self.arguments[0]}: the page and the command differ on {', '.join(sorted(real ^ seen))}")
+        out = []
+        for title, rows in groups:
+            out += [nodes.paragraph("", "", nodes.strong("", title), classes=["group"])] if title else []
+            out += [self.table([self.words["option"], self.words["what"]], rows)] if rows else []
+        return out
+
+
 class Function(Example):
     """A function: the line to write, then each parameter, as `name (type): what it is`. Names and defaults come from the code,
     and the build stops if a parameter is missing here."""
@@ -495,7 +555,7 @@ class Writer(HTML5Translator):
 
 def setup(app):
     for name, kind in {"file": File, "run": Run, "terminal": Terminal, "compare": Compare, "refused": Refused, "key": Key, "raises": Raises, "setting": Setting, "keys": Keys,
-                       "settings": Settings, "call": Function, "functions": Functions, "cards": Cards, "images": Images, "picture": Picture}.items():
+                       "settings": Settings, "manifest": Manifest, "command": Command, "call": Function, "functions": Functions, "cards": Cards, "images": Images, "picture": Picture}.items():
         app.add_directive(name, kind)
     app.add_role("color", Color())
     app.add_role("value", Value())

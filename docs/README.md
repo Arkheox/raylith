@@ -8,6 +8,8 @@ under the same name: in `en/` and in `fr/`. The build stops if one of the two is
 - **Change what is said of a key**: in English, `examples/guide.yml`, which also holds the small rock of its images; in French, the page of the key.
 - **Add a key**: add it to `examples/guide.yml`, then its heading and its `{setting}` block to a page of `yaml/`, in both languages.
 - **Settings of the engine**: in English, `catalog/settings.yml`; in French, `fr/yaml/settings.yml`.
+- **Keys of a simulation**: in English, the code of Raylith, completed by `en/yaml/simulation.yml`; in French, `fr/yaml/simulation.yml`.
+- **Commands of the terminal**: `en/terminal.md` and `fr/terminal.md`, an option a line.
 
 The type, the default and the limits of a key are never written: the build asks the engine for them.
 
@@ -30,6 +32,8 @@ makes them again only when the example or the version of Raylith changes. Beside
 | `{raises}` | A mistake after that program, and the sentence of Raylith. |
 | `{terminal}` | A command. `:made:` shows the files that it writes, `{images}` the images among them. |
 | `{refused}` | A mistake in a file, and the sentence of Raylith. |
+| `{manifest}` | The tables of all the keys of a simulation. |
+| `{command} run` | The options of a command, `--name VALUE: what it does`. The build stops if one is missing. |
 | `{call} Rock.cut` | A function: its line, then its parameters, `name (type): what it is`. The build stops if one is missing. |
 | `{value}` in a sentence | A number of the program above, so that the text never lags behind: ``{value}`result["points"]` ``. |
 | `{picture} pores` | An image drawn by a function of `_sphinx/pictures.py`. |

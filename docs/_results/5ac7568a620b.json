@@ -1,0 +1,4 @@
+{
+ "said": "['grain', 'mineral', 'matrix', 'area_px', 'area_um2', 'diameter_um', 'perimeter_um', 'x_um', 'y_um', 'aspect', 'direction_deg', 'circularity', 'solidity', 'phi1_deg', 'phi_deg', 'phi2_deg', 'neighbors', 'cut', 'left_px', 'top_px', 'right_px', 'bottom_px']\nquartz 1246 µm\n",
+ "images": []
+}

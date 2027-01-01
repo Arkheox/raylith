@@ -8,5 +8,15 @@ Toutes les classes et fonctions de Raylith. Celles qui ont un lien ont leur page
 ```{toctree}
 :hidden:
 
+rock
 rock-cut
+image
+maps
+grains
+measure
+volume
+films
+catalog
+simulation
+tools
 ```

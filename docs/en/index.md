@@ -23,7 +23,9 @@ guides/labelled-images
 
 ```{cards}
 yaml/index
+yaml/simulation
 python/index
+terminal
 ```
 
 ## On GitHub
@@ -60,7 +62,9 @@ guides/labelled-images
 :caption: Reference
 
 yaml/index
+yaml/simulation
 python/index
+terminal
 ```
 
 ```{toctree}
