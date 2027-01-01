@@ -83,6 +83,15 @@ Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`,
 3. `hornblende` : macle {100}.
 4. Fossiles du calcaire : trop simples (voir « Roches face à de vraies lames »).
 
+## Combien de vraies lames par minéral
+
+TONY demande plusieurs originaux par minéral, trois au moins, en lumière naturelle et entre polariseurs croisés (1er janvier 2027).
+
+- **Trois ou plus :** grenat (5), staurotide (3), disthène (3), tourmaline (3, mais de loin et en lumière naturelle seulement).
+- **Moins de trois :** épidote (2, de loin).
+- **À compter et à compléter :** tous les autres. Commencer par l'orthose, le microcline et la blende, jugés à l'œil, puis andalousite, sillimanite, chlorite, hornblende, biotite, olivine, pyroxènes, plagioclase.
+- **Comment faire vite :** la page d'une lame du Virtual Microscope donne son adresse `html5Assets` ; l'ouvrir, attendre, double-cliquer pour grossir, puis cocher XPL. Lames déjà repérées : [andalousite, Clooney](https://www.virtualmicroscope.org/content/m20-andalusite-hornfels-clooney-donegal), [cornéenne à andalousite](https://www.virtualmicroscope.org/content/andalusite-cordierite-hornfels), [granite à microcline S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), et le [manuel des minéraux](https://www.virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals) qui donne une lame pour presque chaque minéral.
+
 ## Constats, minéral par minéral
 
 Date de tous les constats, sauf mention : 30 décembre 2026. « Fiche » = page de valeurs du site Smith College ou MINTS. Les lignes « **Corrigé** » disent ce qui a changé ; les constats d'avant restent, pour mémoire.
@@ -289,11 +298,11 @@ Comparées le 1er janvier 2027, à l'œil, à l'échelle de la lame entière et 
 
 ## Ce que le studio devra suivre
 
-Rien n'a été changé dans l'interface. Quand les corrections seront faites :
+Quand les corrections seront faites :
 
 - les vignettes de la galerie sont calculées par le studio, rien à refaire ; refaire `banner.jpg` si le granite, le calcaire ou une roche à chlorite, épidote ou disthène change ;
 - image de travail : le bruit de la boue du calcaire a disparu avec la correction de `calcite` ;
-- la clé `inclusions` (1er janvier 2027) n'a pas encore de fiche dans `keys.json` : le studio la garde telle quelle dans la recette ;
+- fait le 1er janvier 2027 : fiches des petits cristaux (`phases.inclusions`), des lits (`foliation.layers`, `placement.layering`) et des fossiles (`inside.aggregate_um`, `fibres`, `growth_um`, `chambers`) ; certaines n'apparaissent que si la précédente est réglée (`needs` dans `keys.json`). Sans fiche : `inside.core`, `shape.stretch`, `placement.loose`, `mosaic.matrix` ;
 - si une autre clé apparaît, lui écrire sa fiche dans `keys.json`, en français et en anglais.
 
 ## Pistes sans résultat, à ne pas refaire
