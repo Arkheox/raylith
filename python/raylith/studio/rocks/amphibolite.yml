@@ -1,10 +1,15 @@
-# Every number is a usual value chosen for the name of the rock, not measured on a sample. No photograph was followed.
+# Usual shares for the name of the rock, not measured on a sample. The texture follows two real sections, looked at and not copied
+# (docs/registre-mineraux.md): dark, stout grains of hornblende against each other, without the six sharp sides of a free crystal,
+# the clear minerals in lenses between them, the opaque grains in small clusters.
 version: 1
 name: amphibolite
-mosaic: { size_um: 250 }
+mosaic: { size_um: 420, size_spread: 0.6, suture_um: 14 }
+minerals:
+  hornblende: { thin_section_color: { X: [0.80, 0.76, 0.55], Y: [0.50, 0.50, 0.30], Z: [0.36, 0.42, 0.28], quality: estimate } }
 phases:
-  - { mineral: ilmenite, fraction: 0.015, habit: crystal, size_um: 120, placement: { alignment: 0.8 } }
-  - { mineral: garnet, fraction: 0.04, habit: crystal, size_um: 800 }
-  - { mineral: hornblende, fraction: 0.55, habit: crystal, size_um: 600, placement: { alignment: 0.85 } }
-  - { mineral: quartz, fraction: 0.05 }
-  - { mineral: plagioclase, fraction: rest, composition: An35 }
+  - { mineral: garnet, fraction: 0.06, habit: rounded, size_um: 1700, shape: { size_spread: 0.5, roughness_um: 30, lobes: 0.12 } }
+  - { mineral: ilmenite, fraction: 0.02, habit: anhedral, size_um: 130, shape: { size_spread: 0.7, roughness_um: 7, lobes: 0.15 }, placement: { clustering: 0.5 } }
+  - { mineral: hornblende, fraction: 0.58, habit: anhedral, size_um: 620, shape: { size_spread: 0.6, stretch: [0.8, 0.8, 1.5], roughness_um: 14, lobes: 0.1 },
+      placement: { alignment: 0.7, clustering: 0.35 } }
+  - { mineral: quartz, fraction: 0.05, inside: { undulose_deg: 4 } }
+  - { mineral: plagioclase, fraction: rest, composition: An35, alteration: { clouding: 0.25 } }

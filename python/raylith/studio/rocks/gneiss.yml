@@ -1,22 +1,26 @@
 # Light and dark layers along the foliation: the micas crowd in the dark ones, the microcline keeps to the light ones.
-# In a real gneiss some layers are over 5 mm thick (British Geological Survey); these are thinner, so that a slide shows several.
+# Short, torn flakes of biotite in trains, and a few feldspars much larger than the rest, drawn out in the foliation: as in the real
+# sections named in docs/registre-mineraux.md.
 version: 1
 name: gneiss
-mosaic: { size_um: 380, size_spread: 0.6, flattening: 1.7, suture_um: 22 }
-foliation: { layers: { spacing_um: 1100, share: 0.33 } }
+mosaic: { size_um: 380, size_spread: 0.75, flattening: 1.5, suture_um: 26 }
+foliation: { layers: { spacing_um: 2800, share: 0.38 } }
 phases:
+  - { mineral: microcline, fraction: 0.10, habit: rounded, size_um: 2600, shape: { size_spread: 0.5, stretch: [1.6, 0.75, 1.1], roughness_um: 40, lobes: 0.1, alignment: 0.9 },
+      placement: { layering: -0.7 }, alteration: { clouding: 0.4 } }
   - mineral: biotite
-    fraction: 0.16
+    fraction: 0.15
     habit: crystal
-    size_um: 330
-    shape: { size_spread: 0.45, stretch: [1.4, 1.4, 0.45], roughness_um: 8 }
-    placement: { alignment: 0.88, layering: 0.92 }
+    size_um: 420
+    shape: { size_spread: 0.6, stretch: [1.1, 1.1, 0.6], roughness_um: 20 }
+    placement: { alignment: 0.8, layering: 0.85, clustering: 0.6 }
   - mineral: muscovite
-    fraction: 0.03
+    fraction: 0.02
     habit: crystal
-    size_um: 300
-    shape: { stretch: [1.4, 1.4, 0.5], roughness_um: 8 }
-    placement: { alignment: 0.88, layering: 0.8 }
-  - { mineral: quartz, fraction: 0.32, inside: { undulose_deg: 6 } }
-  - { mineral: plagioclase, fraction: 0.22, composition: An25, alteration: { clouding: 0.3 } }
+    size_um: 360
+    shape: { size_spread: 0.5, stretch: [1.2, 1.2, 0.55], roughness_um: 14 }
+    placement: { alignment: 0.8, layering: 0.8 }
+  - { mineral: quartz, fraction: 0.12, habit: anhedral, size_um: 1500, shape: { size_spread: 0.6, stretch: [1.7, 0.45, 1.0], roughness_um: 30, lobes: 0.15, alignment: 0.9 }, inside: { undulose_deg: 8 } }
+  - { mineral: quartz, fraction: 0.20, inside: { undulose_deg: 6 } }
+  - { mineral: plagioclase, fraction: 0.22, composition: An25, alteration: { clouding: 0.35 } }
   - { mineral: microcline, fraction: rest, placement: { layering: -0.9 }, alteration: { clouding: 0.4 } }

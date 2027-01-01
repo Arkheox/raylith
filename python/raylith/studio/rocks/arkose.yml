@@ -1,8 +1,10 @@
-# Badly sorted angular grains, many cloudy feldspars, in a brown clay.
+# Angular grains of every size, packed against each other, with little clay. The feldspars are brown with alteration, the quartz is clear:
+# this contrast is what one sees first in the real sections named in docs/registre-mineraux.md.
 version: 1
 name: arkose
-mosaic: { size_um: 40, size_spread: 0.6, matrix: true }
-damage: { weathering: 0.7 }
+mosaic: { size_um: 60, size_spread: 0.7, matrix: true }
+damage: { weathering: 0.5, patches: { size_um: 900, share: 0.9, strength: 0.65 } }
+settings: { patch: { kind_limits: [-0.6, 0.9] } }     # brown products, hardly any green
 minerals:
   brown_clay:
     category: sedimentary
@@ -11,19 +13,19 @@ minerals:
     optical_sign: '-'
     indices: { alpha: 1.55, beta: 1.575, gamma: 1.58 }
     two_v_z: 145
-    thin_section_color: { X: [0.91, 0.89, 0.84], Y: [0.87, 0.84, 0.77], Z: [0.87, 0.84, 0.77], quality: estimate }
+    thin_section_color: { X: [0.74, 0.67, 0.57], Y: [0.62, 0.54, 0.44], Z: [0.62, 0.54, 0.44], quality: estimate }
     crystal:
       optics: { X: c*, Z: b }
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
 phases:
-  - { mineral: quartz, fraction: 0.36, habit: angular, size_um: 620, shape: { size_spread: 0.6, stretch: [1.0, 0.8, 1.0], roughness_um: 10 }, inside: { undulose_deg: 5 } }
-  - { mineral: microcline, fraction: 0.25, habit: angular, size_um: 700, shape: { size_spread: 0.55, stretch: [1.1, 0.8, 1.0], roughness_um: 10 },
-      alteration: { clouding: 1.0 }, inside: { exsolution: 0.02 } }
-  - { mineral: plagioclase, fraction: 0.12, habit: angular, size_um: 550, shape: { size_spread: 0.5, roughness_um: 10 }, composition: An20,
-      alteration: { clouding: 0.8, sericite: 0.15 } }
-  - { mineral: magnetite, fraction: 0.006, habit: angular, size_um: 130, shape: { size_spread: 0.5 } }
-  - { mineral: biotite, fraction: 0.015, habit: crystal, size_um: 450, shape: { size_spread: 0.5, stretch: [1.4, 1.4, 0.45], roughness_um: 10 },
-      alteration: { replaced: { by: chlorite, edge_um: 15, share: 0.4 } }, placement: { alignment: 0.6 } }
-  - { mineral: muscovite, fraction: 0.01, habit: crystal, size_um: 350, shape: { stretch: [1.4, 1.4, 0.45], roughness_um: 8 }, placement: { alignment: 0.6 } }
-  - { mineral: quartz, fraction: 0.05, habit: angular, size_um: 90, shape: { size_spread: 0.5 } }
+  - { mineral: quartz, fraction: 0.38, habit: angular, size_um: 430, shape: { size_spread: 0.8, stretch: [1.0, 0.8, 1.0], roughness_um: 10 }, inside: { undulose_deg: 5 } }
+  - { mineral: microcline, fraction: 0.24, habit: angular, size_um: 430, shape: { size_spread: 0.8, stretch: [1.1, 0.8, 1.0], roughness_um: 10 },
+      alteration: { clouding: 1.0 }, inside: { exsolution: 0.03 } }
+  - { mineral: plagioclase, fraction: 0.10, habit: angular, size_um: 380, shape: { size_spread: 0.6, roughness_um: 10 }, composition: An20,
+      alteration: { clouding: 1.0, sericite: 0.15 } }
+  - { mineral: magnetite, fraction: 0.008, habit: angular, size_um: 130, shape: { size_spread: 0.5 } }
+  - { mineral: biotite, fraction: 0.008, habit: crystal, size_um: 350, shape: { size_spread: 0.5, stretch: [1.2, 1.2, 0.6], roughness_um: 14 },
+      alteration: { replaced: { by: chlorite, edge_um: 15, share: 0.4 } }, placement: { alignment: 0.5 } }
+  - { mineral: muscovite, fraction: 0.006, habit: crystal, size_um: 300, shape: { stretch: [1.4, 1.4, 0.45], roughness_um: 8 }, placement: { alignment: 0.5 } }
+  - { mineral: quartz, fraction: 0.12, habit: angular, size_um: 130, shape: { size_spread: 0.6 } }
   - { mineral: brown_clay, fraction: rest, inside: { aggregate_um: 1 }, alteration: { clouding: 0.8 } }

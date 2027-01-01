@@ -1,16 +1,17 @@
 version: 1
 name: granodiorite
-mosaic: { size_um: 800, size_spread: 0.7, suture_um: 45 }
-damage: { weathering: 0.25, cracks: 0.03 }
+mosaic: { size_um: 1000, size_spread: 0.8, suture_um: 60 }
+damage: { weathering: 0.3, cracks: 0.04 }
 phases:
-  - { mineral: magnetite, fraction: 0.005, habit: anhedral, size_um: 180, shape: { size_spread: 0.7, roughness_um: 8, lobes: 0.1 }, placement: { clustering: 0.25 } }
-  - { mineral: hornblende, fraction: 0.05, habit: anhedral, size_um: 750,
-      shape: { size_spread: 0.5, stretch: [0.8, 0.8, 1.5], roughness_um: 14, lobes: 0.1 }, placement: { clustering: 0.5 } }
-  - { mineral: plagioclase, fraction: 0.47, habit: anhedral, size_um: 1800,
-      shape: { size_spread: 0.45, stretch: [1.3, 0.8, 1.0], roughness_um: 16, lobes: 0.05 },
-      composition: { mean: An30, spread: 0.03, zoning: 0.15 }, twins: { width_um: 24 }, alteration: { clouding: 0.4, sericite: 0.04 } }
+  - { mineral: magnetite, fraction: 0.006, habit: anhedral, size_um: 180, shape: { size_spread: 0.7, roughness_um: 8, lobes: 0.1 }, placement: { clustering: 0.7 } }
+  # dark minerals few and large, gathered, not scattered
+  - { mineral: hornblende, fraction: 0.05, habit: anhedral, size_um: 1500,
+      shape: { size_spread: 0.5, stretch: [0.85, 0.85, 1.4], roughness_um: 26, lobes: 0.12 }, placement: { clustering: 0.8 } }
+  - { mineral: plagioclase, fraction: 0.47, habit: anhedral, size_um: 2000,
+      shape: { size_spread: 0.5, stretch: [1.0, 1.35, 1.0], roughness_um: 34, lobes: 0.1 },
+      composition: { mean: An30, spread: 0.03, zoning: 0.15 }, twins: { width_um: 24 }, alteration: { clouding: 0.7, sericite: 0.07 } }
   # late: it takes the room that the feldspars leave
-  - { mineral: biotite, fraction: 0.08, habit: crystal, size_um: 850,
-      shape: { size_spread: 0.6, stretch: [1.1, 1.1, 0.8], roughness_um: 24 }, placement: { clustering: 0.7 } }
+  - { mineral: biotite, fraction: 0.08, habit: crystal, size_um: 1300,
+      shape: { size_spread: 0.55, stretch: [1.1, 1.1, 0.9], roughness_um: 34 }, placement: { clustering: 0.9 } }
   - { mineral: quartz, fraction: 0.23, inside: { undulose_deg: 4 } }
-  - { mineral: microcline, fraction: rest, alteration: { clouding: 0.6 }, inside: { exsolution: 0.01 } }
+  - { mineral: microcline, fraction: rest, alteration: { clouding: 0.6 }, inside: { exsolution: 0.03 } }

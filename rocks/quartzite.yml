@@ -1,9 +1,13 @@
-# Recrystallized quartz sandstone: interlocking strained quartz, a little white mica.
+# Recrystallized quartz sandstone: strained quartz of very uneven sizes, drawn out a little and locked together by wavy contacts, with
+# fine white mica along the foliation. The texture follows a real section, looked at and not copied (docs/registre-mineraux.md).
 version: 1
 name: quartzite
-mosaic: { size_um: 330, size_spread: 0.5, suture_um: 26 }
+mosaic: { size_um: 380, size_spread: 0.9, suture_um: 55, flattening: 1.4 }
 phases:
   - { mineral: zircon, fraction: 0.001, habit: crystal, size_um: 60 }
-  - { mineral: muscovite, fraction: 0.018, habit: crystal, size_um: 190,
-      shape: { size_spread: 0.5, roughness_um: 5 }, placement: { alignment: 0.8 } }
-  - { mineral: quartz, fraction: 0.981, inside: { undulose_deg: 7 } }
+  - { mineral: ilmenite, fraction: 0.002, habit: crystal, size_um: 110, shape: { size_spread: 0.6, stretch: [1.5, 1.5, 0.5] }, placement: { alignment: 0.85 } }
+  - { mineral: muscovite, fraction: 0.02, habit: crystal, size_um: 190,
+      shape: { size_spread: 0.6, roughness_um: 6 }, placement: { alignment: 0.85 } }
+  - { mineral: quartz, fraction: 0.30, habit: anhedral, size_um: 1700, inside: { undulose_deg: 8 },
+      shape: { size_spread: 0.6, stretch: [1.4, 0.8, 1.0], roughness_um: 45, lobes: 0.25, alignment: 0.7 } }
+  - { mineral: quartz, fraction: rest, inside: { undulose_deg: 7 } }

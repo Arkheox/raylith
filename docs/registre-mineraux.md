@@ -11,7 +11,7 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
    `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
 4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
 
-**Prochain à traiter : les roches pas encore comparées** (voir « Roches face à de vraies lames »), puis les inclusions du grenat et de la staurotide.
+**Prochain à traiter : les inclusions du grenat et de la staurotide**, puis les fossiles du calcaire. Les treize roches qui restaient à comparer l'ont été le 1er janvier 2027.
 
 Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
 copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
@@ -78,7 +78,7 @@ D'abord ce qui est faux et courant dans les roches, ensuite ce qui se voit.
 Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`, `epidote`, `andalusite`, `sillimanite`, `kyanite` (commit 9453bed), puis la boue de
 `calcite` et les formes de `quartz` et de `calcite` (commit 2b833b7). Tests : `tests/test_minerals.py`. Le 31 décembre 2026 : les trois feldspaths, puis les dix autres minéraux transparents. Reste, dans l'ordre :
 
-1. Les roches pas encore comparées à de vraies lames.
+1. Fait le 1er janvier 2027 : les roches pas encore comparées à de vraies lames.
 2. `staurolite`, `garnet` : inclusions de quartz (pas de moyen dans le moteur : à concevoir).
 3. `hornblende` : macle {100}.
 4. Fossiles du calcaire : trop simples (voir « Roches face à de vraies lames »).
@@ -248,7 +248,23 @@ Meilleure source trouvée : [Virtual Microscope](https://virtualmicroscope.org/c
 - **Micaschiste** ([Connemara](https://virtualmicroscope.org/node/83)). Nos plis se répétaient comme une tôle ondulée. **Corrigé** : plis inégaux. Reste : les micas ne contournent pas les grenats, et la vraie lame est plus serrée et plus sale.
 - **Basalte** ([Clyde](https://virtualmicroscope.org/node/196)). Pâte de même allure, la nôtre plus claire : elle suit une autre lame, celle de `references/basalt`. Pas touché.
 - **Gabbro** ([Huntly](https://virtualmicroscope.org/node/8)), **diorite** ([S339 20](https://virtualmicroscope.org/node/389)), **marbre** ([Donegal](https://virtualmicroscope.org/node/82)). Pas d'écart grossier. Le vrai marbre est bien plus sale et veiné que le nôtre.
-- **Pas encore comparées** à une vraie lame entière : andésite, trachyte, rhyolite, syénite, granodiorite, quartzite, mylonite, gneiss, amphibolite, grès, arkose, siltstone, dunite.
+**Règle du site à vérifier.** La règle du Virtual Microscope est fausse d'un facteur deux sur certaines lames (amphibolite de Donegal : 15 mm en lumière naturelle, 30 mm entre polariseurs croisés ; mylonite S339 09 : 55 mm). Une lame mesure 25 à 35 mm de large : s'en servir pour corriger.
+
+Comparées le 1er janvier 2027, à l'œil, à l'échelle de la lame entière et de près. Corrigées dans les recettes seulement ; le moteur n'a pas changé. Mêmes corrections dans la galerie du studio.
+
+- **Amphibolite** ([Donegal](https://virtualmicroscope.org/node/912), [grenat-amphibolite, Leeds 12](https://virtualmicroscope.org/node/171)). Nos hornblendes étaient des hexagones parfaits, vert clair. Les vraies sont trapues, serrées, sans faces, vert-brun foncé ; les minéraux clairs forment des lentilles, les opaques de petits amas. **Corrigé.** Reste : les grenats de la lame de Leeds sont criblés de quartz.
+- **Gneiss** ([gneiss œillé](https://virtualmicroscope.org/node/341), [gneiss pélitique](https://virtualmicroscope.org/node/909)). Nos biotites étaient de longs bâtonnets, nos lits faisaient 1 mm. Les vraies sont courtes, déchirées, en traînées ; les lits font 3 à 5 mm ; de gros feldspaths et des quartz étirés tranchent sur une mosaïque fine. **Corrigé**, avec des lits de 2,8 mm pour qu'une petite vue en montre. `wrapped` sur les gros feldspaths : essayé, retiré, le calcul devenait trois fois plus lent pour peu de différence.
+- **Mylonite à quartz** ([S339 09](https://virtualmicroscope.org/node/376)). Nos feldspaths étaient des billes rondes et les grains trop gros. La vraie est une pâte très fine, étirée, avec des rubans de quartz. **Corrigé.** La vraie a des traînées sombres plus continues, et pas de feldspath : les nôtres viennent d'un autre type de mylonite.
+- **Syénite** ([Ben Loyal](https://virtualmicroscope.org/node/37)). Nos minéraux sombres étaient semés partout et nos feldspaths trop petits. Les vrais minéraux sombres forment de gros amas, les feldspaths font 3 à 5 mm. **Corrigé.** Reste : les fines lamelles des feldspaths (perthite) se voient bien mieux dans la vraie.
+- **Granodiorite** ([Half Dome](https://virtualmicroscope.org/node/1936), [Loch Doon](https://virtualmicroscope.org/node/388)). Mêmes défauts, et plagioclases en lattes à coins vifs. **Corrigé** : plagioclases trapus, biotites et hornblendes plus grosses et groupées. Reste : le cœur gris et altéré des vrais plagioclases n'est pas dessiné à part.
+- **Trachyte** ([Sainte-Hélène](https://virtualmicroscope.org/node/359)). Notre pâte était presque blanche. La vraie est sombre : petits pyroxènes bruns et oxydes entre les lattes. **Corrigé**, coins des feldspaths usés.
+- **Andésite** ([lame I11](https://virtualmicroscope.org/node/811)). Notre pâte était trop claire et trop grosse. La vraie est brun noir, illisible à faible grossissement, avec de gros cristaux soudés entre eux. **Corrigé.** La vraie est encore plus sombre, et ses gros cristaux sont surtout des pyroxènes.
+- **Rhyolite** ([rhyolite à bandes, Leicester](https://virtualmicroscope.org/node/1268)). Notre pâte était aussi claire que les cristaux. **Corrigé** : pâte brune en bandes de coulée. Reste : bandes trop droites, la vraie a des plages irrégulières. Comparée en lumière naturelle seulement.
+- **Arkose** ([Leeds 07](https://virtualmicroscope.org/node/166)). Trop d'argile, feldspaths trop clairs. Dans la vraie, le contraste entre feldspath brun et quartz clair est ce qu'on voit d'abord, et les grains se touchent. **Corrigé** en partie : nos feldspaths restent plus pâles. Comparée en lumière naturelle seulement.
+- **Grès à quartz** ([Penrith, Leeds 08](https://virtualmicroscope.org/node/167)). Les contours des grains ne se voyaient pas. Les vrais ont un film brun. **Corrigé** le long des pores ; reste : entre deux grains soudés, le film manque encore. Comparé en lumière naturelle seulement. Le `sandstone` livré avec Raylith n'a pas changé.
+- **Siltite** ([forage IODP 210-1276A](https://www.iodp.tamu.edu/publications/210_IR/chap_03/c3_f85.htm), lumière naturelle, échelle donnée). La nôtre était toute unie. **Corrigé** : lits riches en argile et lits riches en silt, taches sombres. Reste : les vrais lits sont moins réguliers, l'argile y fait des mèches. Une seule photo trouvée.
+- **Quartzite** ([quartzite à grenat](https://virtualmicroscope.org/node/975)). Nos grains avaient tous la même taille. Les vrais vont de 0,1 à 3 mm, étirés, à contacts très sinueux. **Corrigé.**
+- **Dunite** ([Norvège](https://virtualmicroscope.org/node/976)). **Pas touchée** : notre roche suit une autre lame, celle de `references/dunite`. Dans celle-ci, les cassures forment un filet serré de petites mailles et les contours des grains sont plus noirs ; les nôtres sont de longs traits droits. À reprendre un jour dans le moteur. Comparée en lumière naturelle seulement.
 
 ## Constats sur les textures de roche
 
