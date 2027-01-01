@@ -78,7 +78,7 @@ Every way to read a rock takes `catalog=Catalog(...)`, to use other minerals.
 | `outline_map()`, `boundary_map()`, `distance_map()` | grain boundaries one or two pixels wide, distance to the nearest one |
 | `purity_map()` | share of each pixel that belongs to its grain: low where the truth itself is uncertain |
 | `twin_map()` | 0 the crystal, 1 and 2 its two families of twins, 3 both. In staurolite: 1 the second crystal of a cross at 60°, 2 at 90°, 3 the third crystal of a group of three |
-| `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica |
+| `intergrowth_map()` | minerals inside the grains: 1 lamellae, 2 myrmekite, 3 replaced, 4 flakes of white mica, 5 small crystals held inside |
 | `composition_map()` | An, Fo, En... with zoning, as a molar fraction; NaN when fixed |
 | `cleavage_map()`, `crack_map()`, `crushed_map()` (the part of the cracks that is crushed contacts), `inclusion_map()`, `alteration_map()` | optical density that each adds; choose your own limit for a mask, 0.05 keeps what shows |
 | `birefringence_map()`, `retardation_map()`, `extinction_map()`, `slow_map()`, `orientation_map()`, `thickness_map()` | physics at each pixel |

@@ -89,7 +89,7 @@ def test_the_slanted_cross_is_the_most_frequent():
 
 
 @pytest.mark.parametrize(("change", "message"), [
-    ({"twins": {"cross_deg": 45}}, "at 59 or 89 degrees"),
+    ({"twins": {"cross_deg": 45}}, "at 60 or 90 degrees"),
     ({"twins": {"share": 2}}, "between 0 and 1"),
     ({"mineral": "garnet", "twins": {"share": 0.5}}, "'garnet' has no twins"),
     ({"mineral": "microcline", "twins": {"cross_deg": 60}}, "does not grow in crosses"),

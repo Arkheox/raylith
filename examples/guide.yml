@@ -29,6 +29,15 @@ rocks:
       phases:
         - { mineral: garnet, fraction: 0.2, habit: crystal, size_um: 350 }
         - { mineral: quartz, fraction: rest }
+  riddled:
+    cut: { pixel_um: 4 }
+    view: { mode: ppl }
+    recipe:
+      name: riddled
+      mosaic: { size_um: 120 }
+      phases:
+        - { mineral: garnet, fraction: 0.35, habit: crystal, size_um: 900, inclusions: { mineral: quartz } }
+        - { mineral: quartz, fraction: rest }
   schist:
     cut: { pixel_um: 4 }
     view: { mode: ppl }
@@ -299,6 +308,13 @@ chapters:
       - { set: phases.0.inside.cross, rock: chiastolite, values: [0, 0.15, 0.3], text: "Dark dust along the edges of the prism, as wide as this share of the crystal: the cross of chiastolite." }
       - { set: phases.0.inside.color_drift, rock: drifting, values: [0, 0.5, 1], text: "How much the colour changes little by little inside a crystal, 0 to 1. For minerals that have a colour in plain light." }
       - { set: phases.0.inside.aggregate_um, rock: quartzite, values: [null, 20, 2], with: { mosaic.size_um: 400 }, text: "Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage." }
+  - title: "A phase: small crystals held inside"
+    about: A crystal that grows slowly in a schist closes around the small grains that it meets. Garnet and staurolite are often full of quartz.
+    settings:
+      - { set: phases.0.inclusions.mineral, rock: riddled, values: [quartz, ilmenite, biotite], text: "Mineral of the small crystals held inside each grain. Each is turned its own way. Its share is taken out of the grain: the map of the minerals, and the shares measured on the section, count them apart." }
+      - { set: phases.0.inclusions.share, rock: riddled, values: [0.05, 0.15, 0.3], text: "Share of the grain that they take, 0 to 0.4." }
+      - { set: phases.0.inclusions.size_um, rock: riddled, values: [30, 60, 120], text: "Longest dimension of a typical one, in micrometres. The sizes vary around it." }
+      - { set: phases.0.inclusions.core, rock: riddled, values: [1, 0.7, 0.4], text: "Part of the grain that holds them, from its centre: 1 for the whole grain, less for a riddled core with a clear rim, as in many garnets. The slide misses the core of some grains." }
   - title: "A phase: coated grains and shells"
     about: >-
       For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives their size. A whole rock of each kind:

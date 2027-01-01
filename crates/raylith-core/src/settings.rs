@@ -70,6 +70,7 @@ settings! {
         bisections: usize,
         zones: usize,
         fill_turns: usize,
+        most_grains: f64,
     }
     exposure: Exposure {
         ppl: f64,
@@ -319,6 +320,13 @@ settings! {
     zoning: Zoning {
         rhythm: f64,
         rhythm_rate: f64,
+    }
+    inclusion: Inclusion {
+        size: [f64; 2],
+        flat: f64,
+        uneven: f64,
+        crowd: f64,
+        core_uneven: f64,
     }
     myrmekite: Myrmekite {
         patch_um: f64,

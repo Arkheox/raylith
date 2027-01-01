@@ -28,7 +28,7 @@ CLASSES = {
     "boundary": {"grain": "#f7f5f3", "contact": "#2a1420"},
     "outline": {"grain": "#f7f5f3", "contact": "#2a1420"},
     "twin": {"the crystal": "#e9b44c", "first twin": "#a3195b", "second twin": "#4aa37a", "both, or third": "#8c6bb1"},
-    "intergrowth": {"none": "#2a1420", "lamellae": "#e9b44c", "myrmekite": "#a3195b", "replaced": "#5ec4d8", "white mica": "#4aa37a"},
+    "intergrowth": {"none": "#2a1420", "lamellae": "#e9b44c", "myrmekite": "#a3195b", "replaced": "#5ec4d8", "white mica": "#4aa37a", "held inside": "#f0803c"},
 }
 FIRE = ("#1d1147", "#a3195b", "#f0803c", "#fdf3c0")
 SEA = ("#ffffff", "#3d6fb6", "#1d1147")

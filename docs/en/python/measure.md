@@ -87,7 +87,7 @@ Each line is a class of size, and its number is how many quartz crystals of this
 
 ## `measure.contacts`
 
-Which minerals touch, against what chance would give. A `ratio` above 1 means that they gather, below 1 that they avoid each other. When it is closer to 1 than two `error`, it says nothing.
+Which minerals touch, against what chance would give. A `ratio` above 1 means that they gather, below 1 that they avoid each other. `error` is how much this ratio would change, give or take, in another section of the same rock. Trust the ratio only when it is further from 1 than twice the error: 1.50 with an error of 0.10 tells something, 1.15 does not.
 
 ```{call} measure.contacts
 section (ThinSection): The section to measure or to show.
@@ -176,7 +176,7 @@ Close to 1, the crystals of the quartzite point everywhere. Those of the mylonit
 
 ## `measure.roundness`
 
-Roundness and sphericity of the grains, for sands and sandstones. Use pixels small enough: below 30 pixels across, a grain is left out, and `too_small` says how many.
+Roundness and sphericity of the grains, for sands and sandstones. Use pixels small enough: below 30 pixels across, a grain has too few pixels for its corners to be seen, and it is left out. `too_small` in the answer is the number of grains left out for this reason. When it is large, cut the section again with a smaller `pixel_um`.
 
 ```{call} measure.roundness
 section (ThinSection): The section to measure or to show.
@@ -222,7 +222,7 @@ for kind, name in (("along", "along"), ("through", "through"), ("inside", "insid
 
 ## `measure.inside`
 
-What the crystals of each mineral hold, in shares of its area: twins, lamellae, mica flakes, clouds, cleavages, cracks, inclusions.
+What the crystals of each mineral hold, in shares of its area: twins, lamellae, mica flakes, small crystals held inside, clouds, cleavages, cracks, inclusions.
 
 ```{call} measure.inside
 section (ThinSection): The section to measure or to show.

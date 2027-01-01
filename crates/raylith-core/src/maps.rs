@@ -9,7 +9,7 @@ use crate::lattice::least_angle;
 use crate::math::{apply, mul, Mat3};
 use crate::optics::{OpticAxes, Orientation, Transparent};
 use crate::recipe::Habit;
-use crate::rock::{LAMELLA, RIM, WORM};
+use crate::rock::{GUEST, LAMELLA, RIM, WORM};
 use crate::section::{Inside, Layer, ThinSection, NOT_A_GRAIN};
 
 /// Below this, a crystal section is dark at every angle.
@@ -29,6 +29,7 @@ pub const LAMELLAE: u8 = 1;
 pub const MYRMEKITE: u8 = 2;
 pub const REPLACED: u8 = 3;
 pub const WHITE_MICA: u8 = 4;
+pub const INCLUDED: u8 = 5;
 
 /// `Rz(phi1) * Rx(phi) * Rz(phi2)` in degrees, see [`crate::Orientation::from_euler_deg`].
 pub(crate) fn euler_deg(m: &Mat3) -> [f32; 3] {
@@ -171,7 +172,7 @@ impl ThinSection {
 
     /// Other minerals grown inside the grains: 0 none, [`LAMELLAE`] that separated on cooling,
     /// quartz of [`MYRMEKITE`], [`REPLACED`] by the mineral of the mineral map, small flakes of
-    /// [`WHITE_MICA`] in altered feldspar.
+    /// [`WHITE_MICA`] in altered feldspar, small crystals [`INCLUDED`] in the grain.
     pub fn intergrowth_map(&self) -> Vec<u8> {
         self.per_pixel(|main, layers| {
             let Some(main) = main else { return 0 };
@@ -179,6 +180,7 @@ impl ThinSection {
             let flaked =
                 || layers.windows(2).any(|l| l[0].grain == NOT_A_GRAIN && l[1].grain == main.grain);
             match main.twin {
+                GUEST.. => INCLUDED,
                 RIM.. => REPLACED,
                 WORM => MYRMEKITE,
                 LAMELLA => LAMELLAE,

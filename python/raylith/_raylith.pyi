@@ -90,7 +90,9 @@ class Catalog:
         composition: float | None = None,
         wavelength_nm: float = 589.3,
     ) -> tuple[float, float, float]:
-        """(n_fast, n_slow, angle of the slow direction in degrees) of an oriented section."""
+        """(n_fast, n_slow, angle of the slow direction in degrees) of an oriented section. `euler_deg` turns the axes of the
+        indices, X (least), Y and Z (greatest), as `Rz(first) * Rx(second) * Rz(third)`: not the axes a, b and c of the
+        crystal."""
     def colors(
         self,
         mineral: str,
@@ -103,7 +105,8 @@ class Catalog:
         plate_nm: float | None = None,
         analyzer_offset_deg: float = 0.0,
     ) -> list[list[float]]:
-        """sRGB colours (0..1) of a crystal, one per stage angle."""
+        """sRGB colours (0..1) of a crystal, one per stage angle. `euler_deg` turns the axes of the indices X, Y and Z, not
+        those of the crystal: see `section`."""
     def interference_figure(
         self,
         mineral: str,
@@ -296,7 +299,7 @@ class ThinSection:
     def intergrowth_map(self) -> npt.NDArray[np.uint8]:
         """Other minerals grown inside the grains, (height, width) uint8: 0 none, 1 lamellae that separated on
         cooling (perthite, augite in orthopyroxene), 2 quartz of myrmekite, 3 replaced by the mineral of
-        `mineral_map`, 4 small flakes of white mica in altered feldspar."""
+        `mineral_map`, 4 small flakes of white mica in altered feldspar, 5 small crystals of `phases.inclusions`."""
 
     def composition_map(self) -> npt.NDArray[np.float32]:
         """Composition of solid solutions with its zoning, (height, width) float32: molar fraction as in a

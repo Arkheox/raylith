@@ -11,7 +11,7 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
    `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
 4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
 
-**Prochain à traiter : les inclusions du grenat et de la staurotide**, puis les fossiles du calcaire. Les treize roches qui restaient à comparer l'ont été le 1er janvier 2027.
+**Prochain à traiter : les cassures de la dunite** (voir « Roches face à de vraies lames »), les lits trop droits de la siltite et de la rhyolite, puis les fossiles du calcaire, toujours le point faible. Les treize roches qui restaient à comparer l'ont été le 1er janvier 2027.
 
 Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
 copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
@@ -42,8 +42,8 @@ Un verdict « juste » veut dire : aucun écart trouvé avec les sources ouverte
 | `augite` | augite | juste |  |
 | `hornblende` | hornblende | juste | |
 | `epidote` | épidote | juste | couleur par taches, jugée à l'œil |
-| `garnet` | grenat | juste | il manque ses inclusions |
-| `staurolite` | staurotide | juste | il manque ses inclusions de quartz |
+| `garnet` | grenat | juste | inclusions : clé `inclusions` |
+| `staurolite` | staurotide | juste | criblée de quartz avec la clé `inclusions` |
 | `kyanite` | disthène | juste | |
 | `sillimanite` | sillimanite | juste | |
 | `andalusite` | andalousite | juste | |
@@ -79,7 +79,7 @@ Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`,
 `calcite` et les formes de `quartz` et de `calcite` (commit 2b833b7). Tests : `tests/test_minerals.py`. Le 31 décembre 2026 : les trois feldspaths, puis les dix autres minéraux transparents. Reste, dans l'ordre :
 
 1. Fait le 1er janvier 2027 : les roches pas encore comparées à de vraies lames.
-2. `staurolite`, `garnet` : inclusions de quartz (pas de moyen dans le moteur : à concevoir).
+2. Fait le 1er janvier 2027 : inclusions de `staurolite` et `garnet`.
 3. `hornblende` : macle {100}.
 4. Fossiles du calcaire : trop simples (voir « Roches face à de vraies lames »).
 
@@ -161,11 +161,14 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À l'œil.** Couleur trop forte et trop unie. Dans les vignettes des [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1527714607), elle est presque incolore à jaune pâle, par taches, avec des bords très sombres. Absorption publiée : Y > Z > X.
 
 ### garnet
+- **Corrigé (1er janvier 2027).** Inclusions : nouvelle clé des recettes `phases.inclusions` (minéral, part du grain, taille, cœur). Chaque petit cristal a sa propre orientation, sa forme et son contour sombre ; leur part mesurée sur la lame est celle demandée, à 30 % près (test). Roches qui s'en servent : `mica_schist` (cœur criblé, bord limpide) et `amphibolite`. Comparé à l'œil au grenat de la [lame Leeds 12](https://virtualmicroscope.org/node/171). Reste : les inclusions ne sont pas alignées, alors que dans les vrais grenats elles dessinent souvent des traînées ou des spirales.
 - **Corrigé (31 décembre 2026).** Rose plus pâle, cassures ouvertes par endroits au lieu d'un filet fermé.
 - **Validé.** Indice 1,830, celui de l'almandin ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1499843819)). Isotrope, sans clivage, fractures, dodécaèdre {110} : conformes.
 - **À l'œil.** Rose trop soutenu. Dans les [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1499843819) d'almandin, il est rose très pâle à presque gris. Souvent plein d'inclusions au cœur : absent chez nous. Les cassures en mailles fermées sont trop régulières.
 
 ### staurolite
+- **Corrigé (1er janvier 2027).** Criblée de quartz avec `inclusions: { mineral: quartz, share: 0.25 }`. Aucune roche livrée ne contient de staurotide : à écrire dans sa recette. Jugé à l'œil, sans vraie lame en face ce jour-là.
+- **Corrigé (1er janvier 2027).** Le refus d'un mauvais angle de croix dit maintenant 60 ou 90 degrés ; la maille du catalogue en donne 59 et 89.
 - **Validé.** 1,739 / 1,7449 / 1,752, delta 0,013, 2V 85° ; publié 1,739-1,747 / 1,745-1,753 / 1,752-1,761, delta 0,009-0,015, 2V 81-90° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/staurolite/staurolite.html)). X selon b, Y selon a, Z selon c ; incolore, jaune pâle, jaune d'or ; six côtés ; croix à 60° et 90° ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1528142336)) : conformes.
 - **Reste.** Grains criblés de quartz : très courants dans les vraies lames, absents chez nous.
 
@@ -244,7 +247,7 @@ Meilleure source trouvée : [Virtual Microscope](https://virtualmicroscope.org/c
 
 - **Granite** ([lame S339 16](https://virtualmicroscope.org/node/383)). Couleurs et gris : bons. Nos biotites étaient des bâtonnets réguliers semés partout ; les vraies sont trapues, déchirées, groupées, logées entre les feldspaths. Nos grains avaient tous la même taille ; les vrais feldspaths sont bien plus grands que le quartz. **Corrigé** dans `sound_granite`, `granodiorite`, `diorite`, `syenite` : la biotite vient après les feldspaths dans la recette et prend la place qui reste ; magnétite moins en grappes. Reste : contours encore un peu anguleux.
 - **Calcaire à oolites** ([Weldon](https://virtualmicroscope.org/node/72)). Les vraies oolites sont brunes à presque noires en lumière naturelle, inégales, avec des coquilles autour ; les nôtres étaient rose pâle et toutes rondes. **Corrigé** : brunes, plus ou moins foncées, un peu ovales. Reste : pas de coquilles ni de grains composés.
-- **Calcaire à fossiles** ([Alwalton](https://virtualmicroscope.org/node/424)). Boue trop pâle, **corrigé** : gris-brun. **Reste faible** : les vraies coquilles sont feuilletées, cassées, de vingt sortes ; les nôtres sont des dessins simples et réguliers. C'est la roche la moins convaincante.
+- **Calcaire à fossiles** ([Alwalton](https://virtualmicroscope.org/node/424)). Boue trop pâle, **corrigé** : gris-brun. **Reste faible** : les vraies coquilles sont feuilletées, cassées, de vingt sortes ; les nôtres sont des dessins simples et réguliers. C'est la roche la moins convaincante. **Repris le 1er janvier 2027** d'après une deuxième lame ([bioclastique](https://virtualmicroscope.org/node/1004), lumière naturelle) : surtout des débris cassés et serrés, disques et plaques d'échinodermes faits d'un seul cristal trouble, pelotes de boue, quelques nummulites et coquilles entières. Reste : pas de canal au centre des disques de crinoïdes, pas de coquilles feuilletées, et la vraie lame est plus sombre et plus serrée.
 - **Micaschiste** ([Connemara](https://virtualmicroscope.org/node/83)). Nos plis se répétaient comme une tôle ondulée. **Corrigé** : plis inégaux. Reste : les micas ne contournent pas les grenats, et la vraie lame est plus serrée et plus sale.
 - **Basalte** ([Clyde](https://virtualmicroscope.org/node/196)). Pâte de même allure, la nôtre plus claire : elle suit une autre lame, celle de `references/basalt`. Pas touché.
 - **Gabbro** ([Huntly](https://virtualmicroscope.org/node/8)), **diorite** ([S339 20](https://virtualmicroscope.org/node/389)), **marbre** ([Donegal](https://virtualmicroscope.org/node/82)). Pas d'écart grossier. Le vrai marbre est bien plus sale et veiné que le nôtre.
@@ -278,7 +281,8 @@ Rien n'a été changé dans l'interface. Quand les corrections seront faites :
 
 - les vignettes de la galerie sont calculées par le studio, rien à refaire ; refaire `banner.jpg` si le granite, le calcaire ou une roche à chlorite, épidote ou disthène change ;
 - image de travail : le bruit de la boue du calcaire a disparu avec la correction de `calcite` ;
-- si une clé nouvelle apparaît (golfes du quartz, inclusions), lui écrire sa fiche dans `keys.json`, en français et en anglais.
+- la clé `inclusions` (1er janvier 2027) n'a pas encore de fiche dans `keys.json` : le studio la garde telle quelle dans la recette ;
+- si une autre clé apparaît, lui écrire sa fiche dans `keys.json`, en français et en anglais.
 
 ## Pistes sans résultat, à ne pas refaire
 

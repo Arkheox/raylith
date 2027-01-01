@@ -10,7 +10,9 @@ use crate::catalog::Catalog;
 use crate::math::*;
 use crate::progress::Step;
 use crate::recipe::{Fold, Patches, Rock, RockError, Shear};
-use crate::rock::{Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, State, AIR, PORE};
+use crate::rock::{
+    Around, Block, Grain, Hit, Material, Nearby, Patch, Plane, State, AIR, GUEST, PORE,
+};
 use crate::settings::Settings;
 
 /// Depth samples per point. Interfaces between two samples are then located by bisection.
@@ -822,7 +824,9 @@ fn trace(
             solid += (top - bottom) / thickness;
         }
         if material.optics.is_some() && ![PORE, AIR].contains(&material.phase.mineral.as_str()) {
-            let share = (top - bottom) / thickness;
+            // The cracks and clouds of the grain stay out of the small crystals that it holds.
+            let held: f64 = run.iter().filter(|r| r.0.hit.twin >= GUEST).map(|r| r.2 - r.1).sum();
+            let share = (top - bottom - held) / thickness;
             let widest = run.iter().max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)));
             let widest = widest.map_or(0, |part| part.0.hit.twin);
             let lines = cracks(set, grain, material, widest, middle, top - bottom, step_um);

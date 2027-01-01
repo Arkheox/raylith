@@ -275,3 +275,40 @@ def test_zones_of_alteration():
     assert cut(strength=0.3).image("ppl").mean() > cut().image("ppl").mean()
     with pytest.raises(ValueError, match="damage.patches.share"):
         cut(share=1.5)
+
+
+def riddled(**held):
+    """A large garnet rock whose crystals hold small quartz, or not."""
+    garnet = {"mineral": "garnet", "fraction": 0.5, "habit": "crystal", "size_um": 900, **({"inclusions": held} if held else {})}
+    return raylith.Rock.from_dict({"name": "riddled", "mosaic": {"size_um": 150}, "phases": [garnet, {"mineral": "biotite", "fraction": "rest"}]})
+
+
+@pytest.mark.parametrize("share", [0.05, 0.15, 0.3])
+def test_small_crystals_take_the_share_asked(share):
+    s = riddled(mineral="quartz", share=share, size_um=60).cut(900, 900, pixel_um=5, seed=3, supersample=1)
+    names = np.array(s.minerals)[s.mineral_map()]
+    held = s.intergrowth_map() == 5
+    assert set(np.unique(names[held])) == {"quartz"} and not (names[~held] == "quartz").any()
+    # They overlap a little, and their sizes vary: about the share, not exactly.
+    assert held.sum() / (held | (names == "garnet")).sum() == pytest.approx(share, rel=0.3)
+
+
+def test_small_crystals_leave_the_grains_where_they_are_and_can_keep_to_the_core():
+    plain, core = (riddled(**held).cut(500, 500, pixel_um=6, seed=3, supersample=1) for held in ({}, {"mineral": "quartz", "core": 0.5}))
+    whole = riddled(mineral="quartz").cut(500, 500, pixel_um=6, seed=3, supersample=1)
+    garnet, held = np.array(plain.minerals)[plain.mineral_map()] == "garnet", whole.intergrowth_map() == 5
+    assert (garnet | ~held).all()
+    assert 0 < (core.intergrowth_map() == 5).sum() < 0.5 * held.sum()
+
+
+def test_small_crystals_need_a_grain_of_their_own():
+    recipe = {"name": "x", "mosaic": {"size_um": 100}, "phases": [{"mineral": "quartz", "fraction": 1, "inclusions": {"mineral": "garnet"}}]}
+    with pytest.raises(raylith.RaylithError, match="separate grains"):
+        raylith.Rock.from_dict(recipe)
+
+
+def test_what_would_fill_the_memory_is_refused():
+    with pytest.raises(raylith.RaylithError, match="million grains"):
+        raylith.Rock("granite").cut(300, 300, pixel_um=1e9)
+    with pytest.raises(raylith.RaylithError, match="at most 2 times"):
+        raylith.Rock.from_dict({"name": "x", "mosaic": {"size_um": 100, "suture_um": 1e9}, "phases": [{"mineral": "quartz", "fraction": 1}]})

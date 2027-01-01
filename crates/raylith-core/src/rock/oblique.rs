@@ -207,6 +207,12 @@ impl Material {
                 *rim = (State::new(optics, &mul(&lattice, axes)), lattice);
             }
         }
+        if let Some((_, Some((optics, axes)))) = &self.guest {
+            for guest in &mut out.guests {
+                let lattice = mul(turn, &guest.1);
+                *guest = (State::new(optics, &mul(&lattice, axes)), lattice);
+            }
+        }
         out
     }
 

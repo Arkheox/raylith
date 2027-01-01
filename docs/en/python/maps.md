@@ -408,7 +408,7 @@ The bands are the twins that stripe plagioclase between crossed polars.
 
 ## `ThinSection.intergrowth_map`
 
-Other minerals grown inside the grains: 0 none, 1 lamellae, 2 quartz of myrmekite, 3 a mineral that has replaced the grain, 4 flakes of white mica.
+Other minerals grown inside the grains: 0 none, 1 lamellae, 2 quartz of myrmekite, 3 a mineral that has replaced the grain, 4 flakes of white mica, 5 small crystals held inside.
 
 ```{call} ThinSection.intergrowth_map
 ```

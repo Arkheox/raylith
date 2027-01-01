@@ -608,14 +608,14 @@ def cracks(section: ThinSection, *, near_um: float | None = None, least_um: floa
 
 def inside(section: ThinSection, *, level: float = 0.05) -> dict[str, dict[str, float]]:
     """What the crystals hold, by mineral, in shares of its area: `twinned`, `lamellae`, `myrmekite` and `replaced` (counted with
-    the mineral that has grown there), `mica` flakes, and where the density added by alteration, cleavages, cracks and
+    the mineral that has grown there), `mica` flakes, `held` small crystals of `phases.inclusions`, and where the density added by alteration, cleavages, cracks and
     inclusions passes `level`: `altered`, `cleaved`, `cracked`, `included`."""
     if level <= 0:
         raise RaylithError("level must be above 0")
     kinds, intergrowth = section.mineral_map(), section.intergrowth_map()
     masks = {
         "twinned": section.twin_map() > 0,
-        **{name: intergrowth == code for code, name in enumerate(("lamellae", "myrmekite", "replaced", "mica"), 1)},
+        **{name: intergrowth == code for code, name in enumerate(("lamellae", "myrmekite", "replaced", "mica", "held"), 1)},
         "altered": section.alteration_map() > level, "cleaved": section.cleavage_map() > level,
         "cracked": section.crack_map() > level, "included": section.inclusion_map() > level,
     }

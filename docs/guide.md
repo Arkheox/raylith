@@ -428,6 +428,34 @@ Makes each grain a mass of countless crystals of this size, turned at random: ch
 
 ![phases.inside.aggregate_um: none, 20, 2](images/guide/phase_inside_aggregate_um.jpg)
 
+## A phase: small crystals held inside
+
+A crystal that grows slowly in a schist closes around the small grains that it meets. Garnet and staurolite are often full of quartz.
+
+### `phases.inclusions.mineral`
+
+Mineral of the small crystals held inside each grain. Each is turned its own way. Its share is taken out of the grain: the map of the minerals, and the shares measured on the section, count them apart.
+
+![phases.inclusions.mineral: quartz, ilmenite, biotite](images/guide/phase_inclusions_mineral.jpg)
+
+### `phases.inclusions.share`
+
+Share of the grain that they take, 0 to 0.4.
+
+![phases.inclusions.share: 0.05, 0.15, 0.3](images/guide/phase_inclusions_share.jpg)
+
+### `phases.inclusions.size_um`
+
+Longest dimension of a typical one, in micrometres. The sizes vary around it.
+
+![phases.inclusions.size_um: 30, 60, 120](images/guide/phase_inclusions_size_um.jpg)
+
+### `phases.inclusions.core`
+
+Part of the grain that holds them, from its centre: 1 for the whole grain, less for a riddled core with a clear rim, as in many garnets.
+
+![phases.inclusions.core: 1, 0.7, 0.4](images/guide/phase_inclusions_core.jpg)
+
 ## A phase: coated grains and shells
 
 For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives their size. A whole rock of each kind: [`limestone.yml`](../examples/twenty_rocks/limestone.yml) and [`oolitic_limestone.yml`](../examples/oolitic_limestone.yml).

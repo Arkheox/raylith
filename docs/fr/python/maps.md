@@ -408,7 +408,7 @@ Les bandes sont les macles qui rayent le plagioclase en lumière polarisée.
 
 ## `ThinSection.intergrowth_map`
 
-Autres minéraux qui ont poussé dans les grains : 0 aucun, 1 lamelles, 2 quartz de myrmékite, 3 un minéral qui a remplacé le grain, 4 paillettes de mica blanc.
+Autres minéraux qui ont poussé dans les grains : 0 aucun, 1 lamelles, 2 quartz de myrmékite, 3 un minéral qui a remplacé le grain, 4 paillettes de mica blanc, 5 petits cristaux tenus dans le grain.
 
 ```{call} ThinSection.intergrowth_map
 ```

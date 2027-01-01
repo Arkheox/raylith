@@ -87,7 +87,7 @@ Chaque ligne est une classe de taille, et son nombre dit combien de cristaux de 
 
 ## `measure.contacts`
 
-Quels minéraux se touchent, comparé à ce que donnerait le hasard. Un `ratio` au-dessus de 1 dit qu’ils se rassemblent, au-dessous de 1 qu’ils s’évitent. S’il est plus près de 1 que deux fois `error`, il ne dit rien.
+Quels minéraux se touchent, comparé à ce que donnerait le hasard. Un `ratio` au-dessus de 1 dit qu’ils se rassemblent, au-dessous de 1 qu’ils s’évitent. `error` dit de combien ce rapport changerait, en plus ou en moins, sur une autre lame de la même roche. Ne croyez le rapport que s’il s’écarte de 1 de plus de deux fois cette erreur : 1,50 avec une erreur de 0,10 dit quelque chose, 1,15 non.
 
 ```{call} measure.contacts
 section (ThinSection): La lame à mesurer ou à montrer.
@@ -176,7 +176,7 @@ Proche de 1, les cristaux du quartzite pointent partout. Ceux de la mylonite, un
 
 ## `measure.roundness`
 
-Arrondi et sphéricité des grains, pour les sables et les grès. Prenez des pixels assez petits : un grain de moins de 30 pixels de large est laissé de côté, et `too_small` dit combien.
+Arrondi et sphéricité des grains, pour les sables et les grès. Prenez des pixels assez petits : un grain de moins de 30 pixels de large a trop peu de pixels pour qu’on voie ses coins, et il est laissé de côté. Dans la réponse, `too_small` est le nombre de grains laissés de côté pour cette raison. S’il est grand, refaites la lame avec un `pixel_um` plus petit.
 
 ```{call} measure.roundness
 section (ThinSection): La lame à mesurer ou à montrer.
@@ -222,7 +222,7 @@ for kind, name in (("along", "le long"), ("through", "à travers"), ("inside", "
 
 ## `measure.inside`
 
-Ce que contiennent les cristaux de chaque minéral, en parts de sa surface : macles, lamelles, paillettes de mica, nuages, clivages, fissures, inclusions.
+Ce que contiennent les cristaux de chaque minéral, en parts de sa surface : macles, lamelles, paillettes de mica, petits cristaux tenus à l’intérieur, nuages, clivages, fissures, inclusions.
 
 ```{call} measure.inside
 section (ThinSection): La lame à mesurer ou à montrer.
