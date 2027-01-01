@@ -368,8 +368,9 @@ minerals:
     variety: schorl
     pleochroism: { O: "yellow-brown", E: "pale yellow, pale brown", absorption: "O > E, very strong", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.45, 0.38, 0.18], Y: [0.45, 0.38, 0.18], Z: [0.93, 0.89, 0.72], quality: estimate }
+    # colour words of the sheets, then set between the brown and the blue-grey parts of the real slides listed in
+    # docs/registre-mineraux.md: 0.59, 0.50, 0.36 and 0.57, 0.60, 0.60 of the light that the quartz beside lets through.
+    thin_section_color: { X: [0.53, 0.50, 0.38], Y: [0.53, 0.50, 0.38], Z: [0.92, 0.88, 0.78], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       # A rounded triangle across c: three sides, each bent by two of the hexagonal prism.
@@ -587,9 +588,10 @@ minerals:
       # Blades flat on {100}. The poles of {010} and {001} come from the cell.
       faces: [{ on: a*, distance: 0.15 }, { on: [0.2814, 0.9596, 0], distance: 0.36 }, { on: [0.2004, 0, 0.9797], distance: 0.9 }]
       cleavages:
-        - { on: a*, spacing_um: 20, quality: 0.85 }
-        - { on: [0.2814, 0.9596, 0], spacing_um: 40, quality: 0.6 }
-        - { on: [0.2004, 0, 0.9797], spacing_um: 130, quality: 0.4 }  # a parting, coarser than the cleavages
+        - { on: a*, spacing_um: 45, quality: 0.7 }
+        - { on: [0.2814, 0.9596, 0], spacing_um: 110, quality: 0.4 }
+        # A parting, coarser than the cleavages: the first thing seen in the three real slides of docs/registre-mineraux.md.
+        - { on: [0.2004, 0, 0.9797], spacing_um: 170, quality: 0.9, width_um: 2.5 }
       twins: lamellar  # on {100}
       fractures: 0.15
   sillimanite:

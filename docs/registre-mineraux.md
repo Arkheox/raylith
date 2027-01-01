@@ -153,6 +153,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Reste.** Macle simple {100}, assez courante : absente.
 
 ### epidote
+- **Lames vues : 2 seulement**, de loin, en lumière naturelle : [amphibolite à épidote, Mayo](https://www.virtualmicroscope.org/content/m02-epidote-amphibolite-mayo) (presque incolore, petits grains) et [skarn de Shap](https://www.virtualmicroscope.org/content/garnet-epidote-skarn) (jaune olive, par taches). Les deux teintes sont dans l'étendue de la nôtre : rien changé. À revoir de près, avec une troisième.
 - **Corrigé (31 décembre 2026).** Couleur par taches (`crystal.color_drift`), presque incolore à jaune-vert. Jugé à l'œil.
 - **Corrigé (30 décembre 2026).** Allongée selon b, section à six côtés {001}, {100}, {-101} ; clivage {001} net, {100} faible ; teinte plus pâle, Y > Z > X (commit 9453bed). Extinction droite sur la longueur : vérifiée. Reste la couleur par taches.
 - **Validé.** 1,725 / 1,7462 / 1,760, delta 0,035, 2V 77° ; publié 1,715-1,751 / 1,725-1,784 / 1,734-1,797, 2V 64-90° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/epidote/epidote.html)). Y selon b, X près de c, Z près de a : conforme.
@@ -179,6 +180,9 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Reste.** Grains criblés de quartz : très courants dans les vraies lames, absents chez nous.
 
 ### kyanite
+- **Lames vues : 3** : [gneiss Leicester 23157](https://www.virtualmicroscope.org/content/23157-kyanite-biotite-gneiss) et lame Glasgow 111256 du [manuel des minéraux](https://www.virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals), en lumière naturelle et croisée ; [S339 24](https://www.virtualmicroscope.org/content/s339-24-kyanite-schist), de loin.
+- **Corrigé (1er janvier 2027, soir).** Nos disthènes étaient couverts d'un quadrillage fin. Dans les vraies lames, on voit d'abord des cassures sombres en travers de la lame, tous les 0,1 à 0,5 mm, et quelques clivages en long ; le reste est uni. Clivages espacés (20 → 45 µm, 40 → 110 µm), cassure {001} ouverte et sombre. Gris à jaune pâle du premier ordre : conformes ; une lame trop épaisse montre du bleu.
+- **Reste.** Les vraies cassures s'ouvrent par endroits et sont bien plus larges.
 - **Corrigé (30 décembre 2026).** Lame aplatie sur {100}, clivages {100} et {010}, cassure {001} plus espacée, macle {100} (commit 9453bed). Extinction à 30° sur {100} : revérifiée par le calcul de l'image. **À noter :** la maille du Handbook met les deux clivages à 74°, la fiche écrit 79° ; le moteur suit la maille.
 - **Validé.** 1,713 / 1,7217 / 1,728, delta 0,015, 2V 80° ; publié 1,710-1,718 / 1,719-1,725 / 1,724-1,734, delta 0,012-0,016, 2V 78-84° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/kyanite/kyanite1.html)). Extinction à 30° sur {100} : conforme ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1509199710)).
 - **Faux.** Il manque le clivage {010} (à 79° du premier), la cassure {001} et la macle {100}. La section est carrée au lieu d'être une lame aplatie sur {100}.
@@ -197,6 +201,8 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À l'œil.** Rose trop présent : le plus souvent incolore ([lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1509189108)).
 
 ### tourmaline
+- **Lames vues : 3** en lumière naturelle, à l'échelle de la lame : [veine de Trethurgy](https://www.virtualmicroscope.org/content/tourmaline-vein-granite-trethurgy-25), [luxullianite de Conce Moor](https://www.virtualmicroscope.org/content/luxullianite-conce-moor-202), [schorl, Leicester 119733](https://www.virtualmicroscope.org/content/119733-tourmaline-schorl). Pas encore de près ni entre polariseurs croisés.
+- **Corrigé (1er janvier 2027, soir).** Nos tourmalines étaient orange vif et vert olive. Les vraies sont brun clair et gris-bleu. Mesuré sur deux captures, rapporté au quartz voisin : brun 0,59 / 0,50 / 0,36, bleu 0,57 / 0,60 / 0,60. Couleur de base posée entre les deux ; les bandes (`color_zones`) donnent le brun et le bleu.
 - **Corrigé (31 décembre 2026).** Section en triangle bombé : prisme à trois faces {100} et prisme hexagonal {110} (nouveau plan `trigon_deg`). Bandes de couleur parallèles aux faces, brunes à bleu-vert (`crystal.color_zones`). Contraste jugé à l'œil.
 - **Validé.** 1,6655 et 1,6425, delta 0,023 ; publié 1,631-1,698 et 1,610-1,675, delta 0,015-0,035 ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1475485020)). La plus sombre quand sa longueur est perpendiculaire au polariseur : conforme.
 - **Attention.** La page Smith donne les deux indices inversés, ce qui contredit son propre signe négatif. Ne pas la suivre.
