@@ -1,16 +1,18 @@
 # Les minéraux : lesquels, combien, quelle forme
 
-`phases` est la liste des minéraux, du premier qui cristallise au dernier : un minéral pousse par-dessus ceux qui le suivent. Chaque ligne de la liste s’appelle une phase.
+`phases` est la liste des minéraux, dans l’ordre où ils cristallisent. Le premier prend sa place, et les suivants poussent autour de lui. Chaque ligne de la liste s’appelle une phase.
 
 ## `phases.mineral`
 
 ```{setting} phases.mineral
+:without: aucune : à écrire, sauf si `rock` prend sa place
 Un nom de `raylith list minerals`. `pore`, `air` (une bulle) et `glass` (du verre) marchent aussi.
 ```
 
 ## `phases.rock`
 
 ```{setting} phases.rock
+:without: aucune : les grains sont des cristaux de `mineral`
 À la place de `mineral` : chaque grain est un morceau de cette roche, donnée par son nom ou écrite sur place.
 ```
 
@@ -23,7 +25,7 @@ Part du volume de la roche, de 0 à 1. Une seule phase peut dire `rest`, le rest
 ## `phases.habit`
 
 ```{setting} phases.habit
-`crystal` a ses propres faces, `anhedral` est lobé, `rounded` est usé, `angular` est cassé. La valeur par défaut, `mosaic`, remplit ce que les autres laissent.
+La forme des grains. `crystal` : un cristal avec ses propres faces. `anhedral` : un grain sans faces, au contour lobé. `rounded` : un grain usé, rond. `angular` : un grain cassé, anguleux. `mosaic` : des grains qui remplissent la place laissée par les autres.
 ```
 
 ## `phases.size_um`
@@ -41,29 +43,32 @@ La plus grande dimension d’un grain habituel, en micromètres. Une phase `mosa
 ## `phases.shape.stretch`
 
 ```{setting} phases.shape.stretch
-Étire le cristal le long de a*, b et c : une aiguille ou une plaque, à partir des mêmes faces.
+Étire le cristal le long de ses trois axes (a*, b et c). Les mêmes faces donnent alors une aiguille ou une plaque.
 ```
 
 ## `phases.shape.roughness_um`
 
 ```{setting} phases.shape.roughness_um
-De combien le contour s’écarte de sa forme idéale, en micromètres.
+Rugosité du contour : de combien il s’écarte d’une ligne lisse, en micromètres.
 ```
 
 ## `phases.shape.lobes`
 
 ```{setting} phases.shape.lobes
-Profondeur des golfes d’un grain `anhedral`, en part de sa taille.
+:without: 0.11, le réglage `shape.lobes`
+Profondeur des golfes dans le contour d’un grain `anhedral`, divisée par la taille du grain.
 ```
 
 ## `phases.shape.alignment`
 
 ```{setting} phases.shape.alignment
-Couche dans la foliation le contour des grains sans faces, de 0 à 1. Le cristal, à l’intérieur, garde sa propre direction, comme dans un sédiment.
+:without: le contour tourne avec le cristal, comme le dit `placement.alignment`
+Aligne les grains allongés avec la foliation : 0, ils sont tournés au hasard ; 1, ils sont tous couchés à plat. Seule leur forme tourne. Le cristal, à l’intérieur, garde sa propre direction, comme les grains de sable que l’eau a déposés à plat. Cette clé agit sur les grains `rounded`, `angular` et `anhedral`.
 ```
 
 ## `phases.shape.bow`
 
 ```{setting} phases.shape.bow
-Courbe un grain `rounded` le long de son axe le plus court, comme la valve d’un coquillage : 0 est plat, 1 fait une arche dont la hauteur est le quart de la largeur. Il faut un `shape.stretch` plat, ici `[1, 0.08, 0.8]`.
+:without: 0 : le grain est droit
+Courbe un grain plat, comme la valve d’un coquillage : 0 le laisse droit, 1 en fait une arche quatre fois plus large que haute. Cette clé agit sur les grains `rounded`, rendus plats par `shape.stretch`, ici `[1, 0.08, 0.8]`.
 ```

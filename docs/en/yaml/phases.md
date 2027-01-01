@@ -5,11 +5,13 @@
 ## `phases.mineral`
 
 ```{setting} phases.mineral
+:without: none: to be written, unless `rock` takes its place
 ```
 
 ## `phases.rock`
 
 ```{setting} phases.rock
+:without: none: the grains are crystals of `mineral`
 ```
 
 ## `phases.fraction`
@@ -45,14 +47,17 @@
 ## `phases.shape.lobes`
 
 ```{setting} phases.shape.lobes
+:without: 0.11, the setting `shape.lobes`
 ```
 
 ## `phases.shape.alignment`
 
 ```{setting} phases.shape.alignment
+:without: the outline turns with the crystal, as `placement.alignment` says
 ```
 
 ## `phases.shape.bow`
 
 ```{setting} phases.shape.bow
+:without: 0: the grain is straight
 ```

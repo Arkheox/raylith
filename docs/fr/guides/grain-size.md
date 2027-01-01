@@ -34,14 +34,14 @@ result = raylith.measure.real_sizes(section)
 
 for mineral, m in result["minerals"].items():
     size = m["diameter_um"]
-    print(f"{mineral:12} vue {size['seen']:.0f} µm   vraie {size['rock']:.0f} µm")
+    print(f"{mineral:12} sur la lame {size['seen']:.0f} µm   dans la roche {size['rock']:.0f} µm")
 ```
 
 ## Comment le lire
 
 Sur la lame, un grain de quartz mesure {value}`result['minerals']['quartz']['diameter_um']['seen'] :.0f` µm en moyenne. Dans la roche, il en mesure {value}`result['minerals']['quartz']['diameter_um']['rock'] :.0f`. Les deux nombres sont justes : ils ne mesurent pas la même chose.
 
-1000 µm font un millimètre. La taille est le diamètre du disque, ou de la boule, qui prend autant de place que le grain.
+1000 µm font un millimètre. Sur la lame, la taille est le diamètre du disque qui couvre autant de surface que le grain ; dans la roche, celui de la boule qui a le même volume.
 
 ## Les limites
 

@@ -1,6 +1,6 @@
 # `Rock.cut`
 
-Fait pousser la roche et y coupe une lame mince.
+Construit la roche et y coupe une lame mince.
 
 ## Ce qu’il faut savoir
 
@@ -46,6 +46,8 @@ Image.fromarray(section.image("xpl", stage_deg=20)).save("crossed.png")
 print(section.mineral_map().shape)
 print(section.minerals)
 ```
+
+La première ligne est la taille de la carte : 480 pixels de haut, 640 de large. La seconde donne les minéraux, sous leur nom anglais.
 
 ### Voir plus ou moins de roche
 

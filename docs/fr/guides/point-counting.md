@@ -35,12 +35,12 @@ section = raylith.Rock.open("my_granite.yml").cut(1000, 750, pixel_um=10, seed=2
 result = raylith.measure.point_count(section, 300)
 
 for mineral, c in result["counts"].items():
-    print(f"{mineral:12} comptée {c['share']:.1%} ± {c['error']:.1%}   vraie {c['true_share']:.1%}")
+    print(f"{mineral:12} comptage {c['share']:.1%} ± {c['error']:.1%}   réalité {c['true_share']:.1%}")
 ```
 
 ## Comment le lire
 
-Prenons le microcline, un feldspath : {value}`result['counts']['microcline']['points']` points sur {value}`result['points']` tombent dessus, ce qui donne {value}`result['counts']['microcline']['share'] :.1%`. La vraie part, sur toute l’image, est de {value}`result['counts']['microcline']['true_share'] :.1%`.
+Chaque ligne est un minéral : la part que donne le comptage, sa marge, puis la vraie part. Prenons le microcline, un feldspath : {value}`result['counts']['microcline']['points']` points sur {value}`result['points']` tombent dessus, ce qui donne {value}`result['counts']['microcline']['share'] :.1%`. La vraie part, sur toute l’image, est de {value}`result['counts']['microcline']['true_share'] :.1%`.
 
 Le nombre après ± est la marge habituelle : la vraie part tombe dedans environ 95 fois sur 100. Pour la diviser par deux, il faut quatre fois plus de points.
 

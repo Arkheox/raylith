@@ -5,16 +5,19 @@ For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives the size
 ## `phases.inside.fibres`
 
 ```{setting} phases.inside.fibres
+:without: the small crystals are turned at random
 ```
 
 ## `phases.inside.growth_um`
 
 ```{setting} phases.inside.growth_um
+:without: no growth layers
 ```
 
 ## `phases.inside.core`
 
 ```{setting} phases.inside.core
+:without: 0: no core
 ```
 
 ## `phases.inside.chambers.wall_um`
@@ -35,4 +38,5 @@ For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives the size
 ## `phases.inside.chambers.cement_um`
 
 ```{setting} phases.inside.chambers.cement_um
+:without: the chambers hold mud
 ```

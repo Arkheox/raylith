@@ -18,6 +18,8 @@ print(raylith.rocks())
 rock = raylith.Rock("granite")
 ```
 
+Les noms des roches livrées. `rock` est ensuite prête à être coupée.
+
 ## `Rock.open`
 
 Une roche écrite dans un fichier, YAML ou JSON.
@@ -26,6 +28,23 @@ Une roche écrite dans un fichier, YAML ou JSON.
 path (str | Path): Où est le fichier.
 catalog (Catalog | None): Un autre catalogue de minéraux. `None` prend celui de Raylith.
 ```
+
+```{file} my_rock.yml
+name: my_rock
+mosaic: { size_um: 300 }
+phases:
+- { mineral: garnet, fraction: 0.15, habit: crystal, size_um: 500 }
+- { mineral: quartz, fraction: rest }
+```
+
+```{run}
+import raylith
+
+rock = raylith.Rock.open("my_rock.yml")
+print(rock.cut(300, 300, pixel_um=10, seed=1).minerals)
+```
+
+Le fichier ci-dessus donne une roche à deux minéraux, prête à être coupée.
 
 ## `Rock.from_yaml`
 
@@ -49,6 +68,8 @@ phases:
 print(rock.to_dict()["phases"][0]["mineral"])
 ```
 
+On relit le premier minéral de la liste : `garnet`, le grenat.
+
 ## `Rock.from_dict`
 
 La même chose à partir d’un dictionnaire Python.
@@ -58,6 +79,22 @@ data (dict): La recette, avec les clés du fichier de roche.
 catalog (Catalog | None): Un autre catalogue de minéraux. `None` prend celui de Raylith.
 ```
 
+```{run}
+import raylith
+
+rock = raylith.Rock.from_dict({
+    "name": "my_rock",
+    "mosaic": {"size_um": 300},
+    "phases": [
+        {"mineral": "garnet", "fraction": 0.15, "habit": "crystal", "size_um": 500},
+        {"mineral": "quartz", "fraction": "rest"},
+    ],
+})
+print(rock.cut(300, 300, pixel_um=10, seed=1).minerals)
+```
+
+Les mêmes clés que dans un fichier, avec les accolades et les guillemets de Python.
+
 ## `Rock.to_dict`
 
 La recette complète sous forme de dictionnaire, valeurs par défaut comprises.
@@ -65,12 +102,31 @@ La recette complète sous forme de dictionnaire, valeurs par défaut comprises.
 ```{call} Rock.to_dict
 ```
 
+```{run}
+import raylith
+
+recipe = raylith.Rock("quartzite").to_dict()
+print(list(recipe))
+print(recipe["mosaic"])
+```
+
+La première ligne donne les parties de la recette ; la seconde en ouvre une. Ce sont les clés du [fichier de roche](../yaml/index).
+
 ## `Rock.to_yaml`
 
 La recette complète sous forme de texte, valeurs par défaut comprises : ce qu’il faut garder à côté d’un résultat pour le refaire.
 
 ```{call} Rock.to_yaml
 ```
+
+```{run}
+import raylith
+
+text = raylith.Rock("quartzite").to_yaml()
+print(text[:160])
+```
+
+Voici le début du texte. Enregistrez-le dans un fichier, et `Rock.open` redonne la même roche.
 
 ## `Rock.replace`
 
@@ -92,6 +148,8 @@ for name, one in {"sound": rock, "broken": broken}.items():
     Image.fromarray(one.cut(480, 360, pixel_um=8, seed=1).image("ppl")).save(f"{name}.png")
 ```
 
+`breaks` ajoute de longues cassures, `weathering` des taches brunes. Les grains restent à leur place.
+
 ## `Rock.vary`
 
 Un autre échantillon de la même sorte de roche : les proportions, les tailles et l’altération changent un peu. C’est ce qui rend différentes les lames d’une série.
@@ -100,6 +158,18 @@ Un autre échantillon de la même sorte de roche : les proportions, les tailles 
 amount (float): De combien elle change : 0.2 pour environ 20 %.
 seed (int): Numéro du tirage. Le même numéro donne toujours le même résultat.
 ```
+
+```{run}
+import raylith
+
+rock = raylith.Rock("granite")
+for seed in (1, 2, 3):
+    sample = rock.vary(0.3, seed=seed).to_dict()
+    biotite = next(p for p in sample["phases"] if p.get("mineral") == "biotite")
+    print(f"échantillon {seed} : {biotite['fraction']:.1%} de biotite, {biotite['size_um']:.0f} µm")
+```
+
+Trois morceaux d’un même granite : un peu plus ou un peu moins de biotite, en grains plus ou moins gros.
 
 ## `Rock.cut_three`
 
@@ -125,6 +195,8 @@ for name, slide in zip(("top", "front", "side"), slides):
     Image.fromarray(slide.image("ppl")).save(f"{name}.png")
 ```
 
+Le mica fait des rubans dans la première et la troisième lames, qui coupent les feuillets en travers. La deuxième est coupée à plat dans les feuillets : le mica n’y a plus de direction nette.
+
 ## `Rock.cut_series`
 
 Plusieurs lames parallèles coupées dans un même bloc, l’une sous l’autre, comme des coupes en série. Un cristal garde son numéro d’une lame à la suivante.
@@ -149,3 +221,5 @@ slides = raylith.Rock("granite").cut_series(300, 300, slides=3, gap_um=150, pixe
 for k, slide in enumerate(slides):
     Image.fromarray(slide.image("xpl", stage_deg=20)).save(f"slide_{k}.png")
 ```
+
+180 µm, c’est l’épaisseur d’une lame, 30 µm, plus les 150 µm de roche perdus par la scie.

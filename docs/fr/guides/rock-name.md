@@ -34,7 +34,7 @@ import raylith
 section = raylith.Rock.open("my_granite.yml").cut(1000, 750, pixel_um=10, seed=2)
 result = raylith.measure.rock_name(section)
 
-print(result["name"])
+print("nom :", result["name"])
 shares = result["shares"]
 print(f"quartz             {shares['quartz']:.0%}")
 print(f"feldspath alcalin  {shares['alkali_feldspar']:.0%}")
@@ -43,7 +43,7 @@ print(f"plagioclase        {shares['plagioclase']:.0%}")
 
 ## Comment le lire
 
-On ramène à 100 % le quartz, le feldspath alcalin (ici, le microcline) et le plagioclase, et on laisse la biotite de côté. Ici, les trois sont presque égaux : la roche tombe dans le domaine des monzogranites, une sorte de granite.
+On laisse la biotite de côté, et on recalcule les parts pour que le quartz, le feldspath alcalin (ici, le microcline) et le plagioclase fassent 100 % à eux trois. Ici, les trois sont presque égaux : la roche tombe dans le domaine des monzogranites, une sorte de granite.
 
 Ce diagramme, appelé QAPF, est celui des géologues pour les roches refroidies en profondeur. Pour une lave, écrivez `scheme="volcanic"` ; pour un grès, `scheme="folk"`. Raylith donne les noms en anglais.
 

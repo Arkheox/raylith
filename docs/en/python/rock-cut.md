@@ -47,6 +47,8 @@ print(section.mineral_map().shape)
 print(section.minerals)
 ```
 
+The first line is the size of the map: 480 pixels high, 640 wide. The second gives the minerals.
+
 ### See more or less of the rock
 
 Same number of pixels each time; only their size changes.

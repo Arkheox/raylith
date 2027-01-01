@@ -30,6 +30,8 @@ Image.fromarray(section.image("xpl", stage_deg=30)).save("xpl.png")
 Image.fromarray(section.image("xpl", stage_deg=30, plate_nm=530)).save("plate.png")
 ```
 
+The same rock three times. The red plate turns the greys into yellow or blue, by the direction of each crystal.
+
 ## `ThinSection.interference_figure`
 
 The interference figure of the grain at a pixel, between crossed polars in convergent light (conoscopy). Raylith refuses a pixel without a transparent crystal. It uses the mean composition of the grain.
@@ -45,6 +47,18 @@ exposure (float | None): Brightness. `None` takes the usual one for the mode.
 camera (Camera | None): What the instrument adds to the image: blur, noise, tint. `None` gives the ideal image.
 bits (int): 8 or 16 bits for each colour.
 ```
+
+```{run}
+:images: marble.png = the section, crossed polars; figure.png = the figure of a crystal at the bottom left
+import raylith
+from PIL import Image
+
+section = raylith.Rock("marble").cut(480, 360, pixel_um=8, seed=1)
+Image.fromarray(section.image("xpl", stage_deg=20)).save("marble.png")
+Image.fromarray(section.interference_figure(120, 350)).save("figure.png")
+```
+
+The dark cross and the coloured rings are centred on the optic axis. Here it is to the left of the middle: the crystal is cut a little at a slant.
 
 ## `ThinSection.crystal`
 
@@ -64,11 +78,14 @@ section = raylith.Rock("granite").cut(800, 600, pixel_um=5, seed=1)
 from PIL import Image
 
 crystal = section.crystal(400, 300)
-for name in ("mineral", "optic_class", "optic_sign", "two_v_deg"):
-    print(name, crystal.get(name))
+print(section.minerals[section.mineral_map()[300, 400]])
+for name in ("optic_class", "optic_sign", "two_v_deg"):
+    print(name, crystal[name])
 Image.fromarray(section.interference_figure(400, 300)).save("figure.png")
 Image.fromarray(section.interference_figure(400, 300, 45)).save("figure_45.png")
 ```
+
+The name of the mineral, then its optic class, its sign, and 2V, the angle between its two optic axes. Quartz has only one axis, so 2V is `None`.
 
 ## `Camera`
 
@@ -99,6 +116,8 @@ Image.fromarray(section.image("ppl", camera=None)).save("ideal.png")
 Image.fromarray(section.image("ppl", camera=poor)).save("poor.png")
 ```
 
+Noise, blur, dark corners and a yellow tint: a program trained on such images is less surprised by a real microscope.
+
 ## `Camera.replace`
 
 The same camera with some values changed.
@@ -107,12 +126,30 @@ The same camera with some values changed.
 changes (any): Values to change, such as `noise=0`.
 ```
 
+```{run}
+import raylith
+
+camera = raylith.Camera()
+clean = camera.replace(noise=0)
+print(camera.noise, clean.noise, clean.blur_um)
+```
+
+The noise is gone, and the blur has not changed.
+
 ## `Camera.to_dict`
 
 Its values as a dictionary, to keep them beside an image.
 
 ```{call} Camera.to_dict
 ```
+
+```{run}
+import raylith
+
+print(raylith.Camera().to_dict())
+```
+
+These are the values of the usual camera. `None` means that nothing is set: the camera then takes in all the detail that the pixels allow.
 
 ## `color_map`
 
@@ -126,3 +163,18 @@ low (float | None): Value of the first colour, to compare several sections.
 high (float | None): Value of the last one.
 legend (bool): Writes the meaning of the colours under the map.
 ```
+
+```{run}
+:images: usual.png = the usual colours; mine.png = the same map, with white quartz
+import raylith
+from PIL import Image
+
+section = raylith.Rock("granite").cut(480, 360, pixel_um=8, seed=1)
+usual = raylith.color_map(section, "mineral", legend=False)
+mine = raylith.color_map(section, "mineral", colors={"quartz": "#ffffff"}, legend=False)
+
+Image.fromarray(usual).save("usual.png")
+Image.fromarray(mine).save("mine.png")
+```
+
+Only the colour asked for changes. Without `legend=False`, Raylith writes the meaning of each colour under the map, in English.

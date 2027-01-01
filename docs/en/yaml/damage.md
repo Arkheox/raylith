@@ -25,6 +25,7 @@ What time, stress and the workshop did to the rock.
 ## `damage.open_contacts_um`
 
 ```{setting} damage.open_contacts_um
+:without: 0: the contacts stay closed
 ```
 
 ## `damage.shear.angle_deg`
@@ -60,4 +61,5 @@ What time, stress and the workshop did to the rock.
 ## `damage.patches.along_cracks`
 
 ```{setting} damage.patches.along_cracks
+:without: 0: the zones are anywhere
 ```

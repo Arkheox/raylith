@@ -66,6 +66,8 @@ Image.fromarray(section.image("xpl", stage_deg=20)).save("crossed.png")
 print(section.minerals)
 ```
 
+Raylith prints the minerals of the section.
+
 ## If you make a mistake
 
 Raylith refuses a file that it does not understand, before computing, and says where to look. Here the mineral is misspelt.

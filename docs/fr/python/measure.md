@@ -17,6 +17,8 @@ trials (int): Comptages refaits ailleurs, pour trouver l’erreur réelle.
 sections (int): Autres lames coupées dans la même roche, pour dire à quel point une seule la représente.
 ```
 
+**Un exemple, son résultat et comment le lire :** [le guide du comptage de points](../guides/point-counting).
+
 ## `measure.rock_name`
 
 Le nom que donnent les parts des minéraux, avec les diagrammes habituels. C’est vous qui choisissez le diagramme. Voyez [le guide](../guides/rock-name).
@@ -28,6 +30,8 @@ least_albite (float): Un plagioclase qui a moins d’anorthite que cela compte c
 least_share (float): Pour un grès : ne donne pas de nom quand les grains remplissent moins que cette part.
 ```
 
+**Un exemple, son résultat et comment le lire :** [le guide du nom de la roche](../guides/rock-name).
+
 ## `measure.real_sizes`
 
 Les vraies parts et tailles dans la roche, à côté de celles que l’on voit. Voyez [le guide](../guides/grain-size).
@@ -36,6 +40,8 @@ Les vraies parts et tailles dans la roche, à côté de celles que l’on voit. 
 section (ThinSection): La lame à mesurer ou à montrer.
 particles (bool): Avec `True`, chaque fragment de roche compte comme un seul grain.
 ```
+
+**Un exemple, son résultat et comment le lire :** [le guide de la taille des grains](../guides/grain-size).
 
 ## `measure.pores`
 
@@ -47,6 +53,8 @@ least_px (int): Laisse de côté ce qui est plus petit que ce nombre de pixels.
 depth_um (float | None, µm): Hauteur du bloc de roche autour de la lame. `None` en prend une habituelle, selon la taille de l’image.
 points (int): Points le long du plus grand côté : plus il y en a, plus les détails sont fins.
 ```
+
+**Un exemple, son résultat et comment le lire :** [le guide des pores](../guides/pores).
 
 ## `measure.size_distribution`
 
@@ -64,6 +72,19 @@ least_grains (int): Les classes qui ont moins de grains que cela ne servent pas 
 particles (bool): Avec `True`, chaque fragment de roche compte comme un seul grain.
 ```
 
+```{run}
+import raylith
+
+section = raylith.Rock("granite").cut(1000, 750, pixel_um=10, seed=2)
+sizes = raylith.measure.size_distribution(section, "quartz")
+
+for low, high, grains, count in zip(sizes["low_um"], sizes["high_um"], sizes["grains"], sizes["per_mm3"]):
+    if grains >= 5:
+        print(f"de {low:4.0f} à {high:4.0f} µm : {count:.2f} cristaux")
+```
+
+Chaque ligne est une classe de taille, et son nombre dit combien de cristaux de quartz de cette taille contient un millimètre cube. On ne montre que les classes d’au moins 5 grains. Un 0 veut dire que les coupes de cette taille viennent toutes de grains plus gros, coupés près de leur bord.
+
 ## `measure.contacts`
 
 Quels minéraux se touchent, comparé à ce que donnerait le hasard. Un `ratio` au-dessus de 1 dit qu’ils se rassemblent, au-dessous de 1 qu’ils s’évitent. S’il est plus près de 1 que deux fois `error`, il ne dit rien.
@@ -80,12 +101,14 @@ import raylith
 section = raylith.Rock("granite").cut(1000, 750, pixel_um=10, seed=2)
 pair = raylith.measure.contacts(section)["quartz"]["biotite"]
 
-print(f"quartz against biotite: {pair['ratio']:.2f} times what chance would give, error {pair['error']:.2f}")
+print(f"quartz contre biotite : {pair['ratio']:.2f} fois ce que donnerait le hasard, erreur {pair['error']:.2f}")
 ```
+
+Le rapport est proche de 1, bien à l’intérieur de la marge d’erreur : le quartz et la biotite se touchent aussi souvent que le voudrait le hasard.
 
 ## `measure.junctions`
 
-Points où trois grains se rencontrent, et angles entre leurs contacts : 120 degrés dans une roche à l’équilibre à haute température. Une lame coupe les contacts en biais : même alors, les angles s’étalent autour de 120.
+Les points où trois grains se rencontrent, et les angles entre leurs contacts. Dans une roche restée longtemps chaude, les trois angles sont égaux : 120 degrés chacun. Mais une lame coupe les contacts en biais, et les angles que l’on y mesure sont plus ou moins grands que 120.
 
 ```{call} measure.junctions
 section (ThinSection): La lame à mesurer ou à montrer.
@@ -93,6 +116,19 @@ reach_um (float | None, µm): Jusqu’où les contacts sont suivis à partir du 
 least_points (int): Longueur minimale d’un contact, en côtés de pixel.
 particles (bool): Avec `True`, chaque fragment de roche compte comme un seul grain.
 ```
+
+```{run}
+import raylith
+
+section = raylith.Rock("quartzite").cut(600, 450, pixel_um=8, seed=1)
+meetings = raylith.measure.junctions(section)
+
+angles = meetings["angle_deg"]
+print(meetings["junctions"], "points")
+print(f"{angles['mean']:.0f}° en moyenne, 8 sur 10 entre {angles['d10']:.0f}° et {angles['d90']:.0f}°")
+```
+
+La moyenne est toujours 120°, car trois angles font un tour complet. C’est l’écart qu’il faut regarder : plus il est étroit, plus la roche est proche de l’équilibre.
 
 ## `measure.misorientation`
 
@@ -106,14 +142,37 @@ low_deg (float, °): Au-dessous de cet angle, un cristal compte comme divisé en
 most_pairs (int): Nombre de paires tirées au hasard, au plus.
 ```
 
+```{run}
+import raylith
+
+section = raylith.Rock("quartzite").cut(600, 450, pixel_um=8, seed=1)
+quartz = raylith.measure.misorientation(section, "quartz")["quartz"]
+
+print(f"voisins   {quartz['neighbors']['mean']:.0f}°")
+print(f"au hasard  {quartz['pairs']['mean']:.0f}°")
+```
+
+Ici, les deux nombres sont presque égaux : un cristal ne ressemble pas plus à son voisin qu’à n’importe quel autre.
+
 ## `measure.lattice`
 
-Comment les cristaux de chaque minéral sont tournés. `j_index` vaut 1 sans ordre, et grandit quand ils s’alignent ; au-dessous d’une cinquantaine de grains, le hasard seul le déplace beaucoup.
+Comment les cristaux de chaque minéral sont tournés. `j_index` vaut 1 quand ils sont tournés au hasard, et grandit quand ils s’alignent. Il faut au moins une cinquantaine de grains : avec moins, le hasard seul le fait monter.
 
 ```{call} measure.lattice
 section (ThinSection): La lame à mesurer ou à montrer.
 mineral (str | None): Un seul minéral. `None` les prend tous.
 ```
+
+```{run}
+import raylith
+
+for name in ("quartzite", "quartz_mylonite"):
+    section = raylith.Rock(name).cut(600, 450, pixel_um=8, seed=1)
+    quartz = raylith.measure.lattice(section, "quartz")["quartz"]
+    print(f"{name:16} J = {quartz['j_index']:.1f}")
+```
+
+Proche de 1, les cristaux du quartzite pointent partout. Ceux de la mylonite, une roche cisaillée, se ressemblent davantage.
 
 ## `measure.roundness`
 
@@ -134,8 +193,10 @@ section = raylith.Rock("sandstone").cut(1000, 750, pixel_um=4, seed=2)
 sand = raylith.measure.roundness(section)["all"]
 
 print(list(sand))
-print(f"roundness {sand['roundness']['mean']:.2f}, sphericity {sand['sphericity']['mean']:.2f}")
+print(f"arrondi {sand['roundness']['mean']:.2f}, sphéricité {sand['sphericity']['mean']:.2f}")
 ```
+
+Les deux vont de 0 à 1. L’arrondi regarde les coins : des grains usés sont proches de 1. La sphéricité regarde la forme d’ensemble : 1 pour une boule. La première ligne donne les noms des résultats : `roundness`, l’arrondi, et `sphericity`, la sphéricité.
 
 ## `measure.cracks`
 
@@ -153,9 +214,11 @@ import raylith
 rock = raylith.Rock("granite").replace(damage={"breaks": 0.6})
 cracks = raylith.measure.cracks(rock.cut(1000, 750, pixel_um=5, seed=2))
 
-for kind in ("along", "through", "inside"):
-    print(f"{kind:8} {cracks[kind]['cracks']:4} cracks, {cracks[kind]['share']:.0%} of the length")
+for kind, name in (("along", "le long"), ("through", "à travers"), ("inside", "dedans")):
+    print(f"{name:10} {cracks[kind]['cracks']:4} fissures, {cracks[kind]['share']:.0%} de la longueur")
 ```
+
+« Le long » suit les contacts, « à travers » coupe plusieurs grains, « dedans » reste dans un seul. Les fissures qui restent dans un grain sont les plus nombreuses.
 
 ## `measure.inside`
 
@@ -166,6 +229,19 @@ section (ThinSection): La lame à mesurer ou à montrer.
 level (float): Noirceur à partir de laquelle un endroit compte comme altéré, clivé ou fissuré.
 ```
 
+```{run}
+import raylith
+
+section = raylith.Rock("granite").cut(1000, 750, pixel_um=10, seed=2)
+inside = raylith.measure.inside(section)
+
+for mineral in ("quartz", "plagioclase"):
+    one = inside[mineral]
+    print(f"{mineral:12} macles {one['twinned']:.0%}   nuages {one['altered']:.0%}   fissures {one['cracked']:.0%}")
+```
+
+Le plagioclase est maclé et trouble ; le quartz n’est ni l’un ni l’autre, ou très peu. C’est une des façons de les distinguer.
+
 ## `measure.run`
 
 Une mesure par son nom, avec ses options : c’est ce qu’utilisent les fichiers et le terminal.
@@ -175,3 +251,13 @@ section (ThinSection): La lame à mesurer ou à montrer.
 name (str): Nom de la mesure, comme `"pores"`.
 options (dict | None): Ses paramètres.
 ```
+
+```{run}
+import raylith
+
+section = raylith.Rock("granite").cut(1000, 750, pixel_um=10, seed=2)
+counted = raylith.measure.run(section, "point_count", {"points": 300})
+print(f"{counted['counts']['quartz']['share']:.0%} de quartz")
+```
+
+La même réponse que `raylith.measure.point_count(section, 300)`.

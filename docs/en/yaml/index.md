@@ -31,6 +31,8 @@ coarser = rock.replace(mosaic={"size_um": 500})
 print(coarser.to_dict()["mosaic"]["size_um"])
 ```
 
+The size of the grains is now 500; the file itself has not changed.
+
 ## All the keys
 
 ```{keys}

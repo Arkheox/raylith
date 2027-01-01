@@ -1,6 +1,6 @@
 # Le terminal
 
-Toutes les commandes de Raylith, à taper dans un terminal. Tout ce qu’elles font peut aussi se faire [en Python](python/index), et presque tout [à la souris](guides/studio).
+Toutes les commandes de Raylith, à taper dans un terminal. Tout ce qu’elles font peut aussi se faire [en Python](python/index), et presque tout [à la souris](guides/studio). Les messages de Raylith dans le terminal sont en anglais.
 
 ## `raylith render`
 
@@ -33,10 +33,10 @@ images/granite_xpl_45.png = lumière polarisée, platine à 45°
 # Le microscope
 --mode MODE: `ppl`, `xpl` ou `rl`, un ou plusieurs.
 --stage-deg ANGLE: Angles de la platine, un ou plusieurs.
---plate-nm NM: Lame auxiliaire : 530 pour la teinte sensible ; deux valeurs pour un coin, de gauche à droite.
+--plate-nm NM: Lame auxiliaire : 530 pour la lame rouge ; deux valeurs pour un coin, de gauche à droite.
 --analyzer-offset-deg ANGLE: Polariseurs pas tout à fait croisés, de cet angle.
 --exposure EXPOSURE: Luminosité.
---defocus-um DEFOCUS_UM: Distance de la mise au point. Elle montre les franges de Becke.
+--defocus-um DEFOCUS_UM: Distance de la mise au point. Elle montre les lignes de Becke.
 --aperture NA: Nombre gravé sur l’objectif, comme 0.10 (4x), 0.25 (10x) ou 0.65 (40x).
 --condenser NA: Ouverture de la lumière sous la lame ; par défaut, celle de l’objectif.
 --ideal: Sans les défauts d’un appareil photo.
@@ -101,6 +101,8 @@ phases:
 :prints:
 raylith check bad.yml
 ```
+
+Raylith a trouvé deux problèmes : la partie `mosaic` manque, et la clé `size` n’existe pas, à la ligne 3. Il propose les noms possibles : ici, c’était `size_um`.
 
 ```{command} check
 --json: La réponse en JSON, pour les programmes : chaque erreur avec sa ligne, sa place et sa raison.

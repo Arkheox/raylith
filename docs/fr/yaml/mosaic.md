@@ -17,7 +17,7 @@ Taille habituelle de ses grains, en micromètres.
 ## `mosaic.suture_um`
 
 ```{setting} mosaic.suture_um
-Hauteur des vagues que font les contacts, en micromètres : 0 pour une roche à l’équilibre, plus pour une roche déformée.
+Hauteur des vagues que font les contacts entre les grains, en micromètres. 0 donne des contacts lisses, comme dans un marbre resté longtemps chaud ; un nombre plus grand, des contacts dentelés, comme dans une roche déformée.
 ```
 
 ## `mosaic.flattening`
@@ -29,5 +29,5 @@ Largeur des grains, divisée par leur hauteur.
 ## `mosaic.matrix`
 
 ```{setting} mosaic.matrix
-`true` quand la mosaïque est une matrice ou un ciment, et non des grains de la roche elle-même. Seules les mesures changent, jamais l’image.
+`true` (vrai) quand la mosaïque est une matrice ou un ciment, c’est-à-dire ce qui remplit l’espace entre les grains. L’image ne change pas ; seules les mesures la comptent à part.
 ```

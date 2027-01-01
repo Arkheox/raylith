@@ -11,29 +11,32 @@ Ces clés ne sont pas dans le fichier de roche : elles vont dans un fichier de s
 ## `cut.seed`
 
 ```{setting} cut.seed
-Tirage des grains. Le même numéro donne toujours la même image.
+Numéro du tirage au hasard qui place les grains. Le même numéro donne toujours la même image.
 ```
 
 ## `view.mode`
 
 ```{setting} view.mode
-`ppl`, la lumière naturelle ; `xpl`, la lumière polarisée et analysée ; `rl`, la lumière réfléchie.
+La lumière. `ppl` : la lumière naturelle, avec un seul polariseur. `xpl` : la lumière polarisée, entre deux polariseurs croisés. `rl` : la lumière réfléchie, pour les minerais.
 ```
 
 ## `view.stage_deg`
 
 ```{setting} view.stage_deg
-Angle de la platine, en degrés.
+:without: 0
+Angle de la platine, le plateau tournant du microscope, en degrés.
 ```
 
 ## `view.plate_nm`
 
 ```{setting} view.plate_nm
-Retard d’une lame auxiliaire, en nanomètres. `[0, 1600]` est un coin de quartz.
+:without: pas de lame auxiliaire
+Une lame auxiliaire se glisse dans le microscope et décale toutes les couleurs. Ce nombre est son retard, en nanomètres : 530 est la lame rouge habituelle. Deux nombres, comme `[0, 1600]`, font un coin de quartz, dont le retard grandit d’un bord à l’autre.
 ```
 
 ## `view.defocus_um`
 
 ```{setting} view.defocus_um
-Distance à la meilleure mise au point, en micromètres. La ligne claire de Becke va d’un côté d’un bord, puis de l’autre. La valeur habituelle est 5.5.
+:without: 5.5
+Distance à la meilleure mise au point, en micromètres. Une ligne claire, la ligne de Becke, borde alors les grains ; elle passe de l’autre côté du bord quand le signe change.
 ```

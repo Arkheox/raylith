@@ -1,0 +1,4 @@
+{
+ "said": "version: 1\nrocks:\n- granite\n- gabbro\ncount: 4\nseed: 1\nvary: 0.2\nsettings: {}\ncut:\n  width: 200\n  height: 200\n  pixel_um: 8\n  thickness_um: 30.0\n  supersample: 2\n  direction: null\nviews:\n- mode: ppl\ncamera: {}\nconoscopy: \n",
+ "images": []
+}

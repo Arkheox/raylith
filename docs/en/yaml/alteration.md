@@ -10,6 +10,7 @@ What water did to the crystals of a phase.
 ## `phases.alteration.sericite`
 
 ```{setting} phases.alteration.sericite
+:without: as much as `alteration.clouding`
 ```
 
 ## `phases.alteration.replaced.by`

@@ -11,7 +11,9 @@ under the same name: in `en/` and in `fr/`. The build stops if one of the two is
 - **Keys of a simulation**: in English, the code of Raylith, completed by `en/yaml/simulation.yml`; in French, `fr/yaml/simulation.yml`.
 - **Commands of the terminal**: `en/terminal.md` and `fr/terminal.md`, an option a line.
 
-The type, the default and the limits of a key are never written: the build asks the engine for them.
+The type, the default and the limits of a key are never written: the build asks the engine for them. When the engine has no default, `:without:` says what happens without the key; the build stops if it is missing.
+
+Each example comes with its result, then a sentence that says how to read it. In French pages, the words printed by an example are in French.
 
 To see the result:
 

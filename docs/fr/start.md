@@ -66,6 +66,8 @@ Image.fromarray(section.image("xpl", stage_deg=20)).save("crossed.png")
 print(section.minerals)
 ```
 
+Raylith affiche les minéraux de la lame, sous leur nom anglais.
+
 ## En cas d’erreur
 
 Raylith refuse un fichier qu’il ne comprend pas, avant de calculer, et dit où regarder. Ses messages sont en anglais. Ici, le nom du minéral est mal écrit.

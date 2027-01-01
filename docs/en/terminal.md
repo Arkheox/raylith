@@ -102,6 +102,8 @@ phases:
 raylith check bad.yml
 ```
 
+Raylith found two problems: the part `mosaic` is missing, and the key `size` does not exist, on line 3. It suggests the possible names: here, it was `size_um`.
+
 ```{command} check
 --json: The answer as JSON, for programs: each mistake with its line, its place and its reason.
 ```

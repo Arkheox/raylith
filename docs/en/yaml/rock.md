@@ -15,9 +15,11 @@ These keys concern every grain.
 ## `settings`
 
 ```{setting} settings
+:without: those of Raylith
 ```
 
 ## `minerals`
 
 ```{setting} minerals
+:without: the catalogue as it is
 ```

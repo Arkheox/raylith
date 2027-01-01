@@ -263,8 +263,9 @@ class Refused(Example):
 
 
 class Key(Example):
-    """The card of a key. Type, default, limits and need come from the engine; the rest is written in the page."""
-    option_spec = {**dict.fromkeys(("unit", "allowed", "where", "studio"), directives.unchanged)}
+    """The card of a key. Type, default, limits and need come from the engine; the rest is written in the page.
+    `:without:` says what Raylith does without the key, when the engine gives no default."""
+    option_spec = {**dict.fromkeys(("unit", "allowed", "where", "studio", "without"), directives.unchanged)}
     kind = "rock"
 
     def card(self, key):
@@ -273,7 +274,9 @@ class Key(Example):
         unit = self.options.get("unit") or next((u for end, u in {"_um": "µm", "_deg": "°", "_nm": "nm", "_kev": "keV"}.items() if last.endswith(end)), None)
         allowed = self.options.get("allowed") or self.limits(key, k)
         default = k["default"]
-        facts = {"type": ", ".join(w["types"].get(t, t) for t in k["types"]) or None, "unit": unit, "default": None if default in (None, "") else f"`{flow(default)}`",
+        if default in (None, "") and not k["required"] and "without" not in self.options:
+            raise ValueError(f"`{key}` has no default: `:without:` must say what Raylith does without it")
+        facts = {"type": ", ".join(w["types"].get(t, t) for t in k["types"]) or None, "unit": unit, "default": self.options.get("without") if default in (None, "") else f"`{flow(default)}`",
                  "allowed": allowed, "required": w["yes"] if k["required"] else None, "where": self.options.get("where"), "studio": self.options.get("studio")}
         return nodes.definition_list("", *(nodes.definition_list_item("", nodes.term("", w[name]), nodes.definition("", self.text(said))) for name, said in facts.items() if said), classes=["facts"])
 

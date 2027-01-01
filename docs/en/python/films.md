@@ -26,6 +26,8 @@ section = raylith.Rock("gabbro").cut(400, 400, pixel_um=6, seed=1)
 raylith.save_turn("gabbro.webp", section, step_deg=15)
 ```
 
+The film has one image every 15°. Each crystal goes dark four times in a full turn.
+
 ## `save_dive`
 
 Goes through the rock, slide after slide, and writes the film. Grains come in, grow, shrink and go. Each image is a true section of the same rock.
@@ -47,6 +49,23 @@ quality (int): Quality of the compression, 1 to 100.
 view (any): Other arguments of `ThinSection.image`.
 ```
 
+```{run}
+:images: dive_0.png = the first image; dive_2.png = 100 µm lower; dive_4.png = 100 µm lower again
+import raylith
+from PIL import Image
+
+section = raylith.Rock("granite").cut(300, 300, pixel_um=10, seed=1)
+raylith.save_dive("granite.webp", section, mode="mineral", length_um=300, step_um=50)
+
+with Image.open("granite.webp") as film:
+    print(film.n_frames, "images")
+    for k in (0, 2, 4):
+        film.seek(k)
+        film.convert("RGB").save(f"dive_{k}.png")
+```
+
+Each colour is a mineral. From one image to the next, the grains grow, shrink or vanish, because the cut goes down. With `back=True`, the film then comes back up.
+
 ## `save_ebsd`
 
 Writes the orientation of the crystals as a `.ctf` file, the format of the EBSD programs.
@@ -57,6 +76,18 @@ section (ThinSection): The section to measure or to show.
 every (int): One point every so many pixels.
 catalog (Catalog | None): Another catalogue of minerals. `None` takes that of Raylith.
 ```
+
+```{run}
+import raylith
+
+section = raylith.Rock("quartzite").cut(200, 200, pixel_um=20, seed=1)
+raylith.save_ebsd("quartzite.ctf", section)
+
+for line in open("quartzite.ctf").read().splitlines()[:6]:
+    print(line)
+```
+
+The file is a text that the EBSD programs read: first the size of the map, then one line for each point.
 
 ## `read_ebsd`
 
@@ -77,6 +108,8 @@ measured = raylith.read_ebsd("quartzite.ctf", "Quartz", most=200)
 print(len(measured), "orientations")
 ```
 
+These 200 orientations can go as they are into the key `lattice` of a recipe.
+
 ## `euler_to_quaternion`
 
 Three Euler angles, in degrees, to a quaternion `w, x, y, z`. It takes one crystal or a whole map.
@@ -84,6 +117,14 @@ Three Euler angles, in degrees, to a quaternion `w, x, y, z`. It takes one cryst
 ```{call} euler_to_quaternion
 euler_deg (array, °): Angles; the last dimension holds 3 numbers.
 ```
+
+```{run}
+import raylith
+
+print(raylith.euler_to_quaternion((30, 45, 0)).round(3))
+```
+
+The first number, w, says how far the crystal is turned; the three others, x, y and z, around which direction.
 
 ## `quaternion_to_euler`
 
@@ -93,6 +134,15 @@ The way back.
 quaternion (array): Quaternions; the last dimension holds 4 numbers.
 ```
 
+```{run}
+import raylith
+
+turn = raylith.euler_to_quaternion((30, 45, 0))
+print(raylith.quaternion_to_euler(turn).round())
+```
+
+The three angles of the start come back.
+
 ## `flip_y`
 
 The same crystals for a program where y goes up, such as MTEX. In Raylith, y goes down, as in images. It works both ways.
@@ -100,3 +150,13 @@ The same crystals for a program where y goes up, such as MTEX. In Raylith, y goe
 ```{call} flip_y
 quaternion (array): Quaternions `w, x, y, z`.
 ```
+
+```{run}
+import raylith
+
+turn = raylith.euler_to_quaternion((30, 45, 0))
+print(raylith.flip_y(turn).round(3))
+print(raylith.flip_y(raylith.flip_y(turn)).round(3))
+```
+
+The first line is for MTEX. Flipped twice, the crystal is back as it was, give or take the sign of all four numbers, which changes nothing.
