@@ -2,7 +2,7 @@
 # fine white mica along the foliation. The texture follows a real section, looked at and not copied (docs/registre-mineraux.md).
 version: 1
 name: quartzite
-mosaic: { size_um: 380, size_spread: 0.9, suture_um: 55, flattening: 1.4 }
+mosaic: { size_um: 330, size_spread: 0.9, suture_um: 55, flattening: 1.4 }
 phases:
   - { mineral: zircon, fraction: 0.001, habit: crystal, size_um: 60 }
   - { mineral: ilmenite, fraction: 0.002, habit: crystal, size_um: 110, shape: { size_spread: 0.6, stretch: [1.5, 1.5, 0.5] }, placement: { alignment: 0.85 } }

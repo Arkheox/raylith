@@ -2,7 +2,7 @@
 # drilling named in docs/registre-mineraux.md.
 version: 1
 name: siltstone
-mosaic: { size_um: 14, size_spread: 0.6, matrix: true }
+mosaic: { size_um: 19, size_spread: 0.6, matrix: true }
 foliation: { layers: { spacing_um: 1100, share: 0.45 } }
 minerals:
   brown_clay:
