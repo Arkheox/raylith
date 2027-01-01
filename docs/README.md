@@ -4,8 +4,12 @@ The pages of [raylith.arkheox.com/docs](https://raylith.arkheox.com/docs) come f
 under the same name: in `en/` and in `fr/`. The build stops if one of the two is missing.
 
 - **Change a page**: change its file, in both languages.
-- **Add a key**: add `yaml/<key>.md` in both folders, with a hyphen in place of the dots. The menu, the search and the links follow.
-- **Add a guide**: add `guides/<name>.md` in both folders, and its name in the menu, which is in `index.md`.
+- **Add a guide**: add `guides/<name>.md` in both folders, and its name in the menu, at the end of `index.md`. The search and the links follow.
+- **Change what is said of a key**: in English, `examples/guide.yml`, which also holds the small rock of its images; in French, the page of the key.
+- **Add a key**: add it to `examples/guide.yml`, then its heading and its `{setting}` block to a page of `yaml/`, in both languages.
+- **Settings of the engine**: in English, `catalog/settings.yml`; in French, `fr/yaml/settings.yml`.
+
+The type, the default and the limits of a key are never written: the build asks the engine for them.
 
 To see the result:
 
@@ -19,14 +23,21 @@ makes them again only when the example or the version of Raylith changes. Beside
 
 | Block | What it does |
 |---|---|
-| `{key} phases.size_um` | The card of a key. Its type, its default and whether it is required come from the engine. |
+| `{setting} mosaic.size_um` | A key in full: its text, its card, its rock and its images. |
+| `{keys}`, `{settings}`, `{functions}` | The tables of all the keys, settings and functions. |
 | `{file} my_rock.yml` | A file to copy. The next examples of the page use it. `:mark:` names the line to look at. |
-| `{run}` | A program in Python, and what it prints. |
-| `{terminal}` | A command. `:made:` shows the files that it writes. |
-| `{compare} size_um` | Images of the marked line with each of the `:values:`, in both lights. |
-| `{refused}` | A mistake in the marked line, and the sentence by which Raylith refuses it. |
-
-`fr/yaml/phases-size_um.md` uses all of them. The numbers quoted in a sentence are typed by hand: read them again when an answer changes.
+| `{run}` | A program in Python, what it prints, and the images that it saves (`:images:`). `:follows:` goes on from the program above. |
+| `{raises}` | A mistake after that program, and the sentence of Raylith. |
+| `{terminal}` | A command. `:made:` shows the files that it writes, `{images}` the images among them. |
+| `{refused}` | A mistake in a file, and the sentence of Raylith. |
+| `{call} Rock.cut` | A function: its line, then its parameters, `name (type): what it is`. The build stops if one is missing. |
+| `{value}` in a sentence | A number of the program above, so that the text never lags behind: ``{value}`result["points"]` ``. |
+| `{picture} pores` | An image drawn by a function of `_sphinx/pictures.py`. |
+| `{cards}` | Links to pages, with their first sentence. |
 
 `_sphinx/` holds the look of the pages (`theme/`), the words around them (`words.py`) and these blocks (`examples.py`).
-`images/site/point-counting.webp` is still drawn by `raylith/doc/guides.py` of the repository of the site.
+
+## Put it online
+
+The site is built from [arkheox-landing](https://github.com/Arkheox/arkheox-landing), which takes the documentation at the commit written in
+its file `raylith/docs-commit.txt`. Write there the new commit of this repository, and send it to `main`.

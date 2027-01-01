@@ -7,7 +7,15 @@ WORDS = {
         "made": "Written for Raylith {version}. Every example on this page was run, and its images were computed by Raylith.",
         "type": "Type", "unit": "Unit", "default": "Default", "allowed": "Accepted values", "required": "Required", "yes": "yes", "no": "no",
         "where": "Where to write it", "studio": "In the studio", "says": "What Raylith answers", "prints": "What it prints",
-        "ppl": "plain light", "xpl": "crossed polars",
+        "writes": "What it writes",
+        "ppl": "plain light", "xpl": "crossed polars", "rl": "reflected light", "field": "field of", "in": "In", "whole": "The whole rock",
+        "key": "Key", "what": "What it does", "signature": "Signature", "named": "by name only", "needed": "required", "colon": ":",
+        "class": "Classes", "function": "Functions", "module": "Modules",
+        "limits": {
+            r"between (\S+) and ([\d.]+)": r"from \1 to \2", r"more than 0": "any number above 0", r"(\S+) or more": r"\1 or more", r"true or false": "`true` or `false`",
+            r"unknown mineral": "a name of `raylith list minerals`", r"a known name or Rock": "a name of `raylith list rocks`, or a rock written in place",
+            r"list of 3 values$|list of 3 values[^o]*$": "a list of 3 numbers", r"must be a list$|must be a list, got.*$": "a list", r"^$": "any number",
+        },
         "types": {"number": "number", "integer": "whole number", "string": "text", "boolean": "yes or no", "array": "list", "object": "group of keys"},
     },
     "fr": {
@@ -17,7 +25,15 @@ WORDS = {
         "made": "Écrit pour Raylith {version}. Chaque exemple de cette page a été exécuté, et ses images sont calculées par Raylith.",
         "type": "Type", "unit": "Unité", "default": "Valeur par défaut", "allowed": "Valeurs admises", "required": "Obligatoire", "yes": "oui", "no": "non",
         "where": "Où l’écrire", "studio": "Dans le studio", "says": "Ce que répond Raylith", "prints": "Ce qui s’affiche",
-        "ppl": "lumière naturelle", "xpl": "lumière polarisée",
+        "writes": "Ce qui est écrit",
+        "ppl": "lumière naturelle", "xpl": "lumière polarisée", "rl": "lumière réfléchie", "field": "champ de", "in": "Dans", "whole": "La roche entière",
+        "key": "Clé", "what": "Ce qu’il fait", "signature": "Signature", "named": "par son nom seulement", "needed": "obligatoire", "colon": " :",
+        "class": "Classes", "function": "Fonctions", "module": "Modules",
+        "limits": {
+            r"between (\S+) and ([\d.]+)": r"de \1 à \2", r"more than 0": "tout nombre supérieur à 0", r"(\S+) or more": r"\1 ou plus", r"true or false": "`true` ou `false`",
+            r"unknown mineral": "un nom de `raylith list minerals`", r"a known name or Rock": "un nom de `raylith list rocks`, ou une roche écrite sur place",
+            r"list of 3 values$|list of 3 values[^o]*$": "une liste de 3 nombres", r"must be a list$|must be a list, got.*$": "une liste", r"^$": "tout nombre",
+        },
         "types": {"number": "nombre", "integer": "nombre entier", "string": "texte", "boolean": "oui ou non", "array": "liste", "object": "groupe de clés"},
     },
 }

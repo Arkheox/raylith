@@ -2,7 +2,7 @@
 
 How much of each mineral does a rock hold? At the microscope, you count points. Raylith counts them for you, and tells how far off the count is.
 
-```{figure} ../../images/site/point-counting.webp
+```{picture} point-counting
 300 points on a granite. Each point takes the colour of the mineral under it.
 
 {color}`#5b8def quartz` {color}`#4fb286 plagioclase` {color}`#c5d86d microcline` {color}`#a8622d biotite`
@@ -40,7 +40,7 @@ for mineral, c in result["counts"].items():
 
 ## How to read it
 
-Take microcline, a feldspar: 100 points out of 300 fall on it, which gives 33.3%. The true share, over the whole image, is 32.9%.
+Take microcline, a feldspar: {value}`result['counts']['microcline']['points']` points out of {value}`result['points']` fall on it, which gives {value}`result['counts']['microcline']['share'] :.1%`. The true share, over the whole image, is {value}`result['counts']['microcline']['true_share'] :.1%`.
 
 The number after ± is the usual margin: the true share falls inside about 95 times out of 100. To halve it, you need four times as many points.
 

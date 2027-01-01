@@ -36,6 +36,11 @@ def frame(app, name, template, context, page):
         near=near, languages={code: address(code, name) for code in WORDS},
         w={k: v.format(version=raylith.__version__) if k == "made" else v for k, v in WORDS[language].items()},
     )
+    for part in page.findall(nodes.section) if page else []:  # each key of a page is found by its own name
+        head = part.next_node(nodes.title)
+        if part.parent.parent is page and isinstance(head[0], nodes.literal) and not any(c in part["ids"][0] for c in ("group-", "keys-")):
+            said = part.next_node(nodes.paragraph)
+            app.pages_found.append({"n": head.astext(), "d": textwrap.shorten(said.astext() if said else "", 110, placeholder="…"), "u": f"{context['here']}#{part['ids'][0]}", "k": ""})
     if title:
         app.pages_found.append({"n": title.astext(), "d": textwrap.shorten(context["lead"], 110, placeholder="…"), "u": context["here"], "k": " ".join(p.astext() for p in page.findall(nodes.Text) if not isinstance(p.parent, nodes.raw))})
 

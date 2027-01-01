@@ -1,34 +1,72 @@
-# Vue d’ensemble
+# Documentation
 
-Raylith fabrique des lames minces virtuelles : vous décrivez une roche, il calcule ce que montre le microscope.
+Comment installer Raylith, écrire une roche et faire ses images, avec des exemples à copier.
+
+## Par où commencer
+
+```{cards}
+start
+guides/studio
+```
+
+## Mesurer et préparer
+
+```{cards}
+guides/point-counting
+guides/grain-size
+guides/rock-name
+guides/pores
+guides/labelled-images
+```
+
+## La référence
+
+```{cards}
+yaml/index
+python/index
+```
+
+## Sur GitHub
+
+```{cards}
+Le guide complet ↗ | Tout ce que Raylith sait faire, pas à pas, avec ses planches. En anglais. | https://github.com/Arkheox/raylith#readme
+Le code ↗ | Gratuit, sous licence Apache 2.0. | https://github.com/Arkheox/raylith
+```
+
+> Raylith est un travail en cours. Ses minéraux ont été comparés à des descriptions publiées, mais aucun pétrographe ne les a encore relus : voyez [les minéraux un par un](https://raylith.arkheox.com/fr/minerals) et [les limites connues](https://raylith.arkheox.com/fr#limits).
 
 ```{toctree}
 :hidden:
 :caption: Commencer
+
 Vue d’ensemble <self>
-Le studio <https://raylith.arkheox.com/fr/docs/guides/studio>
+start
+guides/studio
 ```
 
 ```{toctree}
 :hidden:
 :caption: Mesurer et préparer
+
 guides/point-counting
-La taille des grains <https://raylith.arkheox.com/fr/docs/guides/grain-size>
-Le nom de la roche <https://raylith.arkheox.com/fr/docs/guides/rock-name>
-Les pores <https://raylith.arkheox.com/fr/docs/guides/pores>
-Les séries d’images annotées <https://raylith.arkheox.com/fr/docs/guides/labelled-images>
+guides/grain-size
+guides/rock-name
+guides/pores
+guides/labelled-images
 ```
 
 ```{toctree}
 :hidden:
 :caption: Référence
+
 yaml/index
-Python <https://raylith.arkheox.com/fr/docs/python>
+python/index
 ```
 
 ```{toctree}
 :hidden:
 :caption: Connaître les limites
+
 Minéraux <https://raylith.arkheox.com/fr/minerals>
 Limites connues <https://raylith.arkheox.com/fr#limits>
 ```
@@ -36,6 +74,7 @@ Limites connues <https://raylith.arkheox.com/fr#limits>
 ```{toctree}
 :hidden:
 :caption: Sur GitHub
+
 Le guide complet, en anglais ↗ <https://github.com/Arkheox/raylith#readme>
 Des recettes d’exemple ↗ <https://github.com/Arkheox/raylith/tree/main/examples>
 Le code ↗ <https://github.com/Arkheox/raylith>
