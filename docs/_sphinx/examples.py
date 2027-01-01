@@ -273,7 +273,7 @@ class Key(Example):
         unit = self.options.get("unit") or next((u for end, u in {"_um": "µm", "_deg": "°", "_nm": "nm", "_kev": "keV"}.items() if last.endswith(end)), None)
         allowed = self.options.get("allowed") or self.limits(key, k)
         default = k["default"]
-        facts = {"type": ", ".join(w["types"].get(t, t) for t in k["types"]) or None, "unit": unit, "default": None if default is None else f"`{flow(default)}`",
+        facts = {"type": ", ".join(w["types"].get(t, t) for t in k["types"]) or None, "unit": unit, "default": None if default in (None, "") else f"`{flow(default)}`",
                  "allowed": allowed, "required": w["yes"] if k["required"] else None, "where": self.options.get("where"), "studio": self.options.get("studio")}
         return nodes.definition_list("", *(nodes.definition_list_item("", nodes.term("", w[name]), nodes.definition("", self.text(said))) for name, said in facts.items() if said), classes=["facts"])
 
@@ -485,7 +485,7 @@ class Cards(Example):
                 title, words, link = (x.strip() for x in line.split("|"))
             else:
                 title, words = Path(self.env.srcdir, f"{line}.md").read_text(encoding="utf-8").split("\n\n", 2)[:2]
-                title, link = title.removeprefix("# "), line
+                title, words, link = title.removeprefix("# "), re.sub(r"\[([^]]+)\]\([^)]*\)", r"\1", words), line
             out += nodes.paragraph("", "", nodes.reference("", "", nodes.strong("", title), nodes.inline("", words), internal="://" not in link, refuri=link))
         return [out]
 
