@@ -302,6 +302,7 @@ pub struct Replacement {
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Inclusions {
+    #[serde(default = "default_held")]
     pub mineral: String,
     /// Share of the grain that they take, 0..0.4.
     #[serde(default = "default_included")]
@@ -312,6 +313,17 @@ pub struct Inclusions {
     /// Part of the grain that holds them, from its centre, 0..1: 1 for the whole grain, less for a core with a clear rim.
     #[serde(default = "one")]
     pub core: f64,
+    /// 1 when they all lie flat in the foliation, as the rock had it while the grain closed around them; 0 for any direction.
+    #[serde(default = "default_aligned")]
+    pub aligned: f64,
+}
+
+fn default_held() -> String {
+    "quartz".into()
+}
+
+fn default_aligned() -> f64 {
+    0.7
 }
 
 fn default_included() -> f64 {
@@ -337,6 +349,7 @@ pub enum Fibres {
 #[serde(deny_unknown_fields)]
 pub struct Chambers {
     /// Thickness of the walls, micrometres.
+    #[serde(default = "default_wall")]
     pub wall_um: f64,
     /// Turns of the spiral that the chambers follow. 0 leaves one hollow inside a single wall.
     #[serde(default)]
@@ -347,6 +360,10 @@ pub struct Chambers {
     /// Size of the crystals that fill the chambers, micrometres. Without it, they hold mud.
     #[serde(default)]
     pub cement_um: Option<f64>,
+}
+
+fn default_wall() -> f64 {
+    25.0
 }
 
 /// What is seen inside a grain. `None` takes the usual value of the mineral.
@@ -651,9 +668,19 @@ pub struct Foliation {
 #[serde(deny_unknown_fields)]
 pub struct Layers {
     /// Usual distance from one dark layer to the next, micrometres.
+    #[serde(default = "default_spacing")]
     pub spacing_um: f64,
     /// Share of the rock that the dark layers take, 0..1.
+    #[serde(default = "default_layers")]
     pub share: f64,
+}
+
+fn default_spacing() -> f64 {
+    2000.0
+}
+
+fn default_layers() -> f64 {
+    0.4
 }
 
 /// Folds the whole rock after the grains have grown.
@@ -1166,6 +1193,7 @@ impl Phase {
             found.within(&at("inclusions.share"), held.share, 0.0, 0.4);
             found.positive(&at("inclusions.size_um"), held.size_um);
             found.within(&at("inclusions.core"), held.core, 0.0, 1.0);
+            found.within(&at("inclusions.aligned"), held.aligned, 0.0, 1.0);
             if self.habit == Habit::Mosaic
                 || self.placement.vein
                 || self.inside.aggregate_um.is_some()

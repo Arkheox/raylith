@@ -61,6 +61,14 @@
   "output": {
    "fr": "Fichiers",
    "en": "Files"
+  },
+  "inclusions": {
+   "fr": "Petits cristaux à l'intérieur",
+   "en": "Small crystals inside"
+  },
+  "fossils": {
+   "fr": "Fossiles et grains enrobés",
+   "en": "Fossils and coated grains"
   }
  },
  "keys": {
@@ -258,6 +266,53 @@
    "short": {
     "fr": "Pente de la foliation",
     "en": "Foliation slope"
+   }
+  },
+  "foliation.layers.share": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Part des lits sombres",
+    "en": "Share of the dark layers"
+   },
+   "about": {
+    "fr": "Part de la roche prise par les lits sombres, comme dans un gneiss. Ensuite, « Lit préféré » dit pour chaque minéral où il se met.",
+    "en": "Share of the rock that the dark layers take, as in a gneiss. Then \"Preferred layer\" says, for each mineral, where it goes."
+   },
+   "example": "foliation: { layers: { spacing_um: 2800, share: 0.4 } }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "absent": 0,
+   "short": {
+    "fr": "Part des lits",
+    "en": "Dark layers"
+   }
+  },
+  "foliation.layers.spacing_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Distance entre les lits",
+    "en": "Distance between layers"
+   },
+   "about": {
+    "fr": "Distance habituelle d'un lit sombre au suivant.",
+    "en": "Usual distance from one dark layer to the next."
+   },
+   "example": "foliation: { layers: { spacing_um: 2800, share: 0.4 } }",
+   "min": 200,
+   "max": 10000,
+   "step": 50,
+   "unit": "µm",
+   "scale": "log",
+   "absent": 2000,
+   "needs": {
+    "foliation.layers.share": 0.4
+   },
+   "short": {
+    "fr": "Écart des lits",
+    "en": "Layer spacing"
    }
   },
   "phases.mineral": {
@@ -612,6 +667,321 @@
     "en": "Grain fractures"
    }
   },
+  "phases.inclusions.share": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Part des petits cristaux",
+    "en": "Share of small crystals"
+   },
+   "about": {
+    "fr": "Part du grain occupée par de petits cristaux d'un autre minéral, comme le quartz qui crible la staurotide et le grenat.",
+    "en": "Share of the grain taken by small crystals of another mineral, as the quartz that riddles staurolite and garnet."
+   },
+   "example": "inclusions: { mineral: quartz, share: 0.25 }",
+   "min": 0,
+   "max": 0.4,
+   "step": 0.01,
+   "absent": 0,
+   "short": {
+    "fr": "Leur part",
+    "en": "Their share"
+   }
+  },
+  "phases.inclusions.mineral": {
+   "level": "complete",
+   "control": "mineral",
+   "label": {
+    "fr": "Leur minéral",
+    "en": "Their mineral"
+   },
+   "about": {
+    "fr": "Minéral des petits cristaux tenus dans chaque grain. Le plus souvent du quartz.",
+    "en": "Mineral of the small crystals held inside each grain. Most often quartz."
+   },
+   "example": "inclusions: { mineral: quartz, share: 0.25 }",
+   "absent": "quartz",
+   "needs": {
+    "phases.inclusions.share": 0.15
+   },
+   "short": {
+    "fr": "Minéral",
+    "en": "Mineral"
+   }
+  },
+  "phases.inclusions.size_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Leur taille",
+    "en": "Their size"
+   },
+   "about": {
+    "fr": "Longueur d'un petit cristal ordinaire.",
+    "en": "Length of a typical small crystal."
+   },
+   "example": "inclusions: { size_um: 60 }",
+   "min": 5,
+   "max": 500,
+   "step": 1,
+   "unit": "µm",
+   "scale": "log",
+   "absent": 60,
+   "needs": {
+    "phases.inclusions.share": 0.15
+   },
+   "short": {
+    "fr": "Taille",
+    "en": "Size"
+   }
+  },
+  "phases.inclusions.core": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Part du grain criblée",
+    "en": "Riddled part of the grain"
+   },
+   "about": {
+    "fr": "À partir du centre : 1 pour tout le grain, moins pour un cœur criblé et un bord limpide.",
+    "en": "From the centre: 1 for the whole grain, less for a riddled core with a clear rim."
+   },
+   "example": "inclusions: { core: 0.7 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "absent": 1,
+   "needs": {
+    "phases.inclusions.share": 0.15
+   },
+   "short": {
+    "fr": "Zone criblée",
+    "en": "Riddled part"
+   }
+  },
+  "phases.inclusions.aligned": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Leur alignement",
+    "en": "Their alignment"
+   },
+   "about": {
+    "fr": "1 quand ils sont tous couchés dans la foliation, 0 quand ils vont dans tous les sens.",
+    "en": "1 when they all lie in the foliation, 0 when they go in every direction."
+   },
+   "example": "inclusions: { aligned: 0.7 }",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "absent": 0.7,
+   "needs": {
+    "phases.inclusions.share": 0.15
+   },
+   "short": {
+    "fr": "Alignement",
+    "en": "Alignment"
+   }
+  },
+  "phases.inside.aggregate_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Grain fait de cristaux minuscules",
+    "en": "Grain made of tiny crystals"
+   },
+   "about": {
+    "fr": "Taille de ces cristaux, tournés au hasard : boue, silex, coquille. Le grain n'est alors plus un seul cristal.",
+    "en": "Size of these crystals, turned at random: mud, chert, shell. The grain is then no longer a single crystal."
+   },
+   "example": "inside: { aggregate_um: 4 }",
+   "min": 1,
+   "max": 200,
+   "step": 1,
+   "unit": "µm",
+   "scale": "log",
+   "auto": true,
+   "group": "fossils",
+   "short": {
+    "fr": "Taille des cristaux",
+    "en": "Crystal size"
+   }
+  },
+  "phases.inside.fibres": {
+   "level": "complete",
+   "control": "list",
+   "label": {
+    "fr": "Ordre de ces cristaux",
+    "en": "Order of these crystals"
+   },
+   "about": {
+    "fr": "En travers des couches du grain, comme dans une oolite, ou le long, comme dans une coquille.",
+    "en": "Across the layers of the grain, as in an ooid, or along them, as in a shell."
+   },
+   "example": "inside: { aggregate_um: 4, fibres: across }",
+   "choices": {
+    "none": {
+     "fr": "Au hasard",
+     "en": "At random"
+    },
+    "across": {
+     "fr": "En travers",
+     "en": "Across"
+    },
+    "along": {
+     "fr": "Le long",
+     "en": "Along"
+    }
+   },
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Ordre des cristaux",
+    "en": "Crystal order"
+   }
+  },
+  "phases.inside.growth_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Épaisseur des couches",
+    "en": "Thickness of the layers"
+   },
+   "about": {
+    "fr": "Couches de croissance, les unes plus sombres que les autres, comme dans une oolite ou une coquille.",
+    "en": "Growth layers, some darker than others, as in an ooid or a shell."
+   },
+   "example": "inside: { aggregate_um: 4, growth_um: 20 }",
+   "min": 1,
+   "max": 300,
+   "step": 1,
+   "unit": "µm",
+   "scale": "log",
+   "auto": true,
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Couches",
+    "en": "Layers"
+   }
+  },
+  "phases.inside.chambers.turns": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Tours de la coquille",
+    "en": "Turns of the shell"
+   },
+   "about": {
+    "fr": "Tours de la spirale que suivent les loges, comme dans une nummulite. À 0, une seule loge dans une paroi.",
+    "en": "Turns of the spiral that the chambers follow, as in a nummulite. At 0, one chamber in a single wall."
+   },
+   "example": "inside: { chambers: { turns: 4, per_turn: 14 } }",
+   "min": 0,
+   "max": 10,
+   "step": 0.5,
+   "absent": 0,
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Tours",
+    "en": "Turns"
+   }
+  },
+  "phases.inside.chambers.per_turn": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Loges par tour",
+    "en": "Chambers by turn"
+   },
+   "about": {
+    "fr": "Nombre de loges dans le dernier tour. À 0, une spirale sans cloison.",
+    "en": "Number of chambers in the last turn. At 0, a spiral without partitions."
+   },
+   "example": "inside: { chambers: { turns: 4, per_turn: 14 } }",
+   "min": 0,
+   "max": 40,
+   "step": 1,
+   "absent": 0,
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12,
+    "phases.inside.chambers.turns": 3
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Loges par tour",
+    "en": "Chambers by turn"
+   }
+  },
+  "phases.inside.chambers.wall_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Épaisseur des parois",
+    "en": "Thickness of the walls"
+   },
+   "about": {
+    "fr": "Épaisseur des parois de la coquille.",
+    "en": "Thickness of the walls of the shell."
+   },
+   "example": "inside: { chambers: { wall_um: 25 } }",
+   "min": 1,
+   "max": 300,
+   "step": 1,
+   "unit": "µm",
+   "scale": "log",
+   "absent": 25,
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12,
+    "phases.inside.chambers.turns": 3
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Parois",
+    "en": "Walls"
+   }
+  },
+  "phases.inside.chambers.cement_um": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Cristaux dans les loges",
+    "en": "Crystals in the chambers"
+   },
+   "about": {
+    "fr": "Taille des cristaux qui remplissent les loges. Sans ce réglage, elles contiennent de la boue.",
+    "en": "Size of the crystals that fill the chambers. Without it, they hold mud."
+   },
+   "example": "inside: { chambers: { cement_um: 60 } }",
+   "min": 2,
+   "max": 500,
+   "step": 1,
+   "unit": "µm",
+   "scale": "log",
+   "auto": true,
+   "needs": {
+    "phases.habit": "rounded",
+    "phases.inside.aggregate_um": 12,
+    "phases.inside.chambers.turns": 3
+   },
+   "group": "fossils",
+   "short": {
+    "fr": "Cristaux des loges",
+    "en": "Chamber crystals"
+   }
+  },
   "phases.placement.clustering": {
    "level": "simple",
    "control": "slider",
@@ -645,6 +1015,30 @@
    "max": 1,
    "step": 0.01,
    "default": 0.0
+  },
+  "phases.placement.layering": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Lit préféré",
+    "en": "Preferred layer"
+   },
+   "about": {
+    "fr": "De 1, dans les lits sombres seulement, à -1, dans les lits clairs seulement. À 0, le minéral va partout.",
+    "en": "From 1, in the dark layers only, to -1, in the light ones only. At 0 the mineral goes everywhere."
+   },
+   "example": "placement: { layering: 0.9 }",
+   "min": -1,
+   "max": 1,
+   "step": 0.05,
+   "needs": {
+    "foliation.layers.share": 0.4
+   },
+   "absent": 0,
+   "short": {
+    "fr": "Lit préféré",
+    "en": "Preferred layer"
+   }
   }
  },
  "series": {

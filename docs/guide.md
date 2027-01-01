@@ -456,6 +456,12 @@ Part of the grain that holds them, from its centre: 1 for the whole grain, less 
 
 ![phases.inclusions.core: 1, 0.7, 0.4](images/guide/phase_inclusions_core.jpg)
 
+### `phases.inclusions.aligned`
+
+How much they lie in the foliation, as the rock had it while the grain closed around them: 0 for any direction, 1 for all alike.
+
+![phases.inclusions.aligned: 0, 0.5, 1](images/guide/phase_inclusions_aligned.jpg)
+
 ## A phase: coated grains and shells
 
 For `rounded` grains made of tiny crystals: `inside.aggregate_um` gives their size. A whole rock of each kind: [`limestone.yml`](../examples/twenty_rocks/limestone.yml) and [`oolitic_limestone.yml`](../examples/oolitic_limestone.yml).

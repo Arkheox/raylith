@@ -558,8 +558,8 @@ minerals:
         - { on: [1, 0, -1], distance: 0.48 }
         - { on: [0, 1, 1], distance: 0.48 }
         - { on: [0, 1, -1], distance: 0.48 }
-      fractures: 0.55
-      fracture_spacing: 0.24
+      fractures: 0.4
+      fracture_spacing: 0.34
       fracture_width_um: 1.6
   kyanite:
     category: metamorphic
@@ -663,8 +663,8 @@ minerals:
     twinning: ["(231) at 60 degrees", "(031) at 90 degrees"]
     pleochroism: { X: colorless, Y: "pale yellow", Z: "golden yellow", absorption: "Z > Y > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.97, 0.9], Y: [0.97, 0.93, 0.72], Z: [0.95, 0.83, 0.45], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md: paler and less yellow.
+    thin_section_color: { X: [0.98, 0.97, 0.93], Y: [0.965, 0.92, 0.79], Z: [0.93, 0.82, 0.54], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: b, Y: a* }
@@ -676,7 +676,7 @@ minerals:
       # right angle in Georgia (Hurst, Donnay and Donnay, Mineralogical Magazine 31, 145, 1956, p. 152, as cited by later authors);
       # 75 % of the crystals against less than 5 % in Virginia (C. H. Moore, American Mineralogist 22, 990, 1937).
       crosses: [{ on: { plane: [2, 3, 1] }, share: 0.9 }, { on: { plane: [0, 3, 1] }, share: 0.1 }]
-      fractures: 0.35
+      fractures: 0.15      # few and short in the real slides
   chlorite:
     category: metamorphic
     crystal_system: monoclinic

@@ -3287,6 +3287,8 @@ impl Block {
         let edge =
             1.0 + set.uneven * noise(q.map(|v| v / (0.35 * held.size_um)), grain.seed ^ 0x6E5);
         let reach = (0.5 * high * held.size_um * (1.0 + set.uneven) / side).ceil() as i64;
+        let (s, c) = material.tilt.sin_cos();
+        let pole = apply_inverse(&grain.rotation, [-s, c, 0.0]);
         for i in -reach..=reach {
             for j in -reach..=reach {
                 for k in -reach..=reach {
@@ -3299,11 +3301,16 @@ impl Block {
                     let d: Vec3 =
                         std::array::from_fn(|a| u[a] - cell[a] as f64 - draw(1 + a as u64));
                     let radius = 0.5 * held.size_um / side * (low + (high - low) * draw(4)) * edge;
-                    // Flattened along a direction of its own.
+                    // Flattened along a direction of its own, drawn to the pole of the foliation.
                     let z = 2.0 * draw(5) - 1.0;
                     let (s, c) = (std::f64::consts::TAU * draw(6)).sin_cos();
                     let w = (1.0 - z * z).sqrt();
-                    let along = dot(d, [w * c, w * s, z]);
+                    let own = [w * c, w * s, z];
+                    let side = if dot(own, pole) < 0.0 { -1.0 } else { 1.0 };
+                    let flat = normalize(std::array::from_fn(|a| {
+                        (1.0 - held.aligned) * side * own[a] + held.aligned * pole[a]
+                    }));
+                    let along = dot(d, flat);
                     let stretched = dot(d, d) + along * along * (1.0 / (set.flat * set.flat) - 1.0);
                     if stretched < radius * radius {
                         return Some((hash(name ^ 7) % GUESTS as u64) as u8);

@@ -297,7 +297,7 @@ zoning:
 inclusion:
   about: "Small crystals of another mineral held inside a grain, `phases.inclusions` in a recipe."
   size: { value: [0.35, 1.25], min: 0.01, max: 4, about: "Smallest and largest, over `phases.inclusions.size_um`." }
-  flat: { value: 0.65, min: 0.1, max: 1, about: "Thickness over length." }
+  flat: { value: 0.45, min: 0.1, max: 1, about: "Thickness over length." }
   uneven: { value: 0.3, min: 0, max: 0.9, about: "How uneven their outline is, over their size." }
   crowd: { value: 0.6, min: 0.01, max: 1, about: "How evenly they are spread: 1 for evenly, less leaves clear places and gathers the others." }
   core_uneven: { value: 0.35, min: 0, max: 1, about: "How uneven the limit of the core that holds them is." }

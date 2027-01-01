@@ -5,7 +5,6 @@ A crystal that grows slowly in a schist closes around the small grains that it m
 ## `phases.inclusions.mineral`
 
 ```{setting} phases.inclusions.mineral
-:without: none: to be written, in a phase that has `inclusions`
 ```
 
 ## `phases.inclusions.share`
@@ -21,4 +20,9 @@ A crystal that grows slowly in a schist closes around the small grains that it m
 ## `phases.inclusions.core`
 
 ```{setting} phases.inclusions.core
+```
+
+## `phases.inclusions.aligned`
+
+```{setting} phases.inclusions.aligned
 ```

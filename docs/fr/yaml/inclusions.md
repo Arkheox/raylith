@@ -5,7 +5,6 @@ Un cristal qui pousse lentement dans un schiste se referme sur les petits grains
 ## `phases.inclusions.mineral`
 
 ```{setting} phases.inclusions.mineral
-:without: aucun : à écrire, dans une phase qui a `inclusions`
 Minéral des petits cristaux tenus dans chaque grain. Chacun est tourné à sa façon. Leur part est prise sur le grain : la carte des minéraux et les parts mesurées sur la lame les comptent à part.
 ```
 
@@ -25,4 +24,10 @@ Plus grande dimension d’un petit cristal ordinaire, en micromètres. Les taill
 
 ```{setting} phases.inclusions.core
 Part du grain qui les contient, à partir de son centre : 1 pour tout le grain ; moins pour un cœur criblé et un bord limpide, comme dans beaucoup de grenats. La lame passe à côté du cœur de certains grains.
+```
+
+## `phases.inclusions.aligned`
+
+```{setting} phases.inclusions.aligned
+À quel point ils sont couchés dans la foliation, telle que la roche l’avait quand le grain s’est refermé sur eux : 0 pour n’importe quelle direction, 1 pour tous pareils.
 ```
