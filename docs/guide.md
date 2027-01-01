@@ -452,7 +452,7 @@ Longest dimension of a typical one, in micrometres. The sizes vary around it.
 
 ### `phases.inclusions.core`
 
-Part of the grain that holds them, from its centre: 1 for the whole grain, less for a riddled core with a clear rim, as in many garnets.
+Part of the grain that holds them, from its centre: 1 for the whole grain, less for a riddled core with a clear rim, as in many garnets. The slide misses the core of some grains.
 
 ![phases.inclusions.core: 1, 0.7, 0.4](images/guide/phase_inclusions_core.jpg)
 

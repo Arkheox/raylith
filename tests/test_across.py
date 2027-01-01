@@ -40,6 +40,10 @@ def test_the_new_slides_show_the_planes_of_the_volume(name):
         seen = np.array(slide.minerals)[slide.mineral_map()]
         # Where the contacts stand upright: elsewhere the slide mixes what the plane separates.
         sure = slide.purity_map() > 0.999
+        # The purity is that of the grain: small crystals held inside have the number of their host, and edges of their own.
+        held = slide.intergrowth_map() == 5
+        for axis in (0, 1):
+            sure &= (held == np.roll(held, 1, axis)) & (held == np.roll(held, -1, axis))
         assert sure.mean() > 0.3
         assert (seen == there)[sure].mean() > 0.998
 
