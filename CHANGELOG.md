@@ -10,7 +10,7 @@ with your images.
 
 - Calcite: pale grey, with crossed sets of twins; its bright colours are softened by the cone of light of the condenser (`light.cone`).
 - Biotite, hornblende, chlorite, penninite, serpentines, iddingsite, sphalerite: truer tints.
-- Garnet, augite, kyanite, sillimanite, staurolite, tourmaline, muscovite: breaks and cleavages as visible as in real sections.
+- Garnet, augite, hornblende, olivine, kyanite, sillimanite, staurolite, tourmaline, muscovite: breaks and cleavages as visible as in real sections.
 - `phases.color`: another usual colour of a mineral (`variety`), and how deep it is (`depth`). Biotite `red` or `green`, hornblende `brown`,
   chlorite `brown`, augite `brown` or `green`, garnet `pale`, lizardite and antigorite `yellow`, sphalerite `pale` or `dark`.
 - `phases.inclusions`: small crystals held inside the grains. None without the key.
