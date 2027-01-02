@@ -10,7 +10,7 @@ phases:
   - { mineral: quartz, fraction: 0.01, habit: rounded, size_um: 70, shape: { size_spread: 0.4 } }
   - { mineral: garnet, fraction: 0.10, habit: crystal, size_um: 1100,
       shape: { size_spread: 0.3, roughness_um: 16 },
-      inclusions: { mineral: quartz, share: 0.12, size_um: 60, core: 0.75 } }     # riddled core, clear rim
+      inclusions: { mineral: quartz, share: 0.05, size_um: 50, core: 0.75 } }     # a few, in the core; take the line out for none
   - { mineral: biotite, fraction: 0.17, habit: crystal, size_um: 330,
       shape: { size_spread: 0.6, stretch: [1.4, 1.4, 0.45], roughness_um: 9 }, placement: { alignment: 0.84 } }
   - { mineral: muscovite, fraction: 0.21, habit: crystal, size_um: 300,

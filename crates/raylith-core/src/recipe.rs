@@ -327,7 +327,7 @@ fn default_aligned() -> f64 {
 }
 
 fn default_included() -> f64 {
-    0.15
+    0.05
 }
 
 fn default_inclusion() -> f64 {
