@@ -79,6 +79,7 @@ settings! {
     }
     light: Light {
         leak: [f64; 3],
+        cone: f64,
         lamp: Lamp,
     }
     focus: Focus {

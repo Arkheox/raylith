@@ -33,6 +33,7 @@ exposure:
 light:
   about: "Light path of the microscope."
   leak: { value: [0.0018, 0.0026, 0.0052], min: 0, max: 1, about: "Light that crosses the closed polars, from strain in the lenses: red, green, blue." }
+  cone: { value: 0.12, min: 0, max: 0.95, about: "Numerical aperture of the light under the slide, when the camera gives no aperture. Rays that cross a crystal at different angles are not delayed alike: the bright colours of calcite fade to a pale grey between crossed polars. 0 is a parallel beam, with the full colours.", source: "estimate: condenser of a low power, half closed" }
   lamp: { value: daylight, choices: [daylight, halogen], about: "daylight (CIE D65) or halogen (CIE A). White balance keeps an empty field white in both cases.", source: "CIE 15" }
 
 focus:

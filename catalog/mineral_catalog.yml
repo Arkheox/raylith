@@ -72,12 +72,16 @@ minerals:
       source: ghosh1999
       omega: [0.73358749, 0.96464345, 0.0194325203, 1.82831454, 120.0]
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
+    # Calcite absorbs nothing. This grey is the light lost on its rough polished face, strong where
+    # its index is far from that of the resin (omega), weak where it is near (epsilon): the twinkling
+    # seen when the stage turns. Judged from the three real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.82, 0.81, 0.79], Y: [0.82, 0.81, 0.79], Z: [0.93, 0.925, 0.915], quality: estimate }
     todo: [cleavage, twinning]
     crystal:
       hardness: 3
       free_faces: true
       faces: [{ on: { rhombohedron_deg: 44.6 }, distance: 0.42 }]  # {104}, the rhomb of its cleavage
-      cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
+      cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 24, quality: 0.95 }]  # {104}
       twins: strain
       twin_pole: [0.22154, 0.38371, 0.89649]  # {018}, 26.3 degrees from c, opposite a cleavage
       fractures: 0.05
@@ -255,7 +259,7 @@ minerals:
       beta_deg: 95.5
       optics: { X: c*, Z: b }
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
-      cleavages: [{ on: c*, spacing_um: 15, quality: 0.66 }]
+      cleavages: [{ on: c*, spacing_um: 10, quality: 0.8 }]
       fractures: 0.0
       undulose_deg: 1.5
       mottling_deg: 3.0

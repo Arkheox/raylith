@@ -207,3 +207,17 @@ def test_mistakes_are_told(change, message):
     bad = {**rock, "damage": {"patches": {"size_um": 300, "share": 0.2, "strength": 1, "along_cracks": 1}}}
     with pytest.raises(RaylithError, match="no crack to follow"):
         Rock.from_dict(bad)
+
+
+def test_a_cone_of_light_takes_the_bright_colours_of_calcite_away():
+    # Three real marbles and limestones are grey to cream between crossed polars, where a parallel beam gives pinks and greens.
+    def colour(mineral, cone, mode="xpl"):
+        rock = Rock.from_dict({"version": 1, "name": "one", "settings": {"light": {"cone": cone}},
+                               "mosaic": {"size_um": 400}, "phases": [{"mineral": mineral, "fraction": 1}]})
+        image = rock.cut(250, 250, pixel_um=6, seed=3).image(mode).astype(float)
+        return (image.max(-1) - image.min(-1)).mean()
+    assert colour("calcite", 0.12) < 0.55 * colour("calcite", 0)
+    # A mineral that delays the light little keeps its colours, and plain light knows nothing of the analyzer.
+    assert colour("quartz", 0.12) == colour("quartz", 0)
+    assert colour("olivine", 0.12) > 0.85 * colour("olivine", 0)
+    assert colour("calcite", 0.12, "ppl") == colour("calcite", 0, "ppl")

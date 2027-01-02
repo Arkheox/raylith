@@ -103,7 +103,8 @@ def test_a_closed_condenser_deepens_the_focus_and_loses_detail():
 
     def seen(condenser, defocus_um):
         lens = Camera(aperture=0.65, condenser=condenser, blur_um=0, **CLEAN)
-        return np.abs(np.diff(s.image("xpl", 30, camera=lens, defocus_um=defocus_um).astype(float), axis=1)).mean()
+        # Plain light: between crossed polars, an open condenser also fades the colours.
+        return np.abs(np.diff(s.image("ppl", 30, camera=lens, defocus_um=defocus_um).astype(float), axis=1)).mean()
     assert seen(0.1, 0) < seen(None, 0)
     assert seen(0.1, 15) > 1.2 * seen(None, 15)
 
