@@ -109,6 +109,17 @@ TONY demande que l'aspect vienne des catalogues, pas de deux ou trois images (2 
 
 **Encore à passer dans ces atlas :** plagioclase, orthose, muscovite, olivine, pyroxènes, grenat, staurotide, disthène, sillimanite, andalousite, tourmaline. Ils ont trois lames ou plus, mais presque toutes du Virtual Microscope, dont la lampe et l'appareil sont toujours les mêmes.
 
+## Vraies lames de PetroNet (RAMS)
+
+TONY propose les lames dont son IA se sert (2 janvier 2027) : [RAMS](https://zenodo.org/records/21704195), CC BY 4.0, 97 lames, huit minéraux tracés au contour (olivine, pyroxène, plagioclase, feldspath alcalin, quartz, biotite, muscovite, hornblende). C'est la meilleure source possible pour **mesurer** au lieu de juger à l'œil.
+
+- **Pas encore fait.** Le dépôt PetroNet ne contient pas ces lames, seulement quelques exemples et la liste des lames. Zenodo et le téléchargement depuis Hugging Face étaient fermés à la session de ce jour. Aucun masque n'a donc été lu.
+- **Ce qui a pu être mesuré**, sur la seule photo de granite déjà dans `references/` (Granite-1, lame d'entraînement) : 15 plages de biotite, sans masque, triées par leur couleur. Lumière transmise, rapportée au quartz voisin (rouge, vert, bleu), la vraie puis la nôtre : sombre 0,25 / 0,19 / 0,13 et 0,26 / 0,16 / 0,09 ; moyenne 0,45 / 0,36 / 0,27 et 0,47 / 0,37 / 0,29 ; claire 0,60 / 0,50 / 0,40 et 0,60 / 0,51 / 0,41. La teinte brune du catalogue est juste ; la plus sombre est un peu trop orange.
+- **Muscovite-Schist-2** (lame d'entraînement) : entre polariseurs croisés, les vraies muscovites sont jaunes, vertes et orange, les nôtres roses et bleues. Même minéral, autre épaisseur de lame, sans doute plus mince que 30 µm. Le journal de PetroNet le dit aussi : d'une lame de RAMS à l'autre, les couleurs changent comme si l'épaisseur ou la balance des blancs changeait beaucoup. Pour entraîner une IA, il faut donc **faire varier l'épaisseur et la lampe**, pas une valeur unique.
+- **Lames réservées à l'examen de l'IA : ne jamais régler Raylith dessus.** Essai : Amphibolite-Schist-3, Charnockite-2, Dunite-3, Greisen-1, Pegmatite-3, Pyroxene-Monzonite-Porphyry-3, Spessartite-1, Syenite-3. Validation : Dacite-3, Granodiorite-1, Limburgite-1 et 3, Olivine-Dolerite-1 et 3, Quartz-Diorite-1 et 3, Tholeiitic-Basalt-2.
+- **Problème trouvé.** Trois recettes de `rocks/` ont été réglées, bien avant ce jour, sur des lames de cette liste : `charnockite` (Charnockite-2), `dunite` (Dunite-3, regardée encore le 2 janvier pour ses fissures) et `tholeiitic_basalt` (Tholeiitic-Basalt-2). Si l'IA apprend avec ces trois roches de Raylith, son résultat sur ces trois lames sera trop flatteur. Ne pas mettre ces recettes dans l'entraînement, ou retirer ces trois lames de l'examen.
+- **Quand les lames seront lisibles :** lames d'entraînement seulement, étiquettes corrigées par `data/rams_fix/rams_label_fix.json` de PetroNet, couleur de chaque grain rapportée au quartz ou au verre de la même lame.
+
 ## Constats, minéral par minéral
 
 Date de tous les constats, sauf mention : 30 décembre 2026. « Fiche » = page de valeurs du site Smith College ou MINTS. Les lignes « **Corrigé** » disent ce qui a changé ; les constats d'avant restent, pour mémoire.
