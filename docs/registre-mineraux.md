@@ -113,12 +113,39 @@ TONY demande que l'aspect vienne des catalogues, pas de deux ou trois images (2 
 
 TONY propose les lames dont son IA se sert (2 janvier 2027) : [RAMS](https://zenodo.org/records/21704195), CC BY 4.0, 97 lames, huit minéraux tracés au contour (olivine, pyroxène, plagioclase, feldspath alcalin, quartz, biotite, muscovite, hornblende). C'est la meilleure source possible pour **mesurer** au lieu de juger à l'œil.
 
-- **Pas encore fait.** Le dépôt PetroNet ne contient pas ces lames, seulement quelques exemples et la liste des lames. Zenodo et le téléchargement depuis Hugging Face étaient fermés à la session de ce jour. Aucun masque n'a donc été lu.
+- **Mesuré le 2 janvier 2027 par la session PetroNet** (les chiffres viennent d'elle, cette session n'a pas lu les masques) : 80 lames d'entraînement contre 17 lames Raylith du commit 3c90a33. Lumière transmise, rapportée au quartz de la même lame, sinon au feldspath ; « sombre » : part des points sous la moitié de la clarté du cristal.
+
+  | Minéral | Vraies lames (rouge / vert / bleu) | Raylith 3c90a33 | Sombre, vrai | Sombre, Raylith |
+  |---|---|---|---|---|
+  | Pyroxène | 0,36 / 0,39 / 0,39 (vert de 0,21 à 0,59 pour 80 % des lames) | 0,65 / 0,66 / 0,63 | 40 % | 17 % |
+  | Hornblende | 0,24 | 0,24 | 30 % | 1 % |
+  | Biotite | 0,28 / 0,19 / 0,09 (vert de 0,03 à 0,50) | 0,16 / 0,06 / 0,02 | 18 % | 1 % |
+  | Olivine | bonne | bonne | 32 % | 16 % (4 lames) |
+  | Feldspaths | | | 7 à 9 % | 0 à 1 % |
+  | Muscovite | 0,91 | 1,00 | 3 % | 1 % |
+  | Quartz | bon | bon | | |
+
+  **Limites :** l'appareil photo de RAMS est très contrasté, ce qui grossit les parts sombres ; l'échelle est inconnue. C'est une direction, pas une cible.
+- **Corrigé d'après ces mesures et les atlas (2 janvier 2027, soir).** Rien dans le moteur : seulement des valeurs du catalogue, que `minerals` remplace dans une recette. L'absorption suit l'orientation et l'épaisseur (loi de Beer-Lambert), vérifié à 15, 30 et 60 µm.
+  - Biotite : moins sombre, moins orange, 0,31 / 0,19 / 0,08 dans le micaschiste ; quelques clivages ouverts ; extinction plus tachetée. **Pas de contradiction avec Granite-1 :** la recette `granite` avait déjà sa biotite claire, c'est celle du catalogue, dans les autres roches, qui était trop sombre.
+  - Hornblende : couleur gardée ; clivages noirs et nets, quelques-uns ouverts.
+  - Augite : un peu plus sombre, quelques clivages ouverts ; variété `brown` plus sombre. **Écart gardé :** l'atlas (gabbro I13) donne 0,79, RAMS 0,39. La teinte ordinaire reste près de l'atlas, `phases.color` et les recettes vont vers le sombre.
+  - Orthopyroxène, olivine : cassures un peu plus ouvertes. Feldspaths : un peu plus de poussière dans la diorite et le gneiss.
+  - Muscovite, quartz : rien changé.
 - **Ce qui a pu être mesuré**, sur la seule photo de granite déjà dans `references/` (Granite-1, lame d'entraînement) : 15 plages de biotite, sans masque, triées par leur couleur. Lumière transmise, rapportée au quartz voisin (rouge, vert, bleu), la vraie puis la nôtre : sombre 0,25 / 0,19 / 0,13 et 0,26 / 0,16 / 0,09 ; moyenne 0,45 / 0,36 / 0,27 et 0,47 / 0,37 / 0,29 ; claire 0,60 / 0,50 / 0,40 et 0,60 / 0,51 / 0,41. La teinte brune du catalogue est juste ; la plus sombre est un peu trop orange.
 - **Muscovite-Schist-2** (lame d'entraînement) : entre polariseurs croisés, les vraies muscovites sont jaunes, vertes et orange, les nôtres roses et bleues. Même minéral, autre épaisseur de lame, sans doute plus mince que 30 µm. Le journal de PetroNet le dit aussi : d'une lame de RAMS à l'autre, les couleurs changent comme si l'épaisseur ou la balance des blancs changeait beaucoup. Pour entraîner une IA, il faut donc **faire varier l'épaisseur et la lampe**, pas une valeur unique.
 - **Lames réservées à l'examen de l'IA : ne jamais régler Raylith dessus.** Essai : Amphibolite-Schist-3, Charnockite-2, Dunite-3, Greisen-1, Pegmatite-3, Pyroxene-Monzonite-Porphyry-3, Spessartite-1, Syenite-3. Validation : Dacite-3, Granodiorite-1, Limburgite-1 et 3, Olivine-Dolerite-1 et 3, Quartz-Diorite-1 et 3, Tholeiitic-Basalt-2.
 - **Problème trouvé.** Trois recettes de `rocks/` ont été réglées, bien avant ce jour, sur des lames de cette liste : `charnockite` (Charnockite-2), `dunite` (Dunite-3, regardée encore le 2 janvier pour ses fissures) et `tholeiitic_basalt` (Tholeiitic-Basalt-2). Si l'IA apprend avec ces trois roches de Raylith, son résultat sur ces trois lames sera trop flatteur. Ne pas mettre ces recettes dans l'entraînement, ou retirer ces trois lames de l'examen.
-- **Quand les lames seront lisibles :** lames d'entraînement seulement, étiquettes corrigées par `data/rams_fix/rams_label_fix.json` de PetroNet, couleur de chaque grain rapportée au quartz ou au verre de la même lame.
+- **Règle de mesure :** lames d'entraînement seulement, étiquettes corrigées par `data/rams_fix/rams_label_fix.json` de PetroNet, couleur de chaque grain rapportée au quartz ou au verre de la même lame.
+
+## Ce qui est calculé, ce qui est réglé à l'œil
+
+Règle de TONY (2 janvier 2027) : l'image sort des calculs, à partir des valeurs de la recette ; rien n'est codé pour ressembler à une photo. Revue des changements depuis la 0.0.1 : aucune valeur propre à une roche ou à une photo dans le moteur ; tout ce qui suit se règle par la recette (`minerals`, `settings`, `phases`).
+
+- **Calculé :** biréfringence, teintes entre polariseurs, extinction, angle des clivages et des macles, absorption selon l'orientation et l'épaisseur, adoucissement des couleurs par le cône de lumière (`light.cone`).
+- **Valeur du catalogue posée à l'œil, d'après les lames citées :** les trois teintes d'absorption de chaque minéral et de ses variétés (`thin_section_color`, marquées `quality: estimate`) ; l'écart, la netteté et l'ouverture des clivages (`spacing_um`, `quality`, `width_um`) ; le nombre et l'ouverture des cassures ; les taches d'extinction des micas (`mottling_deg`).
+- **Réglage de dessin, sans mesure derrière :** coins arrachés du polissage (`plucked_*`), bord des feuillets de mica (`wedge_blunt`), part des calcites maclées (`strain_chance`, `strain_second`), forme et répartition des inclusions, longueur inégale traversée dans une pâte fine (`aggregate.uneven`).
+- **Pour passer de l'œil au calcul :** mesurer les spectres d'absorption (le catalogue le note `todo: spectral_absorption`) et la largeur réelle des clivages sur des lames à échelle connue.
 
 ## Constats, minéral par minéral
 

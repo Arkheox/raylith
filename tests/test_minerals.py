@@ -319,3 +319,35 @@ def test_chlorite_can_be_brown_between_crossed_polars():
         return rock.cut(150, 150, pixel_um=5, seed=2).image("xpl", 45).astype(float).mean((0, 1))
     usual, brown = light(), light(variety="brown")
     assert brown[0] > 1.5 * brown[2] and usual[0] < 1.2 * usual[2]
+
+
+def light_of(name, thickness_um, size_um=700, crystal=None):
+    """Median light of a mineral without breaks, in the light of the quartz beside it."""
+    bare = {"cleavages": [], "fractures": 0, **(crystal or {})}
+    phases = [{"mineral": name, "fraction": 0.4, "habit": "anhedral", "size_um": size_um}, {"mineral": "quartz", "fraction": "rest"}]
+    rock = raylith.Rock.from_dict({"name": name, "mosaic": {"size_um": 260}, "minerals": {name: {"crystal": bare}}, "phases": phases})
+    s = rock.cut(200, 200, pixel_um=8, seed=3, thickness_um=thickness_um)
+    seen = s.image("ppl") / 255.0
+    light = np.where(seen <= 0.04045, seen / 12.92, ((seen + 0.055) / 1.055) ** 2.4)[..., 1]
+    here = s.mineral_map()
+    return np.median(light[here == s.minerals.index(name)]) / np.median(light[here == s.minerals.index("quartz")])
+
+
+@pytest.mark.parametrize("name", ["augite", "hornblende"])
+def test_light_lost_follows_the_thickness_not_the_size_of_the_grains(name):
+    thin, usual = light_of(name, 15), light_of(name, 30)
+    # one ray dims as an exponential of its path; the two rays of a crystal that absorb differently, added, a little less steeply
+    assert 0.95 * thin**2 < usual < thin**1.5
+    assert light_of(name, 30, size_um=1400) == pytest.approx(usual, rel=0.25)
+
+
+def test_what_the_recipe_says_of_a_cleavage_wins():
+    def dark(width_um):
+        cleavages = [{"on": {"prism_deg": 28}, "spacing_um": 40, "quality": 0.9, "width_um": width_um}]
+        phases = [{"mineral": "hornblende", "fraction": 1}]
+        rock = raylith.Rock.from_dict({"name": "h", "mosaic": {"size_um": 900}, "phases": phases,
+                                       "minerals": {"hornblende": {"crystal": {"cleavages": cleavages, "fractures": 0}}}})
+        light = rock.cut(200, 200, pixel_um=4, seed=3).image("ppl").mean(2)
+        return float((light < 0.6 * np.percentile(light, 75)).mean())
+
+    assert dark(4.0) > 1.5 * dark(1.0)
