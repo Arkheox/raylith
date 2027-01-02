@@ -27,7 +27,7 @@ De combien la composition change du cœur d’un grain à son bord.
 
 ```{setting} phases.color.variety
 :without: la couleur la plus courante du minéral
-Une autre couleur habituelle du même minéral. La biotite est brune, `red` (rouge) quand elle est riche en titane, `green` (verte) quand elle est riche en fer ferrique. La hornblende est verte ou `brown` (brune). La chlorite est grise ou `brown` (brune) entre polariseurs croisés. Les serpentines sont presque incolores ou `yellow` (jaunes). La blende va du jaune au brun, ou `pale` (pâle), ou `dark` (sombre). Une roche changée par `vary` peut en tirer une au hasard.
+Une autre couleur habituelle du même minéral. La biotite est brune, `red` (rouge) quand elle est riche en titane, `green` (verte) quand elle est riche en fer ferrique. La hornblende est verte ou `brown` (brune). La chlorite est grise ou `brown` (brune) entre polariseurs croisés. Les serpentines sont presque incolores ou `yellow` (jaunes). La blende va du jaune au brun, ou `pale` (pâle), ou `dark` (sombre). L’augite est gris-vert, ou `brown` (brune), ou `green` (verte) dans les roches alcalines. Le grenat est rose, ou `pale`, presque gris. Une roche changée par `vary` peut en tirer une au hasard.
 ```
 
 ## `phases.color.depth`

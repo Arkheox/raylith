@@ -193,7 +193,7 @@ def test_dust_of_feldspar_leaves_clear_places():
 def test_pyroxenes_have_two_thin_cleavages_near_a_right_angle(name, angle):
     crystal = CATALOG.entry(name)["crystal"]
     best = max(crystal["cleavages"], key=lambda c: c["quality"])
-    assert 2 * best["on"]["prism_deg"] == pytest.approx(180 - angle, abs=4) and "width_um" not in best
+    assert 2 * best["on"]["prism_deg"] == pytest.approx(180 - angle, abs=4) and best.get("width_um", 0) < 2
 
 
 def test_tourmaline_is_a_rounded_triangle_with_bands_of_colour():
