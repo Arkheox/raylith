@@ -127,6 +127,9 @@ struct Usual {
 #[derive(Clone, Debug, Deserialize)]
 struct Variety {
     thin_section_color: PerAxis<[f64; 3]>,
+    /// When its colours between crossed polars differ too.
+    indices: Option<Indices>,
+    dispersion: Option<Spread>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -327,14 +330,19 @@ impl Catalog {
         composition: Option<f64>,
         color: &PhaseColor,
     ) -> Result<Transparent, CatalogError> {
-        let mut mineral = self.transparent(name, composition)?;
-        if let Some(asked) = &color.variety {
-            let problem = "has no variety of this name";
-            let variety = (self.entry(name)?.varieties.get(asked))
-                .ok_or_else(|| CatalogError::Entry { mineral: name.into(), problem })?;
-            let c = &variety.thin_section_color;
-            mineral.absorption_per_mm = [c.x, c.y, c.z].map(absorption_from_color);
-        }
+        let mut mineral = match &color.variety {
+            None => self.transparent(name, composition)?,
+            Some(asked) => {
+                let problem = "has no variety of this name";
+                let mut entry = self.entry(name)?.clone();
+                let variety = (entry.varieties.remove(asked))
+                    .ok_or_else(|| CatalogError::Entry { mineral: name.into(), problem })?;
+                entry.thin_section_color = Some(variety.thin_section_color);
+                entry.indices = variety.indices.unwrap_or(entry.indices);
+                entry.dispersion = variety.dispersion.or(entry.dispersion);
+                entry.transparent(name, composition)?
+            }
+        };
         mineral.absorption_per_mm.iter_mut().flatten().for_each(|mu| *mu *= color.depth);
         Ok(mineral)
     }
@@ -346,7 +354,42 @@ impl Catalog {
         name: &str,
         composition: Option<f64>,
     ) -> Result<Transparent, CatalogError> {
-        let entry = self.entry(name)?;
+        self.entry(name)?.transparent(name, composition)
+    }
+    /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
+    /// A perfect mirror is white.
+    pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
+        self.reflected_linear(name)?
+            .map(|[a, b]| encode_srgb(std::array::from_fn(|k| 0.5 * (a[k] + b[k]))))
+            .ok_or_else(|| CatalogError::NoReflectance(name.into()))
+    }
+
+    /// Linear RGB reflectance (R1, R2), if measured. Held constant outside the measured range.
+    pub fn reflected_linear(&self, name: &str) -> Result<Option<[[f64; 3]; 2]>, CatalogError> {
+        let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
+        let colorimeter = Colorimeter::new(Illuminant::D65);
+        let color = |curve: &Vec<f64>| {
+            let points: Vec<(f64, f64)> =
+                data.wavelength_nm.iter().zip(curve).map(|(&l, r)| (l, r / 100.0)).collect();
+            let (first, last) = (points[0].0, points[points.len() - 1].0);
+            colorimeter
+                .linear_rgb(wavelengths().map(|l| interpolate(&points, l.clamp(first, last))))
+        };
+        Ok([&data.r1, &data.r2]
+            .map(|r| r.as_ref().or(data.r.as_ref()).map(color))
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .map(|pair| [pair[0], pair[1]]))
+    }
+}
+
+impl Entry {
+    fn transparent(
+        &self,
+        name: &str,
+        composition: Option<f64>,
+    ) -> Result<Transparent, CatalogError> {
+        let entry = self;
         if composition.is_some() && entry.solid_solution.is_none() {
             return Err(CatalogError::FixedComposition(name.into()));
         }
@@ -401,32 +444,6 @@ impl Catalog {
             (None, None) => [[0.0; 3]; 3],
         };
         Ok(Transparent { indices, absorption_per_mm })
-    }
-
-    /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
-    /// A perfect mirror is white.
-    pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
-        self.reflected_linear(name)?
-            .map(|[a, b]| encode_srgb(std::array::from_fn(|k| 0.5 * (a[k] + b[k]))))
-            .ok_or_else(|| CatalogError::NoReflectance(name.into()))
-    }
-
-    /// Linear RGB reflectance (R1, R2), if measured. Held constant outside the measured range.
-    pub fn reflected_linear(&self, name: &str) -> Result<Option<[[f64; 3]; 2]>, CatalogError> {
-        let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
-        let colorimeter = Colorimeter::new(Illuminant::D65);
-        let color = |curve: &Vec<f64>| {
-            let points: Vec<(f64, f64)> =
-                data.wavelength_nm.iter().zip(curve).map(|(&l, r)| (l, r / 100.0)).collect();
-            let (first, last) = (points[0].0, points[points.len() - 1].0);
-            colorimeter
-                .linear_rgb(wavelengths().map(|l| interpolate(&points, l.clamp(first, last))))
-        };
-        Ok([&data.r1, &data.r2]
-            .map(|r| r.as_ref().or(data.r.as_ref()).map(color))
-            .into_iter()
-            .collect::<Option<Vec<_>>>()
-            .map(|pair| [pair[0], pair[1]]))
     }
 }
 

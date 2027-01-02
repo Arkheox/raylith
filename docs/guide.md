@@ -318,7 +318,7 @@ How much it changes from the core of a grain to its rim.
 
 ### `phases.color.variety`
 
-Another usual colour of the mineral. Biotite is brown, `red` when it is rich in titanium, `green` when it is rich in ferric iron. Hornblende is green or `brown`; sphalerite is yellow to brown, `pale` or `dark`. A rock changed by `vary` can draw one.
+Another usual colour of the mineral. Biotite is brown, `red` when it is rich in titanium, `green` when it is rich in ferric iron. Hornblende is green or `brown`; chlorite is grey or `brown` between crossed polars; serpentines are nearly colourless or `yellow`; sphalerite is yellow to brown, `pale` or `dark`. A rock changed by `vary` can draw one.
 
 ![phases.color.variety: none, red, green](images/guide/phase_color_variety.jpg)
 

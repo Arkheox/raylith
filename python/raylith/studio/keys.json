@@ -554,6 +554,10 @@
     "dark": {
      "fr": "Sombre",
      "en": "Dark"
+    },
+    "yellow": {
+     "fr": "Jaune",
+     "en": "Yellow"
     }
    },
    "only": "varieties",

@@ -715,6 +715,13 @@ minerals:
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
     thin_section_color: { X: [0.56, 0.70, 0.58], Y: [0.56, 0.70, 0.58], Z: [0.88, 0.88, 0.75], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in magnesium, near the change of sign: weak birefringence, weaker in blue light, hence brown between crossed polars.
+      # Set on the colour of one real slide
+      brown:
+        thin_section_color: { X: [0.68, 0.77, 0.63], Y: [0.68, 0.77, 0.63], Z: [0.88, 0.87, 0.74], quality: estimate }
+        indices: { alpha: 1.5800, gamma: 1.5830 }
+        dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0032, quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
     crystal:
       beta_deg: 96.35
@@ -737,7 +744,7 @@ minerals:
     indices_source: { omega: measured, epsilon: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: good }
-    thin_section_color: { X: [0.62, 0.27, 0.08], Y: [0.62, 0.27, 0.08], Z: [0.80, 0.50, 0.20], quality: estimate }
+    thin_section_color: { X: [0.64, 0.22, 0.09], Y: [0.64, 0.22, 0.09], Z: [0.84, 0.48, 0.20], quality: estimate }
     todo: [measured_indices, spectral_absorption]
     crystal:
       faces: [{ on: c, distance: 0.13 }, { on: { hexagon: c }, distance: 0.55 }]
@@ -756,13 +763,14 @@ minerals:
     # The variety of chlorite whose birefringence nearly vanishes in yellow light, and not in blue: it shows the
     # anomalous "Berlin blue" instead of a dark grey. A chlorite is blue on the negative side of the change of sign and brown on the
     # positive side (Albee, American Mineralogist 47, 851, 1962); the change is near beta = 1.630. Some books still call penninite
-    # positive: here the name stands for the blue one. The birefringence and the dispersion are estimates, set so that the blue shows.
-    indices: { alpha: 1.6300, beta: 1.63058, gamma: 1.6306 }
+    # positive: here the name stands for the blue one. The birefringence and the dispersion are estimates, set on the slate blue of a
+    # real slide (docs/registre-mineraux.md).
+    indices: { alpha: 1.6300, beta: 1.63233, gamma: 1.6324 }
     two_v_z: 160
     indices_source: { alpha: textbook, gamma: estimate, two_v_z: textbook, beta: derived }
     reported: { alpha: [1.55, 1.67], beta: [1.55, 1.69], gamma: [1.55, 1.69], two_v_z: [140, 180] }  # all chlorites; 2V of the negative ones
     # n = n_589 + B (1/L^2 - 1/0.5893^2), L in micrometres
-    dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0072, quality: estimate }
+    dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0060, quality: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     variety: "iron-bearing chlorite, near the change of sign"
@@ -795,6 +803,8 @@ minerals:
     # words of the sheet ("colorless to pale green in thin section"), not measured.
     # One optic axis, along Z: X and Y, in the sheets, are the same ray and have one colour.
     thin_section_color: { X: [0.89, 0.905, 0.84], Y: [0.89, 0.905, 0.84], Z: [0.93, 0.935, 0.895], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      yellow: { thin_section_color: { X: [0.82, 0.68, 0.42], Y: [0.82, 0.68, 0.42], Z: [0.90, 0.82, 0.62], quality: estimate } }  # stained by iron
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
@@ -822,6 +832,8 @@ minerals:
       - { plane: [0, 0, 1], quality: perfect }
     # Same origin as lizardite.
     thin_section_color: { X: [0.93, 0.935, 0.895], Y: [0.89, 0.905, 0.84], Z: [0.89, 0.905, 0.84], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      yellow: { thin_section_color: { X: [0.90, 0.82, 0.62], Y: [0.82, 0.68, 0.42], Z: [0.82, 0.68, 0.42], quality: estimate } }  # stained by iron
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 91.14

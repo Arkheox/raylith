@@ -302,3 +302,20 @@ def test_samples_of_a_rock_differ_in_colour():
     assert len({round(c["depth"], 6) for c in colours}) == 40
     assert {c["variety"] for c in colours} == {None, "red", "green"}
     assert rock.vary(0.0, 1).to_dict()["phases"][0]["color"] == {"variety": None, "depth": 1.0}
+
+
+def test_every_variety_of_the_catalogue_can_be_drawn():
+    catalog = raylith.Catalog()
+    found = {(name, kind) for name in catalog.names() for kind in catalog.entry(name).get("varieties", {})}
+    assert ("chlorite", "brown") in found and len(found) >= 8
+    for name, kind in found:
+        raylith.Rock.from_dict({"name": name, "mosaic": {"size_um": 90}, "phases": [{"mineral": name, "fraction": 1, "color": {"variety": kind}}]}).cut(20, 20, pixel_um=8)
+
+
+def test_chlorite_can_be_brown_between_crossed_polars():
+    def light(**color):
+        phases = [{"mineral": "chlorite", "fraction": 1, "color": color}]
+        rock = raylith.Rock.from_dict({"name": "chlorite", "mosaic": {"size_um": 120}, "phases": phases})
+        return rock.cut(150, 150, pixel_um=5, seed=2).image("xpl", 45).astype(float).mean((0, 1))
+    usual, brown = light(), light(variety="brown")
+    assert brown[0] > 1.5 * brown[2] and usual[0] < 1.2 * usual[2]

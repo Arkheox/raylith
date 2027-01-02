@@ -94,8 +94,8 @@ def test_penninite_is_blue_and_usual_chlorite_grey():
     def color(mineral):
         return np.asarray(CATALOG.colors(mineral, (0, 90, 0), [45.0]))[0]
     blue, grey = color("penninite"), color("chlorite")
-    assert blue[2] > 2 * max(blue[0], blue[1])
-    assert grey[2] < 1.6 * max(grey[0], grey[1])
+    assert blue[2] > 1.25 * blue[1] and blue[2] > 2.5 * blue[0]
+    assert grey[2] < 1.6 * min(grey[0], grey[1])
 
 
 def test_commands(tmp_path):
