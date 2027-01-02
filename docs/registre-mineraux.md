@@ -87,9 +87,9 @@ Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`,
 
 TONY demande plusieurs originaux par minéral, trois au moins, en lumière naturelle et entre polariseurs croisés (1er janvier 2027).
 
-- **Trois ou plus :** plagioclase (6), grenat (5), biotite (4), orthose, staurotide, disthène, tourmaline, hornblende, augite, olivine (3 chacun).
-- **Moins de trois :** microcline, orthopyroxène, andalousite, chlorite, sillimanite, épidote (2), blende (1 en lumière transmise).
-- **Pas encore comptés :** quartz, muscovite, calcite, apatite, zircon, penninite, lizardite, antigorite, iddingsite, minerais opaques.
+- **Trois ou plus :** plagioclase (6), grenat (5), biotite (4), orthose, staurotide, disthène, tourmaline, hornblende, augite, olivine, sillimanite (3 chacun).
+- **Moins de trois :** microcline, orthopyroxène, andalousite, chlorite, épidote, serpentines (2), blende (1 en lumière transmise).
+- **Pas encore comptés :** quartz, muscovite, calcite, apatite, zircon, penninite, iddingsite, minerais opaques.
 - **Comment faire vite :** la page d'une lame du Virtual Microscope donne son adresse `html5Assets` ; l'ouvrir, attendre, double-cliquer pour grossir, puis cocher XPL. Lames déjà repérées : [andalousite, Clooney](https://www.virtualmicroscope.org/content/m20-andalusite-hornfels-clooney-donegal), [cornéenne à andalousite](https://www.virtualmicroscope.org/content/andalusite-cordierite-hornfels), [granite à microcline S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), et le [manuel des minéraux](https://www.virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals) qui donne une lame pour presque chaque minéral.
 
 ## Constats, minéral par minéral
@@ -216,7 +216,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À l'œil.** Dans les [lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1509199710), le réseau serré de deux clivages est ce qu'on voit en premier.
 
 ### sillimanite
-- **Lames vues : 2** : [gneiss de Harris](https://www.virtualmicroscope.org/content/sillimanite-gneiss-isle-harris) (naturelle et croisée) et la lame 111256 du manuel des minéraux. Il en manque une.
+- **Lames vues : 3** : [cornéenne à sillimanite et biotite](https://www.virtualmicroscope.org/content/sillimanite-biotite-hornfels) (de loin, naturelle), [gneiss de Harris](https://www.virtualmicroscope.org/content/sillimanite-gneiss-isle-harris) (naturelle et croisée) et la lame 111256 du manuel des minéraux.
 - **Reste (2 janvier 2027).** Les vraies sont surtout des gerbes d'aiguilles très fines, mêlées à la biotite ; les nôtres sont des prismes séparés. Rien changé.
 - **Corrigé (30 décembre 2026).** Prisme {110} long et fin, clivage {010} sur une diagonale, cassures en travers (commit 9453bed). D'après la maille, le losange est presque un carré (angles de 88,5° et 91,5°) : [Perkins](https://sites.und.edu/dexter.perkins/opticalmin/sillimanite.htm) décrit aussi une section carrée, fendue sur sa diagonale.
 - **Validé.** 1,658 / 1,659 / 1,679, delta 0,021, 2V 25° ; publié 1,653-1,661 / 1,657-1,662 / 1,672-1,683, delta 0,018-0,022, 2V 20-30° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/sillimanite/sillimanite.html)). X, Y, Z selon a, b, c : conforme.
@@ -260,11 +260,15 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À retoucher.** Sur la planche, certaines macles se dessinent en pointillés (lignes de petits points). Cause pas encore cherchée.
 
 ### lizardite
+- **Lames vues : 2** : [serpentinite de Slishwood](https://virtualmicroscope.org/content/m18-serpentinite-slishwood) (naturelle et croisée), [péridotite serpentinisée du Lizard](https://www.virtualmicroscope.org/content/serpentinised-peridotite-lizard) (naturelle). Il en manque une. Le site dit « serpentine », sans dire laquelle.
+- **Corrigé (2 janvier 2027).** Trop verte. Les vraies sont presque incolores, beige à peine verdâtre (0,78 / 0,77 / 0,74 de la lumière du verre, contours sombres compris). Gris bleuté du premier ordre : conforme. Même correction pour l'antigorite.
+- **Reste.** Dans les vraies, la serpentine forme un filet de mailles autour de restes d'olivine ; nos roches ne font que l'approcher.
 - **Corrigé (30 décembre 2026).** Une seule couleur dans le plan des feuillets (commit 9453bed), vérifié à plat sous deux angles.
 - **Validé.** 1,553 et 1,546, delta 0,007 ; groupe des serpentines : 1,529-1,595 à 1,537-1,604, delta 0,004-0,014 ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1582832922)).
 - **Faux.** Cristal à un seul axe optique : dans le plan des feuillets, une seule couleur est possible. Raylith en donne deux (X différent de Y), si bien que le cristal vu à plat change de teinte quand la platine tourne. Il faut X = Y (vert) et Z pâle.
 
 ### antigorite
+- **Corrigé (2 janvier 2027).** Presque incolore, comme la lizardite : mêmes deux lames.
 - **Validé.** 1,5625 / 1,5671 / 1,568, delta 0,0055, X perpendiculaire aux feuillets ; publié alpha 1,538-1,567, beta 1,566 environ, gamma 1,545-1,574, delta 0,001-0,010 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/serpentine/serpentine.html)).
 
 ### iddingsite

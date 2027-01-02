@@ -781,7 +781,7 @@ minerals:
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # words of the sheet ("colorless to pale green in thin section"), not measured.
     # One optic axis, along Z: X and Y, in the sheets, are the same ray and have one colour.
-    thin_section_color: { X: [0.88, 0.95, 0.85], Y: [0.88, 0.95, 0.85], Z: [0.92, 0.96, 0.88], quality: estimate }
+    thin_section_color: { X: [0.89, 0.905, 0.84], Y: [0.89, 0.905, 0.84], Z: [0.93, 0.935, 0.895], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
@@ -808,7 +808,7 @@ minerals:
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     # Same origin as lizardite.
-    thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
+    thin_section_color: { X: [0.93, 0.935, 0.895], Y: [0.89, 0.905, 0.84], Z: [0.89, 0.905, 0.84], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 91.14
