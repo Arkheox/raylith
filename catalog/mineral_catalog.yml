@@ -305,7 +305,7 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 46.4 }, spacing_um: 20, quality: 0.9, width_um: 1.2 }
+        - { on: { prism_deg: 46.4 }, spacing_um: 20, quality: 0.9, width_um: 0.9 }
         - { on: a*, spacing_um: 60, quality: 0.4 }  # parting
       twins: lamellar
       fractures: 0.5
@@ -613,10 +613,10 @@ minerals:
       # Blades flat on {100}. The poles of {010} and {001} come from the cell.
       faces: [{ on: a*, distance: 0.15 }, { on: [0.2814, 0.9596, 0], distance: 0.36 }, { on: [0.2004, 0, 0.9797], distance: 0.9 }]
       cleavages:
-        - { on: a*, spacing_um: 24, quality: 0.9, width_um: 1.4 }
-        - { on: [0.2814, 0.9596, 0], spacing_um: 60, quality: 0.6, width_um: 1.2 }
+        - { on: a*, spacing_um: 24, quality: 0.9, width_um: 1.0 }
+        - { on: [0.2814, 0.9596, 0], spacing_um: 60, quality: 0.6 }
         # A parting, coarser than the cleavages: the first thing seen in the three real slides of docs/registre-mineraux.md.
-        - { on: [0.2004, 0, 0.9797], spacing_um: 150, quality: 0.95, width_um: 3.5 }
+        - { on: [0.2004, 0, 0.9797], spacing_um: 150, quality: 0.95, width_um: 2.2 }
       twins: lamellar  # on {100}
       fractures: 0.15
   sillimanite:
@@ -639,7 +639,7 @@ minerals:
     crystal:
       # {110}: a diamond close to a square, that {010} splits along a diagonal. Long thin prisms, broken across.
       faces: [{ on: { prism_deg: 44.3 }, distance: 0.16 }, { on: c, distance: 1.1 }]
-      cleavages: [{ on: b, spacing_um: 22, quality: 0.95, width_um: 1.4 }]
+      cleavages: [{ on: b, spacing_um: 22, quality: 0.95, width_um: 1.0 }]
       long_breaks: true
       fractures: 0.3
   andalusite:

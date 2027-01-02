@@ -1,4 +1,4 @@
-![Raylith: thin sections of rock, computed from the physics of light](https://raw.githubusercontent.com/Arkheox/raylith/v0.0.1/docs/images/plates/hero.webp)
+![Raylith: thin sections of rock, computed from the physics of light](https://raw.githubusercontent.com/Arkheox/raylith/v0.0.2/docs/images/plates/hero.webp)
 
 # Raylith
 
@@ -49,8 +49,8 @@ minerals = section.mineral_map()                            # the mineral of eac
 
 ## Read more
 
-- [Presentation, examples and limits](https://github.com/Arkheox/raylith/blob/v0.0.1/README.md)
-- [Every setting, with pictures](https://github.com/Arkheox/raylith/blob/v0.0.1/docs/guide.md)
-- [What is checked and what is not](https://github.com/Arkheox/raylith/blob/v0.0.1/TODO.md)
+- [Presentation, examples and limits](https://github.com/Arkheox/raylith/blob/v0.0.2/README.md)
+- [Every setting, with pictures](https://github.com/Arkheox/raylith/blob/v0.0.2/docs/guide.md)
+- [What is checked and what is not](https://github.com/Arkheox/raylith/blob/v0.0.2/TODO.md)
 
 Code under Apache-2.0. The outline icons of the studio follow those of [Lucide](https://lucide.dev), under the ISC licence. An ArkheOx project.

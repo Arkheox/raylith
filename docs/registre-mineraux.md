@@ -393,7 +393,7 @@ Quand les corrections seront faites :
 - les vignettes de la galerie sont calculées par le studio, rien à refaire ; refaire `banner.jpg` si le granite, le calcaire ou une roche à chlorite, épidote ou disthène change ;
 - image de travail : le bruit de la boue du calcaire a disparu avec la correction de `calcite` ;
 - fait le 1er janvier 2027 : fiches des petits cristaux (`phases.inclusions`), des lits (`foliation.layers`, `placement.layering`) et des fossiles (`inside.aggregate_um`, `fibres`, `growth_um`, `chambers`) ; certaines n'apparaissent que si la précédente est réglée (`needs` dans `keys.json`). Sans fiche : `inside.core`, `shape.stretch`, `placement.loose`, `mosaic.matrix` ;
-- fait le 2 janvier 2027 : fiche `phases.color` (variété au choix, liste propre à chaque minéral, et intensité de la teinte) ; pas encore regardée à l'écran par un humain ;
+- fait le 2 janvier 2027 : fiche `phases.color` (variété au choix, liste propre à chaque minéral, et intensité de la teinte) ; regardée à l’écran le 2 janvier, elle ne propose que les variétés du minéral choisi ;
 - **images d'avant ces corrections :** presque toutes celles du README, de `docs/images/` et du site montrent les anciennes teintes. À refaire seulement quand TONY le dira ;
 - si une autre clé apparaît, lui écrire sa fiche dans `keys.json`, en français et en anglais.
 
