@@ -11,7 +11,7 @@ Ce fichier garde chaque constat sur l'exactitude des minéraux de Raylith, pour 
    `scripts/check.sh` avant d'envoyer. Écrire ici la correction et son commit, et envoyer tout de suite.
 4. Vérifier que les roches de la galerie restent bonnes : `rocks/`, `python/raylith/studio/rocks/`, `examples/twenty_rocks/`.
 
-**Prochain à traiter : les cassures de la dunite** (voir « Roches face à de vraies lames »), les lits trop droits de la siltite et de la rhyolite, puis les fossiles du calcaire, toujours le point faible. Les treize roches qui restaient à comparer l'ont été le 1er janvier 2027.
+**Prochain à traiter :** revoir dans les atlas les minéraux vus seulement au Virtual Microscope (voir « Atlas et catalogues regardés »), puis les roches vues face à une seule lame. Les treize roches qui restaient à comparer l'ont été le 1er janvier 2027.
 
 Règles : on regarde les photos des autres pour comparer, on note ce qu'on fait, on garde seulement des liens. Aucune image d'autrui n'est
 copiée ni embarquée. Les photos déjà présentes dans `references/` et `docs/images/compare/` sont sous licence CC BY 4.0, avec leurs auteurs : elles restent.
@@ -87,10 +87,27 @@ Faits le 30 décembre 2026 : `chlorite`, `penninite`, `lizardite`, `iddingsite`,
 
 TONY demande plusieurs originaux par minéral, trois au moins, en lumière naturelle et entre polariseurs croisés (1er janvier 2027).
 
-- **Trois ou plus :** plagioclase (6), grenat (5), biotite (4), orthose, staurotide, disthène, tourmaline, hornblende, augite, olivine, sillimanite, orthopyroxène, andalousite, calcite, muscovite (3 chacun).
-- **Moins de trois :** microcline, chlorite, épidote, serpentines (2), blende (1 en lumière transmise).
-- **Pas encore comptés :** quartz, apatite, zircon, penninite, iddingsite, minerais opaques.
+Compte au 2 janvier 2027, une lame par roche différente, jamais deux photos de la même :
+
+- **Trois ou plus :** quartz (9), calcite (10), épidote (10), biotite (6), plagioclase (6), grenat (5), hornblende (5), chlorite (4), apatite (5), orthose, microcline, staurotide, disthène, tourmaline, augite, olivine, sillimanite, orthopyroxène, andalousite, muscovite, serpentines, iddingsite (3 chacun).
+- **Moins de trois :** zircon (1), penninite (1), blende (1 en lumière transmise, 2 en lumière réfléchie), minerais opaques en lumière transmise (1 ; un minéral noir n'y montre que sa forme).
 - **Comment faire vite :** la page d'une lame du Virtual Microscope donne son adresse `html5Assets` ; l'ouvrir, attendre, double-cliquer pour grossir, puis cocher XPL. Lames déjà repérées : [andalousite, Clooney](https://www.virtualmicroscope.org/content/m20-andalusite-hornfels-clooney-donegal), [cornéenne à andalousite](https://www.virtualmicroscope.org/content/andalusite-cordierite-hornfels), [granite à microcline S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), et le [manuel des minéraux](https://www.virtualmicroscope.org/teaching-resources/manual-of-minerals/minerals) qui donne une lame pour presque chaque minéral.
+
+## Atlas et catalogues regardés
+
+TONY demande que l'aspect vienne des catalogues, pas de deux ou trois images (2 janvier 2027). Ce qui a été **vu**, photos ouvertes et regardées :
+
+| Atlas | Minéraux regardés | Verdict |
+|---|---|---|
+| [Union College, K. Hollocher](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) | biotite, hornblende, chlorites, microcline, serpentine, épidote, zircon, apatite, opaques | couleurs de biotite, hornblende, chlorites, penninite et serpentine à reprendre ; le reste conforme |
+| [A. Strekeisen](<https://www.alexstrekeisen.it/english/meta/calcite.php>) | calcite (30 photos) | la nôtre était devenue trop terne : reprise |
+| [MINTS, Le Cap](https://mints.uwc.ac.za/mints/) | [calcite](https://mints.uwc.ac.za/mints/serieslist.php?id=1473600915), [quartz](https://mints.uwc.ac.za/mints/serieslist.php?id=1475482917), [apatite](https://mints.uwc.ac.za/mints/serieslist.php?id=1471458708), [épidote](https://mints.uwc.ac.za/mints/serieslist.php?id=1527714607) | quartz, apatite et épidote conformes ; calcite et nummulites reprises |
+| [Virtual Microscope](https://virtualmicroscope.org/collections) | presque tous, lame par lame | voir chaque minéral |
+| [IODP, expédition 330](https://publications.iodp.org/proceedings/330/104/104_f21.htm) | iddingsite | plus rouge que la nôtre : reprise |
+
+**Pas vus, à ne pas citer comme vérifiés :** l'[atlas d'Oxford](https://users.earth.ox.ac.uk/~oesis/atlas/metmins) (seule la liste écrite a été lue, les photos n'ont pas chargé) ; l'atlas des carbonates de Manchester (page en panne) ; les photos du Smith College (site fermé par un contrôle ce jour-là ; ses fiches de valeurs avaient été lues le 30 décembre) ; l'atlas de Cambridge (livre payant). MINTS n'a pas de photos pour la biotite, la hornblende, la chlorite, la serpentine et la blende.
+
+**Encore à passer dans ces atlas :** plagioclase, orthose, muscovite, olivine, pyroxènes, grenat, staurotide, disthène, sillimanite, andalousite, tourmaline. Ils ont trois lames ou plus, mais presque toutes du Virtual Microscope, dont la lampe et l'appareil sont toujours les mêmes.
 
 ## Constats, minéral par minéral
 
@@ -98,6 +115,7 @@ Date de tous les constats, sauf mention : 30 décembre 2026. « Fiche » = page 
 Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfringence la plus forte.
 
 ### quartz
+- **Vu dans un atlas (2 janvier 2027) : conforme, rien changé.** [MINTS](https://mints.uwc.ac.za/mints/serieslist.php?id=1475482917), 9 lames : golfes, doubles pyramides des rhyolites, grès, quartzite, calcédoine.
 - **Corrigé (31 décembre 2026).** Golfes de corrosion : chenaux arrondis, creusés de l'extérieur, pour les cristaux à faces des laves. Clé du catalogue `crystal.gulfs` (part des cristaux touchés, 0 par défaut car un quartz de filon n'en a pas) ; la roche `rhyolite` s'en sert, et son quartz a maintenant ses doubles pyramides. Comparé à l'œil aux lames de MINTS citées plus bas.
 - **Repris (31 décembre 2026).** Les golfes ressemblaient à des trous ronds. Ils sont maintenant plus courts, ouverts au bord, évasés à l'entrée et tordus : réglages `gulf_depth`, `gulf_width`, `gulf_bend`. Quelques-uns restent fermés sur l'image : la lame coupe alors le chenal en travers, comme dans les vraies lames. Jugé à l'œil.
 - **Corrigé (30 décembre 2026).** Avec `habit: crystal`, double pyramide à six faces {101} et {011}, à 51,8° de c d'après la maille, et prisme court (commit 2b833b7). Clé `free_faces` : un quartz `anhedral` garde sa forme quelconque, donc le granite, la charnockite et la rhyolite n'ont pas bougé ; seul `sulfide_ore` change.
@@ -120,7 +138,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Avant la correction.** Altération en petits points réguliers, comme un pelage. Dans la photo de `references/granite`, ce sont des nuages bruns irréguliers, avec des bords flous et des parties intactes.
 
 ### microcline
-- **Lames vues : 2** pour le quadrillage, lumière croisée : [granite S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), [granite S339 23](https://www.virtualmicroscope.org/content/s339-23-granite). Il en manque une. Rien changé.
+- **Lames vues : 3** pour le quadrillage, lumière croisée : [granite S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), [granite S339 23](https://www.virtualmicroscope.org/content/s339-23-granite), et la microcline de l'atlas d'[Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : quadrillage inégal, par plages, comme le nôtre. Rien changé.
 - **Validé.** 1,518 / 1,5218 / 1,525, delta 0,007, 2V 84° ; publié 1,514-1,526 / 1,518-1,530 / 1,521-1,533, delta 0,005-0,008, 2V 65-88° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/microcline/microcline.html)). Extinction à 15° sur {001} : 18° dans la fiche, conforme à trois degrés près.
 - **Corrigé (31 décembre 2026).** Deux séries de lamelles qui s'amincissent, l'une dominant ici et l'autre là ; largeur 5 à 13 µm. Comparé aux photos de [Chapel Hill](https://geolab.unc.edu/Petunia/minerals/microcline.X.html), qui porte une échelle, et de [Perkins](https://sites.und.edu/dexter.perkins/opticalmin/kspar.htm). Les lamelles du péricline suivent maintenant la section rhombique, à 100° de l'axe a sur (010), et non plus le plan (100).
 - **Avant la correction.** Le quadrillage couvrait tout le grain avec la même force. Dans les vraies lames, il est inégal, par plages, avec des fuseaux de largeurs diverses.
@@ -131,12 +149,14 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Validé.** 1,558 / 1,5935 / 1,598, delta 0,040, 2V 38° ; publié 1,552-1,576 / 1,582-1,615 / 1,587-1,618, delta 0,036-0,049, 2V 28-47° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/muscovite/muscovite.html)). Z selon b, allongement positif, extinction droite et mouchetée : conformes.
 
 ### biotite
+- **Repris (2 janvier 2027, après-midi), variétés de couleur.** Deux lames de plus, à l'atlas d'[Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : l'une brun-olive à presque noire, l'autre brun-rouge à orange (riche en titane). Une seule teinte pour toutes les biotites était faux. Le catalogue garde la brune par défaut et gagne les variétés `red` et `green`, au choix par `phases.color.variety` ; `vary` en tire aussi. **Honnêteté :** la verte vient des mots des fiches, aucune lame verte n'a été vue.
 - **Lames vues : 4**, lumière naturelle et croisée : [granite S339 16](https://www.virtualmicroscope.org/content/s339-16-granite), [granite S339 23](https://www.virtualmicroscope.org/content/s339-23-granite), [granite de Lundy](https://www.virtualmicroscope.org/content/granite-lundy), [tonalite FD-13](https://virtualmicroscope.org/content/fd-13-tonalite).
 - **Corrigé (2 janvier 2027).** Brun trop orange. Rapporté au quartz voisin, le brun le plus sombre vaut 0,50 / 0,36 / 0,26 à 0,24 / 0,20 / 0,16, le plus clair 0,8 / 0,75 / 0,68. Nos teintes sont plus brunes, moins orange. Nos feuillets finissaient tous en pointe : les vrais finissent souvent coupés ou déchirés (`mica.wedge_blunt` 2,6 → 4,5, tous les micas) ; biotite un peu plus mince (0,24 → 0,21).
 - **Validé.** 1,580 / 1,634 / 1,635, delta 0,055, 2V 12° ; publié 1,522-1,625 / 1,548-1,672 / 1,549-1,696, delta 0,03-0,07, 2V 0-25° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/biotite/biotite.html)). La plus sombre quand le clivage est parallèle au polariseur : conforme, vu sur la planche. Vue à plat : presque éteinte, conforme.
 - **Reste.** Couleurs tirées des mots des fiches, pas mesurées.
 
 ### chlorite
+- **Lames vues : 2 de plus (2 janvier 2027)**, atlas d'[Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : une chlorite riche en fer (bleu ardoise entre polariseurs croisés, voir `penninite`) et une riche en magnésium (brune). **Corrigé** : variété `brown`, avec ses propres indices (1,580 / 1,583) et sa dispersion, réglés pour donner ce brun ; estimés, pas mesurés.
 - **Lames vues : 2** : [schiste vert M15](https://www.virtualmicroscope.org/content/m15-greenschist-horn-head-donegal) (naturelle et croisée), [schiste à chloritoïde, Arran](https://www.virtualmicroscope.org/content/chloritoid-schist-arran) (de loin). Il en manque une.
 - **Corrigé (2 janvier 2027).** Vert trop pâle et trop jaune. Rapporté au fond clair : 0,36 / 0,46 / 0,38 dans le sens sombre, 0,85 / 0,84 / 0,71 dans l'autre. Nos teintes sont posées entre les deux, car le fond de cette lame est gris.
 - **Corrigé (30 décembre 2026).** Vert dans le plan des feuillets (X = Y), Z plus pâle (commit 9453bed). Revérifié sur l'image : la plus verte quand le clivage est parallèle au polariseur, même couleur à plat quand la platine tourne. Les couleurs propres à `basalt` et `lithic_sandstone` sont permutées de la même façon.
@@ -145,6 +165,8 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Attention.** La fiche du Handbook donne un seul ordre pour les deux signes : c'est l'origine probable de l'erreur.
 
 ### penninite
+- **Lame vue : 1**, chlorite riche en fer d'[Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>). Il en manque deux.
+- **Corrigé (2 janvier 2027).** Notre bleu était un bleu de cobalt, éclatant. Le vrai est un bleu ardoise, le « bleu de Berlin » des livres. Dispersion des indices revue, estimée d'après cette photo.
 - **Corrigé (31 décembre 2026).** Rien à changer : une deuxième source ouverte confirme le comportement choisi. Les chlorites négatives sont isotropes vers les grandes longueurs d'onde et paraissent bleues, les positives brunes ; le passage est à beta 1,630 ([Canadian Mineralogist 22, 269, 1984](https://rruff.info/doclib/cm/vol22/CM22_269.pdf)). Aucune source lue ne donne la biréfringence en nombre.
 - **Corrigé (30 décembre 2026).** Trois sources disent maintenant la même chose : une chlorite bleue est **négative** et d'allongement lent (Albee, *American Mineralogist* 47, 851, 1962, [article](https://msaweb.org/AmMin/AM47/AM47_851.pdf), Saggerson et Turner, Smith). X est donc perpendiculaire aux feuillets, indice moyen 1,630 (là où Albee place le changement de signe), un peu de fer dans la formule (commit 9453bed). Le nom « pennine » reste ambigu : Deer et al. la classent positive. Biréfringence et dispersion restent des estimations, réglées pour donner le bleu.
 - **Faux.** Même inversion des couleurs que la chlorite.
@@ -173,12 +195,14 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À l'œil.** Traits de clivage trop gras, comme l'orthopyroxène.
 
 ### hornblende
+- **Repris (2 janvier 2027, après-midi), variétés de couleur.** Deux lames de plus, atlas d'[Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : une verte (vert pâle, olive, vert bleuté) et une brune. Notre verte retrouve un peu de vert bleuté dans un sens ; variété `brown` ajoutée, au choix par `phases.color.variety`.
 - **Lames vues : 3** : [tonalite FD-13](https://virtualmicroscope.org/content/fd-13-tonalite) (naturelle et croisée), [amphibolite M01](https://www.virtualmicroscope.org/content/m01-amphibolite-lough-nagilly-donegal) (naturelle), [amphibolite à épidote M02](https://www.virtualmicroscope.org/content/m02-epidote-amphibolite-mayo) (naturelle et croisée).
 - **Corrigé (2 janvier 2027).** Vert trop vif. Rapporté au quartz voisin : 0,47 / 0,53 / 0,37 dans la tonalite, de 0,75 / 0,74 / 0,64 à 0,32 / 0,29 / 0,15 dans l'amphibolite. Nos teintes vont maintenant du beige verdâtre à l'olive sombre.
 - **Validé.** 1,640 / 1,6547 / 1,666, delta 0,026, 2V 82°, Z à 18° de c ; publié 1,614-1,675 / 1,618-1,691 / 1,633-1,701, delta 0,019-0,026, 2V 52-85° ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/hornblende/hornblende.html)), Z à 12-34° de c ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1581866915)). Clivages à 56° et 124°, section à six côtés {110} et {010}, X jaune pâle, Y vert, Z vert foncé : conformes.
 - **Reste.** Macle simple {100}, assez courante : absente.
 
 ### epidote
+- **Vu dans des atlas (2 janvier 2027) : conforme, rien changé.** [MINTS](https://mints.uwc.ac.za/mints/serieslist.php?id=1527714607), environ 9 roches, presque incolore à jaune verdâtre pâle, bords très marqués ; [Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>), roses et verts vifs entre polariseurs croisés.
 - **Revue de près (2 janvier 2027).** [amphibolite à épidote M02](https://www.virtualmicroscope.org/content/m02-epidote-amphibolite-mayo), lumière naturelle et croisée : petits grains serrés, très sombres au bord, presque incolores. Jaune un peu pâli.
 - **Lames vues : 2 seulement**, de loin, en lumière naturelle : [amphibolite à épidote, Mayo](https://www.virtualmicroscope.org/content/m02-epidote-amphibolite-mayo) (presque incolore, petits grains) et [skarn de Shap](https://www.virtualmicroscope.org/content/garnet-epidote-skarn) (jaune olive, par taches). Les deux teintes sont dans l'étendue de la nôtre : rien changé. À revoir de près, avec une troisième.
 - **Corrigé (31 décembre 2026).** Couleur par taches (`crystal.color_drift`), presque incolore à jaune-vert. Jugé à l'œil.
@@ -244,13 +268,17 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À l'œil.** Brun-olive de bout, presque incolore couchée : bon ([lames](https://mints.uwc.ac.za/mints/serieslist.php?id=1475485020)). Il manque les sections en triangle bombé et les zones de couleur bleues et brunes.
 
 ### zircon
+- **Lame vue : 1**, [Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>), lumière naturelle et croisée : bords très noirs, zones concentriques, couleurs du troisième ordre. Même allure. Il en manque deux.
 - **Validé.** 1,925 et 1,984, delta 0,059 ; publié 1,920-1,960 et 1,967-2,015, delta 0,036-0,065 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/zircon/zircon.html)). Prisme et pyramides, allongement lent : conformes.
 - **À noter.** Pour un zircon frais, la même fiche donne delta 0,036-0,053 : le nôtre est un peu au-dessus.
 
 ### apatite
+- **Vu dans un atlas (2 janvier 2027) : conforme, rien changé.** [MINTS](https://mints.uwc.ac.za/mints/serieslist.php?id=1471458708), 4 roches, et [Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : incolore, hexagones, bouts arrondis, cassures en travers.
 - **Validé.** 1,635 et 1,631, delta 0,004 ; publié 1,633-1,667 et 1,629-1,665, delta 0,001-0,007 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/apatite/apatite.html)). Prisme hexagonal, allongement négatif, gris du premier ordre : conformes.
 
 ### calcite
+- **Repris (2 janvier 2027, après-midi) : trop terne.** TONY trouvait les minéraux corrigés « moins intéressants », et il avait raison pour celui-ci. Trente photos d'[A. Strekeisen](<https://www.alexstrekeisen.it/english/meta/calcite.php>), six roches de [MINTS](https://mints.uwc.ac.za/mints/serieslist.php?id=1473600915) dont le [marbre de Carrare](https://mints.uwc.ac.za/mints/view_series.php?id=1495979870) : la calcite est claire en lumière naturelle, et, à côté des gris, elle garde des roses, verts et bleus pâles ; ses macles se croisent souvent. Cause : réglée sur le seul Virtual Microscope, dont la lampe est sombre. **Corrigé** : gris plus clair (0,90 et 0,96), `light.cone` 0,12 → 0,08, deuxième série de macles de pression (`twin.strain_second`), plus de grains maclés.
+- **Corrigé (2 janvier 2027), ciment et fossiles du calcaire.** Les grains du ciment, plus fins que la lame, montraient des points verts et roses. Les cristaux empilés dans l'épaisseur ajoutent maintenant leurs intensités, comme déjà les fibres des oolites ; il reste une légère irrégularité (`aggregate.uneven`, estimée). Nummulites refaites d'après la [lame du Säntis](https://mints.uwc.ac.za/mints/view_series.php?id=1496238129) : murs clairs et épais en spirale, croix noire, loges pleines de boue grise.
 - **Lames vues : 3**, lumière naturelle et croisée : [marbre du Donegal](https://www.virtualmicroscope.org/content/marble-donegal), [calcaire de contact 13867](https://www.virtualmicroscope.org/content/contact-metamorphosed-limestone), [marbre à forstérite M05](https://www.virtualmicroscope.org/content/m05-forsterite-marble) (moitié basse teintée en rouge, à ne pas copier).
 - **Corrigé (2 janvier 2027), lumière naturelle.** La nôtre était aussi blanche que le quartz. Les vraies sont gris-beige, plus sombres que le verre, et rayées serré. Ce gris n'est pas une absorption : c'est la lumière perdue sur la face polie rugueuse, forte dans le sens de l'indice 1,658, faible dans l'autre. Posé comme couleur de lame, 0,82 et 0,93, jugé à l'œil. Clivage tous les 24 µm au lieu de 35.
 - **Corrigé (2 janvier 2027), polariseurs croisés.** Nos grains étaient roses et verts. Les vrais sont gris à crème ; seules quelques macles ont des teintes vives. Cause : le calcul prenait un faisceau parallèle. Un vrai condenseur envoie un cône de rayons, retardés chacun un peu autrement, et la couleur se perd. Nouveau réglage `light.cone` (0,12, estimé ; 0 rend l'ancien aspect ; l'ouverture de la caméra passe avant). Calcul exact pour un minéral à un axe, approché pour deux axes. Le quartz ne change pas, l'olivine et les micas à peine. Test : `tests/test_realism.py`.
@@ -265,6 +293,7 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **À retoucher.** Sur la planche, certaines macles se dessinent en pointillés (lignes de petits points). Cause pas encore cherchée.
 
 ### lizardite
+- **Lame vue : 1 de plus (2 janvier 2027)**, [Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : jaune-brun, fibres dorées entre polariseurs croisés. Les deux autres étaient presque incolores : les deux existent. **Corrigé** : variété `yellow`, pour la lizardite et l'antigorite.
 - **Lames vues : 2** : [serpentinite de Slishwood](https://virtualmicroscope.org/content/m18-serpentinite-slishwood) (naturelle et croisée), [péridotite serpentinisée du Lizard](https://www.virtualmicroscope.org/content/serpentinised-peridotite-lizard) (naturelle). Il en manque une. Le site dit « serpentine », sans dire laquelle.
 - **Corrigé (2 janvier 2027).** Trop verte. Les vraies sont presque incolores, beige à peine verdâtre (0,78 / 0,77 / 0,74 de la lumière du verre, contours sombres compris). Gris bleuté du premier ordre : conforme. Même correction pour l'antigorite.
 - **Reste.** Dans les vraies, la serpentine forme un filet de mailles autour de restes d'olivine ; nos roches ne font que l'approcher.
@@ -277,18 +306,22 @@ Indices dans l'ordre alpha, beta, gamma (ou omega, epsilon) ; delta = biréfring
 - **Validé.** 1,5625 / 1,5671 / 1,568, delta 0,0055, X perpendiculaire aux feuillets ; publié alpha 1,538-1,567, beta 1,566 environ, gamma 1,545-1,574, delta 0,001-0,010 ([Smith](https://www.science.smith.edu/geosciences/petrology/petrography/serpentine/serpentine.html)).
 
 ### iddingsite
+- **Lames vues : 3**, [IODP, expédition 330](https://publications.iodp.org/proceedings/330/104/104_f21.htm) et [suite](https://publications.iodp.org/proceedings/330/103/103_f32.htm), lumière naturelle : rouge orangé à brun-rouge.
+- **Corrigé (2 janvier 2027).** Teinte un peu plus rouge, moins brune.
 - **Corrigé (31 décembre 2026).** Indice dans le plan du clivage 1,763 : mesuré de 1,76 (peu altérée) à 1,885 (très altérée) par Gay et Le Maitre ([American Mineralogist 46, 92, 1961](https://msaweb.org/AmMin/AM46/AM46_92.pdf)), qui décrivent aussi le brun-rouge le plus fort le long du clivage, comme chez nous.
 - **Corrigé (30 décembre 2026).** Une seule couleur dans le plan des feuillets, la plus sombre (commit 9453bed). Les valeurs restent estimées.
 - **Faux.** Même impossibilité que la lizardite : X et Y doivent avoir la même couleur.
 - **Pas vérifié.** Indices et couleurs estimés ; ce n'est pas un minéral, et MINTS n'a pas de fiche.
 
 ### sphalerite
-- **Lames vues : 1** en lumière transmise ([minerai O4](https://virtualmicroscope.org/content/o4-sphalerite-ore)), 2 en lumière réfléchie (la même et [Leicester 110172](https://www.virtualmicroscope.org/content/110172-sphalerite-galena-quartz)). La vraie va du jaune orangé au brun-rouge presque noir : la nôtre est une blende pauvre en fer. Rien changé, teinte à rendre réglable un jour.
+- **Corrigé (2 janvier 2027).** Jaune orangé à brun-rouge, avec des zones de couleur dans un même grain et d'un grain à l'autre, comme la lame O4 et comme la blende rubanée du nord des Pennines (*Mineralogical Magazine* 55, 409 : bandes jaunes à brunes selon le fer). Variétés `pale` et `dark`. Toujours une seule lame en lumière transmise : les autres preuves sont des textes.
+- **Lames vues : 1** en lumière transmise ([minerai O4](https://virtualmicroscope.org/content/o4-sphalerite-ore)), 2 en lumière réfléchie (la même et [Leicester 110172](https://www.virtualmicroscope.org/content/110172-sphalerite-galena-quartz)). La vraie va du jaune orangé au brun-rouge presque noir : la nôtre est une blende pauvre en fer. Teinte réglable depuis.
 - **Corrigé (31 décembre 2026).** Dodécaèdre {110} et six clivages {110}, teinte plus pâle, brun jaune.
 - **Validé.** Indice 2,369 ; publié 2,37 à 2,50 selon le fer ([MINTS](https://mints.uwc.ac.za/mints/view.php?id=1584293629)). Isotrope : conforme. Couleur publiée : incolore à jaune ou brun pâle ; la nôtre est un brun plus soutenu.
 - **À retoucher.** Cube sans clivage. Publié : tétraèdre ou dodécaèdre, six clivages {110}.
 
 ### Minerais opaques, lumière réfléchie
+- **Lumière transmise (2 janvier 2027).** [Union College](<https://muse.union.edu/hollochk/kurt-hollocher/petrology/igneous-minerals-in-thin-section/>) : noirs, à bords nets. Conforme.
 - **Validé (31 décembre 2026).** Courbes de réflectance : relues une à une sur les fiches du *Handbook of Mineralogy* ([pyrite](https://www.handbookofmineralogy.org/pdfs/pyrite.pdf), [galena](https://www.handbookofmineralogy.org/pdfs/galena.pdf), et les autres à la même adresse), identiques (pour la pyrite et la galène, seulement une partie des longueurs d'onde a été relue). Puis comparées aux mesures d'un autre laboratoire, sur d'autres échantillons ([université polytechnique de Madrid](https://www.minasyenergia.upm.es/images/Investigacion/Laboratorios/LMA/Specular-Reflectance-DB.pdf)) : écart sous 3 points, pas plus que d'un échantillon à l'autre. Un test garde la comparaison.
 - **Faux, corrigé.** `pyrite`, `galena` et `tennantite` avaient toutes la forme de l'octaèdre de la magnétite. Publié : pyrite en cubes, moins souvent en octaèdres ou pyritoèdres ; galène en cubes ; tennantite en tétraèdres (fiches ci-dessus ; [Craig et Vaughan, chapitre 7](https://msaweb.org/wp-content/uploads/2022/07/Craig_Vaughan_Chptr_07.pdf)). Nouveau mot du catalogue pour une face sans son opposée : `one_way`.
 - **Manquait, ajouté.** Les triangles d'arrachement de la galène, qui la font reconnaître : tous tournés pareil dans un cristal, en rangées, absents si le cristal est coupé à plat (Craig et Vaughan, [chapitre 3](https://msaweb.org/wp-content/uploads/2022/07/Craig_Vaughan_Chptr_03.pdf) ; vus sur la [galène du Virtual Microscope](https://virtualmicroscope.org/content/galena-1)). Clé du catalogue `plucked`, réglages `plucked_*`. Leur nombre est jugé à l'œil.
@@ -337,6 +370,8 @@ Quand les corrections seront faites :
 - les vignettes de la galerie sont calculées par le studio, rien à refaire ; refaire `banner.jpg` si le granite, le calcaire ou une roche à chlorite, épidote ou disthène change ;
 - image de travail : le bruit de la boue du calcaire a disparu avec la correction de `calcite` ;
 - fait le 1er janvier 2027 : fiches des petits cristaux (`phases.inclusions`), des lits (`foliation.layers`, `placement.layering`) et des fossiles (`inside.aggregate_um`, `fibres`, `growth_um`, `chambers`) ; certaines n'apparaissent que si la précédente est réglée (`needs` dans `keys.json`). Sans fiche : `inside.core`, `shape.stretch`, `placement.loose`, `mosaic.matrix` ;
+- fait le 2 janvier 2027 : fiche `phases.color` (variété au choix, liste propre à chaque minéral, et intensité de la teinte) ; pas encore regardée à l'écran par un humain ;
+- **images d'avant ces corrections :** presque toutes celles du README, de `docs/images/` et du site montrent les anciennes teintes. À refaire seulement quand TONY le dira ;
 - si une autre clé apparaît, lui écrire sa fiche dans `keys.json`, en français et en anglais.
 
 ## Pistes sans résultat, à ne pas refaire
