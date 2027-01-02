@@ -3,7 +3,9 @@
 version: 1
 name: dunite
 mosaic: { size_um: 950, size_spread: 0.9, suture_um: 55 }
-damage: { breaks: 0.9, weathering: 0.1 }
+damage: { cracks: 1.0, breaks: 0.2, weathering: 0.1 }
+settings:     # a net of small curved meshes, as in the section, rather than long straight breaks
+  cracks: { levels: [[420, 0.9], [200, 0.85], [95, 0.65]], width_um: 5, powder: 0.3, patch_limits: [-0.75, 0.2] }
 phases:
   - { mineral: pore, fraction: 0.005, habit: crystal, size_um: 9000,
       shape: { stretch: [1.0, 0.006, 1.0], roughness_um: 170 }, placement: { vein: true, branches: 4 } }

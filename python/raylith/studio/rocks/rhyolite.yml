@@ -4,6 +4,7 @@ version: 1
 name: rhyolite
 mosaic: { size_um: 20, size_spread: 0.9, suture_um: 4, matrix: true }
 foliation: { tilt_deg: 6, layers: { spacing_um: 1300, share: 0.5 } }     # bands left by the flow
+settings: { layers: { wave: 1.3, pinch: 2.2, pinch_size: 1.6, uneven: 0.9 } }     # uneven, cut into lenses
 damage: { weathering: 0.2 }
 minerals:
   glass: { optical_class: isotropic, n: 1.5, thin_section_color: { X: [0.66, 0.59, 0.50], Y: [0.66, 0.59, 0.50], Z: [0.66, 0.59, 0.50], quality: estimate } }     # brown, half turned to crystals

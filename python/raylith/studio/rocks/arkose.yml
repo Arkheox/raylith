@@ -3,8 +3,10 @@
 version: 1
 name: arkose
 mosaic: { size_um: 60, size_spread: 0.7, matrix: true }
-damage: { weathering: 0.5, patches: { size_um: 900, share: 0.9, strength: 0.65 } }
-settings: { patch: { kind_limits: [-0.6, 0.9] } }     # brown products, hardly any green
+damage: { weathering: 0.5, patches: { size_um: 900, share: 0.35, strength: 0.65 } }
+settings:
+  patch: { kind_limits: [-0.6, 0.9], strength: 0.5 }     # brown products, hardly any green
+  cloud: { strength: 1.0, patch_limits: [-0.7, 0.4], streak: 0.4, patch_um: 220 }     # feldspars brown nearly all over
 minerals:
   brown_clay:
     category: sedimentary
