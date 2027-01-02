@@ -304,15 +304,32 @@ fn transmitted<const N: usize>(
 /// Spread of the path difference, in micrometres, below which a cone of light changes no colour.
 const CLEAR_UM: f32 = 0.02;
 
+/// What makes the rays of a cone of light differ in a material.
+#[derive(Clone, Copy, Default)]
+struct Spread {
+    /// Largest birefringence.
+    most: f32,
+    /// The same times the spread of the angles inside the crystals, in radians.
+    turned: f32,
+    /// Spread of the length crossed in the tiny crystals of an aggregate, over its mean.
+    uneven: f32,
+    /// Thickness of the slide.
+    slide_um: f32,
+}
+
 /// Standard deviation of the path difference of a layer over the directions of the light. Between its optic axis and the
 /// perpendicular, the birefringence of a crystal follows the squared sine of the angle: it changes fastest half way. This is exact
-/// with one axis, and close with two. `most`: largest birefringence; `spread`: the same times the spread of the angles.
-fn path_spread(l: &Layer, (most, spread): (f32, f32)) -> f32 {
-    if most <= 0.0 {
+/// with one axis, and close with two.
+fn path_spread(l: &Layer, of: &Spread) -> f32 {
+    if of.most <= 0.0 {
         return 0.0;
     }
-    let share = ((l.n_slow - l.n_fast) / most).clamp(0.0, 1.0);
-    2.0 * spread * l.thickness_um * (share * (1.0 - share)).sqrt()
+    let between = l.n_slow - l.n_fast;
+    let share = (between / of.most).clamp(0.0, 1.0);
+    let turned = 2.0 * of.turned * (share * (1.0 - share)).sqrt();
+    // A crystal that takes the whole slide is as thick for every ray; the others end on slopes.
+    let sloping = of.uneven * (1.0 - l.thickness_um / of.slide_um).clamp(0.0, 1.0) * between;
+    l.thickness_um * turned.hypot(sloping)
 }
 
 /// As `transmitted`, for the light of a condenser: rays of many directions, delayed a little differently, blur the phase of each
@@ -322,7 +339,7 @@ fn through_cone<const N: usize>(
     ratios: &[[f32; N]],
     spectrum: &Spectrum<N>,
     optics: &Analysis,
-    blurred: impl Fn(&Layer) -> (f32, f32),
+    spread_of: impl Fn(&Layer) -> Spread,
 ) -> [f32; 3] {
     // Polarized along x. Angles of polarization count twice.
     let mut light = [[1.0f32, 1.0, 0.0, 0.0]; N];
@@ -332,7 +349,7 @@ fn through_cone<const N: usize>(
         }
         let (s, c) = (2.0 * (l.angle + optics.stage)).sin_cos();
         let path = (l.n_slow - l.n_fast) * l.thickness_um;
-        let spread = path_spread(l, blurred(l));
+        let spread = path_spread(l, &spread_of(l));
         let absorbing = l.density_slow != [0.0; 3] || l.density_fast != [0.0; 3];
         let ratio = &ratios[usize::from(l.material).min(ratios.len() - 1)];
         for (b, stokes) in light.iter_mut().enumerate() {
@@ -495,19 +512,26 @@ impl ThinSection {
             .collect()
     }
 
-    /// Path difference that a small change of direction adds, for each material: its birefringence times the spread of the angles
-    /// inside the crystals, in radians. Only crossed polars show it.
-    fn spreads(&self, view: &View) -> Vec<f32> {
+    /// What makes the rays of a cone of light differ, for each material and for what has none. Only crossed polars show it.
+    fn spreads(&self, view: &View) -> Vec<Spread> {
+        let set = &*self.block.set;
+        let cone = view.camera.and_then(|c| c.cone(view.mode)).unwrap_or(set.light.cone);
+        let mut spreads = vec![Spread::default(); self.block.materials.len() + 1];
         if view.mode != Mode::Xpl {
-            return Vec::new();
+            return spreads;
         }
-        let cone = view.camera.and_then(|c| c.cone(view.mode));
-        let cone = cone.unwrap_or(self.block.set.light.cone);
-        let of = |o: &Transparent| {
-            // Along one direction, an evenly lit disc spreads by half its radius.
-            o.largest_birefringence() * 0.5 * cone / o.principal_indices(589.3)[1]
-        };
-        self.block.materials.iter().map(|m| m.optics.as_ref().map_or(0.0, of) as f32).collect()
+        for (spread, m) in spreads.iter_mut().zip(&self.block.materials) {
+            let Some(o) = &m.optics else { continue };
+            let most = o.largest_birefringence();
+            *spread = Spread {
+                most: most as f32,
+                // Along one direction, an evenly lit disc spreads by half its radius.
+                turned: (most * 0.5 * cone / o.principal_indices(589.3)[1]) as f32,
+                uneven: if m.is_aggregate() { set.aggregate.uneven as f32 } else { 0.0 },
+                slide_um: self.options.thickness_um as f32,
+            };
+        }
+        spreads
     }
 
     fn transmitted<const N: usize>(&self, view: &View, step: &Step) -> Vec<[f32; 3]> {
@@ -525,14 +549,6 @@ impl ThinSection {
         };
         let plate_um = view.plate_nm.unwrap_or([0.0; 2]).map(|r| r as f32 * 1e-3);
         let spreads = self.spreads(view);
-        // Largest birefringence of each material.
-        let mut most: Vec<f32> = self
-            .block
-            .materials
-            .iter()
-            .map(|m| m.optics.map_or(0.0, |o| o.largest_birefringence()) as f32)
-            .collect();
-        most.push(0.0);
         let relief = self.relief(view);
         let mut index: Vec<f32> = self
             .block
@@ -582,12 +598,9 @@ impl ThinSection {
                 let plate_um = plate_um[0] + (plate_um[1] - plate_um[0]) * across;
                 let optics = Analysis { plate_um, ..optics };
                 let layers = self.layers_at(at);
-                let blurred = |l: &Layer| {
-                    let m = usize::from(l.material);
-                    (most[m.min(most.len() - 1)], spreads.get(m).copied().unwrap_or(0.0))
-                };
-                let mut rgb = if layers.iter().any(|l| path_spread(l, blurred(l)) > CLEAR_UM) {
-                    through_cone(layers, &ratios, &spectrum, &optics, blurred)
+                let spread_of = |l: &Layer| spreads[usize::from(l.material).min(spreads.len() - 1)];
+                let mut rgb = if layers.iter().any(|l| path_spread(l, &spread_of(l)) > CLEAR_UM) {
+                    through_cone(layers, &ratios, &spectrum, &optics, spread_of)
                 } else {
                     transmitted(layers, &ratios, &spectrum, &optics, |_| Mingled::No)
                 };

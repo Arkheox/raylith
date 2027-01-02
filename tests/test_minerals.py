@@ -126,13 +126,23 @@ def mud(mineral, size_um, supersample=1, **aggregate):
 
 
 def test_mud_of_calcite_is_even_and_keeps_its_mean_light():
-    even, dotted = mud("calcite", 2), mud("calcite", 2, mixed_nm=1e9)
+    even, dotted = mud("calcite", 2), mud("calcite", 2, mixed_nm=1e9, uneven=0)
     colour = lambda image: np.ptp(image, axis=2).mean()
     assert colour(even) < 0.35 * colour(dotted)
     assert even.std() < 0.35 * dotted.std()
     # The mean is that of countless draws, computed here by drawing them: compared in linear light.
     linear = lambda image: ((image / 255 + 0.055) / 1.055) ** 2.4
     assert linear(even).mean((0, 1)) == pytest.approx(linear(dotted).mean((0, 1)), rel=0.05)
+
+
+def test_fine_crystals_of_calcite_lose_their_colours_not_their_light():
+    """Crystals of 8 um end on slopes inside the slide: neighbouring rays are not delayed alike."""
+    faded, full = mud("calcite", 8, mixed_nm=1e9), mud("calcite", 8, mixed_nm=1e9, uneven=0)
+    assert np.ptp(faded, axis=2).mean() < 0.3 * np.ptp(full, axis=2).mean()
+    linear = lambda image: ((image / 255 + 0.055) / 1.055) ** 2.4
+    assert linear(faded).mean() == pytest.approx(linear(full).mean(), rel=0.05)
+    # Quartz delays light too little for it to show.
+    assert np.abs(mud("quartz", 8) - mud("quartz", 8, uneven=0)).mean() < 3
 
 
 def test_mud_of_weak_minerals_keeps_its_dots():

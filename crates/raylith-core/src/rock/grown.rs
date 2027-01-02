@@ -98,7 +98,9 @@ impl Material {
         // Slightly off the axis, so that no point of the grain has its slope that way exactly.
         let across = grain.outline_rotation().map(|row| row[wide] + 1e-6 * row[(wide + 1) % 3]);
         let axes = self.crystal.optical_axes(self.phase.composition.value());
-        let mut out = Vec::with_capacity(count as usize);
+        let mut out: Vec<(State, f64)> = Vec::with_capacity(count as usize);
+        // Crystal of cement that the light is still in.
+        let mut still = None;
         for k in 0..count as u64 {
             let p = [at[0], at[1], z0 + (k as f64 + 0.5) * step];
             let (part, normal, dark) = self.part(grain, p);
@@ -111,6 +113,7 @@ impl Material {
                 state.angle = (unit(hash(h)) * PI) as f32;
                 state
             };
+            let before = still.take();
             let (mut state, mut dark) = match part {
                 Part::Fibres => {
                     let mut rng = Rng::new(nearest_cell(p.map(|v| v / size), grain.seed).3);
@@ -138,6 +141,7 @@ impl Material {
                 Part::Cement(cement) => {
                     let (edge, _, _, cell) = nearest_cell(p.map(|v| v / cement), grain.seed);
                     let line = 1.0 - smoothstep(0.0, set.contact_um, edge * cement);
+                    still = Some(cell);
                     (any(cell), dark + set.contact * line)
                 }
             };
@@ -146,7 +150,20 @@ impl Material {
                 state.absorption_slow[j] += (dark * color) as f32;
                 state.absorption_fast[j] += (dark * color) as f32;
             }
-            out.push((state, step));
+            // One crystal is one layer: its rays keep their delays from one place looked at to the next.
+            match out.last_mut() {
+                Some((whole, long)) if still.is_some() && still == before => {
+                    let share = (step / (*long + step)) as f32;
+                    for j in 0..3 {
+                        let more = state.absorption_slow[j] - whole.absorption_slow[j];
+                        whole.absorption_slow[j] += share * more;
+                        let more = state.absorption_fast[j] - whole.absorption_fast[j];
+                        whole.absorption_fast[j] += share * more;
+                    }
+                    *long += step;
+                }
+                _ => out.push((state, step)),
+            }
         }
         out
     }
