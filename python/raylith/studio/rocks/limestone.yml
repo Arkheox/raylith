@@ -6,16 +6,17 @@ name: limestone
 mosaic: { size_um: 45, matrix: true }          # lumps of mud: `aggregate_um` below gives the size of its crystals
 settings:
   shape: { bump: 0.04 }                    # smooth outlines
+  skeleton: { wall: 0.3, growth: 0.8, mud: 1.6 }     # shells are clear, their growth layers a little darker
   cloud: { patch_limits: [-1.2, -0.9], grain: [0.8, 0.5], dust: [0.95, 1.1] }  # mud is grey-brown all over
 phases:
-  # nummulites: chambers wound in a spiral, filled with clear calcite
+  # nummulites: thick clear walls of fibres wound in a spiral, mud in the chambers
   - mineral: calcite
     fraction: 0.10
     habit: rounded
     size_um: 1700
     shape: { size_spread: 0.6, stretch: [1, 0.42, 1], roughness_um: 14 }
     placement: { loose: true }
-    inside: { aggregate_um: 8, fibres: across, chambers: { wall_um: 34, turns: 5, per_turn: 28, cement_um: 120 } }
+    inside: { aggregate_um: 4, fibres: across, chambers: { wall_um: 44, turns: 5, per_turn: 28 } }
   # discs and plates of sea lilies and urchins: each is a single crystal, cloudy
   - { mineral: calcite, fraction: 0.09, habit: rounded, size_um: 700, shape: { size_spread: 0.6, stretch: [1, 0.75, 1], roughness_um: 14 }, placement: { loose: true }, alteration: { clouding: 0.5 } }
   - { mineral: calcite, fraction: 0.08, habit: angular, size_um: 620, shape: { size_spread: 0.7, stretch: [1, 0.7, 1], roughness_um: 12 }, placement: { loose: true }, alteration: { clouding: 0.45 } }

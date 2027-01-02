@@ -226,6 +226,8 @@ twin.tartan_calm: "Par endroits, le cristal n’a presque pas de macles : à que
 twin.strain_spacing: "Distance entre les macles de déformation de la calcite, en largeurs de macle."
 twin.strain_present: "Part de ces macles qui sont vraiment là."
 twin.strain_width: "Leur largeur, divisée par la distance entre elles."
+twin.strain_width_spread: "Variation de cette largeur d’une macle à l’autre."
+twin.strain_second: "Part des calcites maclées qui ont une deuxième série de macles, en travers de la première."
 twin.carlsbad_chance: "Part des cristaux qui ont une macle de Carlsbad : plagioclase, orthose."
 twin.pericline_chance: "Part des plagioclases qui ont des macles de la péricline."
 twin.pericline_plane: "Direction perpendiculaire aux lamelles de la péricline : deux nombres, le long des axes a* et c du cristal."

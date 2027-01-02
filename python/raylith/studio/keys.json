@@ -30,6 +30,10 @@
    "fr": "Composition",
    "en": "Composition"
   },
+  "color": {
+   "fr": "Couleur",
+   "en": "Colour"
+  },
   "twins": {
    "fr": "Macles",
    "en": "Twins"
@@ -513,6 +517,65 @@
     "fr": "Écart entre grains",
     "en": "Spread of grains"
    }
+  },
+  "phases.color.variety": {
+   "level": "simple",
+   "control": "list",
+   "label": {
+    "fr": "Variété de couleur",
+    "en": "Colour variety"
+   },
+   "about": {
+    "fr": "Une autre teinte connue du même minéral : rouge pour une biotite riche en titane, brune pour une hornblende de gabbro.",
+    "en": "Another known colour of the same mineral: red for a biotite rich in titanium, brown for the hornblende of a gabbro."
+   },
+   "example": "color: { variety: red }",
+   "choices": {
+    "none": {
+     "fr": "Habituelle",
+     "en": "Usual"
+    },
+    "red": {
+     "fr": "Rouge",
+     "en": "Red"
+    },
+    "green": {
+     "fr": "Verte",
+     "en": "Green"
+    },
+    "brown": {
+     "fr": "Brune",
+     "en": "Brown"
+    },
+    "pale": {
+     "fr": "Pâle",
+     "en": "Pale"
+    },
+    "dark": {
+     "fr": "Sombre",
+     "en": "Dark"
+    }
+   },
+   "only": "varieties",
+   "group": "color"
+  },
+  "phases.color.depth": {
+   "level": "complete",
+   "control": "slider",
+   "label": {
+    "fr": "Force de la couleur",
+    "en": "Depth of the colour"
+   },
+   "about": {
+    "fr": "1 pour la teinte habituelle ; 2 la fonce comme une lame deux fois plus épaisse, 0 l'efface.",
+    "en": "1 for the usual colour; 2 deepens it as a slide twice as thick, 0 removes it."
+   },
+   "example": "color: { depth: 1.4 }",
+   "min": 0,
+   "max": 3,
+   "step": 0.05,
+   "default": 1.0,
+   "group": "color"
   },
   "phases.twins.width_um": {
    "level": "complete",

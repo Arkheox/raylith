@@ -307,6 +307,8 @@ settings! {
         strain_spacing: f64,
         strain_present: f64,
         strain_width: f64,
+        strain_width_spread: f64,
+        strain_second: f64,
         carlsbad_chance: [f64; 2],
         pericline_chance: f64,
         pericline_plane: [f64; 2],

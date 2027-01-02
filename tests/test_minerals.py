@@ -279,3 +279,26 @@ def test_galena_loses_triangles_when_it_is_cut_across_its_cleavages():
 
 def test_cleavages_under_a_polished_surface_do_not_show():
     assert max(ore("sphalerite", None, seed) for seed in range(1, 4)) < 0.02
+
+
+def test_a_mineral_can_take_another_usual_colour():
+    def grains(**color):
+        phases = [{"mineral": "biotite", "fraction": 1, **({"color": color} if color else {})}]
+        rock = raylith.Rock.from_dict({"name": "micas", "mosaic": {"size_um": 90}, "phases": phases})
+        return rock.cut(150, 150, pixel_um=4, seed=1).image("ppl", camera=None).astype(float)
+    usual, red, deep = grains(), grains(variety="red"), grains(depth=2)
+    assert (red[..., 0] / red[..., 1]).mean() > 1.15 * (usual[..., 0] / usual[..., 1]).mean()
+    assert deep.mean() < 0.8 * usual.mean()
+    assert grains(depth=0).std() < 0.4 * usual.std()
+    with pytest.raises(raylith.RaylithError, match="green, red"):
+        grains(variety="blue")
+    with pytest.raises(raylith.RaylithError, match="only one colour"):
+        raylith.Rock.from_dict({"name": "q", "mosaic": {"size_um": 90}, "phases": [{"mineral": "quartz", "fraction": 1, "color": {"variety": "red"}}]})
+
+
+def test_samples_of_a_rock_differ_in_colour():
+    rock = raylith.Rock("mica_schist")
+    colours = [next(p for p in rock.vary(0.3, seed).to_dict()["phases"] if p["mineral"] == "biotite")["color"] for seed in range(40)]
+    assert len({round(c["depth"], 6) for c in colours}) == 40
+    assert {c["variety"] for c in colours} == {None, "red", "green"}
+    assert rock.vary(0.0, 1).to_dict()["phases"][0]["color"] == {"variety": None, "depth": 1.0}

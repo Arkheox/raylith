@@ -316,6 +316,18 @@ How much it changes from the core of a grain to its rim.
 
 ![phases.composition.zoning: 0, 0.3, 0.6](images/guide/phase_composition_zoning.jpg)
 
+### `phases.color.variety`
+
+Another usual colour of the mineral. Biotite is brown, `red` when it is rich in titanium, `green` when it is rich in ferric iron. Hornblende is green or `brown`; sphalerite is yellow to brown, `pale` or `dark`. A rock changed by `vary` can draw one.
+
+![phases.color.variety: none, red, green](images/guide/phase_color_variety.jpg)
+
+### `phases.color.depth`
+
+How deep the colour is: 2 absorbs as a slide twice as thick, 0 is colourless. `vary` changes it a little in each rock.
+
+![phases.color.depth: 0.4, 1, 2](images/guide/phase_color_depth.jpg)
+
 ### `phases.twins.width_um`
 
 Usual width of the lamellae, in micrometres. It follows the size of the grain by default.

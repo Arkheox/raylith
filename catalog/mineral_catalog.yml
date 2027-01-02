@@ -75,7 +75,7 @@ minerals:
     # Calcite absorbs nothing. This grey is the light lost on its rough polished face, strong where
     # its index is far from that of the resin (omega), weak where it is near (epsilon): the twinkling
     # seen when the stage turns. Judged from the three real slides listed in docs/registre-mineraux.md.
-    thin_section_color: { X: [0.82, 0.81, 0.79], Y: [0.82, 0.81, 0.79], Z: [0.93, 0.925, 0.915], quality: estimate }
+    thin_section_color: { X: [0.90, 0.892, 0.875], Y: [0.90, 0.892, 0.875], Z: [0.96, 0.957, 0.95], quality: estimate }
     todo: [cleavage, twinning]
     crystal:
       hardness: 3
@@ -227,7 +227,12 @@ minerals:
     absorption_per_mm: { X: 8.0, Y: 42.0, Z: 55.0, source: spec, quality: estimate }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
-    thin_section_color: { X: [0.88, 0.79, 0.62], Y: [0.40, 0.27, 0.15], Z: [0.35, 0.23, 0.13], quality: estimate }
+    thin_section_color: { X: [0.88, 0.79, 0.57], Y: [0.40, 0.26, 0.13], Z: [0.35, 0.22, 0.11], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in titanium, in high-grade schists and peraluminous granites
+      red: { thin_section_color: { X: [0.97, 0.87, 0.68], Y: [0.70, 0.34, 0.13], Z: [0.64, 0.28, 0.10], quality: estimate } }
+      # rich in ferric iron; from the words of the sheets, no real slide seen yet
+      green: { thin_section_color: { X: [0.88, 0.86, 0.62], Y: [0.40, 0.42, 0.20], Z: [0.34, 0.38, 0.18], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 100.0
@@ -380,6 +385,7 @@ minerals:
       # A rounded triangle across c: three sides, each bent by two of the hexagonal prism.
       faces: [{ on: { trigon_deg: 30 }, distance: 0.215 }, { on: { hexagon: c }, distance: 0.265 }, { on: c, distance: 0.9 }]
       color_zones: 0.35
+      zone_hue: 1  # from brown to blue
   orthoclase:
     category: essential
     crystal_system: monoclinic
@@ -473,7 +479,10 @@ minerals:
     pleochroism: { X: "pale yellow", Y: "bluish green", Z: "dark green", absorption: "Z > Y > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
-    thin_section_color: { X: [0.83, 0.82, 0.63], Y: [0.48, 0.50, 0.29], Z: [0.40, 0.49, 0.35], quality: estimate }
+    thin_section_color: { X: [0.84, 0.84, 0.64], Y: [0.50, 0.52, 0.31], Z: [0.38, 0.52, 0.41], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in titanium, in gabbros and high-grade rocks
+      brown: { thin_section_color: { X: [0.96, 0.82, 0.55], Y: [0.74, 0.47, 0.28], Z: [0.67, 0.34, 0.14], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 104.77
@@ -1018,10 +1027,15 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [19.6, 19.0, 18.3, 17.9, 17.5, 17.2, 16.9, 16.7, 16.5, 16.4, 16.3, 16.2, 16.1, 16.0, 15.9, 15.8]
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate }
+    # Yellow to brown in growth zones, darker with iron, in real slides: see docs/registre-mineraux.md.
+    thin_section_color: { X: [0.76, 0.56, 0.28], Y: [0.76, 0.56, 0.28], Z: [0.76, 0.56, 0.28], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      pale: { thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate } }  # poor in iron
+      dark: { thin_section_color: { X: [0.46, 0.23, 0.10], Y: [0.46, 0.23, 0.10], Z: [0.46, 0.23, 0.10], quality: estimate } }  # rich in iron
     todo: [spectral_absorption]
     crystal:
+      color_drift: 0.5
+      color_zones: 0.5  # growth zones, deeper where there is more iron
       hardness: 3.75
       faces:
         - { on: [1, 1, 0], distance: 0.48 }

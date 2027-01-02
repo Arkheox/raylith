@@ -1665,7 +1665,9 @@ fn color_drift(set: &Settings, material: &Material, grain: &Grain, p: Vec3) -> [
         let draw = |k| 2.0 * unit(hash_cell([band, k, 3], grain.seed ^ 0xBA4D)) - 1.0;
         let (hue, dark) = (draw(0), 0.5 * draw(1));
         for (k, side) in [hue, 0.0, -hue].into_iter().enumerate() {
-            tint[k] += crystal.color_zones * (side + dark);
+            let blue = crystal.zone_hue;
+            let weight = blue + 2.0 * (1.0 - blue) * set.drift.tint[k];
+            tint[k] += crystal.color_zones * (side * blue + dark * weight);
         }
     }
     tint.map(|v| v.exp() as f32)

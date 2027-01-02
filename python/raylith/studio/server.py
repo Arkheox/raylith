@@ -515,7 +515,7 @@ def info(studio: Studio) -> dict[str, Any]:
     for mineral in minerals():
         entry = catalog.entry(mineral)
         solid = entry.get("solid_solution") or {}
-        known.append({"name": mineral, "category": entry.get("category"), "solid_solution": bool(solid),
+        known.append({"name": mineral, "category": entry.get("category"), "solid_solution": bool(solid), "varieties": sorted(entry.get("varieties") or {}),
                       "parameter": solid.get("parameter"), "usual": solid.get("default")})
     sheets = json.loads(resources.files("raylith.studio").joinpath("keys.json").read_text(encoding="utf-8"))
     return {"version": __version__, "folder": str(studio.folder), "minerals": known, "gallery": studio.gallery(),

@@ -75,9 +75,9 @@ def test_composition_sets_the_birefringence():
 def test_twins_turn_the_crystal():
     s = raylith.Rock("marble").cut(200, 200, pixel_um=4, seed=3)
     twins = s.twin_map()
-    assert set(np.unique(twins)) == {0, 1}
+    assert set(np.unique(twins)) <= {0, 1, 2} and (twins == 1).any()
     calcite = s.minerals.index("calcite")
-    assert (s.mineral_map()[twins == 1] == calcite).all()
+    assert (s.mineral_map()[twins > 0] == calcite).all()
     # Two orientations in a grain, and one for each twin.
     grain = np.bincount(s.grain_map()[twins == 1]).argmax()
     here = s.grain_map() == grain

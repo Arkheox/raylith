@@ -252,6 +252,23 @@ impl<'de> Deserialize<'de> for Composition {
     }
 }
 
+/// Colour of a mineral in plane-polarized light.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PhaseColor {
+    /// Another usual colour of the mineral, by its name in the catalogue: `red` for a biotite rich in titanium. By default,
+    /// the most common one.
+    pub variety: Option<String>,
+    /// How deep the colour is: 2 absorbs as a slide twice as thick, 0 is colourless.
+    pub depth: f64,
+}
+
+impl Default for PhaseColor {
+    fn default() -> Self {
+        Self { variety: None, depth: 1.0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Twins {
@@ -451,6 +468,8 @@ pub struct Phase {
     #[serde(default)]
     pub composition: Composition,
     #[serde(default)]
+    pub color: PhaseColor,
+    #[serde(default)]
     pub twins: Twins,
     #[serde(default)]
     pub alteration: Alteration,
@@ -478,6 +497,7 @@ impl Phase {
             size_um: 1.0,
             shape: Shape::default(),
             composition: Composition::default(),
+            color: PhaseColor::default(),
             twins: Twins::default(),
             alteration: Alteration::default(),
             inside: Inside::default(),
@@ -935,6 +955,16 @@ impl Rock {
         }
         let total: f64 = rock.phases.iter().map(|p| p.fraction).sum();
         rock.phases.iter_mut().for_each(|p| p.fraction /= total);
+        // Another sample has its own chemistry: colours deeper or paler, now and then of another variety.
+        let mut own = Rng::new(seed ^ 0xC0_1053);
+        for p in &mut rock.phases {
+            p.color.depth *= (amount * own.normal().clamp(-2.0, 2.0)).exp();
+            let (draw, which) = (own.uniform(), own.uniform());
+            let known = Catalog::shared().varieties(&p.mineral);
+            if draw < amount && p.color.variety.is_none() && !known.is_empty() {
+                p.color.variety = Some(known[(which * known.len() as f64) as usize].to_owned());
+            }
+        }
         rock
     }
 
@@ -1089,7 +1119,9 @@ impl Phase {
             }
         } else if !self.mineral.is_empty() && known(catalog, &at("mineral"), &self.mineral, found) {
             self.check_composition(catalog, &at("composition"), found);
+            self.check_variety(catalog, &at("color.variety"), found);
         }
+        found.zero_or_more(&at("color.depth"), self.color.depth);
         found.within(&at("fraction"), self.fraction, 0.0, 1.0);
         found.positive(&at("size_um"), self.size_um);
         found.within(&at("shape.size_spread"), self.shape.size_spread, 0.0, 1.0);
@@ -1288,6 +1320,22 @@ impl Phase {
                 "crosses need whole crystals: habit 'crystal' or 'anhedral', without shape.alignment nor vein",
             ));
         }
+    }
+
+    fn check_variety(&self, catalog: &Catalog, place: &str, found: &mut Problems) {
+        let Some(asked) = &self.color.variety else { return };
+        let known = catalog.varieties(&self.mineral);
+        if known.contains(&asked.as_str()) {
+            return;
+        }
+        let mineral = &self.mineral;
+        let reason = if known.is_empty() {
+            format!("'{mineral}' has only one colour")
+        } else {
+            format!("'{mineral}' has no such variety: {}", known.join(", "))
+        };
+        let near = meant(asked, known.into_iter());
+        found.push(Problem::new(place, reason).given(asked.as_str()).hint(near));
     }
 
     fn check_composition(&self, catalog: &Catalog, place: &str, found: &mut Problems) {

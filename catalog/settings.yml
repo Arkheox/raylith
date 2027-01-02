@@ -33,7 +33,7 @@ exposure:
 light:
   about: "Light path of the microscope."
   leak: { value: [0.0018, 0.0026, 0.0052], min: 0, max: 1, about: "Light that crosses the closed polars, from strain in the lenses: red, green, blue." }
-  cone: { value: 0.12, min: 0, max: 0.95, about: "Numerical aperture of the light under the slide, when the camera gives no aperture. Rays that cross a crystal at different angles are not delayed alike: the bright colours of calcite fade to a pale grey between crossed polars. 0 is a parallel beam, with the full colours.", source: "estimate: condenser of a low power, half closed" }
+  cone: { value: 0.08, min: 0, max: 0.95, about: "Numerical aperture of the light under the slide, when the camera gives no aperture. Rays that cross a crystal at different angles are not delayed alike: the bright colours of calcite fade to a pale grey between crossed polars. 0 is a parallel beam, with the full colours.", source: "estimate: condenser of a low power, half closed" }
   lamp: { value: daylight, choices: [daylight, halogen], about: "daylight (CIE D65) or halogen (CIE A). White balance keeps an empty field white in both cases.", source: "CIE 15" }
 
 focus:
@@ -245,7 +245,7 @@ twin:
   about: "Twins."
   albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
   lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites and kyanites with twins." }
-  strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
+  strain_chance: { value: 0.6, min: 0, max: 1, about: "Share of the calcites with strain twins." }
   cross_chance: { value: 0.3, min: 0, max: 1, about: "Share of the staurolites that are two crystals grown through each other. It changes with the place: 0.8 in Patrick County, Virginia (C. H. Moore, American Mineralogist 22, 990, 1937), few in most rocks.", source: "estimate" }
   cross_size: { value: [0.5, 1.0], min: 0.05, max: 1, about: "Smallest and largest size of the second crystal of a cross, over that of the first.", source: "estimate" }
   third_chance: { value: 0.05, min: 0, max: 1, about: "Share of the slanted crosses that hold a third crystal, 60 degrees from the two others.", source: "estimate: rare in nature" }
@@ -278,6 +278,8 @@ twin:
   strain_spacing: { value: 4.0, min: 0.001, about: "Distance between calcite lamellae, in widths." }
   strain_present: { value: 0.6, min: 0, about: "Share of them that is present." }
   strain_width: { value: 0.13, min: 0.001, about: "Their width, over the distance between them." }
+  strain_width_spread: { value: 0.7, min: 0, max: 1, about: "How much this width changes from one to the next." }
+  strain_second: { value: 0.5, min: 0, max: 1, about: "Share of the twinned calcites with a second set of lamellae, across the first." }
   carlsbad_chance: { value: [0.5, 0.5], min: 0, max: 1, about: "Share of the crystals with a Carlsbad twin: plagioclase, orthoclase." }
   pericline_chance: { value: 0.3, min: 0, max: 1, about: "Share of the plagioclases with pericline twins." }
   pericline_plane: { value: [0.28, 0.96], min: 0, about: "Pole of the pericline lamellae, along a* and c." }

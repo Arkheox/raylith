@@ -1,6 +1,6 @@
-# Les minéraux : composition et macles
+# Les minéraux : composition, couleur et macles
 
-De quoi sont faits les cristaux d’une phase, et leurs macles. Un cristal maclé est fait de parties tournées l’une par rapport à l’autre ; en lumière polarisée, on les voit en bandes, appelées lamelles.
+De quoi sont faits les cristaux d’une phase, leur couleur, et leurs macles. Un cristal maclé est fait de parties tournées l’une par rapport à l’autre ; en lumière polarisée, on les voit en bandes, appelées lamelles.
 
 ## `phases.composition.mean`
 
@@ -21,6 +21,19 @@ De combien la composition change d’un grain à l’autre.
 ```{setting} phases.composition.zoning
 :without: 0 : la même du cœur au bord
 De combien la composition change du cœur d’un grain à son bord.
+```
+
+## `phases.color.variety`
+
+```{setting} phases.color.variety
+:without: la couleur la plus courante du minéral
+Une autre couleur habituelle du même minéral. La biotite est brune, `red` (rouge) quand elle est riche en titane, `green` (verte) quand elle est riche en fer ferrique. La hornblende est verte ou `brown` (brune). La blende va du jaune au brun, ou `pale` (pâle), ou `dark` (sombre). Une roche changée par `vary` peut en tirer une au hasard.
+```
+
+## `phases.color.depth`
+
+```{setting} phases.color.depth
+Force de la couleur : 2 absorbe la lumière comme une lame deux fois plus épaisse, 0 efface la couleur. `vary` la change un peu dans chaque roche.
 ```
 
 ## `phases.twins.width_um`

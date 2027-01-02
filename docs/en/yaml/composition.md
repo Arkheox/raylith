@@ -1,6 +1,6 @@
-# Minerals: composition and twins
+# Minerals: composition, colour and twins
 
-What the crystals of a phase are made of, and how they are twinned.
+What the crystals of a phase are made of, their colour, and how they are twinned.
 
 ## `phases.composition.mean`
 
@@ -18,6 +18,17 @@ What the crystals of a phase are made of, and how they are twinned.
 
 ```{setting} phases.composition.zoning
 :without: 0: the same from core to rim
+```
+
+## `phases.color.variety`
+
+```{setting} phases.color.variety
+:without: the most common colour of the mineral
+```
+
+## `phases.color.depth`
+
+```{setting} phases.color.depth
 ```
 
 ## `phases.twins.width_um`

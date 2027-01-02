@@ -501,7 +501,7 @@ impl Material {
         crystal.fractures = phase.inside.fractures.unwrap_or(crystal.fractures);
         crystal.undulose_deg = phase.inside.undulose_deg.unwrap_or(crystal.undulose_deg);
         let optics = if catalog.is_transparent(name)? {
-            Some(catalog.transparent(name, phase.composition.value())?)
+            Some(catalog.colored(name, phase.composition.value(), &phase.color)?)
         } else {
             None
         };
@@ -725,7 +725,9 @@ impl Material {
         for zone in 0..if zoned { last + 1 } else { 1 } {
             let composition = self.composition_at(grain, zone as f64 / last as f64);
             let optics = composition
-                .and_then(|c| self.catalog.transparent(&self.phase.mineral, Some(c)).ok())
+                .and_then(|c| {
+                    self.catalog.colored(&self.phase.mineral, Some(c), &self.phase.color).ok()
+                })
                 .unwrap_or(default_optics);
             let axes = self.crystal.optical_axes(composition);
             for twin in 0..if grain.twinned { 4 } else { 1 } {
@@ -1304,15 +1306,27 @@ impl Grain {
             }
             Twinning::Lamellar => ladder(q[0], self.lamella_um, self.seed),
             Twinning::Strain => {
-                let s = dot(q, crystal.twin_pole) / (set.twin.strain_spacing * self.lamella_um);
-                let k = s.floor();
-                let h = hash_cell([k as i64, 1, 1], self.seed);
-                let place = set.twin.strain_place * unit(h);
-                u8::from(
+                // Three planes can slip, 120 degrees from each other about c: one set of lamellae, often a second across.
+                let set_of = |[x, y, z]: Vec3, side: u64| {
+                    let s = (q[0] * x + q[1] * y + q[2] * z)
+                        / (set.twin.strain_spacing * self.lamella_um);
+                    let k = s.floor();
+                    let h = hash_cell([k as i64, 1, side as i64], self.seed);
+                    let place = set.twin.strain_place * unit(h);
+                    let spread = set.twin.strain_width_spread * (2.0 * unit(hash(h ^ 0x51)) - 1.0);
                     unit(hash(h)) < set.twin.strain_present
                         && s - k > place
-                        && s - k < place + set.twin.strain_width,
-                )
+                        && s - k < place + set.twin.strain_width * (1.0 + spread)
+                };
+                if set_of(crystal.twin_pole, 1) {
+                    1
+                } else if unit(hash(self.seed ^ 0x2E)) < set.twin.strain_second
+                    && set_of(crystal.second_pole(), 2)
+                {
+                    2
+                } else {
+                    0
+                }
             }
         }
     }
@@ -1559,6 +1573,7 @@ impl Block {
             (phase.mineral, phase.fraction, phase.habit) = (r.by, 0.0, Habit::Crystal);
             (phase.alteration.replaced, phase.inside.myrmekite) = (None, 0.0);
             phase.inclusions = None;
+            phase.color = Default::default();
             phase.composition = Composition { mean: None, ..phase.composition };
             let rim = Material::new(&phase, &known, &set)?;
             materials[m].rim =

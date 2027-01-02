@@ -11,6 +11,7 @@ use crate::color::{decode_srgb, encode_srgb, wavelengths, Colorimeter, Illuminan
 use crate::crystal::{Crystal, CrystalEntry};
 use crate::lattice::{Laue, System};
 use crate::optics::{beta_from_2v, Dispersion, Transparent};
+use crate::recipe::PhaseColor;
 
 const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
 
@@ -122,6 +123,12 @@ struct Usual {
     _crystal: CrystalEntry,
 }
 
+/// The same mineral with another colour, from another rock.
+#[derive(Clone, Debug, Deserialize)]
+struct Variety {
+    thin_section_color: PerAxis<[f64; 3]>,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct Entry {
     optical_class: OpticalClass,
@@ -133,6 +140,9 @@ struct Entry {
     solid_solution: Option<SolidSolution>,
     absorption_per_mm: Option<PerAxis<f64>>,
     thin_section_color: Option<PerAxis<[f64; 3]>>,
+    /// Other usual colours, by name.
+    #[serde(default)]
+    varieties: BTreeMap<String, Variety>,
     reflectance: Option<Reflectance>,
     #[serde(default)]
     crystal: CrystalEntry,
@@ -301,6 +311,32 @@ impl Catalog {
 
     fn entry(&self, name: &str) -> Result<&Entry, CatalogError> {
         self.minerals.get(name).ok_or_else(|| CatalogError::UnknownMineral(name.into()))
+    }
+
+    /// Names of the other colours of a mineral.
+    pub fn varieties(&self, name: &str) -> Vec<&str> {
+        self.minerals
+            .get(name)
+            .map_or(Vec::new(), |e| e.varieties.keys().map(String::as_str).collect())
+    }
+
+    /// As [`Catalog::transparent`], with the colour that a recipe asks for.
+    pub fn colored(
+        &self,
+        name: &str,
+        composition: Option<f64>,
+        color: &PhaseColor,
+    ) -> Result<Transparent, CatalogError> {
+        let mut mineral = self.transparent(name, composition)?;
+        if let Some(asked) = &color.variety {
+            let problem = "has no variety of this name";
+            let variety = (self.entry(name)?.varieties.get(asked))
+                .ok_or_else(|| CatalogError::Entry { mineral: name.into(), problem })?;
+            let c = &variety.thin_section_color;
+            mineral.absorption_per_mm = [c.x, c.y, c.z].map(absorption_from_color);
+        }
+        mineral.absorption_per_mm.iter_mut().flatten().for_each(|mu| *mu *= color.depth);
+        Ok(mineral)
     }
 
     /// Transmitted-light model of a mineral. `composition` is the molar fraction named in the

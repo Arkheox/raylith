@@ -1076,7 +1076,11 @@ mod tests {
                     // The light of a closed condenser is that of a parallel beam, an open one only takes contrast away.
                     let most = 1.01 * (layers[0].n_slow - layers[0].n_fast);
                     let cone = |spread: f32| {
-                        through_cone(&layers, &ratios, &spectrum, &optics, |_| (most, spread))
+                        through_cone(&layers, &ratios, &spectrum, &optics, |_| Spread {
+                            most,
+                            turned: spread,
+                            ..Spread::default()
+                        })
                     };
                     for (a, b) in cone(0.0).iter().zip(fast) {
                         assert!((a - b).abs() < 2e-3, "{name} {stage}: {:?} {fast:?}", cone(0.0));
