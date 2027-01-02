@@ -68,8 +68,11 @@ def test_micas_bend_around_hard_grains(tilt):
     beside = away < 100
     turned = np.abs(line_gap(drawn[beside], tilt))
     assert beside.sum() > 15 and np.percentile(turned, 75) > 12
-    along = np.abs(line_gap(drawn[beside], contact[beside]))
-    lying = np.abs(line_gap(tilt, contact[beside]))
+    along, lying = [], []
+    for other in (near_and_far(mylonite(True, tilt).cut(700, 700, pixel_um=4, seed=k)) for k in (4, 5)):  # one rock has few
+        close = other[0] < 100
+        along.extend(np.abs(line_gap(other[2][close], other[1][close])))
+        lying.extend(np.abs(line_gap(tilt, other[1][close])))
     assert np.median(along) < 0.75 * np.median(lying)
     # The crystal turns with its outline: its cleavage stays along the sheet.
     assert np.median(np.abs(line_gap(drawn, cleaved))) < 4

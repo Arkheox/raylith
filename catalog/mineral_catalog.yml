@@ -195,8 +195,8 @@ minerals:
         - { on: b, distance: 0.48 }
         - { on: [0, 0.6, 0.8], distance: 0.55 }
         - { on: [0, -0.6, 0.8], distance: 0.55 }
-      fractures: 0.72
-      fracture_spacing: 0.15
+      fractures: 0.9
+      fracture_spacing: 0.11
       fracture_width_um: 2.0
       undulose_deg: 1.5
       dashes: b
@@ -222,13 +222,13 @@ minerals:
     # Estimate only: scalar coefficients of the specification, per mm. Not a measurement.
     absorption_per_mm: { X: 8.0, Y: 42.0, Z: 55.0, source: spec, quality: estimate }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.93, 0.83, 0.58], Y: [0.47, 0.27, 0.12], Z: [0.42, 0.23, 0.1], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.88, 0.79, 0.62], Y: [0.40, 0.27, 0.15], Z: [0.35, 0.23, 0.13], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 100.0
       optics: { X: c*, Y: b }
-      faces: [{ on: c*, distance: 0.24 }, { on: { hexagon: c* }, distance: 0.55 }]
+      faces: [{ on: c*, distance: 0.21 }, { on: { hexagon: c* }, distance: 0.55 }]
       cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
       fractures: 0.0
       undulose_deg: 1.5
@@ -279,8 +279,8 @@ minerals:
     twinning: ["(100)", "(001)"]
     pleochroism: { X: "pale green to pale brown", Y: "pale brown, yellow-green, violet", Z: "pale green to violet", absorption: "weak, Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.91, 0.87], Y: [0.9, 0.885, 0.84], Z: [0.88, 0.9, 0.86], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.87, 0.88, 0.855], Y: [0.87, 0.865, 0.835], Z: [0.85, 0.87, 0.845], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 106.97
@@ -291,7 +291,7 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 46.4 }, spacing_um: 16, quality: 0.72 }
+        - { on: { prism_deg: 46.4 }, spacing_um: 16, quality: 0.8 }
         - { on: a*, spacing_um: 45, quality: 0.35 }  # parting
       twins: lamellar
       fractures: 0.35
@@ -319,7 +319,7 @@ minerals:
     pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", absorption: "Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.98, 0.94], Y: [0.93, 0.95, 0.77], Z: [0.93, 0.96, 0.82], quality: estimate }
+    thin_section_color: { X: [0.98, 0.98, 0.94], Y: [0.94, 0.95, 0.82], Z: [0.94, 0.96, 0.86], quality: estimate }
     todo: [extinction_angle, spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 115.38
@@ -468,8 +468,8 @@ minerals:
     twinning: ["(100)"]
     pleochroism: { X: "pale yellow", Y: "bluish green", Z: "dark green", absorption: "Z > Y > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.9, 0.66], Y: [0.52, 0.66, 0.42], Z: [0.36, 0.52, 0.36], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.83, 0.82, 0.63], Y: [0.48, 0.50, 0.29], Z: [0.40, 0.49, 0.35], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 104.77
@@ -518,8 +518,8 @@ minerals:
       unresolved:
         ferrosilite: { alpha: [1.755, 1.768], beta: [1.763, 1.77], gamma: [1.772, 1.788], two_v: [55, 90], printed_sign: "-", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.96, 0.89, 0.85], Y: [0.95, 0.93, 0.85], Z: [0.89, 0.94, 0.87], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.92, 0.87, 0.835], Y: [0.91, 0.89, 0.84], Z: [0.87, 0.895, 0.855], quality: estimate }
     todo: [fe_rich_side, spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: b, Y: a* }
@@ -529,9 +529,9 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 45.9 }, spacing_um: 15, quality: 0.72 }
+        - { on: { prism_deg: 45.9 }, spacing_um: 24, quality: 0.55 }
         - { on: a*, spacing_um: 40, quality: 0.35 }  # parting
-      fractures: 0.4
+      fractures: 0.6
       fracture_spacing: 0.22
       fracture_width_um: 1.4
       patchy_cleavage: true
@@ -638,14 +638,14 @@ minerals:
     # The Handbook allows both signs. The common negative one is kept, which moves beta.
     pleochroism: { note: weak, X: "reddish pink", Y: "greenish yellow", Z: "greenish yellow", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.945, 0.94], Y: [0.975, 0.98, 0.96], Z: [0.975, 0.98, 0.96], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.975, 0.945, 0.935], Y: [0.975, 0.98, 0.96], Z: [0.975, 0.98, 0.96], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: c, Y: b }
       faces: [{ on: { prism_deg: 44.6 }, distance: 0.3 }, { on: c, distance: 0.8 }]  # {110}, nearly square
       cleavages: [{ on: { prism_deg: 44.6 }, spacing_um: 35, quality: 0.65 }]
-      fractures: 0.35
+      fractures: 0.5
   staurolite:
     category: metamorphic
     crystal_system: monoclinic
@@ -700,8 +700,8 @@ minerals:
     # across the sheets: X and Y absorb alike, and more than Z. The green lies in the sheets, as in biotite (docs/registre-mineraux.md).
     pleochroism: { X: "light green", Y: "same as X", Z: "light greenish yellow", absorption: "X = Y > Z", source: textbook }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.72, 0.86, 0.68], Y: [0.72, 0.86, 0.68], Z: [0.9, 0.95, 0.8], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.56, 0.70, 0.58], Y: [0.56, 0.70, 0.58], Z: [0.88, 0.88, 0.75], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
     crystal:
       beta_deg: 96.35

@@ -339,7 +339,7 @@ mica:
   curl: { value: 0.05, min: 0, max: 0.5, about: "Bow of the sheets, in grain sizes." }
   curl_length: { value: 0.6, min: 0.001, about: "Length of the bow, in grain sizes." }
   wedge_radius: { value: 0.57, min: 0.1, about: "Distance at which sheets wedge out, in grain sizes." }
-  wedge_blunt: { value: 2.6, min: 0, about: "How many sheets end squarely." }
+  wedge_blunt: { value: 4.5, min: 0, about: "How many sheets end squarely." }
   frill_um: { value: [60.0, 60.0, 8.0], min: 0.001, about: "Size of the frayed ends along a*, b and c*." }
   fray_um: { value: 45.0, min: 0.001, about: "Size of the broader notches." }
   frill: { value: 1.2, min: 0, max: 3, about: "Strength of the frayed ends." }
