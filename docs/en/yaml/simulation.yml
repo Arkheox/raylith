@@ -1,0 +1,10 @@
+# Meanings of the keys of a simulation that the engine does not tell. The others come from the engine.
+version: "Version of the format."
+cut: "How each section is cut: its size and its pixels. See [the slide](slide)."
+camera: "Defects of the camera, the same for all the views, or drawn for each section."
+camera.tint: "Share of red, green and blue: `[1, 0.98, 0.94]` is a little warmer."
+output: "What is written, and in which format."
+output.format: "A folder of files, or one HDF5 or Zarr file."
+output.image: "Format of the images in a folder. `jpg` is light, `png` and `tif` are exact."
+output.bits: "Levels of the images: 8 for the eye, 16 for measures, with `png` or `tif`."
+output.table: "Format of the tables of grains."

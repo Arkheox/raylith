@@ -22,6 +22,7 @@ precision:
   bisections: { value: 5, min: 0, max: 30, about: "Halvings used to place each contact between two depths." }
   zones: { value: 48, min: 2, max: 1000, about: "Steps of composition in a zoned crystal." }
   fill_turns: { value: 6, min: 1, max: 50, about: "Rounds of placement used to reach the shares of the recipe." }
+  most_grains: { value: 4000000.0, min: 1000, about: "Most grains that a section may hold before Raylith refuses it: a million take about 1.5 GB of memory. Raise it on a computer that has more." }
 
 exposure:
   about: "Brightness when the view does not say."
@@ -32,6 +33,7 @@ exposure:
 light:
   about: "Light path of the microscope."
   leak: { value: [0.0018, 0.0026, 0.0052], min: 0, max: 1, about: "Light that crosses the closed polars, from strain in the lenses: red, green, blue." }
+  cone: { value: 0.08, min: 0, max: 0.95, about: "Numerical aperture of the light under the slide, when the camera gives no aperture. Rays that cross a crystal at different angles are not delayed alike: the bright colours of calcite fade to a pale grey between crossed polars. 0 is a parallel beam, with the full colours.", source: "estimate: condenser of a low power, half closed" }
   lamp: { value: daylight, choices: [daylight, halogen], about: "daylight (CIE D65) or halogen (CIE A). White balance keeps an empty field white in both cases.", source: "CIE 15" }
 
 focus:
@@ -78,6 +80,7 @@ scratch:
   dark: { value: 0.22, min: 0, about: "Their darkness." }
   place: { value: [0.1, 0.8], min: 0, max: 1, about: "Where a scratch can lie in its spacing: start, random part." }
   least_light: { value: 0.5, min: 0, max: 1, about: "Light kept where scratches cross." }
+  by_hardness: { value: [2.5, 6.0], min: 0, about: "Mohs hardness where scratches are twice as dark, and where they nearly vanish." }
 
 reflected:
   about: "Polished surface in reflected light."
@@ -89,6 +92,9 @@ reflected:
   pit_large: { value: [1.12, 0.8], min: 0, about: "Noise level of the large holes, and how far pits lower it." }
   pit_small: { value: [0.92, 0.35], min: 0, about: "The same for the small holes." }
   pit_light: { value: 0.12, min: 0, about: "Light sent back by a hole, relative to resin." }
+  plucked_um: { value: [3.0, 12.0], min: 0.001, about: "Size of a corner plucked out between three cleavages: fixed part, random part." }
+  plucked_row_um: { value: [24.0, 60.0], min: 0.001, about: "Distance between those corners along a row, and between rows." }
+  plucked_flat: { value: [0.12, 0.3], min: 0, max: 1, about: "How oblique a crystal must be cut to lose its corners: none, all." }
   torn_um: { value: [1.2, 6.0], min: 0.001, about: "Width torn along contacts: fixed part, irregular part." }
   torn_scale_um: { value: 40.0, min: 0.001, about: "Distance over which it varies." }
   torn_light: { value: 0.12, min: 0, about: "Light kept there." }
@@ -239,7 +245,7 @@ twin:
   about: "Twins."
   albite_chance: { value: 0.92, min: 0, max: 1, about: "Share of the plagioclases with albite twins." }
   lamellar_chance: { value: 0.25, min: 0, max: 1, about: "Share of the augites and kyanites with twins." }
-  strain_chance: { value: 0.45, min: 0, max: 1, about: "Share of the calcites with strain twins." }
+  strain_chance: { value: 0.6, min: 0, max: 1, about: "Share of the calcites with strain twins." }
   cross_chance: { value: 0.3, min: 0, max: 1, about: "Share of the staurolites that are two crystals grown through each other. It changes with the place: 0.8 in Patrick County, Virginia (C. H. Moore, American Mineralogist 22, 990, 1937), few in most rocks.", source: "estimate" }
   cross_size: { value: [0.5, 1.0], min: 0.05, max: 1, about: "Smallest and largest size of the second crystal of a cross, over that of the first.", source: "estimate" }
   third_chance: { value: 0.05, min: 0, max: 1, about: "Share of the slanted crosses that hold a third crystal, 60 degrees from the two others.", source: "estimate: rare in nature" }
@@ -272,6 +278,8 @@ twin:
   strain_spacing: { value: 4.0, min: 0.001, about: "Distance between calcite lamellae, in widths." }
   strain_present: { value: 0.6, min: 0, about: "Share of them that is present." }
   strain_width: { value: 0.13, min: 0.001, about: "Their width, over the distance between them." }
+  strain_width_spread: { value: 0.7, min: 0, max: 1, about: "How much this width changes from one to the next." }
+  strain_second: { value: 0.5, min: 0, max: 1, about: "Share of the twinned calcites with a second set of lamellae, across the first." }
   carlsbad_chance: { value: [0.5, 0.5], min: 0, max: 1, about: "Share of the crystals with a Carlsbad twin: plagioclase, orthoclase." }
   pericline_chance: { value: 0.3, min: 0, max: 1, about: "Share of the plagioclases with pericline twins." }
   pericline_plane: { value: [0.28, 0.96], min: 0, about: "Pole of the pericline lamellae, along a* and c." }
@@ -288,6 +296,14 @@ zoning:
   about: "Growth zones."
   rhythm: { value: 0.16, min: 0, about: "Strength of the fine oscillations." }
   rhythm_rate: { value: 14.0, min: 0, about: "Number of oscillations." }
+
+inclusion:
+  about: "Small crystals of another mineral held inside a grain, `phases.inclusions` in a recipe."
+  size: { value: [0.35, 1.25], min: 0.01, max: 4, about: "Smallest and largest, over `phases.inclusions.size_um`." }
+  flat: { value: 0.45, min: 0.1, max: 1, about: "Thickness over length." }
+  uneven: { value: 0.3, min: 0, max: 0.9, about: "How uneven their outline is, over their size." }
+  crowd: { value: 0.6, min: 0.01, max: 1, about: "How evenly they are spread: 1 for evenly, less leaves clear places and gathers the others." }
+  core_uneven: { value: 0.35, min: 0, max: 1, about: "How uneven the limit of the core that holds them is." }
 
 myrmekite:
   about: "Worm-like quartz."
@@ -326,7 +342,7 @@ mica:
   curl: { value: 0.05, min: 0, max: 0.5, about: "Bow of the sheets, in grain sizes." }
   curl_length: { value: 0.6, min: 0.001, about: "Length of the bow, in grain sizes." }
   wedge_radius: { value: 0.57, min: 0.1, about: "Distance at which sheets wedge out, in grain sizes." }
-  wedge_blunt: { value: 2.6, min: 0, about: "How many sheets end squarely." }
+  wedge_blunt: { value: 4.5, min: 0, about: "How many sheets end squarely." }
   frill_um: { value: [60.0, 60.0, 8.0], min: 0.001, about: "Size of the frayed ends along a*, b and c*." }
   fray_um: { value: 45.0, min: 0.001, about: "Size of the broader notches." }
   frill: { value: 1.2, min: 0, max: 3, about: "Strength of the frayed ends." }
@@ -433,6 +449,7 @@ aggregate:
   coarse: { value: 0.02, min: 0, max: 1, about: "Share of the surface where a single crystal takes the whole thickness: bright dots between crossed polars." }
   coarse_size: { value: 3.0, min: 0.001, about: "Size of these crystals, over that of the others." }
   mixed_nm: { value: 100.0, min: 0, about: "Crystals that each delay one ray by more than this (carbonates) mix their light: a mud of calcite is a nearly even brownish grey, without coloured dots. The others keep the dots of the crystals drawn.", source: "estimate" }
+  uneven: { value: 0.35, min: 0, max: 2, about: "Spread of the length that neighbouring rays cross in one crystal, over its mean, for crystals thinner than the slide: they end on slopes, and the bright colours of a carbonate fade between crossed polars. 0 keeps the full colours.", source: "estimate: chords of a round grain spread by a third of their mean" }
   cone: { value: 0.25, min: 0, max: 2, about: "Width of the cone of light through the slide, over its thickness: how many crystals side by side mix their light at one place.", source: "estimate: condenser of a low power" }
   contact: { value: 0.0, min: 0, max: 1, about: "What is left of the dark line where two such grains meet." }
 

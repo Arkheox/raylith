@@ -1,0 +1,4 @@
+{
+ "said": "version: 1\nname: quartzite\nmosaic:\n  size_um: 330.0\n  size_spread: 0.5\n  suture_um: 26.0\n  flattening: 1.0\n  matrix: false\nfoliation:\n  tilt_deg: 0.0\n  lineatio\n",
+ "images": []
+}

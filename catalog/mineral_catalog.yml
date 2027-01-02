@@ -27,6 +27,7 @@ minerals:
       fracture_width_um: 1.0
       cleavage_width_um: 0.7
       undulose_deg: 0.6
+      hardness: 6  # Mohs, for the scratches of a polished surface
   quartz:
     category: essential
     crystal_system: trigonal
@@ -71,11 +72,16 @@ minerals:
       source: ghosh1999
       omega: [0.73358749, 0.96464345, 0.0194325203, 1.82831454, 120.0]
       epsilon: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
+    # Calcite absorbs nothing. This grey is the light lost on its rough polished face, strong where
+    # its index is far from that of the resin (omega), weak where it is near (epsilon): the twinkling
+    # seen when the stage turns. Judged from the three real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.90, 0.892, 0.875], Y: [0.90, 0.892, 0.875], Z: [0.96, 0.957, 0.95], quality: estimate }
     todo: [cleavage, twinning]
     crystal:
+      hardness: 3
       free_faces: true
       faces: [{ on: { rhombohedron_deg: 44.6 }, distance: 0.42 }]  # {104}, the rhomb of its cleavage
-      cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 35, quality: 0.9 }]  # {104}
+      cleavages: [{ on: { rhombohedron_deg: 44.6 }, spacing_um: 24, quality: 0.95 }]  # {104}
       twins: strain
       twin_pole: [0.22154, 0.38371, 0.89649]  # {018}, 26.3 degrees from c, opposite a cleavage
       fractures: 0.05
@@ -193,8 +199,8 @@ minerals:
         - { on: b, distance: 0.48 }
         - { on: [0, 0.6, 0.8], distance: 0.55 }
         - { on: [0, -0.6, 0.8], distance: 0.55 }
-      fractures: 0.72
-      fracture_spacing: 0.15
+      fractures: 0.9
+      fracture_spacing: 0.11
       fracture_width_um: 2.0
       undulose_deg: 1.5
       dashes: b
@@ -220,13 +226,18 @@ minerals:
     # Estimate only: scalar coefficients of the specification, per mm. Not a measurement.
     absorption_per_mm: { X: 8.0, Y: 42.0, Z: 55.0, source: spec, quality: estimate }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.93, 0.83, 0.58], Y: [0.47, 0.27, 0.12], Z: [0.42, 0.23, 0.1], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.88, 0.79, 0.57], Y: [0.40, 0.26, 0.13], Z: [0.35, 0.22, 0.11], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in titanium, in high-grade schists and peraluminous granites
+      red: { thin_section_color: { X: [0.97, 0.87, 0.68], Y: [0.70, 0.34, 0.13], Z: [0.64, 0.28, 0.10], quality: estimate } }
+      # rich in ferric iron; from the words of the sheets, no real slide seen yet
+      green: { thin_section_color: { X: [0.88, 0.86, 0.62], Y: [0.40, 0.42, 0.20], Z: [0.34, 0.38, 0.18], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 100.0
       optics: { X: c*, Y: b }
-      faces: [{ on: c*, distance: 0.24 }, { on: { hexagon: c* }, distance: 0.55 }]
+      faces: [{ on: c*, distance: 0.21 }, { on: { hexagon: c* }, distance: 0.55 }]
       cleavages: [{ on: c*, spacing_um: 7, quality: 0.9 }]
       fractures: 0.0
       undulose_deg: 1.5
@@ -253,7 +264,7 @@ minerals:
       beta_deg: 95.5
       optics: { X: c*, Z: b }
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
-      cleavages: [{ on: c*, spacing_um: 15, quality: 0.66 }]
+      cleavages: [{ on: c*, spacing_um: 16, quality: 0.9 }]
       fractures: 0.0
       undulose_deg: 1.5
       mottling_deg: 3.0
@@ -277,8 +288,13 @@ minerals:
     twinning: ["(100)", "(001)"]
     pleochroism: { X: "pale green to pale brown", Y: "pale brown, yellow-green, violet", Z: "pale green to violet", absorption: "weak, Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.91, 0.87], Y: [0.9, 0.885, 0.84], Z: [0.88, 0.9, 0.86], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.87, 0.88, 0.855], Y: [0.87, 0.865, 0.835], Z: [0.85, 0.87, 0.845], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # tan, with some titanium, in basalts and dolerites
+      brown: { thin_section_color: { X: [0.90, 0.82, 0.72], Y: [0.87, 0.78, 0.68], Z: [0.90, 0.81, 0.70], quality: estimate } }
+      # olive, with sodium and ferric iron, in alkaline rocks
+      green: { thin_section_color: { X: [0.58, 0.64, 0.48], Y: [0.62, 0.64, 0.44], Z: [0.68, 0.66, 0.44], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 106.97
@@ -289,13 +305,12 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 46.4 }, spacing_um: 16, quality: 0.72 }
-        - { on: a*, spacing_um: 45, quality: 0.35 }  # parting
+        - { on: { prism_deg: 46.4 }, spacing_um: 20, quality: 0.9, width_um: 0.9 }
+        - { on: a*, spacing_um: 60, quality: 0.4 }  # parting
       twins: lamellar
-      fractures: 0.35
+      fractures: 0.5
       fracture_spacing: 0.24
       fracture_width_um: 1.3
-      patchy_cleavage: true
       streaked_dust: true
   epidote:
     category: metamorphic
@@ -317,7 +332,7 @@ minerals:
     pleochroism: { X: "colorless, pale yellow, pale green", Y: "greenish yellow", Z: "yellowish green", absorption: "Y > Z > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.98, 0.94], Y: [0.93, 0.95, 0.77], Z: [0.93, 0.96, 0.82], quality: estimate }
+    thin_section_color: { X: [0.98, 0.98, 0.94], Y: [0.94, 0.95, 0.82], Z: [0.94, 0.96, 0.86], quality: estimate }
     todo: [extinction_angle, spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 115.38
@@ -366,13 +381,17 @@ minerals:
     variety: schorl
     pleochroism: { O: "yellow-brown", E: "pale yellow, pale brown", absorption: "O > E, very strong", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.45, 0.38, 0.18], Y: [0.45, 0.38, 0.18], Z: [0.93, 0.89, 0.72], quality: estimate }
+    # colour words of the sheets, then set between the brown and the blue-grey parts of the real slides listed in
+    # docs/registre-mineraux.md: 0.59, 0.50, 0.36 and 0.57, 0.60, 0.60 of the light that the quartz beside lets through.
+    thin_section_color: { X: [0.53, 0.50, 0.38], Y: [0.53, 0.50, 0.38], Z: [0.92, 0.88, 0.78], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       # A rounded triangle across c: three sides, each bent by two of the hexagonal prism.
       faces: [{ on: { trigon_deg: 30 }, distance: 0.215 }, { on: { hexagon: c }, distance: 0.265 }, { on: c, distance: 0.9 }]
+      long_breaks: true  # broken across, like a stack
+      fractures: 0.2
       color_zones: 0.35
+      zone_hue: 1  # from brown to blue
   orthoclase:
     category: essential
     crystal_system: monoclinic
@@ -465,8 +484,11 @@ minerals:
     twinning: ["(100)"]
     pleochroism: { X: "pale yellow", Y: "bluish green", Z: "dark green", absorption: "Z > Y > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.9, 0.9, 0.66], Y: [0.52, 0.66, 0.42], Z: [0.36, 0.52, 0.36], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.84, 0.84, 0.64], Y: [0.50, 0.52, 0.31], Z: [0.38, 0.52, 0.41], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in titanium, in gabbros and high-grade rocks
+      brown: { thin_section_color: { X: [0.96, 0.82, 0.55], Y: [0.74, 0.47, 0.28], Z: [0.67, 0.34, 0.14], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 104.77
@@ -515,8 +537,8 @@ minerals:
       unresolved:
         ferrosilite: { alpha: [1.755, 1.768], beta: [1.763, 1.77], gamma: [1.772, 1.788], two_v: [55, 90], printed_sign: "-", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.96, 0.89, 0.85], Y: [0.95, 0.93, 0.85], Z: [0.89, 0.94, 0.87], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.92, 0.87, 0.835], Y: [0.91, 0.89, 0.84], Z: [0.87, 0.895, 0.855], quality: estimate }
     todo: [fe_rich_side, spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: b, Y: a* }
@@ -526,9 +548,9 @@ minerals:
         - { on: b, distance: 0.42 }
         - { on: c*, distance: 0.7 }
       cleavages:
-        - { on: { prism_deg: 45.9 }, spacing_um: 15, quality: 0.72 }
+        - { on: { prism_deg: 45.9 }, spacing_um: 24, quality: 0.55 }
         - { on: a*, spacing_um: 40, quality: 0.35 }  # parting
-      fractures: 0.4
+      fractures: 0.6
       fracture_spacing: 0.22
       fracture_width_um: 1.4
       patchy_cleavage: true
@@ -547,6 +569,9 @@ minerals:
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # colour words of the sheets, not measured.
     thin_section_color: { X: [0.965, 0.905, 0.89], Y: [0.965, 0.905, 0.89], Z: [0.965, 0.905, 0.89], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # nearly grey, in schists and granulites
+      pale: { thin_section_color: { X: [0.88, 0.865, 0.84], Y: [0.88, 0.865, 0.84], Z: [0.88, 0.865, 0.84], quality: estimate } }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces:
@@ -556,9 +581,12 @@ minerals:
         - { on: [1, 0, -1], distance: 0.48 }
         - { on: [0, 1, 1], distance: 0.48 }
         - { on: [0, 1, -1], distance: 0.48 }
-      fractures: 0.55
-      fracture_spacing: 0.24
-      fracture_width_um: 1.6
+      # No cleavage, but long breaks nearly parallel to one another, joined by shorter ones: in all the garnets of the two atlases of
+      # docs/registre-mineraux.md. Drawn as a loose parting along one face.
+      cleavages: [{ on: [1, 1, 0], spacing_um: 130, quality: 0.8, width_um: 2.2 }]
+      fractures: 0.6
+      fracture_spacing: 0.26
+      fracture_width_um: 1.8
   kyanite:
     category: metamorphic
     crystal_system: triclinic
@@ -585,9 +613,10 @@ minerals:
       # Blades flat on {100}. The poles of {010} and {001} come from the cell.
       faces: [{ on: a*, distance: 0.15 }, { on: [0.2814, 0.9596, 0], distance: 0.36 }, { on: [0.2004, 0, 0.9797], distance: 0.9 }]
       cleavages:
-        - { on: a*, spacing_um: 20, quality: 0.85 }
-        - { on: [0.2814, 0.9596, 0], spacing_um: 40, quality: 0.6 }
-        - { on: [0.2004, 0, 0.9797], spacing_um: 130, quality: 0.4 }  # a parting, coarser than the cleavages
+        - { on: a*, spacing_um: 24, quality: 0.9, width_um: 1.0 }
+        - { on: [0.2814, 0.9596, 0], spacing_um: 60, quality: 0.6 }
+        # A parting, coarser than the cleavages: the first thing seen in the three real slides of docs/registre-mineraux.md.
+        - { on: [0.2004, 0, 0.9797], spacing_um: 150, quality: 0.95, width_um: 2.2 }
       twins: lamellar  # on {100}
       fractures: 0.15
   sillimanite:
@@ -610,9 +639,9 @@ minerals:
     crystal:
       # {110}: a diamond close to a square, that {010} splits along a diagonal. Long thin prisms, broken across.
       faces: [{ on: { prism_deg: 44.3 }, distance: 0.16 }, { on: c, distance: 1.1 }]
-      cleavages: [{ on: b, spacing_um: 28, quality: 0.85 }]
+      cleavages: [{ on: b, spacing_um: 22, quality: 0.95, width_um: 1.0 }]
       long_breaks: true
-      fractures: 0.15
+      fractures: 0.3
   andalusite:
     category: metamorphic
     crystal_system: orthorhombic
@@ -634,14 +663,14 @@ minerals:
     # The Handbook allows both signs. The common negative one is kept, which moves beta.
     pleochroism: { note: weak, X: "reddish pink", Y: "greenish yellow", Z: "greenish yellow", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.945, 0.94], Y: [0.975, 0.98, 0.96], Z: [0.975, 0.98, 0.96], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.975, 0.945, 0.935], Y: [0.975, 0.98, 0.96], Z: [0.975, 0.98, 0.96], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: c, Y: b }
       faces: [{ on: { prism_deg: 44.6 }, distance: 0.3 }, { on: c, distance: 0.8 }]  # {110}, nearly square
       cleavages: [{ on: { prism_deg: 44.6 }, spacing_um: 35, quality: 0.65 }]
-      fractures: 0.35
+      fractures: 0.5
   staurolite:
     category: metamorphic
     crystal_system: monoclinic
@@ -661,8 +690,8 @@ minerals:
     twinning: ["(231) at 60 degrees", "(031) at 90 degrees"]
     pleochroism: { X: colorless, Y: "pale yellow", Z: "golden yellow", absorption: "Z > Y > X", source: hom }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.98, 0.97, 0.9], Y: [0.97, 0.93, 0.72], Z: [0.95, 0.83, 0.45], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md: paler and less yellow.
+    thin_section_color: { X: [0.98, 0.97, 0.93], Y: [0.965, 0.92, 0.79], Z: [0.93, 0.82, 0.54], quality: estimate }
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       optics: { X: b, Y: a* }
@@ -674,7 +703,8 @@ minerals:
       # right angle in Georgia (Hurst, Donnay and Donnay, Mineralogical Magazine 31, 145, 1956, p. 152, as cited by later authors);
       # 75 % of the crystals against less than 5 % in Virginia (C. H. Moore, American Mineralogist 22, 990, 1937).
       crosses: [{ on: { plane: [2, 3, 1] }, share: 0.9 }, { on: { plane: [0, 3, 1] }, share: 0.1 }]
-      fractures: 0.35
+      fractures: 0.45
+      fracture_width_um: 1.6
   chlorite:
     category: metamorphic
     crystal_system: monoclinic
@@ -696,8 +726,15 @@ minerals:
     # across the sheets: X and Y absorb alike, and more than Z. The green lies in the sheets, as in biotite (docs/registre-mineraux.md).
     pleochroism: { X: "light green", Y: "same as X", Z: "light greenish yellow", absorption: "X = Y > Z", source: textbook }
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.72, 0.86, 0.68], Y: [0.72, 0.86, 0.68], Z: [0.9, 0.95, 0.8], quality: estimate }
+    # colour words of the sheets, then set beside the real slides listed in docs/registre-mineraux.md.
+    thin_section_color: { X: [0.56, 0.70, 0.58], Y: [0.56, 0.70, 0.58], Z: [0.88, 0.88, 0.75], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      # rich in magnesium, near the change of sign: weak birefringence, weaker in blue light, hence brown between crossed polars.
+      # Set on the colour of one real slide
+      brown:
+        thin_section_color: { X: [0.68, 0.77, 0.63], Y: [0.68, 0.77, 0.63], Z: [0.88, 0.87, 0.74], quality: estimate }
+        indices: { alpha: 1.5800, gamma: 1.5830 }
+        dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0032, quality: estimate }
     todo: [spectral_absorption, spectral_dispersion_for_anomalous_colors]
     crystal:
       beta_deg: 96.35
@@ -720,7 +757,7 @@ minerals:
     indices_source: { omega: measured, epsilon: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: good }
-    thin_section_color: { X: [0.62, 0.27, 0.08], Y: [0.62, 0.27, 0.08], Z: [0.80, 0.50, 0.20], quality: estimate }
+    thin_section_color: { X: [0.64, 0.22, 0.09], Y: [0.64, 0.22, 0.09], Z: [0.84, 0.48, 0.20], quality: estimate }
     todo: [measured_indices, spectral_absorption]
     crystal:
       faces: [{ on: c, distance: 0.13 }, { on: { hexagon: c }, distance: 0.55 }]
@@ -739,13 +776,14 @@ minerals:
     # The variety of chlorite whose birefringence nearly vanishes in yellow light, and not in blue: it shows the
     # anomalous "Berlin blue" instead of a dark grey. A chlorite is blue on the negative side of the change of sign and brown on the
     # positive side (Albee, American Mineralogist 47, 851, 1962); the change is near beta = 1.630. Some books still call penninite
-    # positive: here the name stands for the blue one. The birefringence and the dispersion are estimates, set so that the blue shows.
-    indices: { alpha: 1.6300, beta: 1.63058, gamma: 1.6306 }
+    # positive: here the name stands for the blue one. The birefringence and the dispersion are estimates, set on the slate blue of a
+    # real slide (docs/registre-mineraux.md).
+    indices: { alpha: 1.6300, beta: 1.63233, gamma: 1.6324 }
     two_v_z: 160
     indices_source: { alpha: textbook, gamma: estimate, two_v_z: textbook, beta: derived }
     reported: { alpha: [1.55, 1.67], beta: [1.55, 1.69], gamma: [1.55, 1.69], two_v_z: [140, 180] }  # all chlorites; 2V of the negative ones
     # n = n_589 + B (1/L^2 - 1/0.5893^2), L in micrometres
-    dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0072, quality: estimate }
+    dispersion: { model: cauchy, alpha: 0.0050, gamma: 0.0060, quality: estimate }
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     variety: "iron-bearing chlorite, near the change of sign"
@@ -777,7 +815,9 @@ minerals:
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
     # words of the sheet ("colorless to pale green in thin section"), not measured.
     # One optic axis, along Z: X and Y, in the sheets, are the same ray and have one colour.
-    thin_section_color: { X: [0.88, 0.95, 0.85], Y: [0.88, 0.95, 0.85], Z: [0.92, 0.96, 0.88], quality: estimate }
+    thin_section_color: { X: [0.89, 0.905, 0.84], Y: [0.89, 0.905, 0.84], Z: [0.93, 0.935, 0.895], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      yellow: { thin_section_color: { X: [0.82, 0.68, 0.42], Y: [0.82, 0.68, 0.42], Z: [0.90, 0.82, 0.62], quality: estimate } }  # stained by iron
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       faces: [{ on: c*, distance: 0.13 }, { on: { hexagon: c* }, distance: 0.55 }]
@@ -804,7 +844,9 @@ minerals:
     cleavage:
       - { plane: [0, 0, 1], quality: perfect }
     # Same origin as lizardite.
-    thin_section_color: { X: [0.92, 0.96, 0.88], Y: [0.88, 0.95, 0.85], Z: [0.88, 0.95, 0.85], quality: estimate }
+    thin_section_color: { X: [0.93, 0.935, 0.895], Y: [0.89, 0.905, 0.84], Z: [0.89, 0.905, 0.84], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      yellow: { thin_section_color: { X: [0.90, 0.82, 0.62], Y: [0.82, 0.68, 0.42], Z: [0.82, 0.68, 0.42], quality: estimate } }  # stained by iron
     todo: [spectral_absorption, spectral_dispersion]
     crystal:
       beta_deg: 91.14
@@ -849,11 +891,18 @@ minerals:
       R: [38.2, 40.5, 42.8, 45.5, 48.5, 51.0, 52.6, 53.8, 54.6, 55.0, 55.2, 55.5, 56.0, 56.4, 56.8, 57.0]
     todo: []
     crystal:
+      hardness: 6.25
+      # Cube with narrow faces of the pyritohedron {210}
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: a, distance: 0.45 }
+        - { on: b, distance: 0.45 }
+        - { on: c, distance: 0.45 }
+        - { on: [2, 1, 0], distance: 0.575 }
+        - { on: [2, -1, 0], distance: 0.575 }
+        - { on: [0, 2, 1], distance: 0.575 }
+        - { on: [0, 2, -1], distance: 0.575 }
+        - { on: [1, 0, 2], distance: 0.575 }
+        - { on: [-1, 0, 2], distance: 0.575 }
   bornite:
     category: ore
     crystal_system: orthorhombic
@@ -868,6 +917,8 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [19.9, 18.8, 17.9, 17.6, 18.0, 18.8, 20.0, 21.3, 22.9, 24.4, 26.0, 27.5, 28.8, 30.2, 31.6, 32.7]
     todo: [bireflectance]
+    crystal:
+      hardness: 3.1
   tennantite:
     category: ore
     crystal_system: cubic
@@ -883,11 +934,18 @@ minerals:
       R: [31.5, 31.4, 31.4, 31.2, 31.0, 30.8, 30.6, 30.2, 29.7, 29.0, 28.3, 27.7, 27.1, 26.6, 26.2, 25.9]
     todo: []
     crystal:
+      hardness: 3.75
+      # Tetrahedron, its corners cut by the opposite one; among other ores it only fills what they leave
+      free_faces: true
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: { one_way: [1, 1, 1] }, distance: 0.29 }
+        - { on: { one_way: [1, -1, -1] }, distance: 0.29 }
+        - { on: { one_way: [-1, 1, -1] }, distance: 0.29 }
+        - { on: { one_way: [-1, -1, 1] }, distance: 0.29 }
+        - { on: { one_way: [-1, -1, -1] }, distance: 0.62 }
+        - { on: { one_way: [-1, 1, 1] }, distance: 0.62 }
+        - { on: { one_way: [1, -1, 1] }, distance: 0.62 }
+        - { on: { one_way: [1, 1, -1] }, distance: 0.62 }
   magnetite:
     category: ore
     crystal_system: cubic
@@ -903,6 +961,7 @@ minerals:
       R: [22.3, 21.8, 21.3, 20.8, 20.5, 20.3, 20.3, 20.4, 20.5, 20.6, 20.6, 20.7, 20.8, 20.9, 21.0, 21.2]
     todo: []
     crystal:
+      hardness: 6
       faces:
         - { on: [1, 1, 1], distance: 0.42 }
         - { on: [1, -1, 1], distance: 0.42 }
@@ -925,6 +984,7 @@ minerals:
       R2: [21.2, 20.8, 20.4, 20.1, 20.0, 19.8, 19.8, 19.7, 19.6, 19.8, 19.9, 19.9, 19.9, 20.0, 20.1, 20.4]
     todo: []
     crystal:
+      hardness: 5.5
       faces: [{ on: c, distance: 0.2 }, { on: { hexagon: c }, distance: 0.5 }]
   chalcopyrite:
     category: ore
@@ -942,6 +1002,8 @@ minerals:
       R1: [16.0, 20.0, 24.8, 30.2, 34.9, 38.9, 41.9, 44.0, 45.4, 46.6, 47.1, 47.5, 47.6, 47.6, 47.6, 47.6]
       R2: [17.3, 21.3, 26.1, 31.4, 35.9, 39.9, 42.7, 44.9, 46.4, 47.6, 48.3, 48.6, 48.7, 48.7, 48.6, 48.6]
     todo: []
+    crystal:
+      hardness: 3.75
   galena:
     category: ore
     crystal_system: cubic
@@ -957,11 +1019,23 @@ minerals:
       R: [51.9, 50.5, 49.1, 47.7, 46.6, 45.4, 44.4, 43.7, 43.1, 42.8, 42.7, 42.7, 42.8, 42.9, 42.9, 42.6]
     todo: []
     crystal:
+      hardness: 2.6
+      # Cube with small faces of the octahedron; among other ores it only fills what they leave
+      free_faces: true
       faces:
-        - { on: [1, 1, 1], distance: 0.42 }
-        - { on: [1, -1, 1], distance: 0.42 }
-        - { on: [-1, 1, 1], distance: 0.42 }
-        - { on: [-1, -1, 1], distance: 0.42 }
+        - { on: a, distance: 0.45 }
+        - { on: b, distance: 0.45 }
+        - { on: c, distance: 0.45 }
+        - { on: [1, 1, 1], distance: 0.68 }
+        - { on: [1, -1, 1], distance: 0.68 }
+        - { on: [-1, 1, 1], distance: 0.68 }
+        - { on: [-1, -1, 1], distance: 0.68 }
+      cleavages:  # {001}, three directions
+        - { on: a, spacing_um: 40, quality: 1 }
+        - { on: b, spacing_um: 40, quality: 1 }
+        - { on: c, spacing_um: 40, quality: 1 }
+      # The triangles that tell galena apart on a polished surface
+      plucked: 0.6
   sphalerite:
     category: ore
     crystal_system: cubic
@@ -978,10 +1052,16 @@ minerals:
       wavelength_nm: [400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680, 700]
       R: [19.6, 19.0, 18.3, 17.9, 17.5, 17.2, 16.9, 16.7, 16.5, 16.4, 16.3, 16.2, 16.1, 16.0, 15.9, 15.8]
     # sRGB seen in plane-polarized light at 30 um for vibrations along X, Y, Z. Drawn from the
-    # colour words of the sheets, not measured.
-    thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate }
+    # Yellow to brown in growth zones, darker with iron, in real slides: see docs/registre-mineraux.md.
+    thin_section_color: { X: [0.76, 0.56, 0.28], Y: [0.76, 0.56, 0.28], Z: [0.76, 0.56, 0.28], quality: estimate }
+    varieties:  # for `phases.color.variety`
+      pale: { thin_section_color: { X: [0.91, 0.79, 0.55], Y: [0.91, 0.79, 0.55], Z: [0.91, 0.79, 0.55], quality: estimate } }  # poor in iron
+      dark: { thin_section_color: { X: [0.46, 0.23, 0.10], Y: [0.46, 0.23, 0.10], Z: [0.46, 0.23, 0.10], quality: estimate } }  # rich in iron
     todo: [spectral_absorption]
     crystal:
+      color_drift: 0.5
+      color_zones: 0.5  # growth zones, deeper where there is more iron
+      hardness: 3.75
       faces:
         - { on: [1, 1, 0], distance: 0.48 }
         - { on: [1, -1, 0], distance: 0.48 }

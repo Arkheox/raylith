@@ -6,3 +6,4 @@ __pycache__/
 # Compiled engine, placed here by maturin develop
 python/raylith/*.so
 python/raylith/*.pyd
+docs/_build/

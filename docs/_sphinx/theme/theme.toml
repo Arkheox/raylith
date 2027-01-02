@@ -1,0 +1,4 @@
+[theme]
+inherit = "none"
+stylesheets = ["doc.css"]
+sidebars = []

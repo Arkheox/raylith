@@ -3,10 +3,11 @@
 use rayon::prelude::*;
 
 use crate::color::{encode_srgb, wavelengths, Colorimeter, Illuminant};
-use crate::math::{apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
+use crate::crystal::Crystal;
+use crate::math::{apply, apply_inverse, fractal, hash, hash_cell, noise, smoothstep, unit, Rng};
 use crate::optics::{band_mix, Transparent};
 use crate::progress::Step;
-use crate::rock::{AIR, PORE};
+use crate::rock::{Grain, AIR, PORE};
 use crate::section::{Layer, ThinSection};
 use crate::settings::Settings;
 
@@ -300,6 +301,96 @@ fn transmitted<const N: usize>(
     rgb
 }
 
+/// Spread of the path difference, in micrometres, below which a cone of light changes no colour.
+const CLEAR_UM: f32 = 0.02;
+
+/// What makes the rays of a cone of light differ in a material.
+#[derive(Clone, Copy, Default)]
+struct Spread {
+    /// Largest birefringence.
+    most: f32,
+    /// The same times the spread of the angles inside the crystals, in radians.
+    turned: f32,
+    /// Spread of the length crossed in the tiny crystals of an aggregate, over its mean.
+    uneven: f32,
+    /// Thickness of the slide.
+    slide_um: f32,
+}
+
+/// Standard deviation of the path difference of a layer over the directions of the light. Between its optic axis and the
+/// perpendicular, the birefringence of a crystal follows the squared sine of the angle: it changes fastest half way. This is exact
+/// with one axis, and close with two.
+fn path_spread(l: &Layer, of: &Spread) -> f32 {
+    if of.most <= 0.0 {
+        return 0.0;
+    }
+    let between = l.n_slow - l.n_fast;
+    let share = (between / of.most).clamp(0.0, 1.0);
+    let turned = 2.0 * of.turned * (share * (1.0 - share)).sqrt();
+    // A crystal that takes the whole slide is as thick for every ray; the others end on slopes.
+    let sloping = of.uneven * (1.0 - l.thickness_um / of.slide_um).clamp(0.0, 1.0) * between;
+    l.thickness_um * turned.hypot(sloping)
+}
+
+/// As `transmitted`, for the light of a condenser: rays of many directions, delayed a little differently, blur the phase of each
+/// crystal. Light that is partly polarized has no field but it has Stokes parameters: intensity, and three of polarization.
+fn through_cone<const N: usize>(
+    layers: &[Layer],
+    ratios: &[[f32; N]],
+    spectrum: &Spectrum<N>,
+    optics: &Analysis,
+    spread_of: impl Fn(&Layer) -> Spread,
+) -> [f32; 3] {
+    // Polarized along x. Angles of polarization count twice.
+    let mut light = [[1.0f32, 1.0, 0.0, 0.0]; N];
+    for l in layers {
+        if l.density_slow[0] > 30.0 {
+            return [0.0; 3];
+        }
+        let (s, c) = (2.0 * (l.angle + optics.stage)).sin_cos();
+        let path = (l.n_slow - l.n_fast) * l.thickness_um;
+        let spread = path_spread(l, &spread_of(l));
+        let absorbing = l.density_slow != [0.0; 3] || l.density_fast != [0.0; 3];
+        let ratio = &ratios[usize::from(l.material).min(ratios.len() - 1)];
+        for (b, stokes) in light.iter_mut().enumerate() {
+            let wave = ratio[b] * spectrum.wave[b];
+            let (ps, pc) = (path * wave).sin_cos();
+            let kept = (-0.5 * (spread * wave).powi(2)).exp();
+            let pass = |d: [f32; 3]| {
+                if absorbing {
+                    (-band_mix(d.map(f64::from), spectrum.lambda[b]) as f32).exp()
+                } else {
+                    1.0
+                }
+            };
+            let (ts, tf) = (pass(l.density_slow), pass(l.density_fast));
+            let [i, x, y, v] = *stokes;
+            // Seen from the slow direction.
+            let (q, u) = (x * c + y * s, y * c - x * s);
+            let (slow, fast) = (0.5 * (i + q) * ts, 0.5 * (i - q) * tf);
+            let both = (ts * tf).sqrt() * kept;
+            let (q, u, v) = (slow - fast, (u * pc + v * ps) * both, (v * pc - u * ps) * both);
+            *stokes = [slow + fast, q * c - u * s, q * s + u * c, v];
+        }
+    }
+    let mut rgb = [0.0f32; 3];
+    let (ax, ay) = optics.analyzer;
+    for (b, [i, x, y, v]) in light.into_iter().enumerate() {
+        // The accessory plate has its slow direction at 45 degrees.
+        let (ps, pc) = (optics.plate_um * spectrum.wave[b]).sin_cos();
+        let x = x * pc - v * ps;
+        let intensity = if optics.crossed {
+            0.5 * (i + x * (ax * ax - ay * ay) + y * 2.0 * ax * ay)
+        } else {
+            i
+        };
+        for (sum, weight) in rgb.iter_mut().zip(spectrum.weights[b]) {
+            *sum += weight * intensity;
+        }
+    }
+    rgb
+}
+
 /// Separable Gaussian blur.
 fn blur<const N: usize>(data: &mut Vec<[f32; N]>, columns: usize, sigma: f64) {
     if sigma < 0.2 {
@@ -421,6 +512,28 @@ impl ThinSection {
             .collect()
     }
 
+    /// What makes the rays of a cone of light differ, for each material and for what has none. Only crossed polars show it.
+    fn spreads(&self, view: &View) -> Vec<Spread> {
+        let set = &*self.block.set;
+        let cone = view.camera.and_then(|c| c.cone(view.mode)).unwrap_or(set.light.cone);
+        let mut spreads = vec![Spread::default(); self.block.materials.len() + 1];
+        if view.mode != Mode::Xpl {
+            return spreads;
+        }
+        for (spread, m) in spreads.iter_mut().zip(&self.block.materials) {
+            let Some(o) = &m.optics else { continue };
+            let most = o.largest_birefringence();
+            *spread = Spread {
+                most: most as f32,
+                // Along one direction, an evenly lit disc spreads by half its radius.
+                turned: (most * 0.5 * cone / o.principal_indices(589.3)[1]) as f32,
+                uneven: if m.is_aggregate() { set.aggregate.uneven as f32 } else { 0.0 },
+                slide_um: self.options.thickness_um as f32,
+            };
+        }
+        spreads
+    }
+
     fn transmitted<const N: usize>(&self, view: &View, step: &Step) -> Vec<[f32; 3]> {
         let set = &*self.block.set;
         let spectrum = Spectrum::<N>::new(set.light.lamp.illuminant());
@@ -435,6 +548,7 @@ impl ThinSection {
             plate_um: 0.0,
         };
         let plate_um = view.plate_nm.unwrap_or([0.0; 2]).map(|r| r as f32 * 1e-3);
+        let spreads = self.spreads(view);
         let relief = self.relief(view);
         let mut index: Vec<f32> = self
             .block
@@ -484,7 +598,12 @@ impl ThinSection {
                 let plate_um = plate_um[0] + (plate_um[1] - plate_um[0]) * across;
                 let optics = Analysis { plate_um, ..optics };
                 let layers = self.layers_at(at);
-                let mut rgb = transmitted(layers, &ratios, &spectrum, &optics, |_| Mingled::No);
+                let spread_of = |l: &Layer| spreads[usize::from(l.material).min(spreads.len() - 1)];
+                let mut rgb = if layers.iter().any(|l| path_spread(l, &spread_of(l)) > CLEAR_UM) {
+                    through_cone(layers, &ratios, &spectrum, &optics, spread_of)
+                } else {
+                    transmitted(layers, &ratios, &spectrum, &optics, |_| Mingled::No)
+                };
                 // What is left of the dots of one draw: the mean of so many has theirs over the square root of their number.
                 let left = |l: &Layer| mud.get(usize::from(l.material)).copied().unwrap_or(1.0);
                 let dots = layers.iter().map(left).fold(1.0, f32::min);
@@ -713,6 +832,11 @@ impl ThinSection {
                         return [(set.reflected.pit_light as f32) * mount; 3];
                     }
                 }
+                let grain = &self.block.grains[self.top[at] as usize];
+                let crystal = &self.block.materials[material].crystal;
+                if crystal.plucked > 0.0 && plucked(set, crystal, grain, [x, y]) {
+                    return [(set.reflected.pit_light as f32) * mount; 3];
+                }
                 // Hard and soft grains polish to different heights: a thin dark step.
                 // The harder the contact, the wider the material torn from it.
                 let torn = set.reflected.torn_um[0]
@@ -731,15 +855,15 @@ impl ThinSection {
                         self.block.materials[usize::from(other)].phase.mineral != phase.mineral
                     });
                 let kept = if step { set.reflected.torn_light as f32 } else { 1.0 };
-                // Cracks are black here, whatever lines them.
+                // Cracks are black here, whatever lines them. Cleavages under the surface do not show.
+                let cracked = self.dirt[at][1] - self.inside[at].cleavage;
                 let open = (-(set.reflected.crack_gain as f32)
-                    * (self.dirt[at][1] - (set.reflected.crack_level as f32)).max(0.0))
+                    * (cracked - (set.reflected.crack_level as f32)).max(0.0))
                 .exp();
                 // Bireflectance: the colour follows the axis of the crystal.
-                let grain = &self.block.grains[self.top[at] as usize];
                 let along = apply_inverse(&grain.rotation, vibration)[2].powi(2) as f32;
                 let [across, axis] = colors[material];
-                let polish = scratches(set, x, y, self.step_um, seed) * open;
+                let polish = scratches(set, x, y, self.step_um, crystal.hardness, seed) * open;
                 // Light that enters a translucent ore comes back coloured, from flaws inside.
                 let glow = if self.block.materials[material].optics.is_some() {
                     smoothstep(
@@ -820,7 +944,47 @@ fn shoulder(v: f64, knee: f64) -> f64 {
 }
 
 /// Fine lines left by polishing: long, straight, in a few directions. 1 on a clean surface.
-fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
+/// Where polishing plucked a corner out of a grain, between three of its cleavages: a triangle, the same way round in
+/// the whole crystal, in rows along one of them.
+fn plucked(set: &Settings, crystal: &Crystal, grain: &Grain, p: [f64; 2]) -> bool {
+    // The three planes, turned towards the eye: how steep each is, and the way it goes down in the surface.
+    let planes: [(f64, [f64; 2]); 3] = std::array::from_fn(|i| {
+        let n = apply(&grain.rotation, crystal.cleavages[i].normal);
+        let up = if n[2] < 0.0 { -1.0 } else { 1.0 };
+        let flat = n[0].hypot(n[1]).max(1e-6);
+        (n[2].abs() / flat, [up * n[0] / flat, up * n[1] / flat])
+    });
+    let least = planes.iter().map(|v| v.0).fold(f64::MAX, f64::min);
+    let oblique = smoothstep(set.reflected.plucked_flat[0], set.reflected.plucked_flat[1], least);
+    if oblique <= 0.0 {
+        return false;
+    }
+    let [along, between] = set.reflected.plucked_row_um;
+    let way = planes[0].1;
+    let q = [p[1] * way[0] - p[0] * way[1], p[0] * way[0] + p[1] * way[1]];
+    let cell = [(q[0] / along).floor() as i64, (q[1] / between).floor() as i64];
+    (-1..=1).flat_map(|i| (-1..=1).map(move |j| [cell[0] + i, cell[1] + j])).any(|c| {
+        let h = hash_cell([c[0], c[1], 0x71], grain.seed);
+        let row = hash_cell([c[1], 0x72, 0], grain.seed);
+        if unit(h) > crystal.plucked * oblique * 2.0 * unit(row) {
+            return false;
+        }
+        let draw = |k: u64| unit(hash(h ^ k));
+        let place = [
+            (c[0] as f64 + draw(1)) * along,
+            (c[1] as f64 + unit(hash(row ^ 1)) + 0.03 * draw(2)) * between,
+        ];
+        let size = set.reflected.plucked_um[0] + set.reflected.plucked_um[1] * draw(3).powi(2);
+        let d = [q[0] - place[0], q[1] - place[1]];
+        // Back to the frame of the image.
+        let d = [d[1] * way[0] - d[0] * way[1], d[1] * way[1] + d[0] * way[0]];
+        planes.iter().all(|(steep, n)| d[0] * n[0] + d[1] * n[1] > -size * steep.min(1.5))
+    })
+}
+
+fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, hardness: f64, seed: u64) -> f32 {
+    let [soft, hard] = set.scratch.by_hardness;
+    let marked = 2.0 - 1.9 * smoothstep(soft, hard, hardness);
     let width = f64::max(set.scratch.width_um, step_um);
     let mut dark = 0.0;
     for k in 0..4u64 {
@@ -839,8 +1003,11 @@ fn scratches(set: &Settings, x: f64, y: f64, step_um: f64, seed: u64) -> f32 {
                 set.scratch.fade,
                 noise([along / set.scratch.length_um, unit(own) * 99.0, 0.5], own),
             );
-            dark +=
-                set.scratch.dark * present * (1.0 - away / width) * (set.scratch.width_um / width);
+            dark += marked
+                * set.scratch.dark
+                * present
+                * (1.0 - away / width)
+                * (set.scratch.width_um / width);
         }
     }
     (1.0 - dark).max(set.scratch.least_light) as f32
@@ -906,6 +1073,20 @@ mod tests {
                     // Two halves of a crystal behave as the whole.
                     let layers = [layer(12.0), layer(18.0)];
                     let fast = transmitted(&layers, &ratios, &spectrum, &optics, |_| Mingled::No);
+                    // The light of a closed condenser is that of a parallel beam, an open one only takes contrast away.
+                    let most = 1.01 * (layers[0].n_slow - layers[0].n_fast);
+                    let cone = |spread: f32| {
+                        through_cone(&layers, &ratios, &spectrum, &optics, |_| Spread {
+                            most,
+                            turned: spread,
+                            ..Spread::default()
+                        })
+                    };
+                    for (a, b) in cone(0.0).iter().zip(fast) {
+                        assert!((a - b).abs() < 2e-3, "{name} {stage}: {:?} {fast:?}", cone(0.0));
+                    }
+                    let grey = cone(1e3);
+                    assert!(grey.iter().all(|v| (-1e-3..1.001).contains(v)), "{name}: {grey:?}");
                     let colorimeter = Colorimeter::new(Illuminant::D65);
                     let exact = colorimeter.linear_rgb(wavelengths().map(|l| {
                         let s = Section::new(&mineral, &orientation, l);

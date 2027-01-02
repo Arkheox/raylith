@@ -8,6 +8,8 @@ which mineral, which grain, turned which way.
 
 Rust core, Python API, command line. It runs on an ordinary processor, with no graphics card, no screen, no account and no network.
 
+**Site and examples: [raylith.arkheox.com](https://raylith.arkheox.com)**
+
 > **Work in progress.** The minerals and the rocks are still being compared with real thin sections, one by one, and some are known to be
 > wrong. No petrographer has validated anything yet: do not take an image of Raylith for a reference.
 > What is checked, what is wrong and what comes next is written, with the sources, in the [register of the minerals](docs/registre-mineraux.md) (in French) and in [`TODO.md`](TODO.md).

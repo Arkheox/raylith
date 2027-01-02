@@ -42,6 +42,7 @@ tiff = ["tifffile>=2023.1"]
 zarr = ["zarr>=3"]
 
 [project.urls]
+Homepage = "https://raylith.arkheox.com"
 Source = "https://github.com/Arkheox/raylith"
 Documentation = "https://github.com/Arkheox/raylith/blob/dev/docs/guide.md"
 Issues = "https://github.com/Arkheox/raylith/issues"

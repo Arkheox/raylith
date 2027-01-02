@@ -127,9 +127,13 @@ impl Direction {
 #[serde(
     untagged,
     deny_unknown_fields,
-    expecting = "planes are a direction (their pole), prism_deg, hexagon, trigon_deg or rhombohedron_deg"
+    expecting = "planes are a direction (their pole), one_way, prism_deg, hexagon, trigon_deg or rhombohedron_deg"
 )]
 enum Planes {
+    /// One plane that faces one way only: as faces, one without its opposite, like those of a tetrahedron.
+    OneWay {
+        one_way: Direction,
+    },
     /// Two planes along c, their poles at this angle on both sides of a*.
     Prism {
         prism_deg: f64,
@@ -152,7 +156,9 @@ enum Planes {
 impl Planes {
     fn poles(self, beta_deg: f64) -> Vec<Vec3> {
         let poles: Vec<Vec3> = match self {
-            Self::One(direction) => vec![direction.vector(beta_deg)],
+            Self::One(direction) | Self::OneWay { one_way: direction } => {
+                vec![direction.vector(beta_deg)]
+            }
             Self::Prism { prism_deg } => {
                 let (s, c) = deg(prism_deg);
                 vec![[c, s, 0.0], [c, -s, 0.0]]
@@ -194,7 +200,7 @@ impl Planes {
 #[serde(deny_unknown_fields)]
 struct Faces {
     on: Planes,
-    /// From the centre, for a unit-size grain. Each face comes with its opposite, but for `trigon_deg`.
+    /// From the centre, for a unit-size grain. Each face comes with its opposite, but for `trigon_deg` and `one_way`.
     distance: f64,
 }
 
@@ -288,6 +294,9 @@ pub(crate) struct CrystalEntry {
     gulfs: f64,
     color_drift: f64,
     color_zones: f64,
+    zone_hue: f64,
+    plucked: f64,
+    hardness: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -350,6 +359,12 @@ pub struct Crystal {
     pub color_drift: f64,
     /// Contrast of the bands of colour that follow the faces, 0 for none.
     pub color_zones: f64,
+    /// How much these bands change from brown to blue: 0 for bands that are only deeper or paler.
+    pub zone_hue: f64,
+    /// Share of the places where polishing plucks a corner out along three cleavages, 0 for none.
+    pub plucked: f64,
+    /// Mohs scale: what the polish scratches.
+    pub hardness: f64,
     pub laue: Laue,
     /// a, b, c in angstroms, then alpha, beta, gamma.
     pub cell: Option<[f64; 6]>,
@@ -435,6 +450,12 @@ impl CrystalEntry {
         {
             return Err("crystal: gulfs must be between 0 and 1, color_drift and color_zones between 0 and 3");
         }
+        if !share(self.plucked) || (self.plucked > 0.0 && self.cleavages.len() < 3) {
+            return Err("crystal.plucked must be between 0 and 1, and takes three cleavages");
+        }
+        if !(1.0..=10.0).contains(&self.hardness) {
+            return Err("crystal.hardness is on the Mohs scale, between 1 and 10");
+        }
         if [self.fracture_spacing, self.fracture_width_um, self.cleavage_width_um]
             .into_iter()
             .any(|v| !positive(v))
@@ -474,7 +495,7 @@ impl CrystalEntry {
         for f in &self.faces {
             for pole in f.on.poles(beta_deg) {
                 faces.push((pole, f.distance));
-                if !matches!(f.on, Planes::Trigon { .. }) {
+                if !matches!(f.on, Planes::Trigon { .. } | Planes::OneWay { .. }) {
                     faces.push((pole.map(|v| -v), f.distance));
                 }
             }
@@ -495,7 +516,7 @@ impl CrystalEntry {
             free_faces: self.free_faces,
             cleavages: cleavages.collect(),
             twinning: self.twins,
-            twin_pole: self.twin_pole.unwrap_or([0.0, 0.0, 1.0]),
+            twin_pole: normalize(self.twin_pole.unwrap_or([0.0, 0.0, 1.0])),
             crosses: self.crosses.clone(),
             fractures: self.fractures,
             fracture_spacing: self.fracture_spacing,
@@ -523,6 +544,9 @@ impl CrystalEntry {
             gulfs: self.gulfs,
             color_drift: self.color_drift,
             color_zones: self.color_zones,
+            zone_hue: self.zone_hue,
+            plucked: self.plucked,
+            hardness: self.hardness,
             laue,
             cell: None,
             beta_deg,
@@ -613,6 +637,12 @@ impl Crystal {
         (0..self.crosses.len()).filter(|k| gap(k) <= 5.0).min_by(|a, b| gap(a).total_cmp(&gap(b)))
     }
 
+    /// Pole of the second set of strain twins: that of the first, turned by a third about c.
+    pub(crate) fn second_pole(&self) -> Vec3 {
+        let ([x, y, z], h) = (self.twin_pole, 0.75f64.sqrt());
+        [-0.5 * x - h * y, h * x - 0.5 * y, z]
+    }
+
     /// Lattice of a twin: 0 is the crystal itself, 1 and 2 are half turns of it, 3 is both.
     pub fn twin(&self, lattice: &Mat3, twin: u8) -> Mat3 {
         if self.twinning == Twinning::Cross && twin == 3 {
@@ -622,7 +652,7 @@ impl Crystal {
         let [first, second] = match self.twinning {
             Twinning::Albite | Twinning::Tartan => [b, c],
             Twinning::Lamellar => [a, c],
-            Twinning::Strain => [self.twin_pole; 2],
+            Twinning::Strain => [self.twin_pole, self.second_pole()],
             Twinning::Cross => {
                 [0, self.crosses.len() - 1].map(|k| self.direction(self.crosses[k].on))
             }

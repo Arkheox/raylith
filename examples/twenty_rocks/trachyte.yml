@@ -1,24 +1,28 @@
 version: 1
 name: trachyte
-mosaic: { size_um: 35, size_spread: 0.7, suture_um: 5, matrix: true }
+mosaic: { size_um: 40, size_spread: 0.7, suture_um: 5, matrix: true }
 foliation: { tilt_deg: 12 }
-damage: { weathering: 0.15 }
+damage: { weathering: 0.3 }
 minerals:
+  augite: { thin_section_color: { X: [0.66, 0.62, 0.44], Y: [0.56, 0.48, 0.34], Z: [0.58, 0.54, 0.36], quality: estimate } }     # brown to green, rich in iron and sodium
   # Sanidine: plates flattened on b and longest along a. Its corners come close to right angles, where the usual orthoclase is pointed.
   orthoclase:
     crystal:
       faces: [{ on: b, distance: 0.3 }, { on: c*, distance: 0.42 }, { on: [-0.81, 0, 0.59], distance: 0.55 }, { on: { prism_deg: 60 }, distance: 0.62 }]
 phases:
-  - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 45, shape: { size_spread: 0.6, roughness_um: 3 }, placement: { clustering: 0.3 } }
-  - { mineral: augite, fraction: 0.04, habit: anhedral, size_um: 380, shape: { size_spread: 0.5, roughness_um: 8, lobes: 0.05 }, placement: { clustering: 0.4 } }
-  - { mineral: biotite, fraction: 0.02, habit: crystal, size_um: 420, shape: { size_spread: 0.5, stretch: [1.4, 1.4, 0.45], roughness_um: 8 },
+  - { mineral: magnetite, fraction: 0.05, habit: anhedral, size_um: 24, shape: { size_spread: 0.7, roughness_um: 3 }, placement: { clustering: 0.2 } }
+  - { mineral: augite, fraction: 0.02, habit: anhedral, size_um: 380, shape: { size_spread: 0.5, roughness_um: 12, lobes: 0.1 }, placement: { clustering: 0.4 } }
+  - { mineral: biotite, fraction: 0.01, habit: crystal, size_um: 420, shape: { size_spread: 0.5, stretch: [1.2, 1.2, 0.6], roughness_um: 14 },
       placement: { alignment: 0.7 } }
-  - { mineral: plagioclase, fraction: 0.12, habit: crystal, size_um: 700, shape: { size_spread: 0.5, stretch: [1.5, 0.7, 0.9], roughness_um: 12 },
+  # few large feldspars: most are laths of about a millimetre, with worn corners
+  - { mineral: plagioclase, fraction: 0.11, habit: anhedral, size_um: 700, shape: { size_spread: 0.6, stretch: [1.4, 0.8, 0.9], roughness_um: 18, lobes: 0.06 },
       composition: { mean: An20, zoning: 0.1 }, placement: { alignment: 0.5, clustering: 0.4 } }
-  - { mineral: orthoclase, fraction: 0.12, habit: crystal, size_um: 1300, shape: { size_spread: 0.4, roughness_um: 14 },
-      alteration: { clouding: 0.2 }, placement: { alignment: 0.6 } }
+  - { mineral: orthoclase, fraction: 0.07, habit: anhedral, size_um: 1000, shape: { size_spread: 0.6, stretch: [1.4, 0.8, 1.0], roughness_um: 20, lobes: 0.06 },
+      alteration: { clouding: 0.3 }, placement: { alignment: 0.6 } }
   # Small laths that flowed together: the trachytic texture.
-  - { mineral: orthoclase, fraction: 0.45, habit: crystal, size_um: 260, shape: { size_spread: 0.6, stretch: [2.0, 0.4, 0.6], roughness_um: 5 },
-      placement: { alignment: 0.8 } }
+  - { mineral: orthoclase, fraction: 0.47, habit: crystal, size_um: 380, shape: { size_spread: 0.7, stretch: [2.2, 0.4, 0.6], roughness_um: 6 },
+      placement: { alignment: 0.75 } }
+  # between them, small grains of brown pyroxene and of iron oxide make the paste dark
+  - { mineral: augite, fraction: 0.13, alteration: { clouding: 0.8 } }
   - { mineral: quartz, fraction: 0.02 }
-  - { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.7 } }
+  - { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.8 } }

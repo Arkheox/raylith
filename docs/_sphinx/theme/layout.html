@@ -1,0 +1,53 @@
+{#- The frame of every page: header, menu, page, contents. The words are in `words.py`, the colours and shapes in `static/doc.css`. -#}
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title|striptags }} · Raylith</title>
+  <meta name="description" content="{{ lead }}">
+  <link rel="canonical" href="{{ site }}{{ here }}">
+  {%- for code, address in languages.items() %}
+  <link rel="alternate" hreflang="{{ code }}" href="{{ site }}{{ address }}">
+  {%- endfor %}
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="{{ pathto('_static/theme.js', 1) }}"></script>
+  <script src="{{ pathto('_static/doc.js', 1) }}" defer></script>
+  <link rel="stylesheet" href="{{ pathto('_static/doc.css', 1) }}">
+</head>
+<body data-copy="{{ w['copy'] }}" data-copied="{{ w.copied }}" data-none="{{ w.none }}" data-index="{{ pathto('_static/search.json', 1) }}">
+  <a class="skip" href="#main">{{ w.skip }}</a>
+  <header class="top">
+    <button class="burger" type="button" aria-label="{{ w.menu }}" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="logo" href="{{ root }}"><img src="/assets/raylith/raylith-tuile.svg" alt="" width="34" height="34"><b>Raylith</b><span>Documentation</span></a>
+    <div class="find" role="search"><input id="q" type="search" placeholder="{{ w.search }}" aria-label="{{ w.search }}" autocomplete="off" spellcheck="false"><kbd>/</kbd><ul id="hits" hidden></ul></div>
+    <nav class="tools">
+      {%- for code, address in languages.items() if code != language %}
+      <a href="{{ address }}" hreflang="{{ code }}" lang="{{ code }}">{{ w.other }}</a>
+      {%- endfor %}
+      <button id="theme" type="button" aria-label="{{ w.theme }}" title="{{ w.theme }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button>
+      <a href="https://github.com/Arkheox/raylith">Code</a>
+    </nav>
+  </header>
+  <div class="cols">
+    <nav class="side" id="menu" aria-label="Documentation">
+      {{ toctree(maxdepth=2, includehidden=True, collapse=True, titles_only=True) }}
+      <a class="back" href="{{ w.home }}">← {{ w.site }}</a>
+    </nav>
+    <main id="main">
+      {%- if pagename != root_doc %}
+      <p class="crumbs"><a href="{{ root }}">Documentation</a> / {% for p in parents %}<a href="{{ p.link }}">{{ p.title }}</a> / {% endfor %}{{ title|striptags }}</p>
+      {%- endif %}
+      {{ body }}
+      {%- if near %}
+      <h2 id="see">{{ w.see }}</h2>
+      <ul class="see">{% for title, link in near %}<li><a href="{{ link }}">{{ title }}</a></li>{% endfor %}</ul>
+      {%- endif %}
+      <p class="rest">{{ w.rest }} <a href="https://github.com/Arkheox/raylith#readme">{{ w.guide }}</a>.</p>
+      <p class="made">{{ w.made }}</p>
+    </main>
+    <aside class="toc">{% if parts %}<b>{{ w.toc }}</b><ul>{% for id, name in parts %}<li><a href="#{{ id }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}</aside>
+  </div>
+</body>
+</html>

@@ -34,13 +34,14 @@ def test_nothing_is_left_when_the_photograph_is_its_own_section(section, mode):
 
 def test_blur_is_recovered(section):
     # Other grains than those of the photograph, and noise that hides the softness of its edges.
-    other = raylith.Rock("quartzite").cut(160, 160, pixel_um=6, seed=9)
+    # One small section has more edges than another: the middle value of three counts.
+    others = [raylith.Rock("quartzite").cut(160, 160, pixel_um=6, seed=seed) for seed in (5, 7, 9)]
     for blur_px, noise in [(0.5, 0.0), (0.8, 0.03), (2, 0.03)]:
         target = section.image("xpl", camera=raylith.Camera(blur_um=blur_px * section.pixel_um, noise=noise, seed=5))
-        found = photo.fit_camera(other, target, "xpl", most_blur_px=4)["camera"]
-        assert found.blur_um / section.pixel_um == pytest.approx(blur_px, abs=0.25)
+        found = [photo.fit_camera(other, target, "xpl", most_blur_px=4)["camera"] for other in others]
+        assert np.median([c.blur_um for c in found]) / section.pixel_um == pytest.approx(blur_px, abs=0.25)
         # A camera of more contrast makes noise stronger: neither is known better than the other.
-        assert found.noise == pytest.approx(noise, abs=0.012)
+        assert np.median([c.noise for c in found]) == pytest.approx(noise, abs=0.012)
 
 
 def test_an_image_matches_itself(section):

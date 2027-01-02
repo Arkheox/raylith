@@ -70,6 +70,7 @@ settings! {
         bisections: usize,
         zones: usize,
         fill_turns: usize,
+        most_grains: f64,
     }
     exposure: Exposure {
         ppl: f64,
@@ -78,6 +79,7 @@ settings! {
     }
     light: Light {
         leak: [f64; 3],
+        cone: f64,
         lamp: Lamp,
     }
     focus: Focus {
@@ -118,6 +120,7 @@ settings! {
         dark: f64,
         place: [f64; 2],
         least_light: f64,
+        by_hardness: [f64; 2],
     }
     reflected: Reflected {
         absorption_per_um: f64,
@@ -128,6 +131,9 @@ settings! {
         pit_large: [f64; 2],
         pit_small: [f64; 2],
         pit_light: f64,
+        plucked_um: [f64; 2],
+        plucked_row_um: [f64; 2],
+        plucked_flat: [f64; 2],
         torn_um: [f64; 2],
         torn_scale_um: f64,
         torn_light: f64,
@@ -301,6 +307,8 @@ settings! {
         strain_spacing: f64,
         strain_present: f64,
         strain_width: f64,
+        strain_width_spread: f64,
+        strain_second: f64,
         carlsbad_chance: [f64; 2],
         pericline_chance: f64,
         pericline_plane: [f64; 2],
@@ -315,6 +323,13 @@ settings! {
     zoning: Zoning {
         rhythm: f64,
         rhythm_rate: f64,
+    }
+    inclusion: Inclusion {
+        size: [f64; 2],
+        flat: f64,
+        uneven: f64,
+        crowd: f64,
+        core_uneven: f64,
     }
     myrmekite: Myrmekite {
         patch_um: f64,
@@ -446,6 +461,7 @@ settings! {
         coarse: f64,
         coarse_size: f64,
         mixed_nm: f64,
+        uneven: f64,
         cone: f64,
         contact: f64,
     }

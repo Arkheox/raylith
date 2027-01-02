@@ -225,7 +225,8 @@ impl PyCatalog {
         Ok(mineral.principal_indices(wavelength_nm))
     }
 
-    /// (n_fast, n_slow, angle of the slow direction in degrees) of an oriented section.
+    /// (n_fast, n_slow, angle of the slow direction in degrees) of an oriented section. `euler_deg` turns the axes of the
+    /// indices, X (least), Y and Z (greatest), as `Rz(first) * Rx(second) * Rz(third)`: not the axes a, b and c of the crystal.
     #[pyo3(signature = (mineral, euler_deg, composition=None, wavelength_nm=589.3))]
     fn section(
         &self,
@@ -240,7 +241,8 @@ impl PyCatalog {
         Ok((s.n_fast, s.n_slow, s.slow_angle.to_degrees()))
     }
 
-    /// sRGB colours (0..1) of a crystal, one per stage angle.
+    /// sRGB colours (0..1) of a crystal, one per stage angle. `euler_deg` turns the axes of the indices X, Y and Z, not those
+    /// of the crystal: see `section`.
     #[pyo3(signature = (mineral, euler_deg, stage_deg, *, thickness_um=30.0, mode="xpl",
                         composition=None, plate_nm=None, analyzer_offset_deg=0.0))]
     #[allow(clippy::too_many_arguments)]
@@ -266,7 +268,8 @@ impl PyCatalog {
         Ok(py.detach(|| scope.colors(&mineral, &orientation, thickness_um, &stage_deg)))
     }
 
-    /// Conoscopy: the interference figure of a crystal, between crossed polars in convergent light.
+    /// Conoscopy: the interference figure of a crystal, between crossed polars in convergent light. `euler_deg` turns the axes
+    /// of the indices X, Y and Z, not those of the crystal: see `section`.
     /// Each point of the disc is one direction, from the light path at the centre to `aperture` (sine of
     /// the angle in air, 0.85 for a usual objective) at the edge. (size_px, size_px, 3) array.
     /// camera: None gives the ideal figure; a Camera adds its tint, noise, contrast and dark corners, and the blur and the dust
@@ -978,7 +981,7 @@ impl PyThinSection {
 
     /// Other minerals grown inside the grains, (height, width) uint8: 0 none, 1 lamellae that separated on
     /// cooling (perthite, augite in orthopyroxene), 2 quartz of myrmekite, 3 replaced by the mineral of
-    /// `mineral_map`, 4 small flakes of white mica in altered feldspar.
+    /// `mineral_map`, 4 small flakes of white mica in altered feldspar, 5 small crystals of `phases.inclusions`.
     fn intergrowth_map<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u8>>> {
         self.map(py, |s| s.intergrowth_map())
     }

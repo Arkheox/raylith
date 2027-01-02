@@ -51,7 +51,10 @@ def test_the_ends_of_each_control_are_accepted_by_the_engine(path):
     for value in (sheet["min"], sheet["max"]):
         if path == "phases.fraction" and value == 1:
             continue
-        recipe = _set(_base(), path, value)
+        recipe = _base()
+        for other, usual in sheet.get("needs", {}).items():
+            _set(recipe, other, usual)
+        recipe = _set(recipe, path, value)
         raylith.Rock.from_dict(recipe)          # raises if the engine refuses
 
 

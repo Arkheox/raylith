@@ -252,6 +252,23 @@ impl<'de> Deserialize<'de> for Composition {
     }
 }
 
+/// Colour of a mineral in plane-polarized light.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PhaseColor {
+    /// Another usual colour of the mineral, by its name in the catalogue: `red` for a biotite rich in titanium. By default,
+    /// the most common one.
+    pub variety: Option<String>,
+    /// How deep the colour is: 2 absorbs as a slide twice as thick, 0 is colourless.
+    pub depth: f64,
+}
+
+impl Default for PhaseColor {
+    fn default() -> Self {
+        Self { variety: None, depth: 1.0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Twins {
@@ -298,6 +315,42 @@ pub struct Replacement {
     pub share: f64,
 }
 
+/// Small crystals of another mineral held inside a grain, as the quartz that riddles a staurolite or the core of a garnet.
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Inclusions {
+    #[serde(default = "default_held")]
+    pub mineral: String,
+    /// Share of the grain that they take, 0..0.4.
+    #[serde(default = "default_included")]
+    pub share: f64,
+    /// Longest dimension of a typical one.
+    #[serde(default = "default_inclusion")]
+    pub size_um: f64,
+    /// Part of the grain that holds them, from its centre, 0..1: 1 for the whole grain, less for a core with a clear rim.
+    #[serde(default = "one")]
+    pub core: f64,
+    /// 1 when they all lie flat in the foliation, as the rock had it while the grain closed around them; 0 for any direction.
+    #[serde(default = "default_aligned")]
+    pub aligned: f64,
+}
+
+fn default_held() -> String {
+    "quartz".into()
+}
+
+fn default_aligned() -> f64 {
+    0.7
+}
+
+fn default_included() -> f64 {
+    0.05
+}
+
+fn default_inclusion() -> f64 {
+    60.0
+}
+
 /// How the tiny crystals of a grain are set.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -313,6 +366,7 @@ pub enum Fibres {
 #[serde(deny_unknown_fields)]
 pub struct Chambers {
     /// Thickness of the walls, micrometres.
+    #[serde(default = "default_wall")]
     pub wall_um: f64,
     /// Turns of the spiral that the chambers follow. 0 leaves one hollow inside a single wall.
     #[serde(default)]
@@ -323,6 +377,10 @@ pub struct Chambers {
     /// Size of the crystals that fill the chambers, micrometres. Without it, they hold mud.
     #[serde(default)]
     pub cement_um: Option<f64>,
+}
+
+fn default_wall() -> f64 {
+    25.0
 }
 
 /// What is seen inside a grain. `None` takes the usual value of the mineral.
@@ -410,11 +468,16 @@ pub struct Phase {
     #[serde(default)]
     pub composition: Composition,
     #[serde(default)]
+    pub color: PhaseColor,
+    #[serde(default)]
     pub twins: Twins,
     #[serde(default)]
     pub alteration: Alteration,
     #[serde(default)]
     pub inside: Inside,
+    /// Small crystals of another mineral held inside the grains.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inclusions: Option<Inclusions>,
     #[serde(default)]
     pub placement: Placement,
     /// Families of crystals turned alike, or the name of a published fabric such as `olivine_a`.
@@ -434,14 +497,19 @@ impl Phase {
             size_um: 1.0,
             shape: Shape::default(),
             composition: Composition::default(),
+            color: PhaseColor::default(),
             twins: Twins::default(),
             alteration: Alteration::default(),
             inside: Inside::default(),
+            inclusions: None,
             placement: Placement::default(),
             lattice: Vec::new(),
         }
     }
 }
+
+/// Widest waves of a contact, over the size of the grains: beyond, no grain is left to tell.
+const MOST_SUTURE: f64 = 2.0;
 
 fn is_zero(value: &f64) -> bool {
     *value == 0.0
@@ -620,9 +688,19 @@ pub struct Foliation {
 #[serde(deny_unknown_fields)]
 pub struct Layers {
     /// Usual distance from one dark layer to the next, micrometres.
+    #[serde(default = "default_spacing")]
     pub spacing_um: f64,
     /// Share of the rock that the dark layers take, 0..1.
+    #[serde(default = "default_layers")]
     pub share: f64,
+}
+
+fn default_spacing() -> f64 {
+    2000.0
+}
+
+fn default_layers() -> f64 {
+    0.4
 }
 
 /// Folds the whole rock after the grains have grown.
@@ -877,6 +955,16 @@ impl Rock {
         }
         let total: f64 = rock.phases.iter().map(|p| p.fraction).sum();
         rock.phases.iter_mut().for_each(|p| p.fraction /= total);
+        // Another sample has its own chemistry: colours deeper or paler, now and then of another variety.
+        let mut own = Rng::new(seed ^ 0xC0_1053);
+        for p in &mut rock.phases {
+            p.color.depth *= (amount * own.normal().clamp(-2.0, 2.0)).exp();
+            let (draw, which) = (own.uniform(), own.uniform());
+            let known = Catalog::shared().varieties(&p.mineral);
+            if draw < amount && p.color.variety.is_none() && !known.is_empty() {
+                p.color.variety = Some(known[(which * known.len() as f64) as usize].to_owned());
+            }
+        }
         rock
     }
 
@@ -937,6 +1025,10 @@ impl Rock {
         found.positive(&at("mosaic.flattening"), m.flattening);
         found.within(&at("mosaic.size_spread"), m.size_spread, 0.0, 1.0);
         found.zero_or_more(&at("mosaic.suture_um"), m.suture_um);
+        if m.suture_um > MOST_SUTURE * m.size_um && m.size_um > 0.0 {
+            let reason = format!("must be at most {MOST_SUTURE} times mosaic.size_um");
+            found.push(Problem::new(at("mosaic.suture_um"), reason));
+        }
         let d = &self.damage;
         found.within(&at("damage.weathering"), d.weathering, 0.0, 1.0);
         found.within(&at("damage.cracks"), d.cracks, 0.0, 1.0);
@@ -1017,6 +1109,7 @@ impl Phase {
             }
             for (name, given) in [
                 ("alteration.replaced", self.alteration.replaced.is_some()),
+                ("inclusions", self.inclusions.is_some()),
                 ("composition", self.composition.mean.is_some()),
                 ("lattice", !self.lattice.is_empty()),
             ] {
@@ -1026,7 +1119,9 @@ impl Phase {
             }
         } else if !self.mineral.is_empty() && known(catalog, &at("mineral"), &self.mineral, found) {
             self.check_composition(catalog, &at("composition"), found);
+            self.check_variety(catalog, &at("color.variety"), found);
         }
+        found.zero_or_more(&at("color.depth"), self.color.depth);
         found.within(&at("fraction"), self.fraction, 0.0, 1.0);
         found.positive(&at("size_um"), self.size_um);
         found.within(&at("shape.size_spread"), self.shape.size_spread, 0.0, 1.0);
@@ -1125,6 +1220,20 @@ impl Phase {
             found.zero_or_more(&at("alteration.replaced.cracks_um"), r.cracks_um);
             found.within(&at("alteration.replaced.share"), r.share, 0.0, 1.0);
         }
+        if let Some(held) = &self.inclusions {
+            known(catalog, &at("inclusions.mineral"), &held.mineral, found);
+            found.within(&at("inclusions.share"), held.share, 0.0, 0.4);
+            found.positive(&at("inclusions.size_um"), held.size_um);
+            found.within(&at("inclusions.core"), held.core, 0.0, 1.0);
+            found.within(&at("inclusions.aligned"), held.aligned, 0.0, 1.0);
+            if self.habit == Habit::Mosaic
+                || self.placement.vein
+                || self.inside.aggregate_um.is_some()
+            {
+                let reason = "works on separate grains that are single crystals: neither the mosaic, nor a vein, nor a mass of tiny crystals";
+                found.push(Problem::new(at("inclusions"), reason));
+            }
+        }
     }
 
     /// What makes coated grains and shells.
@@ -1187,7 +1296,9 @@ impl Phase {
             found.push(Problem::new(format!("{place}.share"), reason));
         }
         if let Some(angle) = self.twins.cross_deg {
-            let angles = (0..crystal.crosses.len()).map(|k| crystal.cross_deg(k).round());
+            // The cell of the catalogue gives 59 and 89 degrees, where books say 60 and 90: what one writes is said.
+            let angles =
+                (0..crystal.crosses.len()).map(|k| 10.0 * (crystal.cross_deg(k) / 10.0).round());
             if !cross {
                 let reason =
                     format!("'{}' does not grow in crosses: staurolite does", self.mineral);
@@ -1209,6 +1320,22 @@ impl Phase {
                 "crosses need whole crystals: habit 'crystal' or 'anhedral', without shape.alignment nor vein",
             ));
         }
+    }
+
+    fn check_variety(&self, catalog: &Catalog, place: &str, found: &mut Problems) {
+        let Some(asked) = &self.color.variety else { return };
+        let known = catalog.varieties(&self.mineral);
+        if known.contains(&asked.as_str()) {
+            return;
+        }
+        let mineral = &self.mineral;
+        let reason = if known.is_empty() {
+            format!("'{mineral}' has only one colour")
+        } else {
+            format!("'{mineral}' has no such variety: {}", known.join(", "))
+        };
+        let near = meant(asked, known.into_iter());
+        found.push(Problem::new(place, reason).given(asked.as_str()).hint(near));
     }
 
     fn check_composition(&self, catalog: &Catalog, place: &str, found: &mut Problems) {

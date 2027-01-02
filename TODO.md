@@ -24,8 +24,10 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
         but for what belongs to others.
       - Only photographs whose licence allows it go in `references/`, with their author. The others serve to compare on one's own computer:
         never in the repository, nor on a plate that is published.
-      - Defects known already: mud of the limestone too pale, fossils whole and too regular; layers of the gneiss thinner than in most;
-        siltstone very even; some feldspars with sharp corners in trachyte, syenite and granodiorite. The details are in part 5.
+      - Done on 1 January 2027: every rock was compared with at least one whole real section, by eye (`docs/registre-mineraux.md`, in French). Seven
+        of them with a single section in plain light only. Not done: several sections for each, measures on both, a petrographer.
+      - Defects left: cracks of the dunite too long and straight; beds of the siltstone and of the rhyolite too regular; feldspars of the arkose
+        too pale; laminated shells and sea lilies of the limestone.
 
 - [ ] **A** Minerals one by one: `docs/registre-mineraux.md` (in French) holds each finding with its source, the verdict, the order
       of the corrections and the leads that gave nothing. 13 minerals are right, 13 to touch up (30 December 2026); the 8 that were wrong are corrected.
@@ -49,7 +51,7 @@ Priority: **A** blocks the goal, **B** visible to a petrographer or needed by us
       - messages of the engine are in English: the page turns the usual ones into the language chosen, and says only "value refused" for
         the others, with the place;
       - the settings of the engine (`catalog/settings.yml`) and the long keys (stretch, replacement, lattice, fragments, the layers of the
-        gneiss, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
+        gneiss, the small crystals held inside, the fibres and chambers of the limestones) have no sheet and no control yet: they stay in the recipe as they are, and the
         panel names them as set in the YAML for now;
       - grain under the mouse (the mineral only), measures, 3D: later. Light and dark themes are there, after the computer the first time;
       - tried in a real browser only through `scripts/studio_pictures.py` (Chrome on GitHub), not by a person.

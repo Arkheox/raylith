@@ -52,6 +52,12 @@ impl Transparent {
         self.indices.map(|d| d.index(wavelength_nm))
     }
 
+    /// Largest minus smallest index, in yellow light.
+    pub fn largest_birefringence(&self) -> f64 {
+        let n = self.principal_indices(589.3);
+        n.into_iter().fold(f64::MIN, f64::max) - n.into_iter().fold(f64::MAX, f64::min)
+    }
+
     /// Whether one section is valid for the whole spectrum.
     pub fn is_dispersive(&self) -> bool {
         self.indices.iter().any(|d| !matches!(d, Dispersion::Constant(_)))

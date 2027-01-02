@@ -11,6 +11,7 @@ use crate::color::{decode_srgb, encode_srgb, wavelengths, Colorimeter, Illuminan
 use crate::crystal::{Crystal, CrystalEntry};
 use crate::lattice::{Laue, System};
 use crate::optics::{beta_from_2v, Dispersion, Transparent};
+use crate::recipe::PhaseColor;
 
 const DEFAULT: &str = include_str!("../../../catalog/mineral_catalog.yml");
 
@@ -122,6 +123,15 @@ struct Usual {
     _crystal: CrystalEntry,
 }
 
+/// The same mineral with another colour, from another rock.
+#[derive(Clone, Debug, Deserialize)]
+struct Variety {
+    thin_section_color: PerAxis<[f64; 3]>,
+    /// When its colours between crossed polars differ too.
+    indices: Option<Indices>,
+    dispersion: Option<Spread>,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct Entry {
     optical_class: OpticalClass,
@@ -133,6 +143,9 @@ struct Entry {
     solid_solution: Option<SolidSolution>,
     absorption_per_mm: Option<PerAxis<f64>>,
     thin_section_color: Option<PerAxis<[f64; 3]>>,
+    /// Other usual colours, by name.
+    #[serde(default)]
+    varieties: BTreeMap<String, Variety>,
     reflectance: Option<Reflectance>,
     #[serde(default)]
     crystal: CrystalEntry,
@@ -303,6 +316,37 @@ impl Catalog {
         self.minerals.get(name).ok_or_else(|| CatalogError::UnknownMineral(name.into()))
     }
 
+    /// Names of the other colours of a mineral.
+    pub fn varieties(&self, name: &str) -> Vec<&str> {
+        self.minerals
+            .get(name)
+            .map_or(Vec::new(), |e| e.varieties.keys().map(String::as_str).collect())
+    }
+
+    /// As [`Catalog::transparent`], with the colour that a recipe asks for.
+    pub fn colored(
+        &self,
+        name: &str,
+        composition: Option<f64>,
+        color: &PhaseColor,
+    ) -> Result<Transparent, CatalogError> {
+        let mut mineral = match &color.variety {
+            None => self.transparent(name, composition)?,
+            Some(asked) => {
+                let problem = "has no variety of this name";
+                let mut entry = self.entry(name)?.clone();
+                let variety = (entry.varieties.remove(asked))
+                    .ok_or_else(|| CatalogError::Entry { mineral: name.into(), problem })?;
+                entry.thin_section_color = Some(variety.thin_section_color);
+                entry.indices = variety.indices.unwrap_or(entry.indices);
+                entry.dispersion = variety.dispersion.or(entry.dispersion);
+                entry.transparent(name, composition)?
+            }
+        };
+        mineral.absorption_per_mm.iter_mut().flatten().for_each(|mu| *mu *= color.depth);
+        Ok(mineral)
+    }
+
     /// Transmitted-light model of a mineral. `composition` is the molar fraction named in the
     /// catalogue (anorthite, forsterite, enstatite); `None` takes the default.
     pub fn transparent(
@@ -310,7 +354,42 @@ impl Catalog {
         name: &str,
         composition: Option<f64>,
     ) -> Result<Transparent, CatalogError> {
-        let entry = self.entry(name)?;
+        self.entry(name)?.transparent(name, composition)
+    }
+    /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
+    /// A perfect mirror is white.
+    pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
+        self.reflected_linear(name)?
+            .map(|[a, b]| encode_srgb(std::array::from_fn(|k| 0.5 * (a[k] + b[k]))))
+            .ok_or_else(|| CatalogError::NoReflectance(name.into()))
+    }
+
+    /// Linear RGB reflectance (R1, R2), if measured. Held constant outside the measured range.
+    pub fn reflected_linear(&self, name: &str) -> Result<Option<[[f64; 3]; 2]>, CatalogError> {
+        let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
+        let colorimeter = Colorimeter::new(Illuminant::D65);
+        let color = |curve: &Vec<f64>| {
+            let points: Vec<(f64, f64)> =
+                data.wavelength_nm.iter().zip(curve).map(|(&l, r)| (l, r / 100.0)).collect();
+            let (first, last) = (points[0].0, points[points.len() - 1].0);
+            colorimeter
+                .linear_rgb(wavelengths().map(|l| interpolate(&points, l.clamp(first, last))))
+        };
+        Ok([&data.r1, &data.r2]
+            .map(|r| r.as_ref().or(data.r.as_ref()).map(color))
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .map(|pair| [pair[0], pair[1]]))
+    }
+}
+
+impl Entry {
+    fn transparent(
+        &self,
+        name: &str,
+        composition: Option<f64>,
+    ) -> Result<Transparent, CatalogError> {
+        let entry = self;
         if composition.is_some() && entry.solid_solution.is_none() {
             return Err(CatalogError::FixedComposition(name.into()));
         }
@@ -365,32 +444,6 @@ impl Catalog {
             (None, None) => [[0.0; 3]; 3],
         };
         Ok(Transparent { indices, absorption_per_mm })
-    }
-
-    /// sRGB colour (0..1) in reflected light under D65, averaged over R1 and R2.
-    /// A perfect mirror is white.
-    pub fn reflected_color(&self, name: &str) -> Result<[f64; 3], CatalogError> {
-        self.reflected_linear(name)?
-            .map(|[a, b]| encode_srgb(std::array::from_fn(|k| 0.5 * (a[k] + b[k]))))
-            .ok_or_else(|| CatalogError::NoReflectance(name.into()))
-    }
-
-    /// Linear RGB reflectance (R1, R2), if measured. Held constant outside the measured range.
-    pub fn reflected_linear(&self, name: &str) -> Result<Option<[[f64; 3]; 2]>, CatalogError> {
-        let Some(data) = &self.entry(name)?.reflectance else { return Ok(None) };
-        let colorimeter = Colorimeter::new(Illuminant::D65);
-        let color = |curve: &Vec<f64>| {
-            let points: Vec<(f64, f64)> =
-                data.wavelength_nm.iter().zip(curve).map(|(&l, r)| (l, r / 100.0)).collect();
-            let (first, last) = (points[0].0, points[points.len() - 1].0);
-            colorimeter
-                .linear_rgb(wavelengths().map(|l| interpolate(&points, l.clamp(first, last))))
-        };
-        Ok([&data.r1, &data.r2]
-            .map(|r| r.as_ref().or(data.r.as_ref()).map(color))
-            .into_iter()
-            .collect::<Option<Vec<_>>>()
-            .map(|pair| [pair[0], pair[1]]))
     }
 }
 

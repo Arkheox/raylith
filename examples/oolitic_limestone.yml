@@ -3,13 +3,16 @@
 version: 1
 name: oolitic_limestone
 mosaic: { size_um: 140, size_spread: 0.6 }
-settings: { shape: { bump: 0.03 } }        # smooth outlines
+settings:
+  shape: { bump: 0.05 }                    # smooth outlines
+  cloud: { patch_limits: [-1.2, -0.9], grain: [0.7, 1.5], dust: [1.1, 0.7] }  # ooids are brown all over, some more than others
 phases:
   - mineral: calcite
     fraction: 0.6
     habit: rounded
     size_um: 650
-    shape: { size_spread: 0.25, stretch: [1, 0.9, 0.95], roughness_um: 2 }
+    shape: { size_spread: 0.28, stretch: [1, 0.8, 0.9], roughness_um: 2 }
     placement: { loose: true }
+    alteration: { clouding: 0.9 }
     inside: { aggregate_um: 2, fibres: across, growth_um: 22, core: 0.3 }
   - { mineral: calcite, fraction: rest }

@@ -1,0 +1,23 @@
+[
+ "images/grain/gabbro_7_000000.png",
+ "images/grain/gabbro_7_000002.png",
+ "images/grain/marble_7_000001.png",
+ "images/grain/marble_7_000003.png",
+ "images/images/gabbro_7_000000_1.jpg",
+ "images/images/gabbro_7_000000_2.jpg",
+ "images/images/gabbro_7_000002_1.jpg",
+ "images/images/gabbro_7_000002_2.jpg",
+ "images/images/marble_7_000001_1.jpg",
+ "images/images/marble_7_000001_2.jpg",
+ "images/images/marble_7_000003_1.jpg",
+ "images/images/marble_7_000003_2.jpg",
+ "images/labels.json",
+ "images/manifest.jsonl",
+ "images/mineral/gabbro_7_000000.png",
+ "images/mineral/gabbro_7_000002.png",
+ "images/mineral/marble_7_000001.png",
+ "images/mineral/marble_7_000003.png",
+ "images/rocks/gabbro.yml",
+ "images/rocks/marble.yml",
+ "images/simulation.yml"
+]

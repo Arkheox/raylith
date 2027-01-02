@@ -316,6 +316,18 @@ How much it changes from the core of a grain to its rim.
 
 ![phases.composition.zoning: 0, 0.3, 0.6](images/guide/phase_composition_zoning.jpg)
 
+### `phases.color.variety`
+
+Another usual colour of the mineral. Biotite is brown, `red` when it is rich in titanium, `green` when it is rich in ferric iron. Hornblende is green or `brown`; chlorite is grey or `brown` between crossed polars; serpentines are nearly colourless or `yellow`; sphalerite is yellow to brown, `pale` or `dark`; augite is greyish green, `brown`, or `green` in alkaline rocks; garnet is pink, or nearly grey (`pale`). A rock changed by `vary` can draw one.
+
+![phases.color.variety: none, red, green](images/guide/phase_color_variety.jpg)
+
+### `phases.color.depth`
+
+How deep the colour is: 2 absorbs as a slide twice as thick, 0 is colourless. `vary` changes it a little in each rock.
+
+![phases.color.depth: 0.4, 1, 2](images/guide/phase_color_depth.jpg)
+
 ### `phases.twins.width_um`
 
 Usual width of the lamellae, in micrometres. It follows the size of the grain by default.
@@ -427,6 +439,40 @@ How much the colour changes little by little inside a crystal, 0 to 1. For miner
 Makes each grain a mass of countless crystals of this size, turned at random: chert, clay, fine serpentine. The smaller they are, the darker the grain between crossed polars, whatever the angle of the stage.
 
 ![phases.inside.aggregate_um: none, 20, 2](images/guide/phase_inside_aggregate_um.jpg)
+
+## A phase: small crystals held inside
+
+A crystal that grows slowly in a schist closes around the small grains that it meets. Garnet and staurolite are often full of quartz.
+
+### `phases.inclusions.mineral`
+
+Mineral of the small crystals held inside each grain. Each is turned its own way. Its share is taken out of the grain: the map of the minerals, and the shares measured on the section, count them apart.
+
+![phases.inclusions.mineral: quartz, ilmenite, biotite](images/guide/phase_inclusions_mineral.jpg)
+
+### `phases.inclusions.share`
+
+Share of the grain that they take, 0 to 0.4.
+
+![phases.inclusions.share: 0.05, 0.15, 0.3](images/guide/phase_inclusions_share.jpg)
+
+### `phases.inclusions.size_um`
+
+Longest dimension of a typical one, in micrometres. The sizes vary around it.
+
+![phases.inclusions.size_um: 30, 60, 120](images/guide/phase_inclusions_size_um.jpg)
+
+### `phases.inclusions.core`
+
+Part of the grain that holds them, from its centre: 1 for the whole grain, less for a riddled core with a clear rim, as in many garnets. The slide misses the core of some grains.
+
+![phases.inclusions.core: 1, 0.7, 0.4](images/guide/phase_inclusions_core.jpg)
+
+### `phases.inclusions.aligned`
+
+How much they lie in the foliation, as the rock had it while the grain closed around them: 0 for any direction, 1 for all alike.
+
+![phases.inclusions.aligned: 0, 0.5, 1](images/guide/phase_inclusions_aligned.jpg)
 
 ## A phase: coated grains and shells
 

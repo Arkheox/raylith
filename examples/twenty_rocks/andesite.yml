@@ -1,13 +1,19 @@
+# Large crystals, often grown together, in a paste too fine and too dark to be read at low magnification: glass full of dust of iron
+# oxide, with needles of plagioclase. As in the real sections named in docs/registre-mineraux.md.
 version: 1
 name: andesite
-mosaic: { size_um: 40, size_spread: 0.8, suture_um: 6, matrix: true }
-damage: { weathering: 0.2 }
+mosaic: { size_um: 20, size_spread: 0.8, suture_um: 3, matrix: true }
+damage: { weathering: 0.15 }
+minerals:
+  glass: { optical_class: isotropic, n: 1.52, thin_section_color: { X: [0.50, 0.42, 0.34], Y: [0.50, 0.42, 0.34], Z: [0.50, 0.42, 0.34], quality: estimate } }     # brown, full of dust
 phases:
-  - { mineral: hornblende, fraction: 0.06, habit: crystal, size_um: 750, shape: { size_spread: 0.5, roughness_um: 10 }, alteration: { replaced: { by: magnetite, edge_um: 14, share: 0.6 } } }
-  - { mineral: augite, fraction: 0.05, habit: anhedral, size_um: 500, shape: { size_spread: 0.5, roughness_um: 10, lobes: 0.05 }, placement: { clustering: 0.5 } }
-  - { mineral: plagioclase, fraction: 0.25, habit: crystal, size_um: 900, shape: { size_spread: 0.6, stretch: [1.6, 0.6, 0.9], roughness_um: 16 }, composition: { mean: An45, spread: 0.04, zoning: 0.2 }, twins: { width_um: 30 }, placement: { clustering: 0.5 } }
-  - { mineral: magnetite, fraction: 0.02, habit: anhedral, size_um: 45, shape: { size_spread: 0.6, roughness_um: 3 } }
-  - { mineral: plagioclase, fraction: 0.30, habit: crystal, size_um: 190, shape: { size_spread: 0.6, stretch: [2.4, 0.25, 0.4], roughness_um: 5 }, composition: An40 }
-  - { mineral: augite, fraction: 0.06, alteration: { clouding: 0.6 } }
-  - { mineral: glass, fraction: 0.10, alteration: { clouding: 0.4 } }
-  - { mineral: plagioclase, fraction: rest, composition: An35, alteration: { clouding: 0.4 } }
+  - { mineral: magnetite, fraction: 0.012, habit: anhedral, size_um: 160, shape: { size_spread: 0.6, roughness_um: 5, lobes: 0.1 }, placement: { clustering: 0.6 } }
+  - { mineral: hornblende, fraction: 0.05, habit: crystal, size_um: 1100, shape: { size_spread: 0.5, roughness_um: 12 }, alteration: { replaced: { by: magnetite, edge_um: 14, share: 0.6 } } }
+  - { mineral: augite, fraction: 0.06, habit: crystal, size_um: 900, shape: { size_spread: 0.6, roughness_um: 12 }, placement: { clustering: 0.8 } }
+  - { mineral: plagioclase, fraction: 0.24, habit: crystal, size_um: 1100, shape: { size_spread: 0.7, stretch: [1.2, 0.85, 1.0], roughness_um: 16 },
+      composition: { mean: An45, spread: 0.04, zoning: 0.2 }, twins: { width_um: 30 }, placement: { clustering: 0.7 } }
+  - { mineral: magnetite, fraction: 0.045, habit: anhedral, size_um: 12, shape: { size_spread: 0.5 } }
+  - { mineral: plagioclase, fraction: 0.20, habit: crystal, size_um: 110, shape: { size_spread: 0.6, stretch: [2.4, 0.25, 0.4], roughness_um: 3 }, composition: An40 }
+  - { mineral: augite, fraction: 0.05, alteration: { clouding: 0.6 } }
+  - { mineral: glass, fraction: 0.22, alteration: { clouding: 0.8 } }
+  - { mineral: plagioclase, fraction: rest, composition: An35, alteration: { clouding: 0.7 } }

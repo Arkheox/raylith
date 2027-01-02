@@ -68,8 +68,11 @@ def test_micas_bend_around_hard_grains(tilt):
     beside = away < 100
     turned = np.abs(line_gap(drawn[beside], tilt))
     assert beside.sum() > 15 and np.percentile(turned, 75) > 12
-    along = np.abs(line_gap(drawn[beside], contact[beside]))
-    lying = np.abs(line_gap(tilt, contact[beside]))
+    along, lying = [], []
+    for other in (near_and_far(mylonite(True, tilt).cut(700, 700, pixel_um=4, seed=k)) for k in (4, 5)):  # one rock has few
+        close = other[0] < 100
+        along.extend(np.abs(line_gap(other[2][close], other[1][close])))
+        lying.extend(np.abs(line_gap(tilt, other[1][close])))
     assert np.median(along) < 0.75 * np.median(lying)
     # The crystal turns with its outline: its cleavage stays along the sheet.
     assert np.median(np.abs(line_gap(drawn, cleaved))) < 4
@@ -204,3 +207,17 @@ def test_mistakes_are_told(change, message):
     bad = {**rock, "damage": {"patches": {"size_um": 300, "share": 0.2, "strength": 1, "along_cracks": 1}}}
     with pytest.raises(RaylithError, match="no crack to follow"):
         Rock.from_dict(bad)
+
+
+def test_a_cone_of_light_takes_the_bright_colours_of_calcite_away():
+    # Three real marbles and limestones are grey to cream between crossed polars, where a parallel beam gives pinks and greens.
+    def colour(mineral, cone, mode="xpl"):
+        rock = Rock.from_dict({"version": 1, "name": "one", "settings": {"light": {"cone": cone}},
+                               "mosaic": {"size_um": 400}, "phases": [{"mineral": mineral, "fraction": 1}]})
+        image = rock.cut(250, 250, pixel_um=6, seed=3).image(mode).astype(float)
+        return (image.max(-1) - image.min(-1)).mean()
+    assert colour("calcite", 0.12) < 0.55 * colour("calcite", 0)
+    # A mineral that delays the light little keeps its colours, and plain light knows nothing of the analyzer.
+    assert colour("quartz", 0.12) == colour("quartz", 0)
+    assert colour("olivine", 0.12) > 0.85 * colour("olivine", 0)
+    assert colour("calcite", 0.12, "ppl") == colour("calcite", 0, "ppl")

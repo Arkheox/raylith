@@ -210,6 +210,14 @@ function keysFor(selection) {
   return all.filter((k) => k.startsWith("phases."));
 }
 
+// A sheet that only makes sense beside other keys waits for them: the size of the small crystals, once there are some.
+function hasNeeds(s) {
+  return Object.entries(s.needs || {}).every(([path, usual]) => {
+    const value = read(path);
+    return typeof usual === "string" ? value === usual : typeof value === "number" && value > 0;
+  });
+}
+
 function drawProps() {
   const props = $("#props");
   props.replaceChildren();
@@ -232,8 +240,10 @@ function drawProps() {
     const s = sheet(path);
     if (s.level === "complete" && S.level === "simple") { hidden++; continue; }
     if (s.only === "solid_solution" && !(mineralInfo(phase.mineral) || {}).solid_solution) continue;
+    if (s.only === "varieties" && !((mineralInfo(phase.mineral) || {}).varieties || []).length) continue;
+    if (!hasNeeds(s)) continue;
     const parts = path.split(".");
-    const group = phase ? (parts.length === 2 ? "phases" : parts[1]) : parts[0] === "name" ? "rock" : parts[0];
+    const group = s.group ? s.group : phase ? (parts.length === 2 ? "phases" : parts[1]) : parts[0] === "name" ? "rock" : parts[0];
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(path);
   }
@@ -305,17 +315,18 @@ function property(path, phase) {
     control.append(field, box);
   } else if (s.control === "list") {
     const select = make("select");
-    for (const [word, names] of Object.entries(s.choices)) select.append(new Option(names[S.lang], word));
-    select.value = value ?? s.default;
-    select.addEventListener("change", () => { remember(); setValue(path, select.value); changed(true); });
+    const own = s.only === "varieties" ? ["none", ...mineralInfo(phase.mineral).varieties] : Object.keys(s.choices);
+    for (const [word, names] of Object.entries(s.choices).filter(([word]) => own.includes(word))) select.append(new Option(names[S.lang], word));
+    select.value = value ?? s.default ?? "none";
+    select.addEventListener("change", () => { remember(); setValue(path, select.value === "none" ? undefined : select.value); changed(true); });
     control.append(select);
   } else if (s.control === "mineral") {
     const select = make("select");
     [...S.info.minerals].sort((a, b) => mineralName(a.name).localeCompare(mineralName(b.name), S.lang))
       .forEach((m) => select.append(new Option(mineralName(m.name), m.name)));
     if (value && !mineralInfo(value)) select.append(new Option(mineralName(value), value));
-    select.value = value;
-    select.addEventListener("change", () => { remember(); write(path, select.value); delete phase.composition; changed(true); });
+    select.value = value ?? s.absent;
+    select.addEventListener("change", () => { remember(); write(path, select.value); if (path === "phases.mineral") { delete phase.composition; if (phase.color) delete phase.color.variety; } changed(true); });
     control.append(select);
   } else if (s.control === "text") {
     const input = make("input"); input.type = "text"; input.value = value ?? ""; input.spellcheck = false;

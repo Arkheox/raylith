@@ -1,8 +1,13 @@
+# Clear crystals in a paste of quartz and feldspar too fine to be read, brown where it was glass, in bands left by the flow: as in the
+# real section named in docs/registre-mineraux.md.
 version: 1
 name: rhyolite
-mosaic: { size_um: 30, size_spread: 0.8, suture_um: 5, matrix: true }
-damage: { weathering: 0.15 }
+mosaic: { size_um: 20, size_spread: 0.9, suture_um: 4, matrix: true }
+foliation: { tilt_deg: 6, layers: { spacing_um: 1300, share: 0.5 } }     # bands left by the flow
+settings: { layers: { wave: 1.3, pinch: 2.2, pinch_size: 1.6, uneven: 0.9 } }     # uneven, cut into lenses
+damage: { weathering: 0.2 }
 minerals:
+  glass: { optical_class: isotropic, n: 1.5, thin_section_color: { X: [0.66, 0.59, 0.50], Y: [0.66, 0.59, 0.50], Z: [0.66, 0.59, 0.50], quality: estimate } }     # brown, half turned to crystals
   # Double pyramids that the melt has eaten in rounded gulfs, as in lavas.
   quartz: { crystal: { gulfs: 0.7 } }
   # Sanidine: plates flattened on b and longest along a. Its corners come close to right angles, where the usual orthoclase is pointed.
@@ -12,9 +17,11 @@ minerals:
 phases:
   - { mineral: biotite, fraction: 0.02, habit: crystal, size_um: 450, shape: { size_spread: 0.5, stretch: [1.4, 1.4, 0.45], roughness_um: 8 } }
   - { mineral: quartz, fraction: 0.10, habit: crystal, size_um: 900, shape: { size_spread: 0.5, roughness_um: 6 } }
-  - { mineral: orthoclase, fraction: 0.13, habit: crystal, size_um: 1200, shape: { size_spread: 0.5, roughness_um: 14 },
+  - { mineral: orthoclase, fraction: 0.11, habit: anhedral, size_um: 1000, shape: { size_spread: 0.6, roughness_um: 20, lobes: 0.06 },
       alteration: { clouding: 0.2 }, placement: { clustering: 0.4 } }
-  - { mineral: plagioclase, fraction: 0.09, habit: crystal, size_um: 900, shape: { size_spread: 0.5, stretch: [1.5, 0.7, 0.9], roughness_um: 14 },
+  - { mineral: plagioclase, fraction: 0.07, habit: anhedral, size_um: 800, shape: { size_spread: 0.6, stretch: [1.2, 0.85, 1.0], roughness_um: 18, lobes: 0.06 },
       composition: { mean: An20, zoning: 0.1 }, alteration: { clouding: 0.2 }, placement: { clustering: 0.4 } }
-  - { mineral: quartz, fraction: 0.24 }
-  - { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.7 } }
+  - { mineral: magnetite, fraction: 0.004, habit: anhedral, size_um: 110, shape: { size_spread: 0.6 } }
+  - { mineral: quartz, fraction: 0.25 }
+  - { mineral: glass, fraction: 0.16, placement: { layering: 0.85 }, alteration: { clouding: 0.7 } }
+  - { mineral: orthoclase, fraction: rest, alteration: { clouding: 0.9 } }
